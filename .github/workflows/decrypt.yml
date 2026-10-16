@@ -8,20 +8,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Install deps
+      - name: Install frida CLI
         shell: pwsh
-        run: npm install frida@16
+        run: pip install frida frida-tools
       
-      - name: Run probe + hook
-        shell: pwsh
-        run: node probe_hook.js $env:GITHUB_WORKSPACE
-        timeout-minutes: 3
-      
-      - name: Show result
+      - name: Run frida CLI (spawn Student.exe + agent.js)
         shell: pwsh
         run: |
-          Write-Host "=== hook_result.txt ==="
-          Get-Content (Join-Path $env:GITHUB_WORKSPACE "decrypt_output" "hook_result.txt") -ErrorAction SilentlyContinue
+          $exe = Join-Path $env:GITHUB_WORKSPACE "os-easy multicast teaching system\Student.exe"
+          $agent = Join-Path $env:GITHUB_WORKSPACE "agent.js"
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "decrypt_output"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $out = Join-Path $outDir "frida_out.txt"
+          $err = Join-Path $outDir "frida_err.txt"
+          $p = Start-Process -FilePath "frida" -ArgumentList @("-f", $exe, "-l", $agent) -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          Start-Sleep -Seconds 55
+          Get-Process -Name "Student" -ErrorAction SilentlyContinue | Stop-Process -Force
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          Write-Host "=== STDOUT (frida send messages) ==="
+          Get-Content $out -ErrorAction SilentlyContinue
+          Write-Host "=== STDERR ==="
+          Get-Content $err -ErrorAction SilentlyContinue
+        timeout-minutes: 4
       
       - name: Upload results
         if: always()
