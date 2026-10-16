@@ -1,5 +1,5 @@
-# hook_crypto.py - v7
-import frida, sys, time, os
+# hook_crypto.py - v7b
+import frida, sys, time, os, threading
 
 workspace = sys.argv[1]
 student_exe = os.path.join(workspace, 'os-easy multicast teaching system', 'Student.exe')
@@ -42,7 +42,7 @@ else {
               } catch(e) {}
             };
             send2('sso', sso);
-            if (!buf.isNull() && buf.compare(strObj) > 0) send2('heap', buf);
+            if (!buf.isNull()) send2('heap', buf);
           }
         } catch(e) { send({type:'error', msg:'onLeave ' + e}); }
       }
@@ -60,17 +60,22 @@ def on_message(m, d):
         print('[MSG]', r, flush=True)
         messages.append(r)
     elif m.get('type') == 'error':
-        print('[ERR]', m.get('description', ''), m.get('stack', ''), flush=True)
-        errors.append(m)
+        desc = m.get('description', '')
+        print('[ERR]', desc, flush=True)
+        errors.append(desc)
 
 script = session.create_script(FRIDA_JS)
 script.on('message', on_message)
 script.load()
 frida.resume(pid)
-print('[*] Resumed, pumping loop for 45s...', flush=True)
+print('[*] Resumed, pumping loop for 48s...', flush=True)
 
-from gi.repository import GLib
-GLib.timeout_add(45000, frida.quit)
+def stopper():
+    time.sleep(48)
+    frida.quit()
+
+t = threading.Thread(target=stopper, daemon=True)
+t.start()
 frida.run()
 
 print('[*] Loop done.', flush=True)
@@ -85,7 +90,7 @@ for m in messages:
     lines.append(str(m))
 lines += ['', '--- errors ---']
 for e in errors:
-    lines.append(str(e.get('description', '')))
+    lines.append(str(e))
 
 with open(os.path.join(output_dir, 'hook_result.txt'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(lines))
