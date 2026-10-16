@@ -1,97 +1,95 @@
-# hook_crypto.py - v6b
+# hook_crypto.py - v7
 import frida, sys, time, os
 
 workspace = sys.argv[1]
-student_dir = os.path.join(workspace, 'os-easy multicast teaching system')
-student_exe = os.path.join(student_dir, 'Student.exe')
+student_exe = os.path.join(workspace, 'os-easy multicast teaching system', 'Student.exe')
 output_dir = os.path.join(workspace, 'decrypt_output')
 os.makedirs(output_dir, exist_ok=True)
 
-print('[*] Spawn:', student_exe)
+messages = []
+errors = []
+
+print('[*] Spawn:', student_exe, flush=True)
 pid = frida.spawn([student_exe])
 session = frida.attach(pid)
 
 FRIDA_JS = r'''
-const base = Process.findModuleByName('Student.exe');
-const target = base.add(0x992f0);
-var callCount = 0;
-
-Interceptor.attach(target, {
-    onEnter: function(args) {
-        this.out = args[0];
-        callCount++;
-    },
-    onLeave: function(retval) {
+const mod = Process.findModuleByName('Student.exe');
+if (!mod) { send({type:'error', msg:'module not found'}); }
+else {
+  const base = mod.base;
+  send({type:'status', msg:'base=' + base + ' size=' + mod.size});
+  var target = base.add(0x992f0);
+  var callCount = 0;
+  try {
+    Interceptor.attach(target, {
+      onEnter: function(args) { this.out = args[0]; callCount++; },
+      onLeave: function(retval) {
         if (this.out.isNull()) return;
         try {
-            var strObj = this.out;
-            var len = strObj.add(4).readU32();
-            if (len > 0 && len < 256) {
-                var ptr = strObj.readPointer();
-                var dataPtr;
-                if (ptr.isNull() || ptr.equals(strObj.add(16))) {
-                    dataPtr = strObj.add(16);
-                } else {
-                    dataPtr = ptr;
-                }
-                var raw = dataPtr.readByteArray(len);
-                var arr = new Uint8Array(raw);
-                var hex = '';
-                var txt = '';
-                for (var i = 0; i < arr.length; i++) {
-                    var b = arr[i];
-                    hex += ('0' + b.toString(16)).slice(-2);
-                    if (b >= 32 && b < 127) txt += String.fromCharCode(b);
-                    else txt += '.';
-                }
-                send({type: 'password', text: txt, hex: hex, len: len});
-            }
-        } catch(e) {}
-    }
-});
+          var strObj = this.out;
+          var size = strObj.add(4).readU32();
+          if (size > 0 && size < 256) {
+            var buf = strObj.readPointer();
+            var sso = strObj.add(12);
+            var send2 = function(label, p) {
+              try {
+                var raw = p.readByteArray(size);
+                var a = new Uint8Array(raw);
+                var hex = '', txt = '';
+                for (var i=0;i<a.length;i++){var b=a[i];hex+=('0'+b.toString(16)).slice(-2);if(b>=32&&b<127)txt+=String.fromCharCode(b);else txt+='.';}
+                send({type:'password', label:label, text:txt, hex:hex, len:size});
+              } catch(e) {}
+            };
+            send2('sso', sso);
+            if (!buf.isNull() && buf.compare(strObj) > 0) send2('heap', buf);
+          }
+        } catch(e) { send({type:'error', msg:'onLeave ' + e}); }
+      }
+    });
+    send({type:'status', msg:'hook armed'});
+  } catch(e) { send({type:'error', msg:'attach ' + e}); }
 
-setTimeout(function() {
-    send({type: 'done', count: callCount});
-}, 30000);
-
-send({type: 'status', msg: 'v6b armed'});
+  setTimeout(function() { send({type:'done', count: callCount}); }, 40000);
+}
 '''
-
-messages = []
-
-on_message = lambda m, d: (lambda: (
-    print(f"[MSG] {m['payload']}") if m.get('type') == 'send' else None,
-    messages.append(m) if m.get('type') == 'send' else None
-)() if m else None)
 
 def on_message(m, d):
     if m.get('type') == 'send':
         r = m['payload']
-        print(f"[MSG] {r}")
+        print('[MSG]', r, flush=True)
         messages.append(r)
+    elif m.get('type') == 'error':
+        print('[ERR]', m.get('description', ''), m.get('stack', ''), flush=True)
+        errors.append(m)
 
 script = session.create_script(FRIDA_JS)
 script.on('message', on_message)
 script.load()
 frida.resume(pid)
+print('[*] Resumed, pumping loop for 45s...', flush=True)
 
-print('[*] Resumed. Waiting 35s...')
-time.sleep(35)
+from gi.repository import GLib
+GLib.timeout_add(45000, frida.quit)
+frida.run()
 
-script.unload()
-session.detach()
+print('[*] Loop done.', flush=True)
+try:
+    script.unload()
+    session.detach()
+except Exception as e:
+    print('[*] detach:', e, flush=True)
 
-# Write results
-lines = []
-lines.append(f"call_count: {len([m for m in messages if m.get('type')=='password'])}")
-lines.append('')
-lines.append('--- All messages ---')
+lines = ['call_count: %d' % len([m for m in messages if isinstance(m, dict) and m.get('type') == 'password']), '', '--- messages ---']
 for m in messages:
-    lines.append(f"{m}")
+    lines.append(str(m))
+lines += ['', '--- errors ---']
+for e in errors:
+    lines.append(str(e.get('description', '')))
 
 with open(os.path.join(output_dir, 'hook_result.txt'), 'w', encoding='utf-8') as f:
     f.write('\n'.join(lines))
 
-print('[*] Done. Results:')
+print('[*] Total messages: %d, errors: %d' % (len(messages), len(errors)), flush=True)
 for m in messages:
-    print(f"  {str(m)[:200]}")
+    print('  ', str(m)[:200], flush=True)
