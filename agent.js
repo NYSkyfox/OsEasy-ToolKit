@@ -16,9 +16,6 @@
             return s.length ? s : null;
         } catch (e) { return null; }
     }
-    function tryRead(p, n) {
-        try { return p.readByteArray(n); } catch (e) { return null; }
-    }
 
     Interceptor.attach(target, {
         onEnter: function (a) {
@@ -27,24 +24,21 @@
             this.out = a[0];
             var esp = this.context.esp;
             send({ type: 'log', msg: '===== CALL #' + idx + ' esp=' + esp + ' ecx=' + this.context.ecx + ' =====' });
-            // dump stack args: [esp+4] .. [esp+0x1c] (skip return addr at [esp])
             for (var off = 4; off <= 0x1c; off += 4) {
-                var val;
-                try { val = esp.add(off).readU32(); } catch (e) { val = null; }
-                if (val === null) { send({ type: 'log', msg: '  [esp+' + (off).toString(16) + '] = <unreadable>' }); continue; }
+                var val = null;
+                try { val = esp.add(off).readU32(); } catch (e) {}
+                var hexOff = off.toString(16);
+                if (val === null) {
+                    send({ type: 'log', msg: '  [esp+' + hexOff + '] = <unreadable>' });
+                    continue;
+                }
                 var vs = '0x' + val.toString(16);
                 var extra = '';
-                // if looks like a pointer, try to read string at it
                 if (val > 0x10000 && val < 0xffff0000) {
                     var str = tryReadStr(new NativePointer(val), 32);
-                    var raw = tryRead(new NativePointer(val), 16);
-                    if (raw) {
-                        var a = new Uint8Array(raw); var hx = '';
-                        for (var i = 0; i < a.length; i++) hx += ('0' + a[i].toString(16)).slice(-2);
-                        extra = '  -> raw=' + hx + (str ? '  STR="' + str + '"' : '');
-                    } else if (str) { extra = '  STR="' + str + '"'; }
+                    if (str) { extra = '  STR="' + str + '"'; }
                 }
-                send({ type: 'log', msg: '  [esp+' + (off).toString(16) + '] = ' + vs + extra );
+                send({ type: 'log', msg: '  [esp+' + hexOff + '] = ' + vs + extra });
             }
         }
     });
