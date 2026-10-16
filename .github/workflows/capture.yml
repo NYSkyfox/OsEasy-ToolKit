@@ -1,0 +1,78 @@
+name: capture-password
+on:
+  workflow_dispatch:
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install frida CLI
+        shell: pwsh
+        run: pip install frida frida-tools
+
+      - name: Spawn with hook + drive GUI to trigger password decrypt
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          $src = Join-Path $ws "os-easy multicast teaching system"
+          $lnk = Join-Path $ws "oe"
+          if (Test-Path $lnk) { Remove-Item $lnk -Force }
+          New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null
+          $exe = Join-Path $lnk "Student.exe"
+          $agent = Join-Path $ws "agent.js"
+          $outDir = Join-Path $ws "capture_output"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $out = Join-Path $outDir "frida_out.txt"
+          $err = Join-Path $outDir "frida_err.txt"
+
+          Write-Host "spawning frida -f Student.exe with agent..."
+          $p = Start-Process -FilePath "frida" -ArgumentList @("-f", $exe, "-l", $agent) -WorkingDirectory $lnk -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+
+          # wait for GUI render + startup decrypts
+          Write-Host "waiting 28s for GUI + startup decrypts..."
+          Start-Sleep -Seconds 28
+
+          $auto = "$ws\auto.py"
+
+          # 1. open hamburger menu (bottom-left)
+          python $auto $outDir click:625:660
+          Start-Sleep -Seconds 3
+          python $auto $outDir shoot:s_menu.raw
+
+          # 2. click 退出 (localized ~ x632 y630, click a bit right into the item)
+          python $auto $outDir click:650:630
+          Start-Sleep -Seconds 3
+          python $auto $outDir shoot:s_after_exit.raw
+
+          # 3. type a password (any value) to force the verification/decrypt path, then Enter
+          python $auto $outDir type:123456
+          Start-Sleep -Seconds 1
+          python $auto $outDir enter
+          Start-Sleep -Seconds 3
+          python $auto $outDir shoot:s_after_pw.raw
+
+          # 4. second attempt with Enter-only in case a confirm button needs focus
+          python $auto $outDir enter
+          Start-Sleep -Seconds 3
+          python $auto $outDir shoot:s_after_pw2.raw
+
+          # give the hook a bit more time to flush, then clean up
+          Start-Sleep -Seconds 15
+          Get-Process -Name "Student" -ErrorAction SilentlyContinue | Stop-Process -Force
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+
+          Write-Host "===== FRIDA STDOUT ====="
+          Get-Content $out -ErrorAction SilentlyContinue
+          Write-Host "===== FRIDA STDERR ====="
+          Get-Content $err -ErrorAction SilentlyContinue
+        timeout-minutes: 6
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture_output
+          path: ${{ github.workspace }}/capture_output/
