@@ -11,17 +11,11 @@ const log = [];
 function L(s) { console.log(s); log.push(s); }
 
 async function main() {
-    L('[probe] frida.version = ' + frida.version);
-    L('[probe] typeof frida.spawn   = ' + typeof frida.spawn);
-    L('[probe] typeof frida.attach  = ' + typeof frida.attach);
-    L('[probe] typeof frida.resume  = ' + typeof frida.resume);
-
     L('[*] Spawn: ' + studentExe);
     const pid = await frida.spawn([studentExe]);
-    L('[probe] pid=' + pid + ' (typeof ' + typeof pid + ')');
+    L('[probe] pid=' + pid);
 
     const session = await frida.attach(pid);
-    L('[probe] session keys = ' + Object.keys(session).join(','));
 
     const js = `
         const mod = Process.findModuleByName('Student.exe');
@@ -66,15 +60,10 @@ async function main() {
     `;
 
     const script = await session.createScript(js);
-    L('[probe] script keys = ' + Object.keys(script).join(','));
-    L('[probe] typeof script.messages       = ' + (typeof script.messages));
-    L('[probe] typeof script.messages.on    = ' + (script.messages ? typeof script.messages.on : 'n/a'));
-    L('[probe] typeof script.load           = ' + (typeof script.load));
-    L('[probe] typeof script.unload         = ' + (typeof script.unload));
 
     const messages = [];
     const errors = [];
-    script.messages.on('data', (message, data) => {
+    script.message.on('data', (message, data) => {
         L('[MSG] ' + JSON.stringify(message));
         if (message.type === 'send') messages.push(message.payload);
         else if (message.type === 'error') { errors.push(message.description || ''); L('[ERR] ' + (message.description || '')); }
@@ -91,12 +80,12 @@ async function main() {
     const out = [];
     out.push('password_capture_count: ' + pwMsgs.length);
     out.push('');
-    out.push('--- probe log ---');
-    out.push.apply(out, log);
     out.push('--- all messages ---');
     messages.forEach(m => out.push(JSON.stringify(m)));
     out.push('--- errors ---');
     errors.forEach(e => out.push(e));
+    out.push('--- probe log ---');
+    out.push.apply(out, log);
 
     const result = out.join('\n');
     fs.writeFileSync(path.join(outputDir, 'hook_result.txt'), result);
