@@ -1,141 +1,97 @@
-import frida, json, sys, time, struct, os
+# hook_crypto.py - v6b
+import frida, sys, time, os
 
-ws = sys.argv[1] if len(sys.argv) > 1 else '.'
-exe = os.path.join(ws, "os-easy multicast teaching system", "Student.exe")
-if not os.path.exists(exe):
-    exe = os.path.join(ws, "Student.exe")
+workspace = sys.argv[1]
+student_dir = os.path.join(workspace, 'os-easy multicast teaching system')
+student_exe = os.path.join(student_dir, 'Student.exe')
+output_dir = os.path.join(workspace, 'decrypt_output')
+os.makedirs(output_dir, exist_ok=True)
 
-data = open(exe, 'rb').read()
-pe_off = struct.unpack_from('<I', data, 0x3c)[0]
-opt_h = pe_off + 24
-ib = struct.unpack_from('<I', data, opt_h + 28)[0]
-print(f"[*] Student.exe ImageBase={ib:#x}")
-
-pid = frida.spawn([exe])
-print(f"[*] Spawned PID {pid}, attaching...")
+print('[*] Spawn:', student_exe)
+pid = frida.spawn([student_exe])
 session = frida.attach(pid)
 
-results = []
+FRIDA_JS = r'''
+const base = Process.findModuleByName('Student.exe');
+const target = base.add(0x992f0);
+var callCount = 0;
 
-def on_message(message, data_arg):
-    if message['type'] == 'send':
-        payload = dict(message['payload'])
-        results.append(payload)
-        t = payload.get('type', '?')
-        if t == 'password':
-            print(f"\n[*** PASSWORD: {payload.get('plaintext', '')!r} ({payload.get('length', 0)} chars)")
-        else:
-            print(f"[*] {t}: {json.dumps(payload, default=str)[:200]}")
-    elif message['type'] == 'error':
-        print(f"[!] {message}")
-
-# Hook FUN_004992f0 - it will be called during Student.exe startup
-# On exit, the std::string output (arg1) will be populated
-js = """
-var mod = Process.findModuleByName('Student.exe');
-if (!mod) {
-    send({type: 'error', msg: 'module not found'});
-} else {
-    var func_addr = mod.base.add(0x992f0);  // VA 0x4992f0
-    console.log('[+] Hooking FUN_004992f0 at ' + func_addr);
-    
-    var callCount = 0;
-    Interceptor.attach(func_addr, {
-        onEnter: function(args) {
-            callCount++;
-            // args[0] = pointer to output std::string (thiscall: this in ecx, arg1 on stack)
-            // But this is a free function (not method), so arg1 is the first stack arg
-            this.arg1 = args[0];
-            console.log('[*] FUN_004992f0 called #' + callCount + ', arg1=' + this.arg1);
-        },
-        onLeave: function(retval) {
-            try {
-                var strObj = this.arg1;
-                var cnt = strObj.add(4).readU32();
-                if (cnt > 0 && cnt < 256) {
-                    var bty = strObj.readPointer();
-                    var dataAddr;
-                    if (bty.isNull()) {
-                        dataAddr = strObj.add(12);  // SSO buffer
-                    } else if (bty.compare(strObj) >= 0 && bty.compare(strObj.add(24)) < 0) {
-                        dataAddr = strObj;
-                    } else {
-                        dataAddr = bty;
-                    }
-                    var hexstr = '';
-                    var pt = '';
-                    for (var i = 0; i < cnt; i++) {
-                        var c = dataAddr.add(i).readU8();
-                        hexstr += ('0' + c.toString(16)).slice(-2);
-                        pt += (c >= 32 && c < 127) ? String.fromCharCode(c) : ('\\x' + c.toString(16));
-                    }
-                    console.log('[+] RESULT: len=' + cnt + ' pt=' + pt);
-                    send({type: 'password', plaintext: pt, hex: hexstr, length: cnt, call: callCount});
+Interceptor.attach(target, {
+    onEnter: function(args) {
+        this.out = args[0];
+        callCount++;
+    },
+    onLeave: function(retval) {
+        if (this.out.isNull()) return;
+        try {
+            var strObj = this.out;
+            var len = strObj.add(4).readU32();
+            if (len > 0 && len < 256) {
+                var ptr = strObj.readPointer();
+                var dataPtr;
+                if (ptr.isNull() || ptr.equals(strObj.add(16))) {
+                    dataPtr = strObj.add(16);
                 } else {
-                    console.log('[*] FUN_004992f0 #' + callCount + ': empty result (cnt=' + cnt + ')');
-                    send({type: 'empty', call: callCount, cnt: cnt});
+                    dataPtr = ptr;
                 }
-            } catch(e) {
-                console.log('[!] onLeave error: ' + e);
-                send({type: 'onLeave_error', msg: e.toString(), call: callCount});
+                var raw = dataPtr.readByteArray(len);
+                var arr = new Uint8Array(raw);
+                var hex = '';
+                var txt = '';
+                for (var i = 0; i < arr.length; i++) {
+                    var b = arr[i];
+                    hex += ('0' + b.toString(16)).slice(-2);
+                    if (b >= 32 && b < 127) txt += String.fromCharCode(b);
+                    else txt += '.';
+                }
+                send({type: 'password', text: txt, hex: hex, len: len});
             }
-        }
-    });
-    console.log('[+] Hook installed, resuming...');
-}
-"""
+        } catch(e) {}
+    }
+});
 
-script = session.create_script(js)
+setTimeout(function() {
+    send({type: 'done', count: callCount});
+}, 30000);
+
+send({type: 'status', msg: 'v6b armed'});
+'''
+
+messages = []
+
+on_message = lambda m, d: (lambda: (
+    print(f"[MSG] {m['payload']}") if m.get('type') == 'send' else None,
+    messages.append(m) if m.get('type') == 'send' else None
+)() if m else None)
+
+def on_message(m, d):
+    if m.get('type') == 'send':
+        r = m['payload']
+        print(f"[MSG] {r}")
+        messages.append(r)
+
+script = session.create_script(FRIDA_JS)
 script.on('message', on_message)
 script.load()
-
-print("[*] Resuming process...")
 frida.resume(pid)
 
-# Wait for the function to be called during init
-print("[*] Waiting 30s for natural call...")
-time.sleep(30)
+print('[*] Resumed. Waiting 35s...')
+time.sleep(35)
 
-# Check if we got the password
-password = ""
-for r in results:
-    if r.get('type') == 'password' and r.get('length', 0) > 0:
-        password = r.get('plaintext', '')
-        break
+script.unload()
+session.detach()
 
-# If still no password, the function might not have been called yet
-# Try to trigger it by waiting longer or sending a signal
-if not password:
-    print("[!] No natural call captured in 30s. Waiting 15 more seconds...")
-    time.sleep(15)
-    for r in results:
-        if r.get('type') == 'password' and r.get('length', 0) > 0:
-            password = r.get('plaintext', '')
-            break
+# Write results
+lines = []
+lines.append(f"call_count: {len([m for m in messages if m.get('type')=='password'])}")
+lines.append('')
+lines.append('--- All messages ---')
+for m in messages:
+    lines.append(f"{m}")
 
-try:
-    frida.kill(pid)
-except:
-    pass
+with open(os.path.join(output_dir, 'hook_result.txt'), 'w', encoding='utf-8') as f:
+    f.write('\n'.join(lines))
 
-with open(os.path.join(ws, 'hook_output.txt'), 'w') as f:
-    f.write(f"Student.exe ImageBase={ib:#x}\n")
-    f.write(f"Messages: {len(results)}\n\n")
-    for r in results:
-        f.write(json.dumps(r, default=str) + '\n')
-
-with open(os.path.join(ws, 'decrypt_result.txt'), 'w') as f:
-    f.write(f"Password: {password}\n")
-    f.write(f"\nAll messages:\n")
-    for r in results:
-        f.write(json.dumps(r, default=str) + '\n')
-
-if password:
-    print(f"\n{'='*50}")
-    print(f"[*** DECRYPTED PASSWORD: {password!r}")
-    print(f"{'='*50}")
-else:
-    print("\n[!] No password captured. Check hook_output.txt")
-    # Show what we did capture
-    for r in results:
-        print(f"  {r.get('type','?')}: {str(r)[:100]}")
+print('[*] Done. Results:')
+for m in messages:
+    print(f"  {str(m)[:200]}")
