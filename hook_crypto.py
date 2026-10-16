@@ -1,4 +1,4 @@
-# hook_crypto.py - v7b
+# hook_crypto.py - v7c
 import frida, sys, time, os, threading
 
 workspace = sys.argv[1]
@@ -70,13 +70,15 @@ script.load()
 frida.resume(pid)
 print('[*] Resumed, pumping loop for 48s...', flush=True)
 
+loop = frida.get_main_loop()
+
 def stopper():
     time.sleep(48)
-    frida.quit()
+    loop.quit()
 
 t = threading.Thread(target=stopper, daemon=True)
 t.start()
-frida.run()
+loop.run()
 
 print('[*] Loop done.', flush=True)
 try:
