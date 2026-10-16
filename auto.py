@@ -1,4 +1,4 @@
-import ctypes, array, time, sys, os
+import ctypes, time, sys, os
 
 user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
@@ -19,21 +19,22 @@ def shoot(name):
     bm = gdi32.CreateCompatibleBitmap(hds, SW, SH)
     gdi32.SelectObject(hdm, bm)
     gdi32.BitBlt(hdm, 0, 0, SW, SH, hds, 0, 0, 0x00CC0020)
-    buf = array.array("i", [0]*(SW*SH))
+    buf = ctypes.create_string_buffer(SW * SH * 4)
     bi = BITMAPINFOHEADER()
     bi.size = ctypes.sizeof(BITMAPINFOHEADER)
-    bi.w = SW; bi.h = -SH; bi.planes = 1; bi.bpp = 32
-    gdi32.GetDIBits(hdm, bm, 0, SH,
-        ctypes.cast(buf, ctypes.POINTER(ctypes.c_int32)),
-        ctypes.byref(bi), 0)
-    raw = buf.tobytes()
+    bi.w = SW
+    bi.h = -SH
+    bi.planes = 1
+    bi.bpp = 32
+    got = gdi32.GetDIBits(hdm, bm, 0, SH, buf, ctypes.byref(bi), 0)
+    raw = buf.raw
     path = os.path.join(outdir, name)
     with open(path, "wb") as f:
         f.write(raw)
     gdi32.DeleteObject(bm)
     gdi32.DeleteDC(hdm)
     user32.ReleaseDC(None, hds)
-    print("shot:", path, len(raw), "bytes")
+    print("shot:", path, len(raw), "bytes, GetDIBits->", got)
 
 def click(x, y):
     user32.SetCursorPos(x, y)
@@ -44,7 +45,6 @@ def click(x, y):
     print("clicked:", x, y)
 
 def type_text(text):
-    import ctypes.wintypes
     for ch in text:
         vk = user32.VkKeyScanW(ord(ch)) & 0xFF
         user32.keybd_event(vk, 0, 0, 0)
@@ -66,10 +66,6 @@ def key_tab():
     time.sleep(0.1)
     user32.keybd_event(VK_TAB, 0, 2, 0)
     print("key: tab")
-
-# === SCRIPT (pass actions as args) ===
-# Usage: python auto.py <outdir> [action ...]
-# Actions: click:x:y  shoot:name  type:text  enter  tab  sleep:sec
 
 args = sys.argv[2:]
 for a in args:
