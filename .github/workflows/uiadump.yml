@@ -1,0 +1,76 @@
+name: uiadump
+on:
+  workflow_dispatch:
+
+jobs:
+  dump:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Launch Student.exe + dump UIA tree
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          $src = Join-Path $ws "os-easy multicast teaching system"
+          $lnk = Join-Path $ws "oe"
+          if (Test-Path $lnk) { Remove-Item $lnk -Force }
+          New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null
+          $exe = Join-Path $lnk "Student.exe"
+          $outDir = Join-Path $ws "uiadump_output"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $p = Start-Process -FilePath $exe -WorkingDirectory $lnk -PassThru
+          Write-Host "Student PID=$($p.Id)"
+          Start-Sleep -Seconds 25
+          pip install uiautomation psutil 2>$null
+          $py = @"
+          import uiautomation as auto
+          import psutil
+          pid = None
+          for pr in psutil.process_iter(['pid','name']):
+              if pr.info['name'] and 'Student' in pr.info['name']:
+                  pid = pr.info['pid']; break
+          print('Student PID', pid)
+          def walk(c, depth, f):
+              try:
+                  r = c.BoundingRectangle
+                  f.write("  "*depth + c.ControlTypeName + " name=" + repr(c.Name) + " aid=" + repr(c.AutomationId) + " rect=("+str(r.left)+","+str(r.top)+","+str(r.right)+","+str(r.bottom)+")\n")
+              except Exception as e:
+                  f.write("  "*depth + "<err " + str(e) + ">\n")
+              if depth < 15:
+                  try:
+                      for ch in c.GetChildren():
+                          walk(ch, depth+1, f)
+                  except Exception:
+                      pass
+          desktop = auto.GetRootControl()
+          with open(r"$outDir\uiatree.txt","w",encoding="utf-8") as f:
+              f.write("=== ALL TOP-LEVEL WINDOWS ===\n")
+              for w in desktop.GetChildren():
+                  try:
+                      r=w.BoundingRectangle
+                      f.write("WINDOW " + w.ControlTypeName + " name=" + repr(w.Name) + " pid=" + str(w.ProcessId) + " rect=("+str(r.left)+","+str(r.top)+","+str(r.right)+","+str(r.bottom)+")\n")
+                  except Exception:
+                      pass
+              if pid:
+                  f.write("\n=== STUDENT.EXE (pid %s) TREE ===\n" % pid)
+                  for w in desktop.GetChildren():
+                      try:
+                          if w.ProcessId == pid:
+                              walk(w, 0, f)
+                      except Exception:
+                          pass
+              f.write("\nDONE\n")
+          print("dump done")
+          "@
+          $py | Out-File -Encoding utf8 "$outDir\dump.py"
+          python "$outDir\dump.py" 2>&1 | Out-File -Encoding utf8 "$outDirstderr.txt"
+          Write-Host "=== uiatree.txt ==="
+          Get-Content "$outDir\uiatree.txt" -ErrorAction SilentlyContinue
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uiadump_output
+          path: ${{ github.workspace }}/uiadump_output/
