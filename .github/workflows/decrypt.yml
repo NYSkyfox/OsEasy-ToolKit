@@ -8,19 +8,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      
       - name: Install deps
-        run: pip install frida
-      
-      - name: Run hook (Student.exe + onLeave capture)
         shell: pwsh
-        run: |
-          python (Join-Path $env:GITHUB_WORKSPACE "hook_crypto.py") $env:GITHUB_WORKSPACE
-        timeout-minutes: 5
+        run: npm install frida
+      
+      - name: Run hook
+        shell: pwsh
+        run: node hook_crypto.js $env:GITHUB_WORKSPACE
+        timeout-minutes: 3
       
       - name: Show result
         shell: pwsh
