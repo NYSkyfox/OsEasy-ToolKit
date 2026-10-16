@@ -1,0 +1,93 @@
+name: screenshot
+on:
+  workflow_dispatch:
+
+jobs:
+  shot:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Launch Student.exe + screenshot
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          $src = Join-Path $ws "os-easy multicast teaching system"
+          $lnk = Join-Path $ws "oe"
+          if (Test-Path $lnk) { Remove-Item $lnk -Force }
+          New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null
+          $exe = Join-Path $lnk "Student.exe"
+          $outDir = Join-Path $ws "decrypt_output"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          Write-Host "Launching Student.exe..."
+          $p = Start-Process -FilePath $exe -WorkingDirectory $lnk -PassThru
+          Write-Host "Student.exe PID=$($p.Id)"
+          Start-Sleep -Seconds 25
+          Write-Host "After 25s, Student still running: $(-not $p.HasExited)"
+
+          $py = @"
+          import ctypes, sys
+          user32 = ctypes.windll.user32
+          gdi32 = ctypes.windll.gdi32
+          sw = user32.GetSystemMetrics(78)
+          sh = user32.GetSystemMetrics(79)
+          print(f"Virtual screen: {sw}x{sh}")
+          hdcScreen = user32.GetDC(None)
+          hdcMem = gdi32.CreateCompatibleDC(hdcScreen)
+          bmp = gdi32.CreateCompatibleBitmap(hdcScreen, sw, sh)
+          gdi32.SelectObject(hdcMem, bmp)
+          gdi32.BitBlt(hdcMem, 0, 0, sw, sh, hdcScreen, 0, 0, 0x00CC0020)
+          class BITMAPINFOHEADER(ctypes.Structure):
+              _fields_ = [("biSize", ctypes.c_uint32),("biWidth", ctypes.c_int32),("biHeight", ctypes.c_int32),("biPlanes", ctypes.c_uint16),("biBitCount", ctypes.c_uint16),("biCompression", ctypes.c_uint32),("biSizeImage", ctypes.c_uint32),("biXPelsPerMeter", ctypes.c_int32),("biYPelsPerMeter", ctypes.c_int32),("biClrUsed", ctypes.c_uint32),("biClrImportant", ctypes.c_uint32)]
+          bi = BITMAPINFOHEADER()
+          bi.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+          bi.biWidth = sw; bi.biHeight = -sh; bi.biPlanes = 1; bi.biBitCount = 32; bi.biCompression = 0
+          class BITMAPFILEHEADER(ctypes.Structure):
+              _fields_ = [("bfType", ctypes.c_uint16),("bfSize", ctypes.c_uint32),("bfReserved1", ctypes.c_uint16),("bfReserved2", ctypes.c_uint16),("bfOffBits", ctypes.c_uint32)]
+          fh = BITMAPFILEHEADER()
+          fh.bfType = 0x4D42
+          fh.bfSize = ctypes.sizeof(BITMAPFILEHEADER)+ctypes.sizeof(BITMAPINFOHEADER)+sw*sh*4
+          fh.bfOffBits = ctypes.sizeof(BITMAPFILEHEADER)+ctypes.sizeof(BITMAPINFOHEADER)
+          buf = ctypes.create_string_buffer(sw*sh*4)
+          gdi32.GetDIBits(hdcMem, bmp, 0, sh, buf, ctypes.byref(bi), 0)
+          with open(r"$outDir\screenshot1.bmp", "wb") as f:
+              f.write(ctypes.string_at(ctypes.addressof(fh), ctypes.sizeof(fh)))
+              f.write(ctypes.string_at(ctypes.addressof(bi), ctypes.sizeof(bi)))
+              f.write(buf.raw)
+          print("BMP saved", sw*sh*4, "bytes")
+          gdi32.DeleteObject(bmp); gdi32.DeleteDC(hdcMem); user32.ReleaseDC(None, hdcScreen)
+          "@
+          $py | Out-File -Encoding utf8 "$outDir\shot.py"
+          python "$outDir\shot.py"
+
+          $win32 = @"
+          import ctypes
+          user32 = ctypes.windll.user32
+          @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+          def enum_cb(hwnd, lparam):
+              length = user32.GetWindowTextLengthW(hwnd)
+              if length > 0:
+                  buf = ctypes.create_unicode_buffer(length + 1)
+                  user32.GetWindowTextW(hwnd, buf, length + 1)
+                  classbuf = ctypes.create_unicode_buffer(256)
+                  user32.GetClassNameW(hwnd, classbuf, 256)
+                  visible = user32.IsWindowVisible(hwnd)
+                  pid = ctypes.wintypes.DWORD()
+                  user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                  print(f"  hwnd={hwnd} vis={visible} pid={pid.value} class={classbuf.value!r} title={buf.value!r}")
+              return True
+          user32.EnumWindows(enum_cb, None)
+          "@
+          $win32 | Out-File -Encoding utf8 "$outDir\enumwin.py"
+          python "$outDir\enumwin.py" 2>&1 | Out-File -Encoding utf8 "$outDir\windows.txt"
+
+          Write-Host "Processes:"
+          Get-Process | Where-Object { $_.ProcessName -match "Student|Liss|os-easy|oe" } | Format-Table Id, ProcessName -AutoSize
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot_output
+          path: ${{ github.workspace }}/decrypt_output/
