@@ -22,41 +22,11 @@ jobs:
           Start-Process -FilePath $exe -WorkingDirectory $lnk -PassThru | Out-Null
           Write-Host "launched, waiting 25s..."
           Start-Sleep -Seconds 25
-          $py = @'
-          import ctypes, array, time
-          user32 = ctypes.windll.user32
-          gdi32 = ctypes.windll.gdi32
-          outdir = r"OUTDIR"
-          SW, SH = 1024, 768
-          class BITMAPINFOHEADER(ctypes.Structure):
-              _fields_=[("size",ctypes.c_uint32),("w",ctypes.c_int32),("h",ctypes.c_int32),("planes",ctypes.c_uint16),("bpp",ctypes.c_uint16),("comp",ctypes.c_uint32),("sz",ctypes.c_uint32),("xpm",ctypes.c_int32),("ypm",ctypes.c_int32),("cu",ctypes.c_uint32),("ci",ctypes.c_uint32)]
-          def shoot(name):
-              hds = user32.GetDC(None)
-              hdm = gdi32.CreateCompatibleDC(hds)
-              bm = gdi32.CreateCompatibleBitmap(hds, SW, SH)
-              gdi32.SelectObject(hdm, bm)
-              gdi32.BitBlt(hdm, 0, 0, SW, SH, hds, 0, 0, 0x00CC0020)
-              buf = array.array("i", [0]*(SW*SH))
-              bi = BITMAPINFOHEADER(); bi.size=ctypes.sizeof(BITMAPINFOHEADER); bi.w=SW; bi.h=-SH; bi.planes=1; bi.bpp=32
-              gdi32.GetDIBits(hdm, bm, 0, SH, ctypes.cast(buf, ctypes.POINTER(ctypes.c_int32)), ctypes.byref(bi), 0)
-              raw = buf.tobytes()
-              open(outdir + "\\" + name, "wb").write(raw)
-              gdi32.DeleteObject(bm); gdi32.DeleteDC(hdm); user32.ReleaseDC(None, hds)
-              print("shot", name, len(raw))
-          def click(x, y):
-              user32.SetCursorPos(x, y); time.sleep(0.4)
-              user32.mouse_event(0x0002, 0, 0, 0, 0); time.sleep(0.05)
-              user32.mouse_event(0x0004, 0, 0, 0, 0)
-              print("clicked", x, y)
-          shoot("s0_main.raw")
-          click(622, 665)
-          time.sleep(1.5)
-          shoot("s1_after_hamburger.raw")
-          print("DONE")
-          '@
-          $py = $py -replace 'OUTDIR', $outDir
-          $py | Out-File -Encoding utf8 "$outDir\auto.py"
-          python "$outDir\auto.py"
+          python "$ws\auto.py" "$outDir" shoot:s0_main.raw
+          python "$ws\auto.py" "$outDir" click:625:660
+          Start-Sleep -Seconds 2
+          python "$ws\auto.py" "$outDir" shoot:s1_menu.raw
+          Write-Host "done"
 
       - name: Upload
         if: always()
