@@ -4,60 +4,41 @@
     var base = mod.base;
     var target = base.add(0x992f0);
     var callCount = 0;
-    var startTime = Date.now();
 
-    function hexdump(buf, max) {
+    function hex(p, n) {
         var s = '';
-        for (var i = 0; i < max; i++) s += ('0' + buf[i].toString(16)).slice(-2);
-        return s;
-    }
-    function ascii(buf, max) {
-        var s = '';
-        for (var i = 0; i < max; i++) {
-            var b = buf[i];
-            s += (b >= 32 && b < 127) ? String.fromCharCode(b) : '.';
-        }
-        return s;
-    }
-    function readStrAt(p, max) {
         try {
-            var s = '';
-            for (var i = 0; i < max; i++) {
-                var b = p.add(i).readU8();
-                if (b === 0) break;
-                if (b >= 32 && b < 127) s += String.fromCharCode(b); else break;
-            }
-            return s;
-        } catch (e) { return null; }
+            for (var i = 0; i < n; i++) s += ('0' + p.add(i).readU8().toString(16)).slice(-2);
+        } catch (e) { s += '<err@' + i + '>'; }
+        return s;
     }
 
     Interceptor.attach(target, {
-        onEnter: function (a) { this.outPtr = a[0]; },
-        onLeave: function (rv) {
+        onEnter: function (a) {
             callCount++;
             var idx = callCount;
-            var elapsed = Date.now() - startTime;
-            var phase = (elapsed > 15000) ? 'INTERACTION' : 'startup';
-            var outObj = this.outPtr;
-            var raw = [];
-            var rawOk = true;
-            try { for (var i = 0; i < 48; i++) raw.push(outObj.add(i).readU8()); }
-            catch (e) { rawOk = false; }
-            if (rawOk) {
-                send({ type: 'log', msg: '[#' + idx + '] ' + phase + ' OUTOBJ@' + outObj + ' raw48=' + hexdump(raw, 48) });
-                send({ type: 'log', msg: '[#' + idx + '] ' + phase + ' raw48ascii=' + ascii(raw, 48) });
-            }
-            for (var d = 0; d < 12; d++) {
-                var val = null;
-                try { val = outObj.add(d * 4).readU32(); } catch (e) { continue; }
-                if (val > 0x10000 && val < 0xffff0000) {
-                    var str = readStrAt(new NativePointer(val), 48);
-                    if (str && str.length >= 2) {
-                        send({ type: 'log', msg: '[#' + idx + '] ' + phase + ' DWORD[' + d + ']@0x' + val.toString(16) + ' STR="' + str + '"' });
-                    }
+            this.out = a[0];
+            var ecx = this.context.ecx;
+            send({ type: 'log', msg: '===== CALL#' + idx + ' this(ecx)=' + ecx + ' out=' + a[0] + ' =====' });
+            send({ type: 'log', msg: '  THIS128=' + hex(ecx, 128) });
+            for (var i = 0; i < 128; i += 4) {
+                var v = null;
+                try { v = ecx.add(i).readU32(); } catch (e) { continue; }
+                if (v > 0x10000 && v < 0xffff0000) {
+                    send({ type: 'log', msg: '  THIS[0x' + i.toString(16) + ']@0x' + v.toString(16) + '->' + hex(new NativePointer(v), 48) });
                 }
             }
+        },
+        onLeave: function (rv) {
+            try {
+                var so = this.out;
+                var len = so.add(16).readU32();
+                if (len < 0 || len > 1024) return;
+                var ptr = so.readU32();
+                if (!ptr || ptr < 0x10000 || ptr > 0xffff0000) return;
+                send({ type: 'log', msg: '  OUT len=' + len + ' hex=' + hex(new NativePointer(ptr), len) });
+            } catch (e) { send({ type: 'log', msg: '  OUT read err ' + e }); }
         }
     });
-    send({ type: 'log', msg: '[OK] hook armed target=' + target });
+    send({ type: 'log', msg: '[OK] key-hunt agent armed target=' + target });
 })();
