@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Launch + click hamburger + screenshot
+      - name: Launch + open menu + scan rows
         shell: pwsh
         run: |
           $ws = $env:GITHUB_WORKSPACE
@@ -22,11 +22,21 @@ jobs:
           Start-Process -FilePath $exe -WorkingDirectory $lnk -PassThru | Out-Null
           Write-Host "launched, waiting 25s..."
           Start-Sleep -Seconds 25
-          python "$ws\auto.py" "$outDir" shoot:s0_main.raw
+          # Open hamburger menu
           python "$ws\auto.py" "$outDir" click:625:660
           Start-Sleep -Seconds 2
-          python "$ws\auto.py" "$outDir" shoot:s1_menu.raw
-          Write-Host "done"
+          # Screenshot full menu
+          python "$ws\auto.py" "$outDir" shoot:menu_full.raw
+          # Grid scan: x=700, y=460..660 step 15
+          $y = 460
+          $i = 0
+          while ($y -le 660) {
+              $name = "row_$($y)_$i.raw"
+              python "$ws\auto.py" "$outDir" shoot:$name
+              $y += 15
+              $i++
+          }
+          Write-Host "scan done"
 
       - name: Upload
         if: always()
