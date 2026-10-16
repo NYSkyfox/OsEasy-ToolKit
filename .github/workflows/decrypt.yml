@@ -14,22 +14,22 @@ jobs:
           python-version: '3.11'
       
       - name: Install deps
-        run: pip install frida pycryptodome
+        run: pip install frida
       
-      - name: Run hook (spawn mode)
+      - name: Run hook (Student.exe + direct decrypt call)
         shell: pwsh
         run: |
           python (Join-Path $env:GITHUB_WORKSPACE "hook_crypto.py") $env:GITHUB_WORKSPACE
         timeout-minutes: 5
       
-      - name: Decrypt
+      - name: Show result
         shell: pwsh
-        run: python (Join-Path $env:GITHUB_WORKSPACE "decrypt.py") $env:GITHUB_WORKSPACE
-        continue-on-error: true
-      
-      - name: List output
-        shell: pwsh
-        run: Get-ChildItem $env:GITHUB_WORKSPACE -File | Where-Object {{ $_.Name -match '\.(txt|bin)$' }} | Format-Table Name,Length
+        run: |
+          Write-Host "=== decrypt_result.txt ==="
+          Get-Content (Join-Path $env:GITHUB_WORKSPACE "decrypt_result.txt") -ErrorAction SilentlyContinue
+          Write-Host ""
+          Write-Host "=== hook_output.txt ==="
+          Get-Content (Join-Path $env:GITHUB_WORKSPACE "hook_output.txt") -ErrorAction SilentlyContinue
       
       - name: Upload results
         if: always()
@@ -38,7 +38,4 @@ jobs:
           name: decrypt_output
           path: |
             ${{ github.workspace }}/hook_output.txt
-            ${{ github.workspace }}/key_hits.txt
-            ${{ github.workspace }}/key_captures.txt
-            ${{ github.workspace }}/data_dump_after.bin
             ${{ github.workspace }}/decrypt_result.txt
