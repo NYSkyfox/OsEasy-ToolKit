@@ -1,54 +1,56 @@
 (function () {
     var mod = Process.findModuleByName('Student.exe');
-    if (!mod) { send({ type: 'log', msg: '[ERR] Student.exe module not found' }); return; }
+    if (!mod) { send({ type: 'log', msg: '[ERR] module not found' }); return; }
     var base = mod.base;
     var target = base.add(0x992f0);
     var callCount = 0;
-    var t0 = Date.now();
-    var STARTUP_MS = 6000;   // calls within 6s of start = startup noise
 
-    function toHex(a) {
-        var h = '';
-        for (var i = 0; i < a.length; i++) h += ('0' + a[i].toString(16)).slice(-2);
-        return h;
+    function toHex(p, n) {
+        try {
+            var raw = p.readByteArray(n);
+            var a = new Uint8Array(raw);
+            var h = '';
+            for (var i = 0; i < a.length; i++) h += ('0' + a[i].toString(16)).slice(-2);
+            return h;
+        } catch (e) { return 'ERR:' + e; }
     }
-    function toAscii(a) {
-        var t = '';
-        for (var i = 0; i < a.length; i++) {
-            var b = a[i];
-            t += (b >= 32 && b < 127) ? String.fromCharCode(b) : '.';
-        }
-        return t;
+    function toAscii(p, n) {
+        try {
+            var raw = p.readByteArray(n);
+            var a = new Uint8Array(raw);
+            var t = '';
+            for (var i = 0; i < a.length; i++) t += (a[i] >= 32 && a[i] < 127) ? String.fromCharCode(a[i]) : '.';
+            return t;
+        } catch (e) { return 'ERR'; }
     }
-    function allAscii(a) {
-        for (var i = 0; i < a.length; i++) { var b = a[i]; if (b < 32 || b > 126) return false; }
-        return true;
-    }
-
-    send({ type: 'log', msg: '[OK] hook armed on core.conf decryptor, target=' + target });
-    send({ type: 'log', msg: '[READY] Now on the Student screen, trigger EXIT / UNLOCK (type ANY password, press OK).' });
-    send({ type: 'log', msg: '[READY] After you click it, a NEW line tagged [INTERACT] will appear. Watch for [INTERACT] *** PASSWORD ***.' });
 
     Interceptor.attach(target, {
-        onEnter: function (a) { this.out = a[0]; callCount++; this.idx = callCount; this.isStartup = (Date.now() - t0) < STARTUP_MS; },
+        onEnter: function (a) {
+            callCount++;
+            var idx = callCount;
+            this.out = a[0];
+            this.ecx = this.context.ecx;
+            // Dump this object (ecx) - first 84 bytes
+            var thisPtr = this.context.ecx;
+            send({ type: 'log', msg: '[#' + idx + '] this(ecx)=' + thisPtr });
+            send({ type: 'log', msg: '  this_hex=' + toHex(thisPtr, 84) });
+            send({ type: 'log', msg: '  this_ascii=' + toAscii(thisPtr, 84) });
+            // Dump output std::string pointer (arg1)
+            send({ type: 'log', msg: '  arg1(out_str)=' + a[0] });
+            send({ type: 'log', msg: '  arg1_hex=' + toHex(a[0], 32) });
+        },
         onLeave: function (r) {
-            var idx = this.idx;
+            var idx = callCount;
             if (this.out.isNull()) return;
-            var so = this.out;
             try {
-                var size = so.add(16).readU32();
-                var ptr  = so.readPointer();
-                var inlineBuf = so.add(4);
+                var size = this.out.add(16).readU32();
+                if (size <= 0 || size > 128) return;
+                var ptr = this.out.readPointer();
+                var inlineBuf = this.out.add(4);
                 var dataPtr = (ptr.isNull() || ptr.equals(inlineBuf)) ? inlineBuf : ptr;
-                if (size <= 0 || size > 128) { send({ type: 'log', msg: '[#' + idx + '] size=' + size }); return; }
-                var a = new Uint8Array(dataPtr.readByteArray(size));
-                var hex = toHex(a);
-                var txt = toAscii(a);
-                var isAscii = allAscii(a);
-                var tag = this.isStartup ? '[STARTUP]' : '[INTERACT]';
-                var kind = (isAscii && size >= 1 && size <= 64) ? '*** PASSWORD ***' : 'plaintext';
-                send({ type: 'log', msg: tag + ' [#' + idx + '] ' + kind + ' len=' + size + '  [' + txt + ']  hex=' + hex });
-            } catch (e) { send({ type: 'log', msg: '[#' + idx + '] read error: ' + e }); }
+                send({ type: 'log', msg: '[#' + idx + '] out: len=' + size + ' data=' + toAscii(dataPtr, size) + ' hex=' + toHex(dataPtr, size) });
+            } catch (e) { send({ type: 'log', msg: '[#' + idx + '] out read err: ' + e }); }
         }
     });
+    send({ type: 'log', msg: '[OK] dumping this objects, target=' + target });
 })();
