@@ -12,7 +12,7 @@ jobs:
         shell: pwsh
         run: pip install frida frida-tools
 
-      - name: Spawn with hook + drive GUI to trigger password decrypt
+      - name: Type OSeasy and verify exit
         shell: pwsh
         run: |
           $ws = $env:GITHUB_WORKSPACE
@@ -27,40 +27,42 @@ jobs:
           $out = Join-Path $outDir "frida_out.txt"
           $err = Join-Path $outDir "frida_err.txt"
 
-          Write-Host "spawning frida -f Student.exe with agent..."
           $p = Start-Process -FilePath "frida" -ArgumentList @("-f", $exe, "-l", $agent) -WorkingDirectory $lnk -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
 
-          Write-Host "waiting 28s for GUI + startup decrypts..."
           Start-Sleep -Seconds 28
-
           $auto = "$ws\auto.py"
 
-          # 1. open hamburger menu (bottom-left)
+          # open hamburger menu
           python $auto $outDir click:625:660
           Start-Sleep -Seconds 3
-          python $auto $outDir shoot:s_menu.raw
 
-          # 2. click 退出
+          # click 退出
           python $auto $outDir click:650:630
           Start-Sleep -Seconds 4
           python $auto $outDir shoot:s_after_exit.raw
 
-          # 3. click input field to focus it
+          # focus input
           python $auto $outDir click:516:368
           Start-Sleep -Seconds 1
 
-          # 4. type a password
-          python $auto $outDir type:123456
+          # type the candidate password
+          python $auto $outDir type:OSeasy
           Start-Sleep -Seconds 1
           python $auto $outDir shoot:s_typed.raw
 
-          # 5. click 确定 button
+          # click 确定 then Enter (double safety)
           python $auto $outDir click:591:418
-          Start-Sleep -Seconds 4
+          Start-Sleep -Seconds 2
+          python $auto $outDir enter
+          Start-Sleep -Seconds 5
           python $auto $outDir shoot:s_after_ok.raw
 
-          # give the hook time to flush, then clean up
-          Start-Sleep -Seconds 15
+          $sp = Get-Process -Name "Student" -ErrorAction SilentlyContinue
+          if ($sp) { Write-Host "STUDENT_STILL_RUNNING pid=$($sp.Id)" } else { Write-Host "STUDENT_GONE exit_succeeded" }
+          Start-Sleep -Seconds 5
+          python $auto $outDir shoot:s_final.raw
+
+          Start-Sleep -Seconds 10
           Get-Process -Name "Student" -ErrorAction SilentlyContinue | Stop-Process -Force
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
