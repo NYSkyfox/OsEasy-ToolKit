@@ -12,9 +12,9 @@ jobs:
         shell: pwsh
         run: npm install frida
       
-      - name: Run hook
+      - name: Run probe + hook
         shell: pwsh
-        run: node hook_crypto.js $env:GITHUB_WORKSPACE
+        run: node probe_hook.js $env:GITHUB_WORKSPACE
         timeout-minutes: 3
       
       - name: Show result
