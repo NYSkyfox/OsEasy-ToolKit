@@ -30,7 +30,6 @@ jobs:
           Write-Host "spawning frida -f Student.exe with agent..."
           $p = Start-Process -FilePath "frida" -ArgumentList @("-f", $exe, "-l", $agent) -WorkingDirectory $lnk -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
 
-          # wait for GUI render + startup decrypts
           Write-Host "waiting 28s for GUI + startup decrypts..."
           Start-Sleep -Seconds 28
 
@@ -41,24 +40,26 @@ jobs:
           Start-Sleep -Seconds 3
           python $auto $outDir shoot:s_menu.raw
 
-          # 2. click 退出 (localized ~ x632 y630, click a bit right into the item)
+          # 2. click 退出
           python $auto $outDir click:650:630
-          Start-Sleep -Seconds 3
+          Start-Sleep -Seconds 4
           python $auto $outDir shoot:s_after_exit.raw
 
-          # 3. type a password (any value) to force the verification/decrypt path, then Enter
+          # 3. click input field to focus it
+          python $auto $outDir click:516:368
+          Start-Sleep -Seconds 1
+
+          # 4. type a password
           python $auto $outDir type:123456
           Start-Sleep -Seconds 1
-          python $auto $outDir enter
-          Start-Sleep -Seconds 3
-          python $auto $outDir shoot:s_after_pw.raw
+          python $auto $outDir shoot:s_typed.raw
 
-          # 4. second attempt with Enter-only in case a confirm button needs focus
-          python $auto $outDir enter
-          Start-Sleep -Seconds 3
-          python $auto $outDir shoot:s_after_pw2.raw
+          # 5. click 确定 button
+          python $auto $outDir click:591:418
+          Start-Sleep -Seconds 4
+          python $auto $outDir shoot:s_after_ok.raw
 
-          # give the hook a bit more time to flush, then clean up
+          # give the hook time to flush, then clean up
           Start-Sleep -Seconds 15
           Get-Process -Name "Student" -ErrorAction SilentlyContinue | Stop-Process -Force
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
