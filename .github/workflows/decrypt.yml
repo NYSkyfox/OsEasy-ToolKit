@@ -16,17 +16,10 @@ jobs:
       - name: Install deps
         run: pip install frida pycryptodome
       
-      - name: Run hook
+      - name: Run hook (spawn mode)
         shell: pwsh
         run: |
-          $exe = Join-Path $env:GITHUB_WORKSPACE "os-easy multicast teaching system/Teacher.exe"
-          Write-Host "Starting: $exe"
-          $proc = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -WindowStyle Normal
-          Start-Sleep -Seconds 15
-          Write-Host "PID: $($proc.Id) - Attaching Frida..."
-          python (Join-Path $env:GITHUB_WORKSPACE "hook_crypto.py") $proc.Id $env:GITHUB_WORKSPACE
-          Start-Sleep -Seconds 3
-          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          python (Join-Path $env:GITHUB_WORKSPACE "hook_crypto.py") $env:GITHUB_WORKSPACE
         timeout-minutes: 5
       
       - name: Decrypt
@@ -34,9 +27,9 @@ jobs:
         run: python (Join-Path $env:GITHUB_WORKSPACE "decrypt.py") $env:GITHUB_WORKSPACE
         continue-on-error: true
       
-      - name: List output files
+      - name: List output
         shell: pwsh
-        run: Get-ChildItem $env:GITHUB_WORKSPACE -Filter "*.txt" | Format-Table Name,Length; Get-ChildItem $env:GITHUB_WORKSPACE -Filter "*.bin" | Format-Table Name,Length
+        run: Get-ChildItem $env:GITHUB_WORKSPACE -File | Where-Object {{ $_.Name -match '\.(txt|bin)$' }} | Format-Table Name,Length
       
       - name: Upload results
         if: always()
@@ -46,6 +39,6 @@ jobs:
           path: |
             ${{ github.workspace }}/hook_output.txt
             ${{ github.workspace }}/key_hits.txt
-            ${{ github.workspace }}/data_dump.bin
-            ${{ github.workspace }}/rdata_dump.bin
+            ${{ github.workspace }}/key_captures.txt
+            ${{ github.workspace }}/data_dump_after.bin
             ${{ github.workspace }}/decrypt_result.txt
