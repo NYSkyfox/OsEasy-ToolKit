@@ -19,18 +19,24 @@ jobs:
       - name: Run hook
         shell: pwsh
         run: |
-          cd "os-easy multicast teaching system"
-          $proc = Start-Process -FilePath .\Teacher.exe -PassThru -WindowStyle Normal
+          $exe = Join-Path $env:GITHUB_WORKSPACE "os-easy multicast teaching system/Teacher.exe"
+          Write-Host "Starting: $exe"
+          $proc = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -WindowStyle Normal
           Start-Sleep -Seconds 15
-          python ..\hook_crypto.py $proc.Id
-          Start-Sleep -Seconds 5
+          Write-Host "PID: $($proc.Id) - Attaching Frida..."
+          python (Join-Path $env:GITHUB_WORKSPACE "hook_crypto.py") $proc.Id $env:GITHUB_WORKSPACE
+          Start-Sleep -Seconds 3
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
         timeout-minutes: 5
       
       - name: Decrypt
         shell: pwsh
-        run: python ..\decrypt.py
+        run: python (Join-Path $env:GITHUB_WORKSPACE "decrypt.py") $env:GITHUB_WORKSPACE
         continue-on-error: true
+      
+      - name: List output files
+        shell: pwsh
+        run: Get-ChildItem $env:GITHUB_WORKSPACE -Filter "*.txt" | Format-Table Name,Length; Get-ChildItem $env:GITHUB_WORKSPACE -Filter "*.bin" | Format-Table Name,Length
       
       - name: Upload results
         if: always()
@@ -38,8 +44,8 @@ jobs:
         with:
           name: decrypt_output
           path: |
-            hook_output.txt
-            key_hits.txt
-            data_dump.bin
-            rdata_dump.bin
-            decrypt_result.txt
+            ${{ github.workspace }}/hook_output.txt
+            ${{ github.workspace }}/key_hits.txt
+            ${{ github.workspace }}/data_dump.bin
+            ${{ github.workspace }}/rdata_dump.bin
+            ${{ github.workspace }}/decrypt_result.txt
