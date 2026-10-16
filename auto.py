@@ -45,13 +45,20 @@ def click(x, y):
     print("clicked:", x, y)
 
 def type_text(text):
+    VK_SHIFT = 0x10
     for ch in text:
-        vk = user32.VkKeyScanW(ord(ch)) & 0xFF
+        full = user32.VkKeyScanW(ord(ch))
+        vk = full & 0xFF
+        shift = (full >> 8) & 0x01
+        if shift:
+            user32.keybd_event(VK_SHIFT, 0, 0, 0)
         user32.keybd_event(vk, 0, 0, 0)
-        time.sleep(0.03)
+        time.sleep(0.04)
         user32.keybd_event(vk, 0, 2, 0)
-        time.sleep(0.03)
-    print("typed:", text)
+        time.sleep(0.04)
+        if shift:
+            user32.keybd_event(VK_SHIFT, 0, 2, 0)
+    print("typed:", repr(text))
 
 def key_enter():
     VK_RETURN = 0x0D
