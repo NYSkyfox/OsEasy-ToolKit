@@ -27,7 +27,7 @@ jobs:
           $out = Join-Path $outDir "frida_out.txt"
           $err = Join-Path $outDir "frida_err.txt"
           Write-Host "exe=$exe"
-          $p = Start-Process -FilePath "frida" -ArgumentList @("-f", $exe, "-l", $agent) -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          $p = Start-Process -FilePath "frida" -ArgumentList @("-f", $exe, "-l", $agent) -WorkingDirectory $lnk -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
           Start-Sleep -Seconds 55
           Get-Process -Name "Student" -ErrorAction SilentlyContinue | Stop-Process -Force
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
