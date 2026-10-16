@@ -15,18 +15,18 @@ jobs:
       - name: Run frida CLI (spawn Student.exe + agent.js)
         shell: pwsh
         run: |
-          $exe = Join-Path $env:GITHUB_WORKSPACE "os-easy multicast teaching system\Student.exe"
+          $exe = "`"" + (Join-Path $env:GITHUB_WORKSPACE "os-easy multicast teaching system\Student.exe") + "`""
           $agent = Join-Path $env:GITHUB_WORKSPACE "agent.js"
           $outDir = Join-Path $env:GITHUB_WORKSPACE "decrypt_output"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
           $out = Join-Path $outDir "frida_out.txt"
           $err = Join-Path $outDir "frida_err.txt"
-          $p = Start-Process -FilePath "frida" -ArgumentList @("-f", $exe, "-l", $agent) -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          $p = Start-Process -FilePath "frida" -ArgumentList @("-f", $exe, "-l", "`"$agent`"") -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
           Start-Sleep -Seconds 55
           Get-Process -Name "Student" -ErrorAction SilentlyContinue | Stop-Process -Force
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
-          Write-Host "=== STDOUT (frida send messages) ==="
+          Write-Host "=== STDOUT ==="
           Get-Content $out -ErrorAction SilentlyContinue
           Write-Host "=== STDERR ==="
           Get-Content $err -ErrorAction SilentlyContinue
