@@ -16,7 +16,7 @@ jobs:
       - name: Install deps
         run: pip install frida
       
-      - name: Run hook (Student.exe + direct decrypt call)
+      - name: Run hook (Student.exe + onLeave capture)
         shell: pwsh
         run: |
           python (Join-Path $env:GITHUB_WORKSPACE "hook_crypto.py") $env:GITHUB_WORKSPACE
@@ -25,17 +25,12 @@ jobs:
       - name: Show result
         shell: pwsh
         run: |
-          Write-Host "=== decrypt_result.txt ==="
-          Get-Content (Join-Path $env:GITHUB_WORKSPACE "decrypt_result.txt") -ErrorAction SilentlyContinue
-          Write-Host ""
-          Write-Host "=== hook_output.txt ==="
-          Get-Content (Join-Path $env:GITHUB_WORKSPACE "hook_output.txt") -ErrorAction SilentlyContinue
+          Write-Host "=== hook_result.txt ==="
+          Get-Content (Join-Path $env:GITHUB_WORKSPACE "decrypt_output" "hook_result.txt") -ErrorAction SilentlyContinue
       
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: decrypt_output
-          path: |
-            ${{ github.workspace }}/hook_output.txt
-            ${{ github.workspace }}/decrypt_result.txt
+          path: ${{ github.workspace }}/decrypt_output/
