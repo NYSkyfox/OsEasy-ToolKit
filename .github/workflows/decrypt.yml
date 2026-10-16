@@ -1,0 +1,45 @@
+name: decrypt-password
+on:
+  workflow_dispatch:
+
+jobs:
+  decrypt:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install deps
+        run: pip install frida pycryptodome
+      
+      - name: Run hook
+        shell: pwsh
+        run: |
+          cd "os-easy multicast teaching system"
+          $proc = Start-Process -FilePath .\Teacher.exe -PassThru -WindowStyle Normal
+          Start-Sleep -Seconds 15
+          python ..\hook_crypto.py $proc.Id
+          Start-Sleep -Seconds 5
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        timeout-minutes: 5
+      
+      - name: Decrypt
+        shell: pwsh
+        run: python ..\decrypt.py
+        continue-on-error: true
+      
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: decrypt_output
+          path: |
+            hook_output.txt
+            key_hits.txt
+            data_dump.bin
+            rdata_dump.bin
+            decrypt_result.txt
