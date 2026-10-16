@@ -10,7 +10,7 @@ jobs:
       
       - name: Install deps
         shell: pwsh
-        run: npm install frida
+        run: npm install frida@16
       
       - name: Run probe + hook
         shell: pwsh
