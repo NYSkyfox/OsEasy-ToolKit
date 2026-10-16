@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="201,170" roundcorner="2,2">
+<Font name="宋体" size="12" bold="false" italic="false" />
+		<VerticalLayout bordersize="1" bordercolor="#FFA8BEDD" bkcolor="#FFE5ECF5" inset="1,0,1,1" >
+				<HorizontalLayout height="1"/>
+				<HorizontalLayout>
+						<VerticalLayout width="30" bkcolor="#FFE5ECF6"/>
+						<VerticalLayout name="DOLayoutLineIndex" bkcolor="#FFFFFFFF">
+								<HorizontalLayout height = "40">
+										<Option group="groupLineindex" name="2" text="" float="true" pos="10,6,0,0" height="28" width = "150"  align="center" font = "0"  normalimage = "Discuss/line1-1.png" hotimage="Discuss/line1-2.png" pushedimage="Discuss/line1-3.png" selectedimage="Discuss/line1-3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Option group="groupLineindex" name="4" text="" float="true" pos="10,6,0,0" height="28" width = "150"   font = "0" align="center" normalimage="Discuss/line2-1.png" hotimage="Discuss/line2-2.png" pushedimage="Discuss/line2-3.png" selectedimage="Discuss/line2-3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Option group="groupLineindex" name="8" text="" float="true" pos="10,6,0,0" height="28" width = "150"  font = "0" align="center" normalimage="Discuss/line3-1.png" hotimage="Discuss/line3-2.png" pushedimage="Discuss/line3-3.png" selectedimage="Discuss/line3-3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Option group="groupLineindex" name="12" text="" float="true" pos="10,6,0,0" height="28" width = "150"  font = "0" align="center" normalimage="Discuss/line4-1.png" hotimage="Discuss/line4-2.png" pushedimage="Discuss/line4-3.png" selectedimage="Discuss/line4-3.png" />
+								</HorizontalLayout>
+						</VerticalLayout>
+				</HorizontalLayout>
+		</VerticalLayout>
+</Window>

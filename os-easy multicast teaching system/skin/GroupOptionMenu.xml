@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="160,94">
+ <Font name="宋体" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+	<HorizontalLayout height="1"/>
+	<HorizontalLayout>
+		<VerticalLayout width="30" bkcolor="#FFE5ECF6"/>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="Group_In" height="28" >
+					<Label text="参与分组教学" textpadding="25,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="Group_Stop" height="28" >
+					<Label text="停止分组教学" textpadding="25,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="Group_Open"  height="28">
+					<Label text="编辑分组" mouse="false" textpadding="25,6,0,5"  font = "0" />
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

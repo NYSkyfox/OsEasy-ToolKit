@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+	<Container width="250" height="30" inset="2,2,2,2" >
+		
+		<Label name="label_name" float="true" pos="68,5,0,0" width="120" height="20" font="3" align="center"/>
+		
+		<CheckBox float="true" pos="43,7,0,0" width="16" height="16"  selectedimage="file='Icon/checked.png' dest='0,2,16,18'" normalimage="file='Icon/unchecked.png' dest='0,2,16,18'"/>
+		
+		<Button name="btn_delete" float="true" pos="200,5,0,0" width="16" height="16" normalimage="deletegroup.png" hotimage="deletegroup.png" pushedimage="deletegroup.png"/>
+	</Container>
+</Window>

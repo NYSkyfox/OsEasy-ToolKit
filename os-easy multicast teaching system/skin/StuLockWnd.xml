@@ -1,0 +1,32 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="800,600"  caption="0,0,0,25" >
+	<Font id="0" name="微软雅黑" size="40" bold="true" italic="false" />
+	<Font id = "1" name="微软雅黑" size="15" bold="true" italic="false"  />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="10" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FF000000" >
+		<HorizontalLayout >
+		</HorizontalLayout>
+		<HorizontalLayout height = "50">
+			<VerticalLayout />
+			<VerticalLayout width="50">
+				<Label name="LabelLock"  pos="0,0,0,0" width="50" height="50" bkimage="StuLock.png"  />
+			</VerticalLayout>
+			<VerticalLayout />
+		</HorizontalLayout >
+		<HorizontalLayout height="40">
+			<VerticalLayout />
+			<HorizontalLayout width="360">
+				<Label   bkcolor = "#FF000000" name="Labeltemp" text="" textcolor="#FFFF0000" visible = "true" font="1" align="center" mouse = "false" enabled="false" minwideth = "80" maxwidth = "80" />
+				<RichEdit name="InputPwd" wantreturn = "false" password = "true" text="" textcolor="#FFFFFF00"  visible = "false" font="0" align="center" mouse = "true" enabled="true"  bordercolor = "#FFFFFFFF" bordersize = "1" minheight = "40" maxheight = "40" maxwidth = "200" minwidth = "200"/>
+				<Label  name="LabelErorr" text="安全码错误" textcolor="#FFFF0000"  visible = "false"  font="1"  valign = "center" align="center" minheight = "40" maxheight = "40" minwideth = "80" maxwidth = "80" />
+			</HorizontalLayout>
+			<VerticalLayout />
+		</HorizontalLayout >
+		<HorizontalLayout height="400">
+			<RichEdit name="LabelText" text="黑屏肃静" textcolor="#FFFFFF00" font="0" align="center" mouse = "false" enabled="false"  />
+		</HorizontalLayout >
+		<HorizontalLayout >
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

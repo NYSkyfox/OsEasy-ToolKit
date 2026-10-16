@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="180,64">
+ <Font name="微软雅黑" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+	<HorizontalLayout height="1"/>
+	<HorizontalLayout>
+		<VerticalLayout width="30" bkcolor="#FFE5ECF6">
+			<Label name="ChoiceEnter" bkimage="Choice.png" float="true" mouse="false" pos="8,9,0,0" height="14" width="14" />
+			<Label name="ChoiceCtrlEnter" bkimage="Choice.png" float="true" mouse="false" pos="8,39,0,0" height="14" width="14" visible="false" />
+		</VerticalLayout>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itembkcolor="#FFFFFFFF"  itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="Enter" height="28" >
+					<Label text="按Enter键发送消息" textpadding="5,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="CtrlEnter" height="28" >
+					<Label text="按Ctrl+Enter键发送消息" textpadding="5,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

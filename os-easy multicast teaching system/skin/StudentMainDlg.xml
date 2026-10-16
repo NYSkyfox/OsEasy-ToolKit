@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window size="360,640" mininfo="360,640" maxinfo="360,640" caption="0,0,0,40" sizebox="4,4,4,4" roundcorner="4,4,4,4">
+  <Font id="0" name="微软雅黑" size="12" bold="false" default="true" />
+  <Font id="1" name="微软雅黑" size="12" bold="true"/>
+  <Font id="0" name="微软雅黑" size="14" bold="false" default="true" />
+  <Font id="3" name="微软雅黑" size="12" bold="false" />
+  <Default name="VScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,16,16,32&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,48,16,64&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,96,16,112&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+  <Default name="HScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;16,0,32,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;48,0,64,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;96,0,112,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+ <HorizontalLayout name="bg" bkimage="file='bg.png' corner='600,200,1,1'" hole="true">
+    <VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" >
+      <HorizontalLayout height="30" bkimage="stubg1.png" >
+		<VerticalLayout width="20" />
+        <VerticalLayout width="200" inset="2,5,0,0">
+		  <VerticalLayout width="200" height="22" bkimage="StudentMainlogo.png"/>
+        </VerticalLayout>
+        <VerticalLayout />
+        <VerticalLayout width="60">
+         <Button name="minbtn" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+         <Button name="closebtn" tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+        </VerticalLayout>
+      </HorizontalLayout>
+	  <VerticalLayout height="30" bkimage="stubg2.png">
+        <HorizontalLayout>
+        </HorizontalLayout>
+      </VerticalLayout>
+      <HorizontalLayout height="90" bkimage="stubg3.png">
+        <VerticalLayout width="100" inset="20,0,0,0">
+          <Button width="60" height="60" bkimage="file='profile.png'" />
+        </VerticalLayout>
+        <VerticalLayout inset="0,6,0,4">
+		    <Text name="studentNo" float="true" pos="0,0,200,23" height="23" font="2" textpadding="4,0,4,0" textcolor="#FFFFFFFF" text="学号：xxx" align="left" visible="false"/>
+			<Control height="20"/>
+			<Text name="stuNoSignIn" float="true" pos="10,20,60,43" height="23" font="2" textpadding="4,0,4,0" textcolor="#FFFFFFFF" text="未签到" align="left" visible="true" />
+            <Text name="studentName" float="true" pos="0,25,200,53" height="23" font="2" textpadding="4,0,4,0" textcolor="#FFFFFFFF" text="姓名：xxx" align="left" visible="false" />
+			<Button name="flowerImg" float="true" pos="4,55,22,73" bkimage="file='redflower.png'" visible="false"/>
+			<Text name="flowerNum" float="true" pos="25,53,93,81" height="23" font="2" textpadding="4,0,4,0" textcolor="#FFFFFFFF" text="× 10" align="left" visible="false" />
+        </VerticalLayout>
+      </HorizontalLayout>
+      <VerticalLayout bkcolor="#FFFFFFFF">
+        <HorizontalLayout height="50" padding="0, 0, 0, 0" bkimage="bgOption.png">
+          <Option name="localExe" group="true" selectedtextcolor="#FF000000" textcolor="#FF999999" text="学习辅助" selectedimage="file='option_hot.png'" width="120" height="40" />
+          <Option name="function" group="true" selected="true" selectedtextcolor="#FF000000" textcolor="#FF999999" text="常用功能" selectedimage="file='option_hot.png'" width="120" height="40" />
+          <Option name="messageTip" group="true" selectedtextcolor="#FF000000" textcolor="#FF999999" text="消息提示" selectedimage="file='option_hot.png'" width="120" height="40" />
+		  <Option name="messageNumber" group="true" float="true" pos="330,8,0,0" text="12" bkimage="redBk.png" textcolor="#FFFFFFFF" bkcolor="#FFFFFFFF" width="18" height="18" mouse="false" />
+        </HorizontalLayout>
+        <HorizontalLayout inset="0,0,0,0" >
+          <HorizontalLayout pos="0,0,1,0" width="1" inset="0,0,0,0" />
+          <TabLayout name="tabs">
+            <HorizontalLayout inset="2,2,0,0">
+				<VerticalLayout height="360">
+					<HorizontalLayout width="100" height="120">
+						<Button name="sendmsg" float="true" pos="0,20,100,120" textpadding="4,0,4,0" textcolor="#FF000000" text="" normalimage="" foreimage="file='element/func_list.png' source='0,0,48,48' dest='28,20,76,68'" selectedimage="file='element/func_list.png' source='0,0,48,48' dest='28,20,76,68'" pushedimage="button_hot.png" hotimage="button_hot.png"/>
+						<Label float="true" pos="0,90,100,110" height="20" align="center" textpadding="4,0,4,0" textcolor="#FF000000" text="收发消息" mouse="false" />
+					</HorizontalLayout>
+					<HorizontalLayout width="100" height="120">
+						<Button name="screen" float="true" pos="0,20,100,120" textpadding="4,0,4,0" textcolor="#FF000000" text="" normalimage="" foreimage="file='element/func_list.png' source='288,0,336,48' dest='28,20,76,68'" selectedimage="element/func_list.png' source='288,0,336,48' dest='28,20,76,68'" pushedimage="button_hot.png" hotimage="button_hot.png" />
+						<Label float="true" pos="0,90,100,110" height="20" align="center" textpadding="4,0,4,0" textcolor="#FF000000" text="屏幕录制" mouse="false" />
+					</HorizontalLayout>
+					<HorizontalLayout width="100" height="120">
+						<Button name="openfile" float="true" pos="0,20,100,120" textpadding="4,0,4,0" textcolor="#FF000000" text="" normalimage="" foreimage="file='element/func_list.png' source='576,0,624,48' dest='28,20,76,68'" selectedimage="file='element/func_list.png' source='576,0,624,48' dest='28,20,76,68'" pushedimage="button_hot.png" hotimage="button_hot.png"/>
+						<Label float="true" pos="0,90,100,110" height="20" align="center" textpadding="4,0,4,0" textcolor="#FF000000" text="打开接收作业" mouse="false" />
+					</HorizontalLayout>
+				</VerticalLayout>
+				<VerticalLayout height="360">
+					<HorizontalLayout width="100" height="120">
+						<Button name="handsup" float="true" pos="0,20,100,120" height="100" textpadding="4,0,4,0" textcolor="#FF000000" text="" normalimage="" foreimage="file='element/func_list.png' source='96,0,144,48' dest='28,20,76,68' " selectedimage="file='element/func_list.png' source='96,0,144,48' dest='28,20,76,68'" pushedimage="button_hot.png" hotimage="button_hot.png"/>
+						<Label float="true" pos="0,90,100,110" height="20" align="center" textpadding="4,0,4,0" textcolor="#FF000000" text="电子举手" mouse="false" />
+					</HorizontalLayout>
+					<HorizontalLayout width="100" height="120">
+						<Button name="Whiteboard" float="true" pos="0,20,100,120" height="100" textpadding="4,0,4,0" textcolor="#FF000000" text="" normalimage="" foreimage="file='element/func_list.png' source='384,0,432,48' dest='28,20,76,68'" selectedimage="file='element/func_list.png' source='384,0,432,48' dest='28,20,76,68'" pushedimage="button_hot.png" hotimage="button_hot.png" />
+						<Label float="true" pos="0,90,100,110" height="20" align="center" textpadding="4,0,4,0" textcolor="#FF000000" text="电子白板" mouse="false" />
+					</HorizontalLayout>
+					<HorizontalLayout width="100" height="120">
+						<Button name="openfloder" float="true" pos="0,20,100,120" height="100" textpadding="4,0,4,0" textcolor="#FF000000" text="" normalimage="" foreimage="file='element/func_list.png' source='768,0,816,48' dest='28,20,76,68'" selectedimage="file='element/func_list.png' source='768,0,816,48' dest='28,20,76,68'" pushedimage="button_hot.png" hotimage="button_hot.png" />
+						<Label float="true" pos="0,90,100,110" height="20" align="center" textpadding="4,0,4,0" textcolor="#FF000000" text="打开接收目录" mouse="false" />
+					</HorizontalLayout>
+				</VerticalLayout>
+				<VerticalLayout height="360">
+					<HorizontalLayout width="100" height="120">
+						<Button name="submitfile" float="true" pos="0,20,100,120" height="100" textpadding="4,0,4,0" textcolor="#FF000000" text="" normalimage="" foreimage="file='element/func_list.png' source='192,0,240,48' dest='28,20,76,68'" selectedimage="file='element/func_list.png' source='192,0,240,48' dest='28,20,76,68'" pushedimage="button_hot.png" hotimage="button_hot.png" />
+						<Label float="true" pos="0,90,100,110" height="20" align="center" textpadding="4,0,4,0" textcolor="#FF000000" text="提交作业" mouse="false" />
+					</HorizontalLayout>
+					<HorizontalLayout width="100" height="120">
+						<Button name="surfInternet" float="true" pos="0,20,100,120" height="100" textpadding="4,0,4,0" textcolor="#FF000000" text="" normalimage="" foreimage="file='element/func_list.png' source='480,0,528,48' dest='28,20,76,68'" selectedimage="file='element/func_list.png' source='480,0,528,48' dest='28,20,76,68'" pushedimage="button_hot.png" hotimage="button_hot.png" />
+						<Label float="true" pos="0,90,100,110" height="20" align="center" textpadding="4,0,4,0" textcolor="#FF000000" text="访问因特网" mouse="false" />
+					</HorizontalLayout>
+					<HorizontalLayout width="100" height="120" name="rankinglist">
+						<Button name="rewardRanking" float="true" pos="0,20,100,120" height="100" textpadding="4,0,4,0" textcolor="#FF000000" text="" normalimage="" foreimage="file='element/func_list.png' source='864,0,912,48' dest='28,20,76,68'" selectedimage="file='element/func_list.png' source='864,0,912,48' dest='28,20,76,68'" pushedimage="button_hot.png" hotimage="button_hot.png" />
+						<Label float="true" pos="0,90,100,110" height="20" align="center" textpadding="4,0,4,0" textcolor="#FF000000" text="奖励排行榜" mouse="false" />
+					</HorizontalLayout>
+				</VerticalLayout>
+			</HorizontalLayout>
+			<HorizontalLayout inset="2,2,0,0">
+				<LocalExeList name="ClassRoomList" menu="true" vscrollbar="true" />
+			</HorizontalLayout>
+			<HorizontalLayout inset="2,2,0,0">
+				<List name="messageList" itemfont="3" bkcolor = "#FFFFFFFF" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FF000000" itemdisabledbkcolor="#FFF8F8F8" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" bordersize="1" bordercolor="#FFFFFFFF" inset="1,1,1,1" header="hidden" itemalign="left">
+						<ListHeader name="domain" bkimage="List/list_header_bg.png" inset="2,0,0,0">
+							<ListHeaderItem text="发送端路径" width="180" height="23" minwidth="260" maxwidth="260" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" />
+							<ListHeaderItem text="发送端路径" width="170" height="23" minwidth="100" maxwidth="100" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" />
+						</ListHeader>
+					</List>
+			</HorizontalLayout>
+		</TabLayout>
+		<HorizontalLayout width="1" inset="0,1,1,0">
+		</HorizontalLayout>
+		</HorizontalLayout>
+      </VerticalLayout>
+	  <VerticalLayout height="1" bkcolor="#FF979797"/>
+      <VerticalLayout height="40" bkcolor="#FFFFFFFF">
+        <VerticalLayout height="40" padding="5,10,0,0">
+          <HorizontalLayout>
+            <HorizontalLayout width="22" padding="0, 4, 10, 0">
+				<Button name="ShowStudentMenu" float="true" pos="0,5,0,0" width="18" height="14" bordersize="0" text="" normalimage="" foreimage="StuSetting.png" selectedimage="StuSetting_hot.png" pushedimage="button_hot.png" hotimage="button_hot.png" />
+			</HorizontalLayout>
+          </HorizontalLayout>
+        </VerticalLayout>
+      </VerticalLayout>
+    </VerticalLayout>
+  </HorizontalLayout>
+</Window>

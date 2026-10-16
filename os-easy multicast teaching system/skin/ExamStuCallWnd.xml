@@ -1,0 +1,104 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="375,337" caption="0,0,0,0" roundcorner="2,2">
+	<Font name="宋体" size="15" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="14" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="10" bold="true" italic="false" />
+	<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+	<Font name="宋体" size="13" bold="false" italic="false" />
+		<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+				<HorizontalLayout   bordersize="0" height="33" bkimage="title.png" >
+						<VerticalLayout width="100">
+								<Text name="title" text="考试提醒" float="true" pos="10,10,0,0" width="100" height="20" mouse="false" textcolor="#FFFFFFFF" font="7"/>
+						</VerticalLayout>
+						<VerticalLayout />
+            <VerticalLayout width="60">
+            </VerticalLayout>
+        </HorizontalLayout>
+				<HorizontalLayout bordersize="0" height = "21" />
+				<HorizontalLayout>
+						<VerticalLayout width="14" />
+						<VerticalLayout bordersize="1"  bordercolor="#FF999999" width="349" >
+								<HorizontalLayout height="10" />
+								<HorizontalLayout bordersize="0"  bordercolor="#FF999999" width="323" >
+										<VerticalLayout width="32" />
+										<VerticalLayout>
+												<Label text="考试学生：" float="true" pos="8,7,0,0" width="70" height="20" font="1" />
+                				<Edit text="" name="EditExamStuName" enabled="true" float="true" pos="108,3,0,0" width="150" height="27" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" maxchar="10" font="1" />
+												<Label  text="*" textcolor="#FFFF0000" float="true" pos="263,7,0,0" width="60" height="20" font="1" />
+										</VerticalLayout>
+								</HorizontalLayout>
+								<HorizontalLayout bordersize="0"  bordercolor="#FF999999" width="323" >
+										<VerticalLayout width="32" />
+										<VerticalLayout>
+												<Label text="考试学号：" float="true" pos="8,7,0,0" width="70" height="20" font="1" />
+                				<Edit text="" name="EditExamStuID" enabled="true" float="true" pos="108,3,0,0" width="150" height="27" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" maxchar="20" font="1" />
+										</VerticalLayout>
+								</HorizontalLayout>		
+								<HorizontalLayout bordersize="0"  bordercolor="#FF999999" width="323" >
+										<VerticalLayout width="32" />
+										<VerticalLayout>
+												<Label name="LabelExamDepartment" text="" float="true" pos="8,7,0,0" width="88" height="20" font="1" />
+												<Edit text="" name="EditExamDepartment" enabled="false" float="true" pos="108,3,0,0" width="150" height="27" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" font="1" />
+										</VerticalLayout>
+								</HorizontalLayout>
+								<HorizontalLayout width="363" visible="false" >
+										<VerticalLayout width="32" />
+										<VerticalLayout>
+												<Label  text="年级班级：" pos="8,7,0,0" height="18" width="70" font="1"  float="true"/>
+												<Combo name = "ComboExamGrade" enabled="false" float="true" pos="108,3,0,0" width="95" height="27" dropboxsize="90,80" itemfont="1" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='79,7,91,19' " hotimage="file='combo_right2.png' dest='79,7,91,19'  "  pushedimage="file='combo_right3.png' dest='79,7,91,19'" bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,20,0" itemendellipsis = "true" endellipsis = "true" bkcolor="#FFFFFFFF" font="1" >
+														<ListLabelElement text="一年级" font="1" selected="true" />
+														<ListLabelElement text="二年级" font="1" />
+														<ListLabelElement text="三年级" font="1" />
+														<ListLabelElement text="四年级" font="1" />
+														<ListLabelElement text="五年级" font="1" />
+														<ListLabelElement text="六年级" font="1" />
+														<ListLabelElement text="七年级" font="1" />
+														<ListLabelElement text="八年级" font="1" />
+														<ListLabelElement text="九年级" font="1" />
+												</Combo>
+												<Edit name="EditExamClass" enabled="false" pos="208,3,0,0" height="27" width="50" float="true" numberonly="true" bordersize="1" bordercolor="#FFA9BEDD" align="center" maxchar="2" font="1" />
+												<Label  text="班"  pos="263,7,0,0" height="18" width="15" font="1"  float="true"/>
+												<Label  text="*" textcolor="#FFFF0000" float="true" pos="283,7,0,0" width="60" height="20" font="1" />
+										</VerticalLayout>
+								</HorizontalLayout>
+								<HorizontalLayout bordersize="0" visible="true" bordercolor="#FF999999" width="323" >
+										<VerticalLayout width="32" />
+										<VerticalLayout>
+												<Label text="考试科目：" float="true" pos="8,7,0,0" width="70" height="20" font="1" />
+                				<Edit text="" name="EditExamSubjectName" enabled="false" float="true" pos="108,3,0,0" width="150" height="27" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" font="1" />
+										</VerticalLayout>
+								</HorizontalLayout>
+								<HorizontalLayout bordersize="0"  bordercolor="#FF999999" width="323" >
+										<VerticalLayout width="32" />
+										<VerticalLayout>
+												<Label text="试卷名称：" float="true" pos="8,7,0,0" width="70" height="20" font="1" />
+												<Edit text="" name="EditExamName" enabled="false" float="true" pos="108,3,0,0" width="150" height="27" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" font="1" />
+										</VerticalLayout>
+								</HorizontalLayout>
+								<HorizontalLayout height="10" />
+								<HorizontalLayout bordersize="0"  bordercolor="#FF999999" width="365" >
+										<VerticalLayout width="32" />
+										<VerticalLayout>
+												<Label text="考试时长：" float="true" pos="8,3,0,0" width="60" height="20" font="1" />
+												<Edit  text="" name="EditExamDuration" enabled="false" float="true" pos="108,0,0,0" width="25" height="27" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" font="1" />
+												<Label text="分钟" float="true" pos="136,3,0,0" width="30" height="20" font="1" />
+												<Label text="试卷总分：" float="true" pos="193,3,0,0" width="60" height="20" font="1" />
+               		  		<Edit  text="" name="EditExamScore" enabled="false" float="true" pos="253,0,0,0" width="25" height="27" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" font="1" />
+												<Label text="分" float="true" pos="281,3,0,0" width="70" height="20" font="1" />
+										</VerticalLayout>
+								</HorizontalLayout>
+						</VerticalLayout>
+						<VerticalLayout width="15" />
+				</HorizontalLayout>
+				<HorizontalLayout bordersize="0" bordercolor="#FF999999" height = "50" >
+						<VerticalLayout width="290" />
+						<VerticalLayout>
+								<Button name="BtnExamStuStart" text="开始考试" tooltip="开始考试" pos="0,10,0,0" float="true" width="72" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" />
+						</VerticalLayout>
+						<VerticalLayout width="13" />
+				</HorizontalLayout>
+		</VerticalLayout>
+</Window>

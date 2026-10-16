@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+<Font name="微软雅黑" size="12" bold="false" italic="false" />
+<ListContainerElementEx padding="1,0,1,0">
+		 <Label   pos="10,5,0,0"  align="center" float="false" width="70" height="20" textcolor="#FF000000" font="1" />
+         <Label   pos="90,5,0,0"  align="center" float="false" width="70" height="20" textcolor="#FF000000" font="1" />
+         <Label   pos="170,5,0,0"  align="center"float="false" width="70" height="20" textcolor="#FF000000" font="1" />
+         <Label   pos="250,5,0,0"  align="center" float="false" width="70" height="20" textcolor="#FF000000" font="1" />
+
+		 <Container  pos="350,5,0,0"  align="center"  width="170" height="20" textcolor="#FF000000" >
+			<Progress name="ProgressDemo1" pos="2,5,0,0" float="true" width="170" height="20" align="center" textpadding="0,3,0,0"  min="0" max="100" value="50" hor="true" font="1" />
+		 </Container>
+</ListContainerElementEx >
+</Window>

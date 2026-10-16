@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window>
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<TreeNode name="exam_history_tree_head" width="148" height="30" bkcolor="#FFA9BEDD" textcolor="#FFF8F8F8" >
+				<Label  text="年级班级" align="left" pos="5,10,0,0" width="145" height="30" font="1" />
+    </TreeNode>
+</Window>

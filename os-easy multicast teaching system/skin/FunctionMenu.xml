@@ -1,0 +1,36 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="200,210" roundcorner="2,2">
+<Font name="微软雅黑" size="12" bold="false" italic="false" />
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1" >
+	<HorizontalLayout height = "1">
+	</HorizontalLayout>
+	<HorizontalLayout>
+		<VerticalLayout width = "40" bkcolor="#FFE5ECF6" >
+			<Slider name = "functionslider"  float="true" pos="10,15,0,0" width="21" height="175" thumbsize="21,10" bkimage="file='FuncSlider.png' dest='8,0,10,175'" thumbimage="FuncThumb1.png" thumbhotimage="FuncThumb1.png" hor = "false"/>
+		</VerticalLayout>
+		<VerticalLayout bkcolor="#FFFFFFFF" >
+			<HorizontalLayout height = "3"/>
+			<HorizontalLayout height = "40">
+				<Button name="small" text="小图标" float="true" pos="0,6,0,0" height="28" width = "150"  align="center" font = "0"  hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+				<Label float="true" pos="10,10,0,0" height="18" width = "18" mouse="false" bkimage = "xiaotubiao.png"/>
+			</HorizontalLayout>
+			<HorizontalLayout height = "40">
+				<Button name="med" text="中等图标" float="true" pos="0,6,0,0" height="28" width = "150"   font = "0" align="center" hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+				<Label float="true" pos="10,10,0,0" height="18" width = "18" mouse="false" bkimage = "zhongtubiao.png" />
+			</HorizontalLayout>
+			<HorizontalLayout height = "40">
+				<Button name="big" text="大图标" float="true" pos="0,6,0,0" height="28" width = "150"  font = "0" align="center" hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+				<Label float="true" pos="10,10,0,0" height="18" width = "18" mouse="false" bkimage = "datubiao.png" />
+			</HorizontalLayout>
+			<HorizontalLayout height = "40">
+				<Button name="tile" text="平铺" float="true" pos="0,6,0,0" height="28" width = "150"  font = "0" align="center" hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+				<Label float="true" pos="11,10,0,0" height="18" width = "18" mouse="false" bkimage = "pingpu.png" />
+			</HorizontalLayout>
+			<HorizontalLayout height = "40">
+				<Button name="detail" text="详细信息" float="true" pos="0,6,0,0" height="28" width = "150"   font = "0" align="center" hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+				<Label float="true" pos="10,10,0,0" height="18" width = "18" mouse="false" bkimage = "xiangxixinxi.png" />
+			</HorizontalLayout>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

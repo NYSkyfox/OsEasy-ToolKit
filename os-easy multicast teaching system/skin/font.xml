@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FontInfos>
+	<Font id="0" name="宋体" size="20" bold="true" italic="false" />
+	<Font id="1" name="宋体" size="18" bold="true" italic="false" />
+	<Font id="2" name="宋体" size="17" bold="true" italic="false" />
+	<Font id="3" name="宋体" size="16" bold="true" italic="false" />
+	<Font id="4" name="宋体" size="15" bold="true" italic="false" />
+	<Font id="5" name="宋体" size="15" bold="false" italic="false" />
+	<Font id="6" name="宋体" size="14" bold="true" italic="false" />
+	<Font id="7" name="宋体" size="14" bold="false" italic="false" />
+	<Font id="8" name="宋体" size="13" bold="true" italic="false" />
+	<Font id="9" name="宋体" size="13" bold="false" italic="false" />
+	<Font id="10" name="宋体" size="12" bold="true" italic="false" />
+	<Font id="11" name="宋体" size="12" bold="false" italic="false" />
+	<Font id="50" name="微软雅黑" size="20" bold="true" italic="false" />
+	<Font id="51" name="微软雅黑" size="18" bold="true" italic="false" />
+	<Font id="52" name="微软雅黑" size="17" bold="true" italic="false" />
+	<Font id="53" name="微软雅黑" size="16" bold="true" italic="false" />
+	<Font id="54" name="微软雅黑" size="15" bold="true" italic="false" />
+	<Font id="55" name="微软雅黑" size="15" bold="false" italic="false" />
+	<Font id="56" name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font id="57" name="微软雅黑" size="14" bold="false" italic="false" />
+	<Font id="58" name="微软雅黑" size="13" bold="true" italic="false" />
+	<Font id="59" name="微软雅黑" size="13" bold="false" italic="false" />
+	<Font id="60" name="微软雅黑" size="12" bold="true" italic="false" />
+	<Font id="61" name="微软雅黑" size="12" bold="false" italic="false" />
+</FontInfos>

@@ -1,0 +1,36 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="113,210" roundcorner="2,2">
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FF999999" inset="1,0,1,1" >
+				<HorizontalLayout height = "1">
+				</HorizontalLayout>
+				<HorizontalLayout >
+						<VerticalLayout width="12" />
+						<VerticalLayout width="5" >
+								<Label float="true" pos="0,0,0,0" height="210" width="5" mouse="false" bkimage="Discuss/slip.png"/>
+						</VerticalLayout>
+						<VerticalLayout width="5" />
+						<VerticalLayout vscrollbar="false" hscrollbar="false" >
+								<HorizontalLayout height = "3"/>
+								<HorizontalLayout height = "40" name="timu" visible="true">
+										<Button name="tianjiatimu" text="添加题目" float="true" pos="0,6,0,0" height="28" width = "83"  align="center" font = "0"  hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Button name="tianjiadanxuanti" text="添加单选题" float="true" pos="0,6,0,0" height="28" width = "83"  align="center" font = "0"  hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Button name="tianjiaduoxuanti" text="添加多选题" float="true" pos="0,6,0,0" height="28" width = "83"   font = "0" align="center" hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Button name="tianjiapanduanti" text="添加判断题" float="true" pos="0,6,0,0" height="28" width = "83"  font = "0" align="center" hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Button name="tianjiatiankongti" text="添加填空题" float="true" pos="0,6,0,0" height="28" width = "83"  font = "0" align="center" hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Button name="tianjiawendati" text="添加问答题" float="true" pos="0,6,0,0" height="28" width = "83"   font = "0" align="center" hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+								</HorizontalLayout>
+						</VerticalLayout>
+				</HorizontalLayout>
+		</VerticalLayout>
+</Window>

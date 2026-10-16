@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+	<Container width="490" height="30">
+		<Label pos="5,7,200,28" align="left" font="1" float="true" />
+		<Label pos="206,7,346,27" bordersize="1" bordercolor="#FFAAAAA0" float="true" />
+		<Label pos="250,7,300,27" text="0%" float="true" font="1" align="center" />
+		<Button name="openfile" pos="370,7,0,0" height="18" width="18" float="true" bkimage="31.bmp" tooltip="打开文件" />
+		<Button name="opendirectory" pos="409,7,0,0" height="18" width="18" float="true" bkimage="31.bmp" tooltip="打开文件夹" />
+		<Button name="deletefile" pos="447,7,0,0" height="18" width="18" float="true" bkimage="31.bmp" tooltip="删除文件" />
+	</Container>
+</Window>

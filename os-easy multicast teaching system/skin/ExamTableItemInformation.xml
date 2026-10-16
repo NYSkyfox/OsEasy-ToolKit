@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+		<Font name="宋体" size="13" bold="true" italic="false" />
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<Font name="宋体" size="14" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<Font name="宋体" size="10" bold="true" italic="false" />
+		<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+		<Font name="宋体" size="13" bold="false" italic="false" />
+		<Font name="宋体" size="16" bold="true" italic="false" />
+		<ListContainerElementEx padding="1,0,1,0">
+				<Label   pos="10,5,0,0"  align="center"  width="70" height="20" textcolor="#FF000000" font="2" />
+        <Label visible="false" pos="90,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+        <Label visible="false" pos="170,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+        <Label visible="false" pos="250,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+        <Label visible="false" pos="330,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+        <Label visible="false" pos="410,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+
+        		<Button name="cksj" text="查看试卷"  pos="10,5,0,0" width="60" height="20" font="7" align="center" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF" />
+
+		 		<Label pos="570,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+		 		<Label pos="670,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+		 		<Label pos="870,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+		 		<Label   pos="970,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+
+		 				<Button name="yj" text="阅卷"  pos="10,5,0,0" width="60" height="20" font="7" align="center" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF" />
+
+		</ListContainerElementEx >
+</Window>

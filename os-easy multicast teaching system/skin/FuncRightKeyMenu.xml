@@ -1,0 +1,11 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="100,29">
+<Font name="微软雅黑" size="12" bold="false" italic="false" />
+<VerticalLayout bordersize="1" bordercolor="#FF999999" bkcolor="#FFFFFFFF" inset="1,0,1,1">
+	<List header="hidden" inset="4,4,5,4" itemhotbkcolor="FF999999" itemhotimage="RightKeyAddBtn1.png"  itemselectedimage="RightKeyAddBtn2.png"  childpadding = "1">
+		<ListContainerElement name="menu_add" height="21" >
+			<Label name="Btn_Add" text="添加至功能收藏" mouse="false" align="center" font= "0"/>
+		</ListContainerElement>
+	</List>
+</VerticalLayout>
+</Window>

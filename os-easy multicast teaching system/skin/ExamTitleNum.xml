@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+		<Container padding="1,0,1,0">
+				<Container text="一" />
+				<Container text="二" />
+				<Container text="三" />
+				<Container text="四" />
+				<Container text="五" />
+				<Container text="六" />
+				<Container text="七" />
+				<Container text="八" />
+				<Container text="九" />
+				<Container text="十" />
+				<Container text="十一" />
+				<Container text="十二" />
+		</Container >
+</Window>

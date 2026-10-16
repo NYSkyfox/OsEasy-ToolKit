@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="220,500" caption="0,0,0,30" roundcorner="2,2">
+		<Font name="宋体" size="10" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<Font name="宋体" size="15" bold="false" italic="false" />
+    <Default name="VScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,16,16,32&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,48,16,64&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbpushedimage=&quot;ffile=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,96,16,112&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+    <Default name="HScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;16,0,32,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;48,0,64,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbpushedimage=&quot;ffile=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;96,0,112,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+
+    <VerticalLayout width="120" height="100" bkcolor="#FFE5ECF6" >
+        <HorizontalLayout height="30" bkimage="title.png">
+						<VerticalLayout width="100">
+								<Text name="title" text="分辨率支持列表" float="true" pos="10,10,0,0" width="100" height="20" mouse="false" textcolor="#FFFFFFFF" font="7"/>
+						</VerticalLayout>
+        		<VerticalLayout />
+						<VerticalLayout width="30" padding="0,0,0,0">
+								<Button name="closebtn" tooltip="关闭" float="true" pos="0,0,30,29"  normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+						</VerticalLayout>
+        </HorizontalLayout>
+        <HorizontalLayout height="10" />
+				<HorizontalLayout height="450" >
+						<VerticalLayout width="10" />
+						<VerticalLayout bordersize="1"  bordercolor="#FFA9BEDD" width="200" >
+								<ListEx name="ListEx_Display" itemmultiselected="true" bkcolor="#FFFFFFFF" itemalign = "center" menu="true" vscrollbar="true" hscrollbar="false" bordersize="1" bordercolor="#FFA8BEDD" borderround="2,2" inset="1,1,1,1" >
+										<ListHeader name="ListHead" bkcolor="#FFA9BEDD" >
+												<ListHeaderItem text="分辨率" width="200" height="30" minwidth="80" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" >
+												</ListHeaderItem>
+										</ListHeader>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1920*1080" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1680*1050" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1600*900" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1440*900" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1400*1050" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1366*768" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1360*768" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1280*1024" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1280*960" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1280*800" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1280*768" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1280*720" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1280*600" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1152*864" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="1024*768" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+										
+										<ListContainerElement mouse="false" >
+												<Text name="display1" text="800*600" align="center" width="100" height="30" textcolor="#FF000000" mouse="false" font="2" />
+										</ListContainerElement>
+								</ListEx>
+						</VerticalLayout>
+						<VerticalLayout width="10" />
+				</HorizontalLayout>
+				<HorizontalLayout height="10" />
+    </VerticalLayout>
+</Window>

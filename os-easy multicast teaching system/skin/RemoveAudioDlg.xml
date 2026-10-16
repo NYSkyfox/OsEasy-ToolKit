@@ -1,0 +1,22 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="100,100"  caption="0,0,0,25" roundcorner="2,2">
+	<Font name="微软雅黑" size="13" bold="true" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" bkimage="FloatingBarBk1.png" >
+		<HorizontalLayout   height="25" bkimage="title.png" >
+			<VerticalLayout width="90">
+				<Text text="播放语音文件" float="true" pos="4,4,0,0" width="90" height="20" textcolor="#FFFFFFFF" font="0" mouse="false"/>
+			</VerticalLayout>
+			<VerticalLayout />
+		</HorizontalLayout>
+		<HorizontalLayout height="3" />
+		<HorizontalLayout height="2">
+		</HorizontalLayout>
+		<HorizontalLayout >
+				<Button name="closebtn" normalimage="" hotimage="RemoteWatchBtn1.png" pushedimage="RemoteWatchBtn2.png" float="true" pos="15,0,0,0" width="70" height="65" />
+				 <Label bkimage="tuichu.png" float="true" pos="34,7,66,42" width="32" height="32"  mouse="false" />
+				 <Label pos="0,42,100,63" float="true"  text="退 出" font="1" align="center"/>
+		</HorizontalLayout>
+	</VerticalLayout>
+</Window>

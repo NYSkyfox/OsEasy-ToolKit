@@ -1,0 +1,11 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="130,40">
+<Font name="微软雅黑" size="12" bold="false" italic="false" />
+<VerticalLayout bkimage="file='menu_bk.png' corner='40,8,8,8'" hole="false">
+	<List header="hidden" inset="8,8,8,8" itemhotbkcolor="FF999999"   childpadding = "1">
+		<ListContainerElement name="menu_add" height="28" inset="40,0,0,2">
+			<Label text="移除此功能" mouse="false" font= "0"/>
+		</ListContainerElement>
+	</List>
+</VerticalLayout>
+</Window>

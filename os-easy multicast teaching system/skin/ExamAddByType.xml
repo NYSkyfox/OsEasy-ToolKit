@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="308,205"  caption="0,0,0,32" >
+	<Font name="宋体" size="15" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="14" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="10" bold="true" italic="false" />
+	<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+	<Font name="宋体" size="13" bold="false" italic="false" />
+	<Default name="VScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,90,16,106' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,90,34,106' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,90,52,106' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,90,70,106' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,108,16,124' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,108,34,124' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,108,52,124' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,108,70,124' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,126,16,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,126,34,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,126,52,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,126,70,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,144,16,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,144,34,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,144,52,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,144,70,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,162,16,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,162,34,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,162,52,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,162,70,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+	<Default name="HScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,0,16,16' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,0,34,16' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,0,52,16' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,0,70,16' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,18,16,34' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,18,34,34' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,18,52,34' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,18,70,34' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,36,16,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,36,34,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,36,52,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,36,70,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,54,16,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,54,34,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,54,52,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,54,70,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,72,16,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,72,34,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,72,52,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,72,70,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout bordersize="0" height="30" bkimage="title.png" >
+			<VerticalLayout width="105">
+				<Text name="title" text="添加题型" float="true" pos="5,8,0,0" width="100" height="20" mouse="false" textcolor="#FFFFFFFF" font="7" />
+			</VerticalLayout>
+			<VerticalLayout />
+			<VerticalLayout width="60">
+				<Button name="closebtn" tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+			</VerticalLayout>
+		</HorizontalLayout>
+      <HorizontalLayout height="30" />
+			<HorizontalLayout>
+					<VerticalLayout width="35" />
+					<VerticalLayout>
+							<Label text="题目类型：" float="true" pos="0,0,0,0" width="60" height="24" font="1" />
+							<Combo name="Combo_tx" float="true" pos="73,0,0,0" width="160" height="24" dropboxsize="160,100" itemfont="1" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='144,5,156,17' " hotimage="file='combo_right2.png' dest='144,5,156,17'  " pushedimage="file='combo_right3.png' dest='144,5,156,17'" bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,20,0" itemendellipsis="true" endellipsis="true" bkcolor="#FFFFFFFF" >
+									<ListLabelElement text="单选题" font="1" selected="true" />
+									<ListLabelElement text="多选题" font="1"/>
+									<ListLabelElement text="判断题" font="1"/>
+									<ListLabelElement text="填空题" font="1"/>
+									<ListLabelElement text="问答题" font="1"/>
+							</Combo>
+					</VerticalLayout>
+					<VerticalLayout width="35" />
+			</HorizontalLayout>
+			<HorizontalLayout height="30" />
+			<HorizontalLayout>
+					<VerticalLayout width="32" />
+					<VerticalLayout >
+							<Label text="添加个数：" float="true" pos="0,0,0,0" width="60" height="24" font="1" />
+							<Edit name="Count" text="1" numberonly="true" float="true" pos="75,0,0,0" width="160" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" font="1" maxchar="3" />
+					</VerticalLayout>
+					<VerticalLayout width="35" />
+			</HorizontalLayout>
+			<HorizontalLayout height="28" />
+		<HorizontalLayout >
+   				<VerticalLayout />
+   				<VerticalLayout width="72" >
+   						<Button name="qdan" text="确定" float="true" pos="0,0,0,0" width="72" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" />
+   				</VerticalLayout>
+   				<VerticalLayout width="30" />
+   				<VerticalLayout width="72" >
+   						<Button name="qxan" text="取消" float="true" pos="0,0,0,0" width="72" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" />
+   				</VerticalLayout>
+   				<VerticalLayout />
+   		</HorizontalLayout>
+   		<HorizontalLayout height="10" />
+   </VerticalLayout>
+</Window>

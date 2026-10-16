@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+		<Font name="宋体" size="19" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<Default name="VScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,90,16,106' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,90,34,106' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,90,52,106' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,90,70,106' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,108,16,124' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,108,34,124' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,108,52,124' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,108,70,124' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,126,16,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,126,34,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,126,52,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,126,70,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,144,16,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,144,34,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,144,52,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,144,70,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,162,16,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,162,34,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,162,52,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,162,70,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+		<Default name="HScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,0,16,16' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,0,34,16' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,0,52,16' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,0,70,16' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,18,16,34' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,18,34,34' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,18,52,34' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,18,70,34' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,36,16,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,36,34,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,36,52,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,36,70,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,54,16,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,54,34,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,54,52,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,54,70,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,72,16,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,72,34,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,72,52,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,72,70,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+		<ListContainerElementEx name="ListEx1" padding="1,0,1,0" >
+				<VerticalLayout name="v1" height="345">
+						<HorizontalLayout name="h1" height="25" >
+								<Label name="num" text = "序号" pos="20,5,0,0"  align="left" float="true" width="30" height="20" textcolor="#FF000000" font="1" />
+								<Label name="title" text = "题目" pos="50,5,0,0"  align="left" float="true" width="70" height="20" textcolor="#FF000000" font="1" />
+						</HorizontalLayout>
+						<HorizontalLayout height="115" >
+								<Label   text = "题目：" pos="50,5,0,0"  align="left" float="true" width="70" height="20" textcolor="#FF000000" font="1" />
+								<Container  pos="110,5,0,0"  align="center" float="true" width="480" height="90" textcolor="#FF000000"  >
+		  							<RichEdit name="chatmsglist" pos="10,5,0,0" width="480" height="90" inset="4,2,4,2" bkcolor = "#FFFFFFFF" bordersize="1" font="1"  bordercolor="#FFA9BEDD" borderround="2,2"  vscrollbar="true" autovscroll="true" enabled="true"  readonly="false" rich="true" maxchar="1000" />
+		 						</Container>
+						</HorizontalLayout>
+						<HorizontalLayout height="75" >
+								<VerticalLayout width="100" >
+										<Label text = "插图：" pos="50,5,0,0"  align="left" float="true" width="60" height="20" textcolor="#FF000000" font="1" />
+								</VerticalLayout>
+								<VerticalLayout>
+										<HorizontalLayout name="HExamContentImgBtn" vscrollbar="false" hscrollbar="false" />
+								</VerticalLayout>
+						</HorizontalLayout>
+						<HorizontalLayout name="h2" >
+								<VerticalLayout name="v2" width="840" >
+										<Label   text = "选项：" pos="50,19,0,0"  align="left" float="true" width="70" height="20" textcolor="#FF000000" font="1" />
+										<Container name="c1" pos="106,5,0,0"  align="center" float="true" width="720" height="320" textcolor="#FF000000"  >
+		 										<VerticalLayout name="VerticalLayout1" >
+		 												<VerticalLayout name="LayoutBtn" minwidth="50" maxwidth="1600" minheight="50" maxheight="50" vscrollbar="false" hscrollbar="false" />
+		 										</VerticalLayout>
+		 								</Container>
+								</VerticalLayout>
+						</HorizontalLayout>
+				</VerticalLayout>
+		</ListContainerElementEx >
+</Window>

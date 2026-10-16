@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="440,227" caption="0,0,0,30" roundcorner="3,3" >
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="13" bold="false" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout height="30" bkimage="title.png" >
+			<VerticalLayout width="205">
+				<Text text="设置作业文件夹" float="true" pos="4,8,0,0" width="180" height="20" mouse="false" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+			<VerticalLayout width="30" >
+				<Button name="closebtn" tooltip="关闭" float="true" pos="0,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+			</VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="2"/>
+		<HorizontalLayout height="5"/>
+		<HorizontalLayout height="60">
+			<Text text="存放作业的文件夹:" align="left" bkcolor="#FFE5ECF6" pos="22,13,0,0" height="18" width="180" font="2" mouse="false" float="true"/>
+			<Edit name="ShowDirectory" float="true" pos="190,8,0,0" width="180" height="26" font="2" enabled="false" mouse="false" />
+		</HorizontalLayout >
+		<HorizontalLayout >
+			<Option name="UseDefaultDirectory" text="文件夹使用默认名称" group="Auto" float="true" align="left" pos="10,0,0,0" selected="true" textpadding="30,2,0,0" width="180" height="26" font="2" selectedimage="file='option2.png' dest='0,1,25,26'" normalimage="file='option1.png' dest='0,1,25,26'"/>
+			<Option name="DefinedDirectory" text="文件夹使用自定义名称" group="Auto" float="true" align="left" pos="10,30,0,0" textpadding="30,2,0,0" width="180" height="26" font="2" selectedimage="file='option2.png' dest='0,1,25,26'" normalimage="file='option1.png' dest='0,1,25,26'"/>
+			<Edit name="EditDirectory" float="true" pos="190,30,0,0" enabled="false" width="180" maxchar="20" height="26" font="2" />
+			<Button name="okbtn" text="确 定" float="true" pos="190,83,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" align="center" font="2" />
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

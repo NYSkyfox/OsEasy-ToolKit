@@ -1,0 +1,20 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="120,67">
+ <Font name="宋体" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+	<HorizontalLayout height="1"/>
+	<HorizontalLayout>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itembkcolor="#FFFFFFFF"  itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="menu_apply" height="28" >
+					<Label text="教师机激活" textpadding="20,6,10,5" align="right" font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_manager" height="28" >
+					<Label text="授权服务器配置" textpadding="20,6,10,5" align="right" font = "0" mouse="false" />
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

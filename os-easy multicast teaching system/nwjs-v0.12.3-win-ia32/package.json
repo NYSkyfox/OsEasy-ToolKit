@@ -1,0 +1,41 @@
+{
+   "chromium-args" : "--args --disable-web-security --allow-file-access-from-files",
+   "description" : "",
+   "dom_storage_quota" : 10,
+   "inject-js-end" : "",
+   "inject-js-start" : "",
+   "js-flags" : "--harmony --es_staging",
+   "main" : "http://10.1.56.139:49161/manage/?grade_name=&class_name=&student_name=as打扫打扫",
+   "name" : "workspace",
+   "no-edit-menu" : true,
+   "node-remote" : "*",
+   "single-instance" : true,
+   "version" : "1.0.0",
+   "webkit" : {
+      "java" : false,
+      "page-cache" : false,
+      "plugin" : true
+   },
+   "window" : {
+      "always-on-top" : false,
+      "as_desktop" : true,
+      "frame" : false,
+      "fullscreen" : false,
+      "height" : 768,
+      "kiosk" : false,
+      "max_height" : 1000,
+      "max_width" : 1280,
+      "min_height" : 430,
+      "min_width" : 1280,
+      "position" : "center",
+      "resizable" : false,
+      "show" : true,
+      "show_in_taskbar" : true,
+      "title" : "",
+      "toolbar" : false,
+      "trasparent" : false,
+      "visible-on-all-workspaces" : true,
+      "width" : 1280
+   }
+}
+

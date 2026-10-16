@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="1024,768" mininfo="600,400" caption="0,0,0,32" sizebox="4,4,4,4">
+	<Font id="0" name="微软雅黑" size="80" bold="true" italic="false" />
+	<Font id = "1" name="微软雅黑" size="100" bold="true" italic="false" />
+	<Font id = "2" name="微软雅黑" size="20" bold="false" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="10" bold="false" italic="false" />
+
+	<VerticalLayout name="vl1" bkcolor="#FFFFFFF3" width="300" height="318">
+		<HorizontalLayout name="HLayoutHeight1" height="234" />
+
+		<HorizontalLayout name="HLayoutHeight3" height="620">
+			<VerticalLayout name="VLayoutWidth1" width="100" />
+
+			<VerticalLayout name="vl2">
+				<HorizontalLayout height="40" />
+				<HorizontalLayout height="290">
+					<VerticalLayout width="40" />
+					<Label name = "LabelQuestionImage" align="center" font="2" />
+					<VerticalLayout width="40" />
+				</HorizontalLayout>
+				<HorizontalLayout height="100">
+					<VerticalLayout width="40" />
+					<Richedit name="EditQuestion" text="" bkcolor="#00FFFFFF" nativebkcolor="00FFFFFF" inset="3,3,3,3" font="2" mouse = "true" />
+					<VerticalLayout width="40" />
+				</HorizontalLayout>
+
+				<HorizontalLayout height="20" />
+				<HorizontalLayout height="100">
+					<VerticalLayout width="40" />
+					<RichEdit name="Answer" text="" font="2" bkcolor="#FFFFFFFF" vscrollbar="true" bordersize="1" bordercolor="#FFBFBFBF" inset="3,3,3,3" maxchar="500" font="2" autovscroll="true"/>
+					<VerticalLayout width="40" />
+				</HorizontalLayout>
+			</VerticalLayout>
+
+			<VerticalLayout name="VLayoutWidth2" width="100" />
+		</HorizontalLayout>
+
+		<HorizontalLayout height="8" />
+
+		<HorizontalLayout height="80">
+			<HorizontalLayout widht="200"/>
+				<Button name="okbtn" text="" height="62" width="180" align="center" textcolor="#FF000000" nativebkcolor="00FFF00F" font="2" />
+				<Button name="ShowBtn" visible="false" enable="false" text="" height="80" width="380" align="center" textcolor="#FF000000" font="2" />
+			<HorizontalLayout widht="200"/>
+		</HorizontalLayout>
+
+		<HorizontalLayout name="HLayoutHeight2" height="234" />
+	</VerticalLayout>
+</Window>

@@ -1,0 +1,6 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="200,200">
+	<HorizontalLayout bkcolor="#FFBDBDBD">
+		<Control />
+	</HorizontalLayout>
+</Window>

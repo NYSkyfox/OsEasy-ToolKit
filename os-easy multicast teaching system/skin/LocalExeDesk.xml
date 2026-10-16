@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+	<Container  width="120" height="130" inset="2,2,2,2" >
+		<Button float="true" name="ScenesBtn" pos="10,10,0,0" height="96" width="96" minheight="64" minwidth="64" />
+		<Label float="true" pos = "10,80,0,0" height = "20" width = "96" text = "PC-001" font = "2" align = "center" endellipsis = "true"/>
+	</Container>
+</Window>

@@ -1,0 +1,1811 @@
+2024-10-09 12:56:33: MMPC Main...
+2024-10-09 12:56:33: RegisterServiceCtrlHandler success
+2024-10-09 12:56:33: Student Side.
+2024-10-09 12:56:33: Open AntiFunc..!
+2024-10-09 12:56:34: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-10-09 12:56:34: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:56:34: mac :None
+2024-10-09 12:56:34: GetVdiTerminalMac count:0, retmac:None
+2024-10-09 12:56:34: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:56:34: mac :None
+2024-10-09 12:56:34: GetVdiTerminalMac count:1, retmac:None
+2024-10-09 12:56:34: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:56:34: mac :None
+2024-10-09 12:56:34: GetVdiTerminalMac count:2, retmac:None
+2024-10-09 12:56:34: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:56:34: mac :None
+2024-10-09 12:56:34: GetVdiTerminalMac count:3, retmac:None
+2024-10-09 12:56:34: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:56:34: mac :None
+2024-10-09 12:56:34: GetVdiTerminalMac count:4, retmac:None
+2024-10-09 12:56:34: GetVdiTerminalMac  retmac:Null
+2024-10-09 12:56:34: bind success!
+2024-10-09 12:56:36: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:36: find logonUi.exe
+2024-10-09 12:56:36: kill student, winlogon desktop!
+2024-10-09 12:56:36: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:36: find logonUi.exe
+2024-10-09 12:56:37: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:37: find logonUi.exe
+2024-10-09 12:56:38: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:38: find logonUi.exe
+2024-10-09 12:56:38: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:38: find logonUi.exe
+2024-10-09 12:56:39: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:39: find logonUi.exe
+2024-10-09 12:56:39: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:39: find logonUi.exe
+2024-10-09 12:56:40: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:40: find logonUi.exe
+2024-10-09 12:56:40: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:40: find logonUi.exe
+2024-10-09 12:56:41: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:41: find logonUi.exe
+2024-10-09 12:56:42: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:42: find logonUi.exe
+2024-10-09 12:56:42: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:42: find logonUi.exe
+2024-10-09 12:56:43: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:43: find logonUi.exe
+2024-10-09 12:56:43: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:43: find logonUi.exe
+2024-10-09 12:56:44: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:44: find logonUi.exe
+2024-10-09 12:56:44: processId:5408,sessionid:1,curSessionId:1
+2024-10-09 12:56:44: CreateProcessAsUser ok! 
+2024-10-09 12:56:44: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:6856
+2024-10-09 12:56:49: receive type:daemon
+2024-10-09 12:56:49: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:49: find logonUi.exe
+2024-10-09 12:56:50: receive type:npd-auto
+2024-10-09 12:56:50: start npd
+2024-10-09 12:56:50: start protect devicecontrol pid:7232
+2024-10-09 12:56:50: processId:1432,sessionid:1,curSessionId:1
+2024-10-09 12:56:50: find logonUi.exe
+2024-10-09 12:56:50: kill student, winlogon desktop bye!
+2024-10-09 12:56:59: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:56:59: find logonUi.exe
+2024-10-09 12:56:59: kill student, winlogon desktop!
+2024-10-09 12:56:59: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:56:59: find logonUi.exe
+2024-10-09 12:57:00: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:00: find logonUi.exe
+2024-10-09 12:57:00: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:00: find logonUi.exe
+2024-10-09 12:57:01: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:01: find logonUi.exe
+2024-10-09 12:57:01: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 12:57:01: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 12:57:06: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:06: find logonUi.exe
+2024-10-09 12:57:06: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:06: find logonUi.exe
+2024-10-09 12:57:07: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:07: find logonUi.exe
+2024-10-09 12:57:07: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:07: find logonUi.exe
+2024-10-09 12:57:08: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:08: find logonUi.exe
+2024-10-09 12:57:09: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:09: find logonUi.exe
+2024-10-09 12:57:09: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 12:57:09: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 12:57:14: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:14: find logonUi.exe
+2024-10-09 12:57:14: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:14: find logonUi.exe
+2024-10-09 12:57:15: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:15: find logonUi.exe
+2024-10-09 12:57:15: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:15: find logonUi.exe
+2024-10-09 12:57:16: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:16: find logonUi.exe
+2024-10-09 12:57:16: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:16: find logonUi.exe
+2024-10-09 12:57:17: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 12:57:17: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 12:57:22: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:22: find logonUi.exe
+2024-10-09 12:57:23: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:23: find logonUi.exe
+2024-10-09 12:57:23: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:23: find logonUi.exe
+2024-10-09 12:57:24: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:24: find logonUi.exe
+2024-10-09 12:57:24: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:24: find logonUi.exe
+2024-10-09 12:57:25: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:25: find logonUi.exe
+2024-10-09 12:57:25: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 12:57:25: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 12:57:30: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:30: find logonUi.exe
+2024-10-09 12:57:31: processId:7780,sessionid:1,curSessionId:1
+2024-10-09 12:57:31: find logonUi.exe
+2024-10-09 12:57:31: receive type:quit
+2024-10-09 12:57:31: Notify Service Stop
+2024-10-09 12:57:31: MMPC stopped
+2024-10-09 12:58:45: MMPC Main...
+2024-10-09 12:58:45: RegisterServiceCtrlHandler success
+2024-10-09 12:58:46: Student Side.
+2024-10-09 12:58:46: Open AntiFunc..!
+2024-10-09 12:58:46: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-10-09 12:58:46: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:58:46: mac :None
+2024-10-09 12:58:46: GetVdiTerminalMac count:0, retmac:None
+2024-10-09 12:58:46: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:58:46: mac :None
+2024-10-09 12:58:46: GetVdiTerminalMac count:1, retmac:None
+2024-10-09 12:58:46: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:58:46: mac :None
+2024-10-09 12:58:46: GetVdiTerminalMac count:2, retmac:None
+2024-10-09 12:58:46: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:58:46: mac :None
+2024-10-09 12:58:46: GetVdiTerminalMac count:3, retmac:None
+2024-10-09 12:58:46: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333343038#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 12:58:46: mac :None
+2024-10-09 12:58:46: GetVdiTerminalMac count:4, retmac:None
+2024-10-09 12:58:46: GetVdiTerminalMac  retmac:Null
+2024-10-09 12:58:46: bind success!
+2024-10-09 12:58:48: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:48: find logonUi.exe
+2024-10-09 12:58:48: kill student, winlogon desktop!
+2024-10-09 12:58:48: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:48: find logonUi.exe
+2024-10-09 12:58:49: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:49: find logonUi.exe
+2024-10-09 12:58:49: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:49: find logonUi.exe
+2024-10-09 12:58:50: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:50: find logonUi.exe
+2024-10-09 12:58:51: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:51: find logonUi.exe
+2024-10-09 12:58:51: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:51: find logonUi.exe
+2024-10-09 12:58:52: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:52: find logonUi.exe
+2024-10-09 12:58:52: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:52: find logonUi.exe
+2024-10-09 12:58:53: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:53: find logonUi.exe
+2024-10-09 12:58:54: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:54: find logonUi.exe
+2024-10-09 12:58:54: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:54: find logonUi.exe
+2024-10-09 12:58:55: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:55: find logonUi.exe
+2024-10-09 12:58:55: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:55: find logonUi.exe
+2024-10-09 12:58:56: processId:1424,sessionid:1,curSessionId:1
+2024-10-09 12:58:56: find logonUi.exe
+2024-10-09 12:58:56: processId:5620,sessionid:1,curSessionId:1
+2024-10-09 12:58:56: CreateProcessAsUser ok! 
+2024-10-09 12:58:56: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:6864
+2024-10-09 12:59:01: receive type:daemon
+2024-10-09 12:59:01: kill student, winlogon desktop bye!
+2024-10-09 12:59:02: receive type:npd-auto
+2024-10-09 12:59:02: start npd
+2024-10-09 12:59:02: start protect devicecontrol pid:8048
+2024-10-09 13:00:15: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:15: find logonUi.exe
+2024-10-09 13:00:15: kill student, winlogon desktop!
+2024-10-09 13:00:16: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:16: find logonUi.exe
+2024-10-09 13:00:16: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:16: find logonUi.exe
+2024-10-09 13:00:17: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 13:00:17: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 13:00:22: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:22: find logonUi.exe
+2024-10-09 13:00:22: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:22: find logonUi.exe
+2024-10-09 13:00:23: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:23: find logonUi.exe
+2024-10-09 13:00:23: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:23: find logonUi.exe
+2024-10-09 13:00:24: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:24: find logonUi.exe
+2024-10-09 13:00:24: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:24: find logonUi.exe
+2024-10-09 13:00:25: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 13:00:25: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 13:00:30: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:30: find logonUi.exe
+2024-10-09 13:00:30: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:30: find logonUi.exe
+2024-10-09 13:00:31: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:31: find logonUi.exe
+2024-10-09 13:00:31: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:31: find logonUi.exe
+2024-10-09 13:00:32: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:32: find logonUi.exe
+2024-10-09 13:00:32: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:32: find logonUi.exe
+2024-10-09 13:00:33: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 13:00:33: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 13:00:38: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:38: find logonUi.exe
+2024-10-09 13:00:38: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:38: find logonUi.exe
+2024-10-09 13:00:39: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:39: find logonUi.exe
+2024-10-09 13:00:39: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:39: find logonUi.exe
+2024-10-09 13:00:40: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:40: find logonUi.exe
+2024-10-09 13:00:40: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:40: find logonUi.exe
+2024-10-09 13:00:41: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 13:00:41: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 13:00:46: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:46: find logonUi.exe
+2024-10-09 13:00:46: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:46: find logonUi.exe
+2024-10-09 13:00:47: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:47: find logonUi.exe
+2024-10-09 13:00:47: processId:6248,sessionid:1,curSessionId:1
+2024-10-09 13:00:47: find logonUi.exe
+2024-10-09 13:00:47: receive type:quit
+2024-10-09 13:00:47: Notify Service Stop
+2024-10-09 13:00:48: MMPC stopped
+2024-10-09 13:18:32: MMPC Main...
+2024-10-09 13:18:32: RegisterServiceCtrlHandler success
+2024-10-09 13:18:32: Student Side.
+2024-10-09 13:18:32: Open AntiFunc..!
+2024-10-09 13:18:32: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-10-09 13:18:32: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 13:18:32: mac :None
+2024-10-09 13:18:32: GetVdiTerminalMac count:0, retmac:None
+2024-10-09 13:18:32: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 13:18:32: mac :None
+2024-10-09 13:18:32: GetVdiTerminalMac count:1, retmac:None
+2024-10-09 13:18:32: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 13:18:32: mac :None
+2024-10-09 13:18:32: GetVdiTerminalMac count:2, retmac:None
+2024-10-09 13:18:32: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 13:18:32: mac :None
+2024-10-09 13:18:32: GetVdiTerminalMac count:3, retmac:None
+2024-10-09 13:18:32: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-10-09 13:18:32: mac :None
+2024-10-09 13:18:32: GetVdiTerminalMac count:4, retmac:None
+2024-10-09 13:18:32: GetVdiTerminalMac  retmac:Null
+2024-10-09 13:18:32: bind success!
+2024-10-09 13:18:34: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:34: find logonUi.exe
+2024-10-09 13:18:35: kill student, winlogon desktop!
+2024-10-09 13:18:35: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:35: find logonUi.exe
+2024-10-09 13:18:36: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:36: find logonUi.exe
+2024-10-09 13:18:36: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:36: find logonUi.exe
+2024-10-09 13:18:37: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:37: find logonUi.exe
+2024-10-09 13:18:37: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:37: find logonUi.exe
+2024-10-09 13:18:38: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:38: find logonUi.exe
+2024-10-09 13:18:38: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:38: find logonUi.exe
+2024-10-09 13:18:40: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:40: find logonUi.exe
+2024-10-09 13:18:40: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:40: find logonUi.exe
+2024-10-09 13:18:41: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:41: find logonUi.exe
+2024-10-09 13:18:41: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:41: find logonUi.exe
+2024-10-09 13:18:42: processId:3244,sessionid:1,curSessionId:1
+2024-10-09 13:18:42: find logonUi.exe
+2024-10-09 13:18:42: processId:5952,sessionid:1,curSessionId:1
+2024-10-09 13:18:42: CreateProcessAsUser ok! 
+2024-10-09 13:18:42: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:6848
+2024-10-09 13:18:48: kill student, winlogon desktop bye!
+2024-10-09 13:18:48: receive type:daemon
+2024-10-09 13:18:49: receive type:npd-auto
+2024-10-09 13:18:49: start npd
+2024-10-09 13:18:49: start protect devicecontrol pid:4948
+2024-10-09 13:18:59: receive type:multi-config
+2024-10-09 13:18:59: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\MultiMediaConfigForTradition.exe 1
+2024-10-09 13:18:59: processId:5952,sessionid:1,curSessionId:1
+2024-10-09 13:18:59: CreateProcessAsUser ok!
+2024-10-09 13:18:59: multiConfigPath:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\MultiMediaConfigForTradition.exe 1
+2024-10-09 13:19:05: receive type:kill-student
+2024-10-09 13:19:06: processId:5952,sessionid:1,curSessionId:1
+2024-10-09 13:19:06: CreateProcessAsUser ok! 
+2024-10-09 13:19:06: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:908
+2024-10-09 13:19:11: receive type:daemon
+2024-10-09 13:19:11: receive type:npd-auto
+2024-10-09 13:19:11: start npd
+2024-10-09 13:19:11: start protect devicecontrol pid:4948
+2024-10-09 14:06:49: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:06:49: find logonUi.exe
+2024-10-09 14:06:49: kill student, winlogon desktop!
+2024-10-09 14:06:49: processId:5952,sessionid:1,curSessionId:1
+2024-10-09 14:06:49: CreateProcessAsUser ok! 
+2024-10-09 14:06:49: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:2768
+2024-10-09 14:06:54: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:06:54: find logonUi.exe
+2024-10-09 14:06:55: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:06:55: find logonUi.exe
+2024-10-09 14:06:55: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:06:55: find logonUi.exe
+2024-10-09 14:06:56: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:06:56: find logonUi.exe
+2024-10-09 14:06:56: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:06:56: find logonUi.exe
+2024-10-09 14:06:57: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:06:57: find logonUi.exe
+2024-10-09 14:06:57: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 14:06:57: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 14:07:02: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:02: find logonUi.exe
+2024-10-09 14:07:02: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:02: find logonUi.exe
+2024-10-09 14:07:03: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:03: find logonUi.exe
+2024-10-09 14:07:03: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:03: find logonUi.exe
+2024-10-09 14:07:04: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:04: find logonUi.exe
+2024-10-09 14:07:04: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:04: find logonUi.exe
+2024-10-09 14:07:05: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 14:07:05: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 14:07:10: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:10: find logonUi.exe
+2024-10-09 14:07:10: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:10: find logonUi.exe
+2024-10-09 14:07:11: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:11: find logonUi.exe
+2024-10-09 14:07:11: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:11: find logonUi.exe
+2024-10-09 14:07:12: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:12: find logonUi.exe
+2024-10-09 14:07:12: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:12: find logonUi.exe
+2024-10-09 14:07:13: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 14:07:13: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 14:07:18: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:18: find logonUi.exe
+2024-10-09 14:07:18: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:18: find logonUi.exe
+2024-10-09 14:07:19: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:19: find logonUi.exe
+2024-10-09 14:07:19: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:19: find logonUi.exe
+2024-10-09 14:07:20: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:20: find logonUi.exe
+2024-10-09 14:07:20: processId:6432,sessionid:1,curSessionId:1
+2024-10-09 14:07:20: find logonUi.exe
+2024-10-09 14:07:21: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 14:07:21: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 14:07:21: Notify Service Stop
+2024-10-09 19:35:36: MMPC Main...
+2024-10-09 19:35:36: RegisterServiceCtrlHandler success
+2024-10-09 19:35:36: Student Side.
+2024-10-09 19:35:36: Open AntiFunc..!
+2024-10-09 19:35:37: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-10-09 19:35:37: bind success!
+2024-10-09 19:35:38: processId:1804,sessionid:1,curSessionId:1
+2024-10-09 19:35:38: find logonUi.exe
+2024-10-09 19:35:38: kill student, winlogon desktop!
+2024-10-09 19:35:38: processId:1804,sessionid:1,curSessionId:1
+2024-10-09 19:35:38: find logonUi.exe
+2024-10-09 19:35:39: processId:1804,sessionid:1,curSessionId:1
+2024-10-09 19:35:39: find logonUi.exe
+2024-10-09 19:35:39: processId:1804,sessionid:1,curSessionId:1
+2024-10-09 19:35:39: find logonUi.exe
+2024-10-09 19:35:40: processId:1804,sessionid:1,curSessionId:1
+2024-10-09 19:35:40: find logonUi.exe
+2024-10-09 19:35:40: processId:1804,sessionid:1,curSessionId:1
+2024-10-09 19:35:40: find logonUi.exe
+2024-10-09 19:35:41: kill student, winlogon desktop bye!
+2024-10-09 19:35:47: processId:6532,sessionid:1,curSessionId:1
+2024-10-09 19:35:47: CreateProcessAsUser ok! 
+2024-10-09 19:35:47: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:8428
+2024-10-09 19:35:52: receive type:daemon
+2024-10-09 19:35:52: receive type:npd-auto
+2024-10-09 19:35:52: start npd
+2024-10-09 19:35:52: start protect devicecontrol pid:8884
+2024-10-09 19:35:54: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:35:54: find logonUi.exe
+2024-10-09 19:35:54: kill student, winlogon desktop!
+2024-10-09 19:35:55: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 19:35:55: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 19:35:59: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:35:59: find logonUi.exe
+2024-10-09 19:36:00: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:00: find logonUi.exe
+2024-10-09 19:36:00: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:00: find logonUi.exe
+2024-10-09 19:36:01: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:01: find logonUi.exe
+2024-10-09 19:36:01: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:01: find logonUi.exe
+2024-10-09 19:36:02: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:02: find logonUi.exe
+2024-10-09 19:36:02: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 19:36:02: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 19:36:07: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:07: find logonUi.exe
+2024-10-09 19:36:08: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:08: find logonUi.exe
+2024-10-09 19:36:08: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:08: find logonUi.exe
+2024-10-09 19:36:09: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:09: find logonUi.exe
+2024-10-09 19:36:09: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:09: find logonUi.exe
+2024-10-09 19:36:10: processId:4852,sessionid:1,curSessionId:1
+2024-10-09 19:36:10: find logonUi.exe
+2024-10-09 19:36:10: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 19:36:10: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 19:36:11: Notify Service Stop
+2024-10-09 19:36:49: MMPC Main...
+2024-10-09 19:36:49: RegisterServiceCtrlHandler success
+2024-10-09 19:36:49: Student Side.
+2024-10-09 19:36:49: Open AntiFunc..!
+2024-10-09 19:36:49: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-10-09 19:36:49: bind success!
+2024-10-09 19:36:50: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:50: find logonUi.exe
+2024-10-09 19:36:50: kill student, winlogon desktop!
+2024-10-09 19:36:51: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:51: find logonUi.exe
+2024-10-09 19:36:52: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:52: find logonUi.exe
+2024-10-09 19:36:52: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:52: find logonUi.exe
+2024-10-09 19:36:53: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:53: find logonUi.exe
+2024-10-09 19:36:53: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:53: find logonUi.exe
+2024-10-09 19:36:54: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:54: find logonUi.exe
+2024-10-09 19:36:54: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:54: find logonUi.exe
+2024-10-09 19:36:55: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:55: find logonUi.exe
+2024-10-09 19:36:55: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:55: find logonUi.exe
+2024-10-09 19:36:56: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:56: find logonUi.exe
+2024-10-09 19:36:56: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:56: find logonUi.exe
+2024-10-09 19:36:57: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:57: find logonUi.exe
+2024-10-09 19:36:57: processId:1780,sessionid:1,curSessionId:1
+2024-10-09 19:36:57: find logonUi.exe
+2024-10-09 19:36:58: kill student, winlogon desktop bye!
+2024-10-09 19:36:59: processId:6476,sessionid:1,curSessionId:1
+2024-10-09 19:36:59: CreateProcessAsUser ok! 
+2024-10-09 19:36:59: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:3308
+2024-10-09 19:37:04: receive type:daemon
+2024-10-09 19:37:04: receive type:npd-auto
+2024-10-09 19:37:04: start npd
+2024-10-09 19:37:04: start protect devicecontrol pid:7944
+2024-10-09 19:40:24: receive type:set-teaAndStu-ip
+2024-10-09 19:40:24: teaIp:192.168.1.200,stuIp:192.168.1.64
+2024-10-09 19:40:27: receive type:regedit-broadcast
+2024-10-09 19:40:27: broadcast state:0
+2024-10-09 19:40:27: already exist
+2024-10-09 19:40:29: receive type:idv-terminal-mac
+2024-10-09 19:40:29: context :
+2024-10-09 19:23:15: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:15: find logonUi.exe
+2024-10-09 19:23:15: kill student, winlogon desktop!
+2024-10-09 19:23:15: receive type:start-multiclient
+2024-10-09 19:23:17: StartByUserPrivilegeWinLogn ok!
+2024-10-09 19:23:17: start multiclient:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\MultiClient.exe 192.168.1.200 192.168.1.64
+2024-10-09 19:23:17: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:17: find logonUi.exe
+2024-10-09 19:23:17: receive type:regedit-broadcast
+2024-10-09 19:23:17: broadcast state:0
+2024-10-09 19:23:17: already exist
+2024-10-09 19:23:18: processId:6476,sessionid:1,curSessionId:1
+2024-10-09 19:23:20: CreateProcessAsUser ok! 
+2024-10-09 19:23:20: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:9132
+2024-10-09 19:23:25: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:25: find logonUi.exe
+2024-10-09 19:23:25: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:25: find logonUi.exe
+2024-10-09 19:23:26: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:26: find logonUi.exe
+2024-10-09 19:23:26: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:26: find logonUi.exe
+2024-10-09 19:23:27: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:27: find logonUi.exe
+2024-10-09 19:23:27: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:27: find logonUi.exe
+2024-10-09 19:23:28: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 19:23:28: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 19:23:33: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:33: find logonUi.exe
+2024-10-09 19:23:33: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:33: find logonUi.exe
+2024-10-09 19:23:34: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:34: find logonUi.exe
+2024-10-09 19:23:34: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:34: find logonUi.exe
+2024-10-09 19:23:35: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:35: find logonUi.exe
+2024-10-09 19:23:35: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:35: find logonUi.exe
+2024-10-09 19:23:36: EXPLORER.EXE Get Wrong Token ! 
+2024-10-09 19:23:36: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-10-09 19:23:41: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:41: find logonUi.exe
+2024-10-09 19:23:41: processId:2620,sessionid:1,curSessionId:1
+2024-10-09 19:23:41: find logonUi.exe
+2024-10-09 19:23:42: receive type:quit
+2024-10-09 19:23:42: Notify Service Stop
+2024-12-09 17:38:43: MMPC Main...
+2024-12-09 17:38:43: RegisterServiceCtrlHandler success
+2024-12-09 17:38:43: Student Side.
+2024-12-09 17:38:43: Open AntiFunc..!
+2024-12-09 17:38:43: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-12-09 17:38:43: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-09 17:38:43: mac :None
+2024-12-09 17:38:43: GetVdiTerminalMac count:0, retmac:None
+2024-12-09 17:38:43: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-09 17:38:43: mac :None
+2024-12-09 17:38:43: GetVdiTerminalMac count:1, retmac:None
+2024-12-09 17:38:43: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-09 17:38:43: mac :None
+2024-12-09 17:38:43: GetVdiTerminalMac count:2, retmac:None
+2024-12-09 17:38:43: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-09 17:38:43: mac :None
+2024-12-09 17:38:43: GetVdiTerminalMac count:3, retmac:None
+2024-12-09 17:38:43: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-09 17:38:43: mac :None
+2024-12-09 17:38:43: GetVdiTerminalMac count:4, retmac:None
+2024-12-09 17:38:43: GetVdiTerminalMac  retmac:Null
+2024-12-09 17:38:43: bind success!
+2024-12-09 17:38:47: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:47: find logonUi.exe
+2024-12-09 17:38:47: kill student, winlogon desktop!
+2024-12-09 17:38:47: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:47: find logonUi.exe
+2024-12-09 17:38:48: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:48: find logonUi.exe
+2024-12-09 17:38:48: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:48: find logonUi.exe
+2024-12-09 17:38:49: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:49: find logonUi.exe
+2024-12-09 17:38:49: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:49: find logonUi.exe
+2024-12-09 17:38:50: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:50: find logonUi.exe
+2024-12-09 17:38:51: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:51: find logonUi.exe
+2024-12-09 17:38:52: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:52: find logonUi.exe
+2024-12-09 17:38:52: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:52: find logonUi.exe
+2024-12-09 17:38:53: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:53: find logonUi.exe
+2024-12-09 17:38:53: processId:5036,sessionid:1,curSessionId:1
+2024-12-09 17:38:53: find logonUi.exe
+2024-12-09 17:38:53: processId:5408,sessionid:1,curSessionId:1
+2024-12-09 17:38:53: CreateProcessAsUser ok! 
+2024-12-09 17:38:54: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:5944
+2024-12-09 17:38:59: receive type:daemon
+2024-12-09 17:38:59: kill student, winlogon desktop bye!
+2024-12-09 17:38:59: receive type:npd-auto
+2024-12-09 17:38:59: start npd
+2024-12-09 17:38:59: start protect devicecontrol pid:7060
+2024-12-09 17:39:02: receive type:set-teaAndStu-ip
+2024-12-09 17:39:02: teaIp:192.168.1.200,stuIp:192.168.2.238
+2024-12-09 17:39:11: receive type:regedit-broadcast
+2024-12-09 17:39:11: broadcast state:0
+2024-12-09 17:39:11: already exist
+2024-12-09 17:39:13: receive type:idv-terminal-mac
+2024-12-09 17:39:13: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-09 17:39:13: mac :None
+2024-12-09 17:51:56: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:51:56: find logonUi.exe
+2024-12-09 17:51:56: kill student, winlogon desktop!
+2024-12-09 17:51:56: receive type:start-multiclient
+2024-12-09 17:52:02: StartByUserPrivilegeWinLogn ok!
+2024-12-09 17:52:02: start multiclient:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\MultiClient.exe 192.168.1.200 192.168.2.238
+2024-12-09 17:52:02: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:02: find logonUi.exe
+2024-12-09 17:52:02: processId:5408,sessionid:1,curSessionId:1
+2024-12-09 17:52:06: CreateProcessAsUser ok! 
+2024-12-09 17:52:06: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:4500
+2024-12-09 17:52:11: receive type:regedit-broadcast
+2024-12-09 17:52:11: broadcast state:0
+2024-12-09 17:52:11: already exist
+2024-12-09 17:52:11: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:11: find logonUi.exe
+2024-12-09 17:52:11: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:11: find logonUi.exe
+2024-12-09 17:52:12: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:12: find logonUi.exe
+2024-12-09 17:52:12: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:12: find logonUi.exe
+2024-12-09 17:52:13: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:13: find logonUi.exe
+2024-12-09 17:52:13: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:13: find logonUi.exe
+2024-12-09 17:52:14: EXPLORER.EXE Get Wrong Token ! 
+2024-12-09 17:52:14: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-09 17:52:19: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:19: find logonUi.exe
+2024-12-09 17:52:19: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:19: find logonUi.exe
+2024-12-09 17:52:20: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:20: find logonUi.exe
+2024-12-09 17:52:20: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:20: find logonUi.exe
+2024-12-09 17:52:21: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:21: find logonUi.exe
+2024-12-09 17:52:21: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:21: find logonUi.exe
+2024-12-09 17:52:22: EXPLORER.EXE Get Wrong Token ! 
+2024-12-09 17:52:22: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-09 17:52:27: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:27: find logonUi.exe
+2024-12-09 17:52:27: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:27: find logonUi.exe
+2024-12-09 17:52:28: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:28: find logonUi.exe
+2024-12-09 17:52:28: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:28: find logonUi.exe
+2024-12-09 17:52:29: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:29: find logonUi.exe
+2024-12-09 17:52:29: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:29: find logonUi.exe
+2024-12-09 17:52:30: EXPLORER.EXE Get Wrong Token ! 
+2024-12-09 17:52:30: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-09 17:52:35: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:35: find logonUi.exe
+2024-12-09 17:52:35: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:35: find logonUi.exe
+2024-12-09 17:52:36: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:36: find logonUi.exe
+2024-12-09 17:52:36: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:36: find logonUi.exe
+2024-12-09 17:52:37: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:37: find logonUi.exe
+2024-12-09 17:52:37: processId:3032,sessionid:1,curSessionId:1
+2024-12-09 17:52:37: find logonUi.exe
+2024-12-09 17:52:38: EXPLORER.EXE Get Wrong Token ! 
+2024-12-09 17:52:38: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-09 17:52:41: Notify Service Stop
+2024-12-11 12:07:13: MMPC Main...
+2024-12-11 12:07:13: RegisterServiceCtrlHandler success
+2024-12-11 12:07:13: Student Side.
+2024-12-11 12:07:13: Open AntiFunc..!
+2024-12-11 12:07:14: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-12-11 12:07:14: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-11 12:07:14: mac :None
+2024-12-11 12:07:14: GetVdiTerminalMac count:0, retmac:None
+2024-12-11 12:07:14: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-11 12:07:14: mac :None
+2024-12-11 12:07:14: GetVdiTerminalMac count:1, retmac:None
+2024-12-11 12:07:14: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-11 12:07:14: mac :None
+2024-12-11 12:07:14: GetVdiTerminalMac count:2, retmac:None
+2024-12-11 12:07:14: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-11 12:07:14: mac :None
+2024-12-11 12:07:14: GetVdiTerminalMac count:3, retmac:None
+2024-12-11 12:07:14: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-11 12:07:14: mac :None
+2024-12-11 12:07:14: GetVdiTerminalMac count:4, retmac:None
+2024-12-11 12:07:14: GetVdiTerminalMac  retmac:Null
+2024-12-11 12:07:14: bind success!
+2024-12-11 12:07:16: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:16: find logonUi.exe
+2024-12-11 12:07:16: kill student, winlogon desktop!
+2024-12-11 12:07:16: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:16: find logonUi.exe
+2024-12-11 12:07:17: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:17: find logonUi.exe
+2024-12-11 12:07:18: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:18: find logonUi.exe
+2024-12-11 12:07:18: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:18: find logonUi.exe
+2024-12-11 12:07:19: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:19: find logonUi.exe
+2024-12-11 12:07:19: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:19: find logonUi.exe
+2024-12-11 12:07:20: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:20: find logonUi.exe
+2024-12-11 12:07:20: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:20: find logonUi.exe
+2024-12-11 12:07:22: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:22: find logonUi.exe
+2024-12-11 12:07:22: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:22: find logonUi.exe
+2024-12-11 12:07:23: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:23: find logonUi.exe
+2024-12-11 12:07:23: processId:1444,sessionid:1,curSessionId:1
+2024-12-11 12:07:23: find logonUi.exe
+2024-12-11 12:07:24: processId:5412,sessionid:1,curSessionId:1
+2024-12-11 12:07:24: CreateProcessAsUser ok! 
+2024-12-11 12:07:24: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:6856
+2024-12-11 12:07:29: receive type:daemon
+2024-12-11 12:07:29: kill student, winlogon desktop bye!
+2024-12-11 12:07:29: receive type:npd-auto
+2024-12-11 12:07:29: start npd
+2024-12-11 12:07:29: start protect devicecontrol pid:7008
+2024-12-11 12:07:43: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:43: find logonUi.exe
+2024-12-11 12:07:43: kill student, winlogon desktop!
+2024-12-11 12:07:43: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:43: find logonUi.exe
+2024-12-11 12:07:44: EXPLORER.EXE Get Wrong Token ! 
+2024-12-11 12:07:44: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-11 12:07:49: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:49: find logonUi.exe
+2024-12-11 12:07:49: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:49: find logonUi.exe
+2024-12-11 12:07:50: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:50: find logonUi.exe
+2024-12-11 12:07:50: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:50: find logonUi.exe
+2024-12-11 12:07:51: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:51: find logonUi.exe
+2024-12-11 12:07:51: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:51: find logonUi.exe
+2024-12-11 12:07:52: EXPLORER.EXE Get Wrong Token ! 
+2024-12-11 12:07:52: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-11 12:07:57: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:57: find logonUi.exe
+2024-12-11 12:07:57: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:57: find logonUi.exe
+2024-12-11 12:07:58: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:58: find logonUi.exe
+2024-12-11 12:07:58: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:58: find logonUi.exe
+2024-12-11 12:07:59: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:59: find logonUi.exe
+2024-12-11 12:07:59: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:07:59: find logonUi.exe
+2024-12-11 12:08:00: EXPLORER.EXE Get Wrong Token ! 
+2024-12-11 12:08:00: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-11 12:08:05: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:05: find logonUi.exe
+2024-12-11 12:08:05: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:05: find logonUi.exe
+2024-12-11 12:08:06: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:06: find logonUi.exe
+2024-12-11 12:08:06: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:06: find logonUi.exe
+2024-12-11 12:08:07: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:07: find logonUi.exe
+2024-12-11 12:08:07: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:07: find logonUi.exe
+2024-12-11 12:08:08: EXPLORER.EXE Get Wrong Token ! 
+2024-12-11 12:08:08: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-11 12:08:13: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:13: find logonUi.exe
+2024-12-11 12:08:13: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:13: find logonUi.exe
+2024-12-11 12:08:14: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:14: find logonUi.exe
+2024-12-11 12:08:14: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:14: find logonUi.exe
+2024-12-11 12:08:15: processId:1292,sessionid:1,curSessionId:1
+2024-12-11 12:08:15: find logonUi.exe
+2024-12-11 12:08:15: receive type:quit
+2024-12-11 12:08:15: Notify Service Stop
+2024-12-27 14:32:28: MMPC Main...
+2024-12-27 14:32:29: RegisterServiceCtrlHandler success
+2024-12-27 14:32:29: Student Side.
+2024-12-27 14:32:29: Open AntiFunc..!
+2024-12-27 14:32:29: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-12-27 14:32:29: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:32:29: mac :None
+2024-12-27 14:32:29: GetVdiTerminalMac count:0, retmac:None
+2024-12-27 14:32:29: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:32:29: mac :None
+2024-12-27 14:32:29: GetVdiTerminalMac count:1, retmac:None
+2024-12-27 14:32:29: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:32:29: mac :None
+2024-12-27 14:32:29: GetVdiTerminalMac count:2, retmac:None
+2024-12-27 14:32:29: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:32:29: mac :None
+2024-12-27 14:32:29: GetVdiTerminalMac count:3, retmac:None
+2024-12-27 14:32:29: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:32:29: mac :None
+2024-12-27 14:32:29: GetVdiTerminalMac count:4, retmac:None
+2024-12-27 14:32:29: GetVdiTerminalMac  retmac:Null
+2024-12-27 14:32:29: bind success!
+2024-12-27 14:32:31: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:31: find logonUi.exe
+2024-12-27 14:32:31: kill student, winlogon desktop!
+2024-12-27 14:32:32: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:32: find logonUi.exe
+2024-12-27 14:32:32: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:32: find logonUi.exe
+2024-12-27 14:32:33: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:33: find logonUi.exe
+2024-12-27 14:32:33: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:33: find logonUi.exe
+2024-12-27 14:32:34: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:34: find logonUi.exe
+2024-12-27 14:32:34: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:34: find logonUi.exe
+2024-12-27 14:32:35: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:35: find logonUi.exe
+2024-12-27 14:32:35: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:35: find logonUi.exe
+2024-12-27 14:32:36: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:36: find logonUi.exe
+2024-12-27 14:32:37: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:37: find logonUi.exe
+2024-12-27 14:32:37: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:37: find logonUi.exe
+2024-12-27 14:32:38: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:38: find logonUi.exe
+2024-12-27 14:32:38: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:38: find logonUi.exe
+2024-12-27 14:32:39: processId:1440,sessionid:1,curSessionId:1
+2024-12-27 14:32:39: find logonUi.exe
+2024-12-27 14:32:39: processId:5532,sessionid:1,curSessionId:1
+2024-12-27 14:32:39: CreateProcessAsUser ok! 
+2024-12-27 14:32:39: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:6396
+2024-12-27 14:32:44: receive type:daemon
+2024-12-27 14:32:44: kill student, winlogon desktop bye!
+2024-12-27 14:32:45: receive type:npd-auto
+2024-12-27 14:32:45: start npd
+2024-12-27 14:32:45: start protect devicecontrol pid:2980
+2024-12-27 14:32:47: receive type:set-teaAndStu-ip
+2024-12-27 14:32:47: teaIp:192.168.1.200,stuIp:192.168.2.238
+2024-12-27 14:32:49: receive type:regedit-broadcast
+2024-12-27 14:32:49: broadcast state:0
+2024-12-27 14:32:49: already exist
+2024-12-27 14:32:51: receive type:idv-terminal-mac
+2024-12-27 14:32:51: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:32:51: mac :None
+2024-12-27 14:37:24: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:24: find logonUi.exe
+2024-12-27 14:37:24: kill student, winlogon desktop!
+2024-12-27 14:37:25: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:25: find logonUi.exe
+2024-12-27 14:37:25: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 14:37:25: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 14:37:30: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:30: find logonUi.exe
+2024-12-27 14:37:31: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:31: find logonUi.exe
+2024-12-27 14:37:31: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:31: find logonUi.exe
+2024-12-27 14:37:32: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:32: find logonUi.exe
+2024-12-27 14:37:32: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:32: find logonUi.exe
+2024-12-27 14:37:33: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:33: find logonUi.exe
+2024-12-27 14:37:33: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 14:37:33: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 14:37:38: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:38: find logonUi.exe
+2024-12-27 14:37:39: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:39: find logonUi.exe
+2024-12-27 14:37:39: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:39: find logonUi.exe
+2024-12-27 14:37:40: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:40: find logonUi.exe
+2024-12-27 14:37:40: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:40: find logonUi.exe
+2024-12-27 14:37:41: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:41: find logonUi.exe
+2024-12-27 14:37:41: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 14:37:41: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 14:37:46: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:46: find logonUi.exe
+2024-12-27 14:37:47: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:47: find logonUi.exe
+2024-12-27 14:37:47: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:47: find logonUi.exe
+2024-12-27 14:37:48: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:48: find logonUi.exe
+2024-12-27 14:37:48: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:48: find logonUi.exe
+2024-12-27 14:37:49: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:49: find logonUi.exe
+2024-12-27 14:37:49: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 14:37:49: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 14:37:54: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:54: find logonUi.exe
+2024-12-27 14:37:55: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:55: find logonUi.exe
+2024-12-27 14:37:55: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:55: find logonUi.exe
+2024-12-27 14:37:56: processId:5400,sessionid:1,curSessionId:1
+2024-12-27 14:37:56: find logonUi.exe
+2024-12-27 14:37:56: receive type:quit
+2024-12-27 14:37:56: Notify Service Stop
+2024-12-27 14:37:56: MMPC stopped
+2024-12-27 14:38:08: MMPC Main...
+2024-12-27 14:38:08: RegisterServiceCtrlHandler success
+2024-12-27 14:38:08: Student Side.
+2024-12-27 14:38:08: Open AntiFunc..!
+2024-12-27 14:38:08: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-12-27 14:38:08: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:38:08: mac :None
+2024-12-27 14:38:08: GetVdiTerminalMac count:0, retmac:None
+2024-12-27 14:38:08: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:38:08: mac :None
+2024-12-27 14:38:08: GetVdiTerminalMac count:1, retmac:None
+2024-12-27 14:38:08: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:38:08: mac :None
+2024-12-27 14:38:08: GetVdiTerminalMac count:2, retmac:None
+2024-12-27 14:38:08: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:38:08: mac :None
+2024-12-27 14:38:08: GetVdiTerminalMac count:3, retmac:None
+2024-12-27 14:38:08: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:38:08: mac :None
+2024-12-27 14:38:08: GetVdiTerminalMac count:4, retmac:None
+2024-12-27 14:38:08: GetVdiTerminalMac  retmac:Null
+2024-12-27 14:38:08: bind success!
+2024-12-27 14:38:10: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:10: find logonUi.exe
+2024-12-27 14:38:10: kill student, winlogon desktop!
+2024-12-27 14:38:11: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:11: find logonUi.exe
+2024-12-27 14:38:11: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:11: find logonUi.exe
+2024-12-27 14:38:12: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:12: find logonUi.exe
+2024-12-27 14:38:12: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:12: find logonUi.exe
+2024-12-27 14:38:13: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:13: find logonUi.exe
+2024-12-27 14:38:13: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:13: find logonUi.exe
+2024-12-27 14:38:14: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:14: find logonUi.exe
+2024-12-27 14:38:14: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:14: find logonUi.exe
+2024-12-27 14:38:15: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:15: find logonUi.exe
+2024-12-27 14:38:16: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:16: find logonUi.exe
+2024-12-27 14:38:17: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:17: find logonUi.exe
+2024-12-27 14:38:17: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:17: find logonUi.exe
+2024-12-27 14:38:18: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:18: find logonUi.exe
+2024-12-27 14:38:18: processId:1432,sessionid:1,curSessionId:1
+2024-12-27 14:38:18: find logonUi.exe
+2024-12-27 14:38:18: processId:4588,sessionid:1,curSessionId:1
+2024-12-27 14:38:18: CreateProcessAsUser ok! 
+2024-12-27 14:38:18: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:6488
+2024-12-27 14:38:24: receive type:daemon
+2024-12-27 14:38:24: kill student, winlogon desktop bye!
+2024-12-27 14:38:24: receive type:npd-auto
+2024-12-27 14:38:24: start npd
+2024-12-27 14:38:24: start protect devicecontrol pid:3848
+2024-12-27 14:38:26: receive type:set-teaAndStu-ip
+2024-12-27 14:38:26: teaIp:192.168.1.200,stuIp:192.168.2.238
+2024-12-27 14:38:28: receive type:regedit-broadcast
+2024-12-27 14:38:28: broadcast state:0
+2024-12-27 14:38:28: already exist
+2024-12-27 14:38:30: receive type:idv-terminal-mac
+2024-12-27 14:38:30: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:38:30: mac :None
+2024-12-27 14:44:56: receive type:set-teaAndStu-ip
+2024-12-27 14:44:56: teaIp:192.168.1.200,stuIp:192.168.2.238
+2024-12-27 14:44:58: receive type:regedit-broadcast
+2024-12-27 14:44:58: broadcast state:0
+2024-12-27 14:44:58: already exist
+2024-12-27 14:45:00: receive type:idv-terminal-mac
+2024-12-27 14:45:00: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 14:45:00: mac :None
+2024-12-27 14:56:51: receive type:regedit-broadcast
+2024-12-27 14:56:51: broadcast state:0
+2024-12-27 14:56:51: already exist
+2024-12-27 14:56:51: receive type:regedit-broadcast
+2024-12-27 14:56:51: broadcast state:1
+2024-12-27 14:56:51: already exist
+2024-12-27 14:57:05: receive type:regedit-broadcast
+2024-12-27 14:57:05: broadcast state:0
+2024-12-27 14:57:05: already exist
+2024-12-27 14:57:09: receive type:regedit-broadcast
+2024-12-27 14:57:09: broadcast state:0
+2024-12-27 14:57:09: already exist
+2024-12-27 15:42:03: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:03: find logonUi.exe
+2024-12-27 15:42:03: kill student, winlogon desktop!
+2024-12-27 15:42:03: receive type:start-multiclient
+2024-12-27 15:42:03: StartByUserPrivilegeWinLogn ok!
+2024-12-27 15:42:03: start multiclient:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\MultiClient.exe 192.168.1.200 192.168.2.238
+2024-12-27 15:42:04: processId:4588,sessionid:1,curSessionId:1
+2024-12-27 15:42:04: CreateProcessAsUser ok! 
+2024-12-27 15:42:04: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:2340
+2024-12-27 15:42:09: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:09: find logonUi.exe
+2024-12-27 15:42:09: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:09: find logonUi.exe
+2024-12-27 15:42:10: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:10: find logonUi.exe
+2024-12-27 15:42:10: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:10: find logonUi.exe
+2024-12-27 15:42:11: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:11: find logonUi.exe
+2024-12-27 15:42:11: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:11: find logonUi.exe
+2024-12-27 15:42:12: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 15:42:12: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 15:42:17: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:17: find logonUi.exe
+2024-12-27 15:42:17: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:17: find logonUi.exe
+2024-12-27 15:42:18: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:18: find logonUi.exe
+2024-12-27 15:42:18: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:18: find logonUi.exe
+2024-12-27 15:42:19: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:19: find logonUi.exe
+2024-12-27 15:42:19: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:19: find logonUi.exe
+2024-12-27 15:42:20: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 15:42:20: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 15:42:25: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:25: find logonUi.exe
+2024-12-27 15:42:25: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:25: find logonUi.exe
+2024-12-27 15:42:26: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:26: find logonUi.exe
+2024-12-27 15:42:26: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:26: find logonUi.exe
+2024-12-27 15:42:27: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:27: find logonUi.exe
+2024-12-27 15:42:27: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:27: find logonUi.exe
+2024-12-27 15:42:28: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 15:42:28: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 15:42:33: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:33: find logonUi.exe
+2024-12-27 15:42:33: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:33: find logonUi.exe
+2024-12-27 15:42:34: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:34: find logonUi.exe
+2024-12-27 15:42:34: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:34: find logonUi.exe
+2024-12-27 15:42:35: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:35: find logonUi.exe
+2024-12-27 15:42:35: processId:4820,sessionid:1,curSessionId:1
+2024-12-27 15:42:35: find logonUi.exe
+2024-12-27 15:42:35: receive type:quit
+2024-12-27 15:42:36: Notify Service Stop
+2024-12-27 15:42:36: MMPC stopped
+2024-12-27 15:42:48: MMPC Main...
+2024-12-27 15:42:48: RegisterServiceCtrlHandler success
+2024-12-27 15:42:49: Student Side.
+2024-12-27 15:42:49: Open AntiFunc..!
+2024-12-27 15:42:49: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2024-12-27 15:42:49: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 15:42:49: mac :None
+2024-12-27 15:42:49: GetVdiTerminalMac count:0, retmac:None
+2024-12-27 15:42:49: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 15:42:49: mac :None
+2024-12-27 15:42:49: GetVdiTerminalMac count:1, retmac:None
+2024-12-27 15:42:49: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 15:42:49: mac :None
+2024-12-27 15:42:49: GetVdiTerminalMac count:2, retmac:None
+2024-12-27 15:42:49: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 15:42:49: mac :None
+2024-12-27 15:42:49: GetVdiTerminalMac count:3, retmac:None
+2024-12-27 15:42:49: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 15:42:49: mac :None
+2024-12-27 15:42:49: GetVdiTerminalMac count:4, retmac:None
+2024-12-27 15:42:49: GetVdiTerminalMac  retmac:Null
+2024-12-27 15:42:49: bind success!
+2024-12-27 15:42:50: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:50: find logonUi.exe
+2024-12-27 15:42:50: kill student, winlogon desktop!
+2024-12-27 15:42:51: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:51: find logonUi.exe
+2024-12-27 15:42:51: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:51: find logonUi.exe
+2024-12-27 15:42:52: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:52: find logonUi.exe
+2024-12-27 15:42:52: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:52: find logonUi.exe
+2024-12-27 15:42:53: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:53: find logonUi.exe
+2024-12-27 15:42:53: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:53: find logonUi.exe
+2024-12-27 15:42:54: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:54: find logonUi.exe
+2024-12-27 15:42:54: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:54: find logonUi.exe
+2024-12-27 15:42:55: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:55: find logonUi.exe
+2024-12-27 15:42:56: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:56: find logonUi.exe
+2024-12-27 15:42:56: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:56: find logonUi.exe
+2024-12-27 15:42:57: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:57: find logonUi.exe
+2024-12-27 15:42:57: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:57: find logonUi.exe
+2024-12-27 15:42:58: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:58: find logonUi.exe
+2024-12-27 15:42:58: processId:1424,sessionid:1,curSessionId:1
+2024-12-27 15:42:58: find logonUi.exe
+2024-12-27 15:42:59: processId:4576,sessionid:1,curSessionId:1
+2024-12-27 15:42:59: CreateProcessAsUser ok! 
+2024-12-27 15:42:59: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:6096
+2024-12-27 15:43:04: receive type:daemon
+2024-12-27 15:43:04: kill student, winlogon desktop bye!
+2024-12-27 15:43:04: receive type:npd-auto
+2024-12-27 15:43:04: start npd
+2024-12-27 15:43:04: start protect devicecontrol pid:7116
+2024-12-27 15:43:06: receive type:set-teaAndStu-ip
+2024-12-27 15:43:06: teaIp:192.168.1.200,stuIp:192.168.2.238
+2024-12-27 15:43:08: receive type:regedit-broadcast
+2024-12-27 15:43:08: broadcast state:0
+2024-12-27 15:43:08: already exist
+2024-12-27 15:43:10: receive type:idv-terminal-mac
+2024-12-27 15:43:10: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2024-12-27 15:43:10: mac :None
+2024-12-27 17:47:04: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:04: find logonUi.exe
+2024-12-27 17:47:04: kill student, winlogon desktop!
+2024-12-27 17:47:04: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:04: find logonUi.exe
+2024-12-27 17:47:05: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:05: find logonUi.exe
+2024-12-27 17:47:05: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:05: find logonUi.exe
+2024-12-27 17:47:06: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:06: find logonUi.exe
+2024-12-27 17:47:06: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 17:47:06: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 17:47:11: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:11: find logonUi.exe
+2024-12-27 17:47:12: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:12: find logonUi.exe
+2024-12-27 17:47:12: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:12: find logonUi.exe
+2024-12-27 17:47:13: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:13: find logonUi.exe
+2024-12-27 17:47:13: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:13: find logonUi.exe
+2024-12-27 17:47:14: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:14: find logonUi.exe
+2024-12-27 17:47:14: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 17:47:14: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 17:47:19: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:19: find logonUi.exe
+2024-12-27 17:47:20: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:20: find logonUi.exe
+2024-12-27 17:47:20: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:20: find logonUi.exe
+2024-12-27 17:47:21: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:21: find logonUi.exe
+2024-12-27 17:47:21: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:21: find logonUi.exe
+2024-12-27 17:47:22: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:22: find logonUi.exe
+2024-12-27 17:47:22: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 17:47:22: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 17:47:27: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:27: find logonUi.exe
+2024-12-27 17:47:28: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:28: find logonUi.exe
+2024-12-27 17:47:28: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:28: find logonUi.exe
+2024-12-27 17:47:29: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:29: find logonUi.exe
+2024-12-27 17:47:29: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:29: find logonUi.exe
+2024-12-27 17:47:30: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:30: find logonUi.exe
+2024-12-27 17:47:30: EXPLORER.EXE Get Wrong Token ! 
+2024-12-27 17:47:30: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2024-12-27 17:47:35: Notify Service Stop
+2024-12-27 17:47:35: receive type:quit
+2024-12-27 17:47:35: processId:7052,sessionid:1,curSessionId:1
+2024-12-27 17:47:35: find logonUi.exe
+2025-02-13 15:33:09: MMPC Main...
+2025-02-13 15:33:10: RegisterServiceCtrlHandler success
+2025-02-13 15:33:10: Student Side.
+2025-02-13 15:33:10: Open AntiFunc..!
+2025-02-13 15:33:10: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2025-02-13 15:33:10: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2025-02-13 15:33:10: mac :None
+2025-02-13 15:33:10: GetVdiTerminalMac count:0, retmac:None
+2025-02-13 15:33:10: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2025-02-13 15:33:10: mac :None
+2025-02-13 15:33:10: GetVdiTerminalMac count:1, retmac:None
+2025-02-13 15:33:10: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2025-02-13 15:33:10: mac :None
+2025-02-13 15:33:10: GetVdiTerminalMac count:2, retmac:None
+2025-02-13 15:33:10: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2025-02-13 15:33:10: mac :None
+2025-02-13 15:33:10: GetVdiTerminalMac count:3, retmac:None
+2025-02-13 15:33:10: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2025-02-13 15:33:10: mac :None
+2025-02-13 15:33:10: GetVdiTerminalMac count:4, retmac:None
+2025-02-13 15:33:10: GetVdiTerminalMac  retmac:Null
+2025-02-13 15:33:10: bind success!
+2025-02-13 15:33:12: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:12: find logonUi.exe
+2025-02-13 15:33:12: kill student, winlogon desktop!
+2025-02-13 15:33:12: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:12: find logonUi.exe
+2025-02-13 15:33:13: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:13: find logonUi.exe
+2025-02-13 15:33:13: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:13: find logonUi.exe
+2025-02-13 15:33:14: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:14: find logonUi.exe
+2025-02-13 15:33:15: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:15: find logonUi.exe
+2025-02-13 15:33:15: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:15: find logonUi.exe
+2025-02-13 15:33:16: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:16: find logonUi.exe
+2025-02-13 15:33:16: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:16: find logonUi.exe
+2025-02-13 15:33:17: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:17: find logonUi.exe
+2025-02-13 15:33:17: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:17: find logonUi.exe
+2025-02-13 15:33:18: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:18: find logonUi.exe
+2025-02-13 15:33:18: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:18: find logonUi.exe
+2025-02-13 15:33:19: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:19: find logonUi.exe
+2025-02-13 15:33:19: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:19: find logonUi.exe
+2025-02-13 15:33:20: processId:1424,sessionid:1,curSessionId:1
+2025-02-13 15:33:20: find logonUi.exe
+2025-02-13 15:33:20: processId:5444,sessionid:1,curSessionId:1
+2025-02-13 15:33:20: CreateProcessAsUser ok! 
+2025-02-13 15:33:20: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:6312
+2025-02-13 15:33:25: receive type:daemon
+2025-02-13 15:33:25: kill student, winlogon desktop bye!
+2025-02-13 15:33:26: receive type:npd-auto
+2025-02-13 15:33:26: start npd
+2025-02-13 15:33:26: start protect devicecontrol pid:5528
+2025-02-13 15:33:27: receive type:set-teaAndStu-ip
+2025-02-13 15:33:27: teaIp:192.168.1.200,stuIp:192.168.2.238
+2025-02-13 15:33:29: receive type:regedit-broadcast
+2025-02-13 15:33:29: broadcast state:0
+2025-02-13 15:33:29: already exist
+2025-02-13 15:33:32: receive type:idv-terminal-mac
+2025-02-13 15:33:32: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2025-02-13 15:33:32: mac :None
+2025-02-13 15:36:00: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:00: find logonUi.exe
+2025-02-13 15:36:00: kill student, winlogon desktop!
+2025-02-13 15:36:00: processId:5444,sessionid:1,curSessionId:1
+2025-02-13 15:36:00: CreateProcessAsUser ok! 
+2025-02-13 15:36:00: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:5040
+2025-02-13 15:36:05: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:05: find logonUi.exe
+2025-02-13 15:36:05: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:05: find logonUi.exe
+2025-02-13 15:36:06: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:06: find logonUi.exe
+2025-02-13 15:36:06: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:06: find logonUi.exe
+2025-02-13 15:36:07: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:07: find logonUi.exe
+2025-02-13 15:36:07: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:07: find logonUi.exe
+2025-02-13 15:36:08: EXPLORER.EXE Get Wrong Token ! 
+2025-02-13 15:36:08: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2025-02-13 15:36:13: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:13: find logonUi.exe
+2025-02-13 15:36:13: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:13: find logonUi.exe
+2025-02-13 15:36:14: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:14: find logonUi.exe
+2025-02-13 15:36:14: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:14: find logonUi.exe
+2025-02-13 15:36:15: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:15: find logonUi.exe
+2025-02-13 15:36:15: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:15: find logonUi.exe
+2025-02-13 15:36:16: EXPLORER.EXE Get Wrong Token ! 
+2025-02-13 15:36:16: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2025-02-13 15:36:21: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:21: find logonUi.exe
+2025-02-13 15:36:21: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:21: find logonUi.exe
+2025-02-13 15:36:22: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:22: find logonUi.exe
+2025-02-13 15:36:22: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:22: find logonUi.exe
+2025-02-13 15:36:23: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:23: find logonUi.exe
+2025-02-13 15:36:23: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:23: find logonUi.exe
+2025-02-13 15:36:24: EXPLORER.EXE Get Wrong Token ! 
+2025-02-13 15:36:24: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2025-02-13 15:36:29: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:29: find logonUi.exe
+2025-02-13 15:36:29: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:29: find logonUi.exe
+2025-02-13 15:36:30: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:30: find logonUi.exe
+2025-02-13 15:36:30: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:30: find logonUi.exe
+2025-02-13 15:36:31: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:31: find logonUi.exe
+2025-02-13 15:36:31: processId:5684,sessionid:1,curSessionId:1
+2025-02-13 15:36:31: find logonUi.exe
+2025-02-13 15:36:32: receive type:quit
+2025-02-13 15:36:32: Notify Service Stop
+2025-02-13 15:36:32: MMPC stopped
+2026-01-04 09:09:20: MMPC Main...
+2026-01-04 09:09:20: RegisterServiceCtrlHandler success
+2026-01-04 09:09:20: Student Side.
+2026-01-04 09:09:20: Open AntiFunc..!
+2026-01-04 09:09:21: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2026-01-04 09:09:21: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:09:21: mac :None
+2026-01-04 09:09:21: GetVdiTerminalMac count:0, retmac:None
+2026-01-04 09:09:21: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:09:21: mac :None
+2026-01-04 09:09:21: GetVdiTerminalMac count:1, retmac:None
+2026-01-04 09:09:21: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:09:21: mac :None
+2026-01-04 09:09:21: GetVdiTerminalMac count:2, retmac:None
+2026-01-04 09:09:21: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:09:21: mac :None
+2026-01-04 09:09:21: GetVdiTerminalMac count:3, retmac:None
+2026-01-04 09:09:21: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:09:21: mac :None
+2026-01-04 09:09:21: GetVdiTerminalMac count:4, retmac:None
+2026-01-04 09:09:21: GetVdiTerminalMac  retmac:Null
+2026-01-04 09:09:21: bind success!
+2026-01-04 09:09:23: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:23: find logonUi.exe
+2026-01-04 09:09:23: kill student, winlogon desktop!
+2026-01-04 09:09:23: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:23: find logonUi.exe
+2026-01-04 09:09:24: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:24: find logonUi.exe
+2026-01-04 09:09:25: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:25: find logonUi.exe
+2026-01-04 09:09:25: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:25: find logonUi.exe
+2026-01-04 09:09:26: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:26: find logonUi.exe
+2026-01-04 09:09:26: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:26: find logonUi.exe
+2026-01-04 09:09:27: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:27: find logonUi.exe
+2026-01-04 09:09:28: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:28: find logonUi.exe
+2026-01-04 09:09:28: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:28: find logonUi.exe
+2026-01-04 09:09:29: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:29: find logonUi.exe
+2026-01-04 09:09:29: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:29: find logonUi.exe
+2026-01-04 09:09:30: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:30: find logonUi.exe
+2026-01-04 09:09:31: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:31: find logonUi.exe
+2026-01-04 09:09:31: processId:5532,sessionid:1,curSessionId:1
+2026-01-04 09:09:31: CreateProcessAsUser ok! 
+2026-01-04 09:09:31: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:4272
+2026-01-04 09:09:36: receive type:daemon
+2026-01-04 09:09:36: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:36: find logonUi.exe
+2026-01-04 09:09:37: receive type:npd-auto
+2026-01-04 09:09:37: start npd
+2026-01-04 09:09:37: start protect devicecontrol pid:7164
+2026-01-04 09:09:37: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:37: find logonUi.exe
+2026-01-04 09:09:37: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:37: find logonUi.exe
+2026-01-04 09:09:38: processId:4596,sessionid:1,curSessionId:1
+2026-01-04 09:09:38: find logonUi.exe
+2026-01-04 09:09:38: kill student, winlogon desktop bye!
+2026-01-04 09:09:38: receive type:set-teaAndStu-ip
+2026-01-04 09:09:38: teaIp:192.168.1.200,stuIp:192.168.2.238
+2026-01-04 09:09:40: receive type:regedit-broadcast
+2026-01-04 09:09:40: broadcast state:0
+2026-01-04 09:09:40: already exist
+2026-01-04 09:09:43: receive type:idv-terminal-mac
+2026-01-04 09:09:43: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:09:43: mac :None
+2026-01-04 09:16:30: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:30: find logonUi.exe
+2026-01-04 09:16:30: kill student, winlogon desktop!
+2026-01-04 09:16:30: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:30: find logonUi.exe
+2026-01-04 09:16:31: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:31: find logonUi.exe
+2026-01-04 09:16:31: EXPLORER.EXE Get Wrong Token ! 
+2026-01-04 09:16:31: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-04 09:16:36: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:36: find logonUi.exe
+2026-01-04 09:16:36: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:36: find logonUi.exe
+2026-01-04 09:16:37: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:37: find logonUi.exe
+2026-01-04 09:16:37: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:37: find logonUi.exe
+2026-01-04 09:16:38: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:38: find logonUi.exe
+2026-01-04 09:16:38: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:38: find logonUi.exe
+2026-01-04 09:16:39: EXPLORER.EXE Get Wrong Token ! 
+2026-01-04 09:16:39: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-04 09:16:44: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:44: find logonUi.exe
+2026-01-04 09:16:44: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:44: find logonUi.exe
+2026-01-04 09:16:45: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:45: find logonUi.exe
+2026-01-04 09:16:45: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:45: find logonUi.exe
+2026-01-04 09:16:46: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:46: find logonUi.exe
+2026-01-04 09:16:46: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:46: find logonUi.exe
+2026-01-04 09:16:47: EXPLORER.EXE Get Wrong Token ! 
+2026-01-04 09:16:47: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-04 09:16:52: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:52: find logonUi.exe
+2026-01-04 09:16:52: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:52: find logonUi.exe
+2026-01-04 09:16:53: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:53: find logonUi.exe
+2026-01-04 09:16:53: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:53: find logonUi.exe
+2026-01-04 09:16:54: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:54: find logonUi.exe
+2026-01-04 09:16:54: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:16:54: find logonUi.exe
+2026-01-04 09:16:55: EXPLORER.EXE Get Wrong Token ! 
+2026-01-04 09:16:55: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-04 09:17:00: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:17:00: find logonUi.exe
+2026-01-04 09:17:00: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:17:00: find logonUi.exe
+2026-01-04 09:17:01: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:17:01: find logonUi.exe
+2026-01-04 09:17:01: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:17:01: find logonUi.exe
+2026-01-04 09:17:02: processId:5368,sessionid:1,curSessionId:1
+2026-01-04 09:17:02: find logonUi.exe
+2026-01-04 09:17:02: receive type:quit
+2026-01-04 09:17:02: Notify Service Stop
+2026-01-04 09:51:02: MMPC Main...
+2026-01-04 09:51:03: RegisterServiceCtrlHandler success
+2026-01-04 09:51:03: Student Side.
+2026-01-04 09:51:03: Open AntiFunc..!
+2026-01-04 09:51:03: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2026-01-04 09:51:03: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:51:03: mac :None
+2026-01-04 09:51:03: GetVdiTerminalMac count:0, retmac:None
+2026-01-04 09:51:03: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:51:03: mac :None
+2026-01-04 09:51:03: GetVdiTerminalMac count:1, retmac:None
+2026-01-04 09:51:03: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:51:03: mac :None
+2026-01-04 09:51:03: GetVdiTerminalMac count:2, retmac:None
+2026-01-04 09:51:03: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:51:03: mac :None
+2026-01-04 09:51:03: GetVdiTerminalMac count:3, retmac:None
+2026-01-04 09:51:03: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:51:03: mac :None
+2026-01-04 09:51:03: GetVdiTerminalMac count:4, retmac:None
+2026-01-04 09:51:03: GetVdiTerminalMac  retmac:Null
+2026-01-04 09:51:03: bind success!
+2026-01-04 09:51:05: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:05: find logonUi.exe
+2026-01-04 09:51:05: kill student, winlogon desktop!
+2026-01-04 09:51:05: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:05: find logonUi.exe
+2026-01-04 09:51:06: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:06: find logonUi.exe
+2026-01-04 09:51:06: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:06: find logonUi.exe
+2026-01-04 09:51:07: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:07: find logonUi.exe
+2026-01-04 09:51:07: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:07: find logonUi.exe
+2026-01-04 09:51:08: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:08: find logonUi.exe
+2026-01-04 09:51:08: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:08: find logonUi.exe
+2026-01-04 09:51:10: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:10: find logonUi.exe
+2026-01-04 09:51:10: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:10: find logonUi.exe
+2026-01-04 09:51:11: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:11: find logonUi.exe
+2026-01-04 09:51:11: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:11: find logonUi.exe
+2026-01-04 09:51:12: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:12: find logonUi.exe
+2026-01-04 09:51:12: processId:4140,sessionid:1,curSessionId:1
+2026-01-04 09:51:12: find logonUi.exe
+2026-01-04 09:51:13: processId:2092,sessionid:1,curSessionId:1
+2026-01-04 09:51:13: CreateProcessAsUser ok! 
+2026-01-04 09:51:13: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:5648
+2026-01-04 09:51:18: receive type:daemon
+2026-01-04 09:51:18: kill student, winlogon desktop bye!
+2026-01-04 09:51:18: receive type:npd-auto
+2026-01-04 09:51:18: start npd
+2026-01-04 09:51:18: start protect devicecontrol pid:4808
+2026-01-04 09:51:49: receive type:set-teaAndStu-ip
+2026-01-04 09:51:49: teaIp:192.168.1.200,stuIp:192.168.3.177
+2026-01-04 09:51:51: receive type:regedit-broadcast
+2026-01-04 09:51:51: broadcast state:0
+2026-01-04 09:51:51: already exist
+2026-01-04 09:51:53: receive type:idv-terminal-mac
+2026-01-04 09:51:53: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-04 09:51:53: mac :None
+2026-01-04 10:55:27: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:27: find logonUi.exe
+2026-01-04 10:55:27: kill student, winlogon desktop!
+2026-01-04 10:55:28: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:28: find logonUi.exe
+2026-01-04 10:55:28: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:28: find logonUi.exe
+2026-01-04 10:55:29: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:29: find logonUi.exe
+2026-01-04 10:55:29: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:29: find logonUi.exe
+2026-01-04 10:55:29: processId:2092,sessionid:1,curSessionId:1
+2026-01-04 10:55:29: CreateProcessAsUser ok! 
+2026-01-04 10:55:29: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:5008
+2026-01-04 10:55:34: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:34: find logonUi.exe
+2026-01-04 10:55:35: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:35: find logonUi.exe
+2026-01-04 10:55:35: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:35: find logonUi.exe
+2026-01-04 10:55:36: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:36: find logonUi.exe
+2026-01-04 10:55:36: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:36: find logonUi.exe
+2026-01-04 10:55:37: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:37: find logonUi.exe
+2026-01-04 10:55:37: EXPLORER.EXE Get Wrong Token ! 
+2026-01-04 10:55:37: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-04 10:55:42: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:42: find logonUi.exe
+2026-01-04 10:55:43: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:43: find logonUi.exe
+2026-01-04 10:55:43: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:43: find logonUi.exe
+2026-01-04 10:55:44: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:44: find logonUi.exe
+2026-01-04 10:55:44: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:44: find logonUi.exe
+2026-01-04 10:55:45: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:45: find logonUi.exe
+2026-01-04 10:55:45: EXPLORER.EXE Get Wrong Token ! 
+2026-01-04 10:55:45: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-04 10:55:50: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:50: find logonUi.exe
+2026-01-04 10:55:51: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:51: find logonUi.exe
+2026-01-04 10:55:51: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:51: find logonUi.exe
+2026-01-04 10:55:52: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:52: find logonUi.exe
+2026-01-04 10:55:52: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:52: find logonUi.exe
+2026-01-04 10:55:53: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:53: find logonUi.exe
+2026-01-04 10:55:53: EXPLORER.EXE Get Wrong Token ! 
+2026-01-04 10:55:53: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-04 10:55:58: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:58: find logonUi.exe
+2026-01-04 10:55:59: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:59: find logonUi.exe
+2026-01-04 10:55:59: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:55:59: find logonUi.exe
+2026-01-04 10:56:00: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:56:00: find logonUi.exe
+2026-01-04 10:56:00: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:56:00: find logonUi.exe
+2026-01-04 10:56:01: processId:3508,sessionid:1,curSessionId:1
+2026-01-04 10:56:01: find logonUi.exe
+2026-01-04 10:56:01: EXPLORER.EXE Get Wrong Token ! 
+2026-01-04 10:56:01: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-04 10:56:04: Notify Service Stop
+2026-01-16 14:46:04: MMPC Main...
+2026-01-16 14:46:04: RegisterServiceCtrlHandler success
+2026-01-16 14:46:04: Student Side.
+2026-01-16 14:46:04: Open AntiFunc..!
+2026-01-16 14:46:04: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2026-01-16 14:46:04: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-16 14:46:04: mac :None
+2026-01-16 14:46:04: GetVdiTerminalMac count:0, retmac:None
+2026-01-16 14:46:04: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-16 14:46:04: mac :None
+2026-01-16 14:46:04: GetVdiTerminalMac count:1, retmac:None
+2026-01-16 14:46:04: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-16 14:46:04: mac :None
+2026-01-16 14:46:04: GetVdiTerminalMac count:2, retmac:None
+2026-01-16 14:46:04: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-16 14:46:04: mac :None
+2026-01-16 14:46:04: GetVdiTerminalMac count:3, retmac:None
+2026-01-16 14:46:04: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-16 14:46:04: mac :None
+2026-01-16 14:46:04: GetVdiTerminalMac count:4, retmac:None
+2026-01-16 14:46:04: GetVdiTerminalMac  retmac:Null
+2026-01-16 14:46:04: bind success!
+2026-01-16 14:46:06: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:06: find logonUi.exe
+2026-01-16 14:46:06: kill student, winlogon desktop!
+2026-01-16 14:46:06: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:06: find logonUi.exe
+2026-01-16 14:46:07: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:07: find logonUi.exe
+2026-01-16 14:46:07: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:07: find logonUi.exe
+2026-01-16 14:46:08: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:08: find logonUi.exe
+2026-01-16 14:46:08: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:08: find logonUi.exe
+2026-01-16 14:46:09: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:09: find logonUi.exe
+2026-01-16 14:46:10: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:10: find logonUi.exe
+2026-01-16 14:46:10: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:10: find logonUi.exe
+2026-01-16 14:46:11: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:11: find logonUi.exe
+2026-01-16 14:46:11: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:11: find logonUi.exe
+2026-01-16 14:46:12: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:12: find logonUi.exe
+2026-01-16 14:46:12: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:12: find logonUi.exe
+2026-01-16 14:46:13: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:13: find logonUi.exe
+2026-01-16 14:46:14: processId:1428,sessionid:1,curSessionId:1
+2026-01-16 14:46:14: find logonUi.exe
+2026-01-16 14:46:14: processId:5432,sessionid:1,curSessionId:1
+2026-01-16 14:46:14: CreateProcessAsUser ok! 
+2026-01-16 14:46:14: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:6616
+2026-01-16 14:46:19: receive type:daemon
+2026-01-16 14:46:19: kill student, winlogon desktop bye!
+2026-01-16 14:46:20: receive type:npd-auto
+2026-01-16 14:46:20: start npd
+2026-01-16 14:46:20: start protect devicecontrol pid:6084
+2026-01-16 14:46:22: receive type:set-teaAndStu-ip
+2026-01-16 14:46:22: teaIp:192.168.1.200,stuIp:192.168.3.177
+2026-01-16 14:46:25: receive type:regedit-broadcast
+2026-01-16 14:46:25: broadcast state:0
+2026-01-16 14:46:25: already exist
+2026-01-16 14:46:27: receive type:idv-terminal-mac
+2026-01-16 14:46:27: context :#None#None#None#None#None#None#None#None#None#None#0#None#None#None#192.168.3.241#None#None#3#None#None#None#None#77696e31302d7333333039#1#None#0#0#0#0#100#1#0#None#None#None#VOI#None#False#None#None#None#None#None#None#None#False#created#None#None#None#None#None#None#None#None#None#None#None#None#0#None#None#None#None#None#
+2026-01-16 14:46:27: mac :None
+2026-01-16 14:50:35: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:35: find logonUi.exe
+2026-01-16 14:50:35: kill student, winlogon desktop!
+2026-01-16 14:50:35: receive type:start-multiclient
+2026-01-16 14:50:35: StartByUserPrivilegeWinLogn ok!
+2026-01-16 14:50:35: start multiclient:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\MultiClient.exe 192.168.1.200 192.168.3.177
+2026-01-16 14:50:35: receive type:regedit-broadcast
+2026-01-16 14:50:35: broadcast state:0
+2026-01-16 14:50:35: already exist
+2026-01-16 14:50:35: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:35: find logonUi.exe
+2026-01-16 14:50:36: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:36: find logonUi.exe
+2026-01-16 14:50:36: EXPLORER.EXE Get Wrong Token ! 
+2026-01-16 14:50:36: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-16 14:50:41: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:41: find logonUi.exe
+2026-01-16 14:50:41: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:41: find logonUi.exe
+2026-01-16 14:50:42: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:42: find logonUi.exe
+2026-01-16 14:50:42: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:42: find logonUi.exe
+2026-01-16 14:50:43: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:43: find logonUi.exe
+2026-01-16 14:50:43: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:43: find logonUi.exe
+2026-01-16 14:50:44: EXPLORER.EXE Get Wrong Token ! 
+2026-01-16 14:50:44: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-16 14:50:49: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:49: find logonUi.exe
+2026-01-16 14:50:49: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:49: find logonUi.exe
+2026-01-16 14:50:50: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:50: find logonUi.exe
+2026-01-16 14:50:50: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:50: find logonUi.exe
+2026-01-16 14:50:51: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:51: find logonUi.exe
+2026-01-16 14:50:51: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:51: find logonUi.exe
+2026-01-16 14:50:52: EXPLORER.EXE Get Wrong Token ! 
+2026-01-16 14:50:52: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-16 14:50:57: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:57: find logonUi.exe
+2026-01-16 14:50:57: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:57: find logonUi.exe
+2026-01-16 14:50:58: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:58: find logonUi.exe
+2026-01-16 14:50:58: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:58: find logonUi.exe
+2026-01-16 14:50:59: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:59: find logonUi.exe
+2026-01-16 14:50:59: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:50:59: find logonUi.exe
+2026-01-16 14:51:00: EXPLORER.EXE Get Wrong Token ! 
+2026-01-16 14:51:00: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:0
+2026-01-16 14:51:05: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:51:05: find logonUi.exe
+2026-01-16 14:51:05: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:51:05: find logonUi.exe
+2026-01-16 14:51:06: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:51:06: find logonUi.exe
+2026-01-16 14:51:06: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:51:06: find logonUi.exe
+2026-01-16 14:51:07: processId:3132,sessionid:1,curSessionId:1
+2026-01-16 14:51:07: find logonUi.exe
+2026-01-16 14:51:07: receive type:quit
+2026-01-16 14:51:07: Notify Service Stop
+2026-01-16 14:51:07: MMPC stopped
+2026-06-28 14:04:35: MMPC Main...
+2026-06-28 14:04:35: RegisterServiceCtrlHandler success
+2026-06-28 14:04:35: Student Side.
+2026-06-28 14:04:35: Open AntiFunc..!
+2026-06-28 14:04:35: curPath :C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\
+2026-06-28 14:04:35: bind success!
+2026-06-28 14:04:37: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:37: find logonUi.exe
+2026-06-28 14:04:37: kill student, winlogon desktop!
+2026-06-28 14:04:37: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:37: find logonUi.exe
+2026-06-28 14:04:38: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:38: find logonUi.exe
+2026-06-28 14:04:38: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:38: find logonUi.exe
+2026-06-28 14:04:39: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:39: find logonUi.exe
+2026-06-28 14:04:39: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:39: find logonUi.exe
+2026-06-28 14:04:40: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:40: find logonUi.exe
+2026-06-28 14:04:40: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:40: find logonUi.exe
+2026-06-28 14:04:41: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:41: find logonUi.exe
+2026-06-28 14:04:41: processId:1896,sessionid:1,curSessionId:1
+2026-06-28 14:04:41: find logonUi.exe
+2026-06-28 14:04:42: kill student, winlogon desktop bye!
+2026-06-28 14:04:45: processId:4084,sessionid:1,curSessionId:1
+2026-06-28 14:04:56: CreateProcessAsUser ok! 
+2026-06-28 14:04:56: start path:C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system\Student.exe, pid:8656
+2026-06-28 14:05:01: receive type:daemon
+2026-06-28 14:05:01: receive type:npd-auto
+2026-06-28 14:05:01: start npd
+2026-06-28 14:05:10: start protect devicecontrol pid:9176
+2026-06-28 14:05:10: receive type:set-teaAndStu-ip
+2026-06-28 14:05:10: teaIp:192.168.1.200,stuIp:192.168.1.12
+2026-06-28 14:05:12: receive type:regedit-broadcast
+2026-06-28 14:05:12: broadcast state:0
+2026-06-28 14:05:12: already exist
+2026-06-28 14:05:14: receive type:idv-terminal-mac
+2026-06-28 14:05:14: context :
+2026-06-28 14:41:27: receive type:regedit-broadcast
+2026-06-28 14:41:27: broadcast state:0
+2026-06-28 14:41:27: already exist
+2026-06-28 14:41:27: receive type:regedit-broadcast
+2026-06-28 14:41:27: broadcast state:1
+2026-06-28 14:41:27: already exist
+2026-06-28 14:56:38: receive type:regedit-broadcast
+2026-06-28 14:56:38: broadcast state:0
+2026-06-28 14:56:38: already exist
+2026-06-28 15:09:57: receive type:quit
+2026-06-28 15:09:57: MMPC stopped
+2026-06-28 15:09:57: Notify Service Stop

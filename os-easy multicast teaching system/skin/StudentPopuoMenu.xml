@@ -1,0 +1,48 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="200,350">
+ <Font name="微软雅黑" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+	<HorizontalLayout height="1"/>
+	<HorizontalLayout>
+		<VerticalLayout width="30" bkcolor="#FFE5ECF6"/>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List header="hidden" inset="2,10,5,10" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itembkcolor="#FFFFFFFF"  itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="sendmsg" height="28" >
+					<Label text="收发消息" textpadding="32,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="stuhomework" height="28" >
+					<Label text="学生作业" textpadding="32,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="submitfile"  height="28">
+					<Label text="提交作业" mouse="false" textpadding="32,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="handsup"  height="28">
+					<Label text="电子举手" mouse="false" textpadding="32,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="screen"  height="28">
+					<Label text="屏幕录制" mouse="false" textpadding="32,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="Whiteboard"  height="28">
+					<Label text="电子白板" mouse="false" textpadding="32,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="surfInternet"  height="28">
+					<Label text="访问因特网" mouse="false" textpadding="32,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="openfile"  height="28">
+					<Label text="打开接收作业" mouse="false" textpadding="32,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="openfloder"  height="28">
+					<Label text="打开接收作业目录" mouse="false" textpadding="32,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="setting"  height="28">
+					<Label text="设置" mouse="false" textpadding="32,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="quit"  height="28">
+					<Label text="退出" mouse="false" textpadding="32,6,0,5"  font = "0" />
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

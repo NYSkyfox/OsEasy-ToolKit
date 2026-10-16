@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="155,248">
+ <Font name="宋体" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+	<HorizontalLayout height="1"/>
+	<HorizontalLayout>
+		<VerticalLayout width="30" bkcolor="#FFE5ECF6"/>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="menu_SendMessage" height="28" >
+					<Label text="发送消息" textpadding="30,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="menu_StuDemo" height="28" >
+					<Label text="学生演示" textpadding="30,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="menu_Remote"  height="28">
+					<Label text="遥控监看" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_BlackSilence"  height="28">
+					<Label text="黑屏肃静" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_Rebote"  height="28">
+					<Label text="远程开机" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_ShutDown"  height="28">
+					<Label text="远程关机" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement   height="1">
+					<Label  mouse="false" bordersize="1" bordercolor="#FFA9BEDD" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_ToGroup" height="28" >
+					<Label text="移动到组" textpadding="30,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="menu_DeleteGroupMenber" height="28" >
+					<Label text="删除组成员" textpadding="30,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

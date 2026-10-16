@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="300,130"  caption="0,0,0,32" >
+	<Font name="宋体" size="14" bold="true" italic="false" />
+	<Font name="宋体" size="14" bold="false" italic="false" />
+	<VerticalLayout  bkcolor="#FFF8F8F8" bordersize="1" bordercolor="#FF999999">
+			<Label  text="添加个数:" float="true" pos="80,9,0,0" width="150" height="20" font="0" />
+			<Edit name="Count" enabled="true" float="true" pos="80,40,0,0" width="150" height="24" bkcolor="#FFF8F8F8" bordercolor="#FFC7C7C7" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" readonly="false" />
+   		<HorizontalLayout height="20" />
+   		<HorizontalLayout >
+   				<Button name="qdan" text="确定" float="true" pos="80,60,0,0" width="50" height="30" font="1" align="center" bkimage="FileRecvBtn.png" textcolor="#FF000000" hottextcolor="#FFFB712D" pushedtextcolor="#FFFB712D" />
+					<Button name="qxan" text="取消" float="true" pos="170,60,0,0" width="50" height="30" font="1" align="center" bkimage="FileRecvBtn.png" textcolor="#FF000000" hottextcolor="#FFFB712D" pushedtextcolor="#FFFB712D" />
+   		</HorizontalLayout>
+   </VerticalLayout>
+</Window>

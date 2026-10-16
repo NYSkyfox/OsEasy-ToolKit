@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+	<Font name="宋体" size="12" bold="false" italic="false"/>
+	<Font name="宋体" size="12"/>
+	<ListContainerElement  height="28" >
+			<Label name="lab" textpadding="30,6,0,5"  font = "0" mouse="false"/>
+	</ListContainerElement>
+</Window>

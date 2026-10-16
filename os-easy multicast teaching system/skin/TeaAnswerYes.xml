@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="440,297"  caption="0,0,0,30" roundcorner="3,3" >
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="13" bold="false" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout height="30" bkimage="title.png" >
+			<VerticalLayout width="205">
+				<Text text="电子抢答" float="true" pos="4,8,0,0" width="180" height="20" mouse="false" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="30"  >
+				<Button name="closebtn" tooltip="关闭" float="true" pos="0,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="2"/>
+		<HorizontalLayout height="5"/>
+		<HorizontalLayout >
+			<CheckBox name="RewardStudent" text="奖励答对学生" float="true" pos="150, 30, 0, 0" width="140" height="20" font="1" textpadding="20,1,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,2,16,18'" normalimage="file='icon\unchecked.png' dest='0,2,16,18'" />
+			<CheckBox name="SendAnswer" text="公布答案给所有学生" float="true" pos="150, 80, 0, 0" width="140" height="20" font="1" textpadding="20,1,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,2,16,18'" normalimage="file='icon\unchecked.png' dest='0,2,16,18'" />
+			<Button name="okbtn" text="确 定" float="true" pos="135,183,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" align="center" font="2" />
+			<Button name="cancelbtn" text="取 消" float="true" pos="245,183,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" align="center"  font="2" />
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="201,90" roundcorner="2,2">
+<Font name="宋体" size="12" bold="false" italic="false" />
+	<VerticalLayout bordersize="1" bordercolor="#FFA8BEDD" bkcolor="#FFE5ECF5" inset="1,0,1,1" >
+				<HorizontalLayout height="1"/>
+				<HorizontalLayout>
+						<VerticalLayout width="30" bkcolor="#FFE5ECF6"/>
+						<VerticalLayout name="DOLayoutPaintingIndex" bkcolor="#FFFFFFFF">
+								<HorizontalLayout height = "40">
+										<Option group="groupPaintingindex" name="0" text="" float="true" pos="10,6,0,0" height="28" width = "150"  align="center" font = "0"  normalimage = "Discuss/line1-1.png" hotimage="Discuss/line1-2.png" pushedimage="Discuss/line1-3.png" selectedimage="Discuss/line1-3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Option group="groupPaintingindex" name="2" text="" float="true" pos="10,6,0,0" height="28" width = "150"  font = "0" align="center" normalimage="Discuss/dian1-1.png" hotimage="Discuss/dian1-2.png" pushedimage="Discuss/dian1-3.png" selectedimage="Discuss/dian1-3.png" />
+								</HorizontalLayout>
+						</VerticalLayout>
+				</HorizontalLayout>
+		</VerticalLayout>
+</Window>

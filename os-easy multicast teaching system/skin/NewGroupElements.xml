@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+<Font name="宋体" size="5" bold="false" italic="true" />
+<ListContainerElementEx padding="1,0,1,0">
+		<CheckBox name="CheckGroup"  pos="0,3,0,0" textpadding="20,0,0,0"  width="160" height="20" font="3" align="center" selectedimage="file='Icon/checked.png' dest='4,2,20,18'" normalimage="file='Icon/unchecked.png' dest='4,2,20,18'"/>
+		<Container  pos="160,2,0,0"  align="center"  width="90" height="20" textcolor="#FF000000" >
+		  <Option group="OptLeader" name="leader" normalimage="NewGroup-CapBtn1.png" float="true" selectedimage="NewGroup-CapBtn2.png" pos="37,1,0,0"  align="center"  width="16" height="16" textcolor="#FF0000FF"  />
+		</Container>
+</ListContainerElementEx >
+</Window>

@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="520,275" visible="false" caption="0,0,0,70">
+    <Include source="font.xml" />
+    <Include source="scrollbar.xml" />
+    <VerticalLayout name="ID_BASE_DLG" enabled="true" bkcolor="#FFFFFFF3" inset="1,1,1,1" bordersize="1" bordercolor="#FF000000">
+    </VerticalLayout>
+</Window>

@@ -1,0 +1,92 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="590,400"  caption="0,0,0,25" roundcorner="2,2">
+	<Font name="宋体" size="14" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="10" bold="false" italic="false" />
+	<Default name="VScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,90,16,106' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,90,34,106' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,90,52,106' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,90,70,106' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,108,16,124' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,108,34,124' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,108,52,124' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,108,70,124' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,126,16,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,126,34,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,126,52,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,126,70,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,144,16,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,144,34,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,144,52,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,144,70,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,162,16,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,162,34,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,162,52,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,162,70,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+	<Default name="HScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,0,16,16' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,0,34,16' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,0,52,16' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,0,70,16' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,18,16,34' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,18,34,34' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,18,52,34' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,18,70,34' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,36,16,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,36,34,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,36,52,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,36,70,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,54,16,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,54,34,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,54,52,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,54,70,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,72,16,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,72,34,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,72,52,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,72,70,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+	<VerticalLayout bkcolor="#FFF8F8F8" bordersize="1" bordercolor="#FF999999"  >
+		<HorizontalLayout   height="25">
+			<VerticalLayout width="205">
+				<Text text="录屏管理" float="true" pos="4,5,0,0" align="vcenter" width="70" mouse="false" height="18" textcolor="#FF5E5E5E" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="30"  padding="0,4,0,4">
+			<Button name="closebtn"  tooltip="关闭" float="true" pos="10,4,0,0"  width="13" height="13" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+           	</VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="5" />
+		<HorizontalLayout height="2">
+			<Label float="true" pos="1,0,0,0" height="1" width="598" bordersize="1" bordercolor="#FFC7C7C7" />
+		</HorizontalLayout>
+		<HorizontalLayout height="40">
+			<Option pos="10, 13, 0, 0" width="91" height="27" float="true" text="屏幕回放" textpadding="0,4,0,0" name="PlayBack" textcolor="#FF424242" font="1" normalimage="SetOption1.png" selectedimage="SetOption2.png" selectedtextcolor="FFFFFFFF"  group="contenttab" selected="true"/>
+			<Option pos="101, 13, 0, 0" height="27" width="91" float="true" text="文件备份" textpadding="0,4,0,0" name="FileBackup" textcolor="#FF424242" font="1" normalimage="SetOption1.png" selectedimage="SetOption2.png" selectedtextcolor="FFFFFFFF" group="contenttab"/>	
+			<Option pos="192, 13, 0, 0" height="27" width="91" float="true" textpadding="0,4,0,0" text="文件导入" name="FileImport" textcolor="#FF424242" font="1" normalimage="SetOption1.png" selectedimage="SetOption2.png" selectedtextcolor="FFFFFFFF" group="contenttab"/>
+		</HorizontalLayout>
+		<HorizontalLayout>
+			<VerticalLayout width="10"/>
+			<VerticalLayout bordersize="1" bordercolor="#FFC7C7C7">
+				<TabLayout name="Prompts1">
+					<VerticalLayout>
+						<HorizontalLayout height="50">
+							<Text text="用户名：" pos="5,18,0,0" height="18" width="70" font="1" mouse="false" float="true" align="right"/>
+							<Edit name="UserEdit" pos="80,14,0,0" text = "Administrator" height="27" width="160" float="true"  bordersize="1" bordercolor="#FFC7C7C7" />
+							<Text text="应用程序：" pos="250,18,0,0" height="18" width="70" font="1" mouse="false" float="true" align="right"/>
+							<Combo name = "ProgramComBo" float="true"pos="330,14,0,0" width="160" height="27" dropboxsize="160,100" itemfont="3" bkcolor="#FFFFFFFF" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='144,7,156,19' " hotimage="file='combo_right2.png' dest='144,7,156,19'  "  pushedimage="file='combo_right3.png' dest='144,7,156,19'" bordersize="1" bordercolor="#FFBFBFBF" itemtextpadding="5,0,0,0" textpadding="1,0,0,0">
+							</Combo>
+							<Button name="Retrieval" text="检 索"  float="true" pos="500,15,0,0" width="56" height="26" bkimage="Btn.png" textcolor="#FF000000" hottextcolor="#FFFB712D" pushedtextcolor="#FFFB712D" font="1" align="center"/>
+						</HorizontalLayout >
+						<HorizontalLayout inset = "15,0,15,0">
+							<List name="ScreenRecordList" bkcolor="FFFFFFFF" itemalign = "center" itemtextcolor="#FF000000"  itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000"  itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true"   inset="1,1,1,1" bordersize="1" bordercolor="#FFBFBFBF" menu="true">
+								<ListHeader name="domain" bkimage="List/list_header_bg.png">
+									<ListHeaderItem name="image" text="文件名" width="550" height="23" minwidth="570" maxwidth="800" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+								</ListHeader>
+							</List>
+						</HorizontalLayout >
+						<HorizontalLayout height="20"/>
+					</VerticalLayout>
+					<VerticalLayout>
+						<HorizontalLayout height="15">
+						</HorizontalLayout>
+						<HorizontalLayout inset = "15,0,15,0">
+							<ListEx name="BackupList" itemalign = "center" bkcolor="FFFFFFFF" itemtextcolor="#FF000000"  itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000"  itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true"   inset="1,1,1,1" bordersize="1" bordercolor="#FFBFBFBF">
+								<ListHeader name="domain" bkimage="List/list_header_bg.png">
+									<ListHeaderItem name="image" text="名称" width="430" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+									<ListHeaderItem name="stuCom"text="操作" width="110" height="23" minwidth="100" maxwidth="100" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+								</ListHeader>
+							</ListEx>
+						</HorizontalLayout >
+						<HorizontalLayout height="20"/>
+					</VerticalLayout>
+					<VerticalLayout>
+						<HorizontalLayout height="15">
+						</HorizontalLayout>
+						<HorizontalLayout inset = "15,0,15,0">
+							<ListEx name="ImportList" itemalign = "center" bkcolor="FFFFFFFF" itemtextcolor="#FF000000"  itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000"  itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true"   inset="1,1,1,1" bordersize="1" bordercolor="#FFBFBFBF">
+								<ListHeader name="domain" bkimage="List/list_header_bg.png">
+									<ListHeaderItem name="image" text="名称" width="430" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+									<ListHeaderItem name="stuCom"text="操作" width="110" height="23" minwidth="100" maxwidth="100" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+								</ListHeader>
+							</ListEx>
+						</HorizontalLayout >
+						<HorizontalLayout height="20"/>
+					</VerticalLayout>
+				</TabLayout>
+			</VerticalLayout>
+			<VerticalLayout width="10"/>
+		</HorizontalLayout>
+		<HorizontalLayout height="50">
+			<TabLayout name="Prompts2">
+				<HorizontalLayout height="50">
+					<Button name="okbtn" text="打 开"  float="true" pos="200,12,0,0" width="56" height="26" bkimage="Btn.png" textcolor="#FF000000" hottextcolor="#FFFB712D" pushedtextcolor="#FFFB712D" font="1" align="center"/>
+					<Button name="cancelbtn" text="取 消"  float="true" pos="344,12,0,0" width="56" height="26" bkimage="Btn.png" textcolor="#FF000000" hottextcolor="#FFFB712D" pushedtextcolor="#FFFB712D" font="1" align="center" />
+				</HorizontalLayout >
+				<HorizontalLayout height="50">
+				</HorizontalLayout >
+				<HorizontalLayout height="50">
+				</HorizontalLayout >
+			</TabLayout>
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

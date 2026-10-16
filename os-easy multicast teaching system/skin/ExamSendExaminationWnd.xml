@@ -1,0 +1,94 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="485,366" caption="0,0,0,32" roundcorner="2,2">
+	<Font name="宋体" size="15" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="14" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="10" bold="true" italic="false" />
+	<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+	<Font name="宋体" size="13" bold="false" italic="false" />
+	<Default name="VScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,90,16,106' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,90,34,106' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,90,52,106' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,90,70,106' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,108,16,124' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,108,34,124' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,108,52,124' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,108,70,124' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,126,16,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,126,34,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,126,52,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,126,70,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,144,16,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,144,34,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,144,52,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,144,70,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,162,16,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,162,34,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,162,52,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,162,70,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+	<Default name="HScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,0,16,16' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,0,34,16' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,0,52,16' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,0,70,16' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,18,16,34' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,18,34,34' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,18,52,34' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,18,70,34' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,36,16,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,36,34,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,36,52,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,36,70,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,54,16,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,54,34,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,54,52,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,54,70,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,72,16,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,72,34,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,72,52,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,72,70,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+		<VerticalLayout bkcolor="#FFE5ECF5" bordersize="1" bordercolor="#FFA9BEDD" >
+				<HorizontalLayout bordersize="0" height="30" bkimage="title.png" >
+						<VerticalLayout width="100">
+								<Text name="title" text="下发试卷" float="true" pos="10,10,0,0" width="100" height="20" mouse="false" textcolor="#FFFFFFFF" font="7"/>
+						</VerticalLayout>
+						<VerticalLayout />
+            <VerticalLayout width="60">
+            		<Button name="minbtn" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+                <Button name="closebtn"  tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+        </HorizontalLayout>
+				<HorizontalLayout bordersize="0" height = "15" />
+				<HorizontalLayout height="276" >
+						<VerticalLayout width="13" />
+						<VerticalLayout bordersize="1"  bordercolor="#FFA9BEDD" >
+								<HorizontalLayout bordersize="0"  bordercolor="#FF999999" width="487" >
+										<Label  text="*" float="true" pos="25,16,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+										<Label  text="导入试卷：" float="true" pos="40,16,0,0" width="70" height="20" font="1" />
+                		<Edit name="EditExamPath" enabled="true" float="true" pos="140,14,0,0" width="220" height="26" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" maxchar="255" readonly="true" font="1" />
+										<Button name="BtnExamPath" text="导入试卷" tooltip="导入试卷" pos="375,14,0,0" float="true" width="70" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF"  />
+								</HorizontalLayout>
+								<HorizontalLayout name="VGradeEx" bordersize="0"  bordercolor="#FFA9BEDD" width="332" >
+										<Label  text="*" float="true" pos="25,16,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+										<Label  text="年级班级："  pos="40,16,0,0" height="20" width="70" font="1"  float="true"/>
+										<Combo name = "ExamGrade" float="true" pos="140,14,0,0" width="120" height="26" dropboxsize="120,80" itemfont="1" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='105,7,117,19' " hotimage="file='combo_right2.png' dest='105,7,117,19'  "  pushedimage="file='combo_right3.png' dest='105,7,117,19'" bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,20,0" itemendellipsis = "true" endellipsis = "true" bkcolor="#FFFFFFFF" >
+												<ListLabelElement text="一年级" font="1" selected="true" />
+												<ListLabelElement text="二年级" font="1" />
+												<ListLabelElement text="三年级" font="1" />
+												<ListLabelElement text="四年级" font="1" />
+												<ListLabelElement text="五年级" font="1" />
+												<ListLabelElement text="六年级" font="1" />
+												<ListLabelElement text="七年级" font="1" />
+												<ListLabelElement text="八年级" font="1" />
+												<ListLabelElement text="九年级" font="1" />
+										</Combo>
+										<Edit name="EditClass" pos="265,14,0,0" height="26" width="40" float="true" numberonly="true" bordersize="1" bordercolor="#FFA9BEDD" align="center" maxchar="2" font="1" />
+										<Label  text="班"  pos="310,16,0,0" height="20" width="15" font="1"  float="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout name="VDepartmentEx" bordersize="0"  bordercolor="#FF999999" width="305" >
+										<Label  text="*" float="true" pos="25,16,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+										<Label  text="院系/专业/班级：" float="true" pos="40,16,0,0" width="100" height="20" font="1" />
+               			<Edit name="EditDepartment" enabled="true" float="true" pos="140,14,0,0" width="165" height="26" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" maxchar="20" font="1" />
+								</HorizontalLayout>
+								<HorizontalLayout bordersize="0" visible="true" bordercolor="#FF999999" width="305" >
+										<Label  text="考试科目：" float="true" pos="40,16,0,0" width="70" height="20" font="1" />
+                		<Edit name="EditExamSubjectName" enabled="true" float="true" pos="140,14,0,0" width="165" height="26" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" maxchar="10" />
+								</HorizontalLayout>
+								<HorizontalLayout bordersize="0"  bordercolor="#FF999999" width="487" height="46" >
+										<Label  text="试卷名称：" float="true" pos="40,16,0,0" width="70" height="20" font="1" />
+										<Text  name="EditExamName" bordersize="0"  bordercolor="#FF999999" float="true" pos="140,20,0,0" width="310" height="26" maxchar="50" font="1" />
+								</HorizontalLayout>
+								<HorizontalLayout bordersize="0"  bordercolor="#FFA9BEDD" width="335" >
+										<Label  text="考试时长：" float="true" pos="40,16,0,0" width="70" height="20" font="1" />
+               			<Label name="EditExamDuration" enabled="true" numberonly="true" float="true" pos="140,14,0,0" width="30" height="26" maxchar="3" font="1" />
+										<Label  text="分钟" float="true" pos="170,16,0,0" width="25" height="20" font="1" />
+								</HorizontalLayout>
+								<HorizontalLayout bordersize="0"  bordercolor="#FF999999" width="177" visible="false">
+										<Label  text="考生人数：" float="true" pos="30,16,0,0" width="70" height="20" font="1" />
+										<Label name="EditExamStuCount" enabled="true" numberonly="true" float="true" pos="130,14,0,0" width="40" height="26" maxchar="4" font="1" />
+										<Label  text="*" float="true" pos="175,16,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+								</HorizontalLayout>
+								<HorizontalLayout bordersize="0"  bordercolor="#FFA9BEDD" width="335" >
+										<Label  text="试卷总分：" float="true" pos="40,16,0,0" width="70" height="20" font="1" />
+               			<Label name="EditExamScore" enabled="true" numberonly="true" float="true" pos="140,14,0,0" width="30" height="26" maxchar="3" font="1" />
+										<Label  text="分" float="true" pos="170,16,0,0" width="25" height="20" font="1" />
+								</HorizontalLayout>
+								<HorizontalLayout height="16" />
+						</VerticalLayout>
+						<VerticalLayout width="13" />
+				</HorizontalLayout>
+				<HorizontalLayout bordersize="0" height = "36" >
+						<VerticalLayout />
+						<VerticalLayout width="145" >
+								<Button name="BtnExamPre" text="预览试卷" tooltip="预览试卷" pos="0,10,0,0" float="true" width="70" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" />
+								<Button name="BtnExamStart" text="开始考试" tooltip="开始考试" pos="75,10,0,0" float="true" width="70" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" />
+								<Button visible="false" name="BtnClose" text="关闭" tooltip="关闭" pos="150,10,0,0" float="true" width="70" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" />
+						</VerticalLayout>
+						<VerticalLayout width="15" />
+				</HorizontalLayout>
+				<HorizontalLayout bordersize="0" height = "30" />
+		</VerticalLayout>
+</Window>

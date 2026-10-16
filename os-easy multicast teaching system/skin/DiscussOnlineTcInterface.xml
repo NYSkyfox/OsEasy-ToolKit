@@ -1,0 +1,465 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="1040,768" caption="0,0,0,0" sizebox="4,4,6,6" roundcorner="2,2" mininfo="800,550">
+		<Font name="宋体" size="15" bold="true" italic="false" />
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<Font name="宋体" size="14" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<Font name="宋体" size="10" bold="true" italic="false" />
+		<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+		<Font name="宋体" size="13" bold="false" italic="false" />
+		<Font name="宋体" size="11" bold="false" italic="false" />
+		<Default name="VScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,90,16,106' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,90,34,106' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,90,52,106' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,90,70,106' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,108,16,124' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,108,34,124' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,108,52,124' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,108,70,124' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,126,16,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,126,34,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,126,52,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,126,70,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,144,16,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,144,34,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,144,52,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,144,70,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,162,16,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,162,34,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,162,52,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,162,70,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+		<Default name="HScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,0,16,16' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,0,34,16' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,0,52,16' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,0,70,16' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,18,16,34' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,18,34,34' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,18,52,34' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,18,70,34' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,36,16,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,36,34,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,36,52,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,36,70,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,54,16,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,54,34,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,54,52,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,54,70,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,72,16,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,72,34,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,72,52,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,72,70,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+		<VerticalLayout bkcolor="#FFE5ECF5" >
+				<HorizontalLayout bordersize="0" height="30" bkimage="title.png" >
+						<VerticalLayout width="150">
+								<Text name="wnd_title" text="教师端联机讨论" float="true" pos="4,8,0,0" width="140" height="20" mouse="false" textcolor="#FFFFFFFF" font="7"/>
+						</VerticalLayout>
+						<VerticalLayout />
+						<VerticalLayout width="220" >
+								<Text name="text_netraffic_pic_send" bordersize="0" bordercolor="#FF00FF00" float="true" pos="0,1,0,0" width="220" height="14" mouse="false" textcolor="#FFFFFFFF" font="8"/>
+								<Text name="text_netraffic_pic_rev" bordersize="0" bordercolor="#FFFF0000" float="true" pos="0,15,0,0" width="220" height="14" mouse="false" textcolor="#FFFFFFFF" font="8"/>
+						</VerticalLayout>
+						<VerticalLayout width="220" >
+								<Text name="text_netraffic_audio_send" bordersize="0" bordercolor="#FF00FF00" float="true" pos="0,1,0,0" width="220" height="14" mouse="false" textcolor="#FFFFFFFF" font="8"/>
+								<Text name="text_netraffic_audio_rev" bordersize="0" bordercolor="#FFFF0000" float="true" pos="0,15,0,0" width="220" height="14" mouse="false" textcolor="#FFFFFFFF" font="8"/>
+						</VerticalLayout>
+          	<VerticalLayout width="60">
+								<Button name="minbtn" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+
+              	<Button name="closebtn"  tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+         	 	</VerticalLayout>
+      	</HorizontalLayout>
+				<HorizontalLayout height="15" />
+				<HorizontalLayout height="87" >
+						<VerticalLayout >
+								<HorizontalLayout name="Func" height="87" >
+										<TabLayout name="Functions" >
+												<HorizontalLayout menu="true">
+														<VerticalLayout width="158">
+																<HorizontalLayout height="52" >
+																		<VerticalLayout maxwidth="15" />
+																		<VerticalLayout width="60" >
+																				<Button tooltip="编辑主题" pos="15,5,0,0" width="32" height="32" float="true" normalimage="Discuss/settitle1.png" hotimage="Discuss/settitle2.png" pushedimage="Discuss/settitle3.png" name = "bjzt" menu="true"/>
+																				<Button mouse="false" name="bianjizhuti" pos="0,37,0,0" width="60" height="15" float="true" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout maxwidth="18" />
+																		<VerticalLayout width="32" >
+																				<Button tooltip="新建白板" pos="0,5,0,0" width="32" height="32" float="true" normalimage="Discuss/drawclear1.png" hotimage="Discuss/drawclear2.png" pushedimage="Discuss/drawclear3.png" name = "btn_tools_clearscreen" menu="true"/>
+																				<Button mouse="false" name="bianjizhuti" pos="0,37,0,0" width="30" height="15" float="true" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout maxwidth="18" />
+																		<VerticalLayout visible="false" width="32" >
+																				<Button tooltip="截屏" pos="0,5,0,0" width="32" height="32" float="true" normalimage="Discuss/drawcut1.png" hotimage="Discuss/drawcut2.png" pushedimage="Discuss/drawcut3.png" name = "jp" menu="true"/>
+																				<Button mouse="false" name="jieping" pos="0,37,0,0" width="30" height="15" float="true" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+																<HorizontalLayout height="20" />
+																<HorizontalLayout>
+																		<VerticalLayout width="63" />
+																		<VerticalLayout >
+																				<Label text="新建" enabled="false" align="center" float="true" pos="0,0,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+														</VerticalLayout>
+														<VerticalLayout width="1" bkimage="Discuss/slip.png" />
+														<VerticalLayout width="62">
+																<HorizontalLayout height="52" >
+																		<VerticalLayout width="15" />
+																		<VerticalLayout width="32" >
+																				<Button tooltip="图片"  pos="0,5,0,0" width="32" height="32" float="true" normalimage="Discuss/insertpic1.png" hotimage="Discuss/insertpic2.png" pushedimage="Discuss/insertpic3.png" name = "btn_tools_insertpic" menu="true"/>
+																				<Button mouse="false" name="bianjizhuti" pos="2,37,0,0" width="30" height="15" float="true" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+																<HorizontalLayout height="20" />
+																<HorizontalLayout>
+																		<VerticalLayout />
+																		<VerticalLayout width="30" >
+																				<Label text="共享" enabled="false" align="center" float="true" pos="0,0,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+														</VerticalLayout>
+														<VerticalLayout width="1" bkimage="Discuss/slip.png" />
+														<VerticalLayout width="84">
+																<HorizontalLayout height="7" />
+																<HorizontalLayout height="45" bordersize="0" bordercolor="#FFFF0000" >
+																		<VerticalLayout width="15"/>
+																		<VerticalLayout width="54" >
+																				<HorizontalLayout>
+																						<VerticalLayout width="22" >
+		 										 												<Container  name="BlankContainerBtn" width="22" height="22" >
+		 																								<Option group="groupdrawtype" name="btn_tools_lineex" tooltip="线条" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" menu="true" />
+		 																								<Button name="btn_tools_lineex1" mouse="false" tooltip="线条" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/lineEx.png" hotimage="Discuss/lineEx.png" pushedimage="Discuss/lineEx.png" menu="true" />
+		 																						</Container>
+																						</VerticalLayout>
+																						<VerticalLayout width="10"/>
+																						<VerticalLayout width="22" >														
+		 																						<Container  name="BlankContainerBtn" width="22" height="22" >
+		 																								<Option group="groupdrawtype" name="btn_tools_eraser" tooltip="橡皮擦" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" menu="true" />
+		 																								<Button name="btn_tools_eraser1" mouse="false" tooltip="橡皮擦" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/eraser.png" hotimage="Discuss/eraser.png" pushedimage="Discuss/eraser.png" menu="true" />
+		 																						</Container>
+																						</VerticalLayout>
+																				</HorizontalLayout>
+																				<HorizontalLayout>
+																						<VerticalLayout width="22" >
+		 																						<Container  name="BlankContainerBtn" width="22" height="22" >
+		 																								<Option group="groupdrawtype" name="btn_tools_text" tooltip="文字" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" menu="true" />
+		 																								<Button name="btn_tools_text1" mouse="false" tooltip="文字" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/text.png" hotimage="Discuss/text.png" pushedimage="Discuss/text.png" menu="true" />
+		 																						</Container>
+																						</VerticalLayout>
+																						<VerticalLayout width="10"/>
+																						<VerticalLayout width="22" >
+		 																						<Container  name="BlankContainerBtn" width="22" height="22" >
+		 																								<Button name="btn_tools_cancel" tooltip="撤销" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" menu="true" />
+		 																								<Button name="btn_tools_cancel1" mouse="false" tooltip="撤销" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/cancel.png" hotimage="Discuss/cancel.png" pushedimage="Discuss/cancel.png" menu="true" />
+		 																						</Container>
+																						</VerticalLayout>
+																				</HorizontalLayout>
+																		</VerticalLayout>
+																		<VerticalLayout />
+
+																</HorizontalLayout>
+																<HorizontalLayout height="20" />
+																<HorizontalLayout>
+																		<VerticalLayout />
+																		<VerticalLayout width="30" >
+																				<Label  text="工具" enabled="false" align = "center" float="true" pos="0,0,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+														</VerticalLayout>
+														<VerticalLayout width="1" bkimage="Discuss/slip.png" />
+
+														<VerticalLayout width="132">
+																<HorizontalLayout height="57" >
+																		<VerticalLayout width="15" />
+																		<VerticalLayout width="46">
+																				<Button tooltip="线宽" name="do_btn_xt" pos="0,0,0,0" width="46" height="57" float="true" normalimage="" hotimage="Discuss/menu1.png" pushedimage="Discuss/menu2.png" menu="true"/>
+																				<Button name="do_btn_xt1" tooltip="线条" pos="4,4,0,0" width="38" height="38" mouse="false" float="true" normalimage="Discuss/setline.png" hotimage="Discuss/setline.png" pushedimage="Discuss/setline.png" menu="true"/>
+																				<Button name="do_btn_xt2" tooltip="线条" pos="18,44,0,0" width="10" height="5" mouse="false" float="true" normalimage="Discuss/menu4.png" hotimage="Discuss/menu4.png" pushedimage="Discuss/menu4.png" menu="true"/>
+																				<Label align="center" float="true" pos="2,40,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout width="10"/>
+																		<VerticalLayout width="46">
+																				<Button tooltip="样式" name="do_btn_hb" pos="0,0,0,0" width="46" height="57" float="true" normalimage="" hotimage="Discuss/menu1.png" pushedimage="Discuss/menu2.png" menu="true"/>
+																				<Button name="do_btn_hb1" tooltip="画笔" pos="4,4,0,0" width="38" height="38" mouse="false" float="true" normalimage="Discuss/setpen1.png" hotimage="Discuss/setpen2.png" pushedimage="Discuss/setpen3.png" menu="true"/>
+																				<Button name="do_btn_hb2" tooltip="画笔" pos="18,44,0,0" width="10" height="5" mouse="false" float="true" normalimage="Discuss/menu4.png" hotimage="Discuss/menu4.png" pushedimage="Discuss/menu4.png" menu="true"/>
+																				<Label align="center" float="true" pos="2,40,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																</HorizontalLayout>
+																<HorizontalLayout height="15" />
+																<HorizontalLayout>
+																		<VerticalLayout />
+																		<VerticalLayout width="30" >
+																				<Label  text="线条" enabled="false" align="center" pos="0,0,0,0" float="true" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+														</VerticalLayout>
+														<VerticalLayout width="1" bkimage="Discuss/slip.png" />
+														<VerticalLayout width="98">
+																<HorizontalLayout height="15" />
+																<HorizontalLayout height="42" >
+																		<VerticalLayout width="15" />
+																		<VerticalLayout width="70" >
+																				<HorizontalLayout>
+																						<VerticalLayout>
+		 																						<Container bordersize="0" bordercolor="#FF00FF00" name="" width="16" height="16" >
+		 																								<Option group="groupdrawtype" name="painting_btn_zhixian" tooltip="直线" pos="0,0,0,0" width="16" height="16" float="true" normalimage="Discuss/line1.png" hotimage="Discuss/line2.png" pushedimage="Discuss/line3.png" selectedimage="Discuss/line3.png" textcolor="#FFFFFFFF" menu="false" font="7" />
+		 																						</Container>
+																						</VerticalLayout>
+																						<VerticalLayout width="10" />
+																						<VerticalLayout>
+		 																						<Container bordersize="0" bordercolor="#FF00FF00" name="" width="16" height="16" >
+		 																								<Option group="groupdrawtype" name="painting_btn_juxing" tooltip="矩形" pos="0,0,0,0" width="16" height="16" float="true" normalimage="Discuss/rectangle1.png" hotimage="Discuss/rectangle2.png" pushedimage="Discuss/rectangle3.png" selectedimage="Discuss/rectangle3.png" textcolor="#FFFFFFFF" menu="false" font="7" />
+		 																						</Container>
+																						</VerticalLayout>
+																						<VerticalLayout width="10" />
+																						<VerticalLayout>
+		 																						<Container bordersize="0" bordercolor="#FF00FF00" name="" width="16" height="16" >
+		 																								<Option group="groupdrawtype" name="painting_btn_tuoyuan" tooltip="圆形" pos="0,0,0,0" width="16" height="16" float="true" normalimage="Discuss/ellipse1.png" hotimage="Discuss/ellipse2.png" pushedimage="Discuss/ellipse3.png" selectedimage="Discuss/ellipse3.png" textcolor="#FFFFFFFF" menu="false" font="7" />
+		 																						</Container>
+																						</VerticalLayout>
+																				</HorizontalLayout>
+
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+																<HorizontalLayout height="15" />
+																<HorizontalLayout >
+																		<VerticalLayout />
+																		<VerticalLayout width="30" >
+																				<Label  text="形状" enabled="false" align = "center" float="true" pos="0,0,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+														</VerticalLayout>
+														<VerticalLayout width="1" bkimage="Discuss/slip.png" />
+														
+														<VerticalLayout width="76">
+																<HorizontalLayout height="3" />
+																<HorizontalLayout height="57" >
+																		<VerticalLayout width="15" />
+																		<VerticalLayout bordersize="0" bordercolor="#FF00FF00" >
+																				<Button name = "do_btn_color" tooltip="" pos="0,0,0,0" width="46" height="57" float="true" normalimage="" hotimage="Discuss/menu1.png" pushedimage="Discuss/menu2.png" mouse="false" menu="true"/>
+																				<Button name = "do_btn_color_border" tooltip="" pos="4,4,0,0" width="38" height="38" bordersize="1" bordercolor="#FF000000" mouse="false" float="true" bkcolor="#FFE5ECF5" normalimage="" hotimage="Discuss/setpen2.png" pushedimage="Discuss/setpen3.png" menu="true"/>
+																				<Button name = "do_btn_color_preview" tooltip="" pos="6,6,0,0" width="34" height="34" mouse="false" float="true" bkcolor="#FF000000" normalimage="" hotimage="Discuss/setpen2.png" pushedimage="Discuss/setpen3.png" menu="true"/>
+																		</VerticalLayout>
+																</HorizontalLayout>
+																<HorizontalLayout height="12" />
+																<HorizontalLayout>
+																		<VerticalLayout width="18" />
+																		<VerticalLayout width="30" >
+																				<Label text="" enabled="false" align="center" float="true" pos="0,0,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+														</VerticalLayout>
+														<VerticalLayout name="DOLayoutColor" bordersize="0" bordercolor="#FF00FF00" width="220">
+																<HorizontalLayout height="7" />
+																<HorizontalLayout bordersize="0" bordercolor="#FF0000FF" width="240" height="22" vscrollbar="false" hscrollbar="false" >
+																		<VerticalLayout name="DOVColorItemBtn" bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFF000000" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='0,0,20,20'" hotimage="file='Discuss/LayoutColor2.png'  source='0,0,20,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='0,0,20,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFF7F7F7F" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='22,0,42,20'" hotimage="file='Discuss/LayoutColor2.png'  source='22,0,42,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='22,0,42,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFF880015" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='44,0,64,20'" hotimage="file='Discuss/LayoutColor2.png'  source='44,0,64,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='44,0,64,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFED1C24" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='66,0,86,20'" hotimage="file='Discuss/LayoutColor2.png'  source='66,0,86,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='66,0,86,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFFF7F27" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='88,0,108,20'" hotimage="file='Discuss/LayoutColor2.png'  source='88,0,108,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='88,0,108,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFFFF200" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='110,0,130,20'" hotimage="file='Discuss/LayoutColor2.png'  source='110,0,130,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='110,0,130,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFF22B14C" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='132,0,152,20'" hotimage="file='Discuss/LayoutColor2.png'  source='132,0,152,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='132,0,152,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFF00A2E8" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='154,0,174,20'" hotimage="file='Discuss/LayoutColor2.png'  source='154,0,174,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='154,0,174,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFF3F48CC" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='176,0,196,20'" hotimage="file='Discuss/LayoutColor2.png'  source='176,0,196,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='176,0,196,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFA349A4" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='198,0,218,20'" hotimage="file='Discuss/LayoutColor2.png'  source='198,0,218,20'" selectedimage="file='Discuss/LayoutColor3.png'  source='198,0,218,20'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																</HorizontalLayout>
+																<HorizontalLayout bordersize="0" bordercolor="#FF0000FF" width="240" height="22" >
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFFFFFFF" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='0,22,20,42'" hotimage="file='Discuss/LayoutColor2.png'  source='0,22,20,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='0,22,20,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFC3C3C3" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='22,22,42,42'" hotimage="file='Discuss/LayoutColor2.png'  source='22,22,42,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='22,22,42,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFB97A57" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='44,22,64,42'" hotimage="file='Discuss/LayoutColor2.png'  source='44,22,64,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='44,22,64,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFFFAEC9" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='66,22,86,42'" hotimage="file='Discuss/LayoutColor2.png'  source='66,22,86,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='66,22,86,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFFFC90E" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='88,22,108,42'" hotimage="file='Discuss/LayoutColor2.png'  source='88,22,108,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='88,22,108,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFEFE4B0" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='110,22,130,42'" hotimage="file='Discuss/LayoutColor2.png'  source='110,22,130,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='110,22,130,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFB5E61D" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='132,22,152,42'" hotimage="file='Discuss/LayoutColor2.png'  source='132,22,152,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='132,22,152,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFF99D9EA" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='154,22,174,42'" hotimage="file='Discuss/LayoutColor2.png'  source='154,22,174,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='154,22,174,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFF7092BE" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='176,22,196,42'" hotimage="file='Discuss/LayoutColor2.png'  source='176,22,196,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='176,22,196,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout bordersize="0" bordercolor="#FFFF0000" width="22" height="22" >
+																				<Option name="DOColorItemBtn" group="optioncolor" userdata="0xFFC8BFE7" pos="0,0,0,0" float="true" width="20" height="20" normalimage="file='Discuss/LayoutColor.png'  source='198,22,218,42'" hotimage="file='Discuss/LayoutColor2.png'  source='198,22,218,42'" selectedimage="file='Discuss/LayoutColor3.png'  source='198,22,218,42'" textcolor="#FFFFFFFF" menu="false" font="7" />
+																		</VerticalLayout>
+																</HorizontalLayout>
+																<HorizontalLayout height="21" />
+																<HorizontalLayout>
+																		<VerticalLayout />
+																		<VerticalLayout width="30" >
+																				<Label text="颜色" enabled="false" align="center" float="true" pos="0,0,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+														</VerticalLayout>
+														
+														<VerticalLayout width="76">
+																<HorizontalLayout height="57" >
+																		<VerticalLayout width="15" />
+																		<VerticalLayout >
+																				<Button name = "do_btn_color" tooltip="编辑颜色" pos="0,0,0,0" width="46" height="57" float="true" normalimage="" hotimage="Discuss/menu1.png" pushedimage="Discuss/menu2.png" menu="true"/>
+																				<Button name = "do_btn_color1" tooltip="调色板" pos="4,4,0,0" width="38" height="38" mouse="false" float="true" normalimage="Discuss/setcolor1.png" hotimage="Discuss/setcolor2.png" pushedimage="Discuss/setcolor3.png" menu="true"/>
+																				<Button name = "do_btn_color2" tooltip="调色板" pos="20,44,0,0" width="10" height="5" mouse="false" float="true" normalimage="Discuss/menu4.png" hotimage="Discuss/menu4.png" pushedimage="Discuss/menu4.png" menu="true"/>
+																		</VerticalLayout>
+																</HorizontalLayout>
+																<HorizontalLayout height="15" />
+																<HorizontalLayout bordersize="0" bordercolor="#FFFF0000" >
+																		<VerticalLayout width="18" />
+																		<VerticalLayout width="30" >
+																				<Label text="" enabled="false" align="center" float="true" pos="0,0,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+														</VerticalLayout>
+
+														<VerticalLayout visible="false" width="1" bkimage="Discuss/slip.png" />
+
+														<VerticalLayout visible="false" width="50">
+																<HorizontalLayout height="57" >
+																		<VerticalLayout width="15" />
+																		<VerticalLayout height="72" >
+																				<Button  pos="0,4,0,0" width="32" height="32" float="true" normalimage="Discuss/exit1.png" hotimage="Discuss/exit2.png" pushedimage="Discuss/exit3.png" name = "tc" menu="true"/>
+																		</VerticalLayout>
+																</HorizontalLayout>
+																<HorizontalLayout height="15" />
+																<HorizontalLayout bordersize="0" bordercolor="#FFFF0000" >
+																		<VerticalLayout />
+																		<VerticalLayout width="30" >
+																				<Label  text="退出" enabled="false" align = "center" pos="0,0,0,0" float="true" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																</HorizontalLayout>
+														</VerticalLayout>
+														<VerticalLayout />
+														<VerticalLayout visible="false" width="112">
+																<HorizontalLayout height="4"/>
+																<HorizontalLayout height="35" >
+																		<VerticalLayout width="15" />
+
+
+																		<VerticalLayout width="38" >
+																				<Button pos="0,0,0,0" float="true" width="38" height="35" normalimage="" hotimage="Discuss/menu1-1.png" pushedimage="Discuss/menu2-2.png" name="btn_tools_fullscreen" font="7" />
+																				<Button mouse="false" tooltip="还原" pos="3,1,0,0" width="32" height="32" float="true" normalimage="Discuss/restore.png" name="btn_tools_restore" />
+																				<Button visible="false" mouse="false" tooltip="全屏" pos="3,1,0,0" width="32" height="32" float="true" normalimage="Discuss/fullscreen.png" name="btn_tools_full" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+																<HorizontalLayout height="20" />
+																<HorizontalLayout>
+																		<VerticalLayout />
+																		<VerticalLayout width="30" >
+																				<Label text="" enabled="false" align="center" float="true" pos="0,0,0,0" width="30" height="15" font="7" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																</HorizontalLayout>
+														</VerticalLayout>
+														<VerticalLayout width="10"/>
+												</HorizontalLayout>
+										</TabLayout>
+								</HorizontalLayout>
+						</VerticalLayout>
+
+				</HorizontalLayout>
+				<HorizontalLayout height="15" />
+				<HorizontalLayout height="25" >
+						<VerticalLayout width="10" />
+						<VerticalLayout>
+								<Option endellipsis="false" textpadding="0,8,0,0" bkimage="Discuss/title2.png" align="left" name="do_title" width="90" height="26" text="编辑讨论主题" tooltip="编辑讨论主题" textcolor="#FF000000" font="7" normalimage="Discuss/title2.png" selectedimage="Discuss/title2.png"  selected = "true" maxchar="16" />
+						</VerticalLayout>
+				</HorizontalLayout>
+
+				<HorizontalLayout>
+						<VerticalLayout width="10" />
+						<VerticalLayout>
+								<HorizontalLayout name="HLayoutInfo" minheight="418" bkcolor="#FFFFFFFF" bordersize="1" bordercolor="#FFA8BEDD" borderround="4,4" >
+										<HorizontalLayout name="HL_Sep_Auth" sepwidth="10" sepimm="true">
+												<VerticalLayout >
+														<HorizontalLayout  >
+																<VerticalLayout width="10" />
+																<VerticalLayout >
+																		<HorizontalLayout height="40" >
+																				<VerticalLayout>
+																						<Label  text="共享画板" float="true" pos="0,5,0,0" width="60" height="30" font="1" />
+																				</VerticalLayout>
+																		</HorizontalLayout>
+																		<HorizontalLayout name="HLayoutEditPainting1" bordersize="1" bordercolor="#FFA8BEDD" >
+																				<VerticalLayout name="HLayoutEditPainting" bordersize="0" bordercolor="#FFFF0000" vscrollbar="false" hscrollbar="false" >
+																				<EditPainting name="Painting_Edit" readonly="false" menu="true" float="true" pos="1,1,0,0" width="4420" height="2400" bkcolor="#FFFFFFFF" bordersize="0" bordercolor="#FFA8BEDD" mouse="true" textcolor="#FF292929" hscrollbar="true" font="7"/>
+																				</VerticalLayout>
+																		</HorizontalLayout>
+																</VerticalLayout>
+																<VerticalLayout name="HLayoutEditPaintingEx" width="10" />
+														</HorizontalLayout>
+														<HorizontalLayout height="10" />
+												</VerticalLayout>
+										</HorizontalLayout>
+										<HorizontalLayout width="350" minwidth="100"  maxwidth="350" >
+
+										<VerticalLayout width="350" minwidth="100" maxwidth="350" >
+												<HorizontalLayout>
+														<VerticalLayout>
+																<HorizontalLayout height="40" >
+																		<VerticalLayout width="75">
+																				<Label  text="批量授权：" float="true" pos="0,5,0,0" width="75" height="30" font="1" />
+																		</VerticalLayout>
+																		<VerticalLayout />
+																		<VerticalLayout width="260" >
+																				<Button  text="绘画" tooltip="批量分配绘画权限" name="btn_auth_draw" enabled="false" pos="20,8,0,0" width="80" height="25" float="true" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" menu="true" font="7" />
+																				<Button  visible="false" text="语音" name="btn_auth_audio" enabled="false" pos="85,8,0,0" width="80" height="25" float="true" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" menu="true" font="7" />
+																				<Button  text="消息" tooltip="批量分配文字消息权限" name="btn_auth_text" enabled="false" pos="130,8,0,0" width="80" height="25" float="true" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" menu="true" font="7" />
+																		</VerticalLayout>
+																</HorizontalLayout>
+																<HorizontalLayout bordersize="0" bordercolor="#FFA8BEDD" >
+																		<VerticalLayout>
+																				<ListEx name="StuList" itemalign="center" menu="true" bkcolor="#FFFFFFFF" vscrollbar="true" hscrollbar="false" bordersize="1" bordercolor="#FFA8BEDD" borderround="2,2" inset="1,1,1,1" >
+																						<ListHeader name="ListHead" bkcolor="#FFA9BEDD" >
+																								<ListHeaderItemEx text="" width="190" height="30" minwidth="140" maxwidth="280" textcolor="#FF000000" font="1" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" >
+																										<CheckBox name="check_all" text="" float="true" pos="5,7,0,0" width="17" height="17" font="1" textcolor="#FF000000" textpadding="10,1,0,0" align="center" selectedimage="file='Icon/checked.png' dest='2,2,18,18'" normalimage="file='Icon/unchecked.png' dest='2,2,18,18'"/>
+																										<Label text="选择学生" float="true" pos="50,6,0,0" width="75" height="18" font="1" />
+																								</ListHeaderItemEx >
+																								<ListHeaderItem text="授权功能" width="110" height="30" minwidth="110" textcolor="#FF000000" font="1" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" />
+																						</ListHeader>
+																				</ListEx>
+																		</VerticalLayout>
+																		<VerticalLayout width="10" />
+																</HorizontalLayout>
+																<HorizontalLayout height="30" >
+																		<VerticalLayout />
+																		<VerticalLayout width="150" >
+																				<Label text="当前讨论组线上人数：" float="true" pos="0,5,0,0" width="130" height="30" font="1" />
+																				<Label bordersize="0" bordercolor="#FFA8BEDD" name="DOLabelConnectCount" text="0" align="right" valign="center" float="true" pos="130,13,0,0" width="20" height="20" font="1" />
+																		</VerticalLayout>
+																		<VerticalLayout width="10" />
+																</HorizontalLayout>
+														</VerticalLayout>
+												</HorizontalLayout>
+												<HorizontalLayout minheight="150">
+														<VerticalLayout width="340">
+																<HorizontalLayout height="40" >
+																		<Label  text="收发消息" float="true" pos="0,5,0,0" width="60" height="30" font="1" />
+																</HorizontalLayout>
+																<HorizontalLayout >
+																		<WindowWnd menu="true" />
+																</HorizontalLayout>
+																<HorizontalLayout height="70" bordersize="0" bordercolor="#FFA8BEDD" >
+
+																		<Label text="消息內容：" float="true" pos="5,24,0,0" width="60" height="18"  textcolor="#FF000000" font="1" align="center"/>
+																		<RichEdit name="Edit_msg"  float="true" pos="67,8,0,0" width="175" height="54"  padding="0,0,0,0" textpadding="4,0,4,0" font = "1" bordersize="1"  bordercolor="#FFA9BEDD" borderround="2,2" vscrollbar="true" autovscroll="true" inset="4,1,1,1" bkcolor="#FFFFFFFF" rich="false" />
+																		<Button name = "btn_auth_chat" text="发 送" tooltip="发送消息" float="true" pos="273,37,0,0" height="26" width="60"  textcolor="#FFFFFFFF" align="left" textpadding="10,4,0,0" font="1" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"/>
+																		<Button name = "chatsetmenu" text="" float="true" pos="318,46,0,0" height="8" width="8"  normalimage="SendMesMenu1.png" hotimage="SendMesMenu2.png" pushedimage="SendMesMenu3.png"   />
+																		<Button name = "btn_chat_clear" text="清 空" tooltip="清空收发消息历史记录" float="true" pos="273,7,0,0" height="26" width="60"  textcolor="#FFFFFFFF"   align="center" font="1" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"/>
+																</HorizontalLayout>
+																<HorizontalLayout height="10" />
+														</VerticalLayout>
+												</HorizontalLayout>
+										</VerticalLayout>
+										</HorizontalLayout>
+								</HorizontalLayout>
+						</VerticalLayout>
+						<VerticalLayout width="10" />
+				</HorizontalLayout>
+				<HorizontalLayout height="10"/>
+		</VerticalLayout>
+</Window>

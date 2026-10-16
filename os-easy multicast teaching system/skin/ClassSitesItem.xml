@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<ListContainerElementEx name="ListElement1" padding="1,0,1,0" menu="true" >
+		<Label name="do_name" text="A"  pos="10,6,0,0" width="150" height="18" maxwidth="150" font="1" textcolor="#FF000000" textpadding="15,1,0,0" align="center" selectedimage="file='Icon/checked.png' dest='2,8,18,24'" normalimage="file='Icon/unchecked.png' dest='2,8,18,24'"/>
+        <Container name="itemC1" pos="0,0,0,0" align="center" width="100" height="30" textcolor="#FF000000" >
+			<Label text="无" pos="0,6,0,0" width="150" height="18" font="1" textcolor="#FF000000" textpadding="0,1,0,0" align="center" selectedimage="file='Icon/checked.png' dest='2,2,18,18'" normalimage="file='Icon/unchecked.png' dest='2,2,18,18'"/>
+        </Container>
+
+		<Container name="do_item_btn" pos="0,0,0,0" align="center" width="200" height="30" textcolor="#FF000000" >
+			<Button name="item_download" text="<a>下载</a>" float="true" showhtml="true" pos="15,6,0,0" width="50" height="18" font="7" align="center" textcolor="#FF000000" hottextcolor="#FFFB712D" pushedtextcolor="#FFFB712D" />
+			<Button name="item_delete" text="<a>删除</a>" float="true" showhtml="true" pos="55,6,0,0" width="50" height="18" font="7" align="center" textcolor="#FF000000" hottextcolor="#FFFB712D" pushedtextcolor="#FFFB712D" />
+		</Container>
+	</ListContainerElementEx >
+</Window>

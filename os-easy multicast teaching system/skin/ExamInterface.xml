@@ -1,0 +1,200 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="1355,620" caption="0,0,0,32" roundcorner="2,2" sizebox="4,4,6,6" mininfo="1024,620">
+	<Font name="宋体" size="14" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="14" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="10" bold="true" italic="false" />
+	<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+	<Font name="宋体" size="13" bold="false" italic="false" />
+	<Font name="宋体" size="16" bold="true" italic="false" />
+	<Default name="VScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,90,16,106' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,90,34,106' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,90,52,106' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,90,70,106' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,108,16,124' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,108,34,124' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,108,52,124' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,108,70,124' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,126,16,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,126,34,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,126,52,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,126,70,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,144,16,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,144,34,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,144,52,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,144,70,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,162,16,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,162,34,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,162,52,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,162,70,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+	<Default name="HScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,0,16,16' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,0,34,16' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,0,52,16' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,0,70,16' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,18,16,34' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,18,34,34' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,18,52,34' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,18,70,34' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,36,16,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,36,34,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,36,52,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,36,70,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,54,16,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,54,34,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,54,52,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,54,70,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,72,16,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,72,34,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,72,52,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,72,70,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+	<VerticalLayout bkcolor="#FFE5ECF5" bordersize="1" bordercolor="#FFA8BEDD" >
+			<HorizontalLayout height="80" >
+					<VerticalLayout  >
+							<HorizontalLayout height="30" bkimage="title.png" >
+									<VerticalLayout width="205">
+											<Text name="ExamTitle" text="编辑试题" float="true" pos="10,10,0,0" width="200" height="20" mouse="false" textcolor="#FFFFFFFF" font="7"/>
+									</VerticalLayout>
+									<VerticalLayout />
+          				<VerticalLayout width="90">
+											<Button name="minbtn" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+              				<Button name="maxbtn" tooltip="最大化" float="true" pos="30,0,60,29"  normalimage="max1.png" hotimage="max2.png" pushedimage="max3.png" visible="true" />
+											<Button name="restorebtn" tooltip="还原" visible="true" float="true" pos="30,0,60,29"  normalimage="restore1.png" hotimage="restore2.png" pushedimage="restore3.png" visible="false" />
+              				<Button name="closebtn"  tooltip="关闭" float="true" pos="60,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+									</VerticalLayout>
+							</HorizontalLayout>
+							<HorizontalLayout height="10" />
+							<HorizontalLayout>
+									<VerticalLayout>
+									<HorizontalLayout name="Func" height="50" >
+											<TabLayout name="Functions" >
+													<HorizontalLayout menu="true">
+															<VerticalLayout width="50">
+																	<Button tooltip="添加试题" pos="10,0,45,32" width="32" height="32" float="true" normalimage="addAc1.png" hotimage="addAc2.png" pushedimage="addAc3.png" name = "tjst" menu="true"/>
+															</VerticalLayout>
+															<VerticalLayout width="50">
+																	<Button tooltip="保存试卷" pos="13,0,45,32" width="32" height="32" float="true" normalimage="ExamSave1.png" hotimage="ExamSave2.png" pushedimage="ExamSave3.png" name = "bcst" menu="true"/>
+															</VerticalLayout>
+															<VerticalLayout width="50">
+																	<Button tooltip="另存为试卷" pos="13,0,45,32" width="32" height="32" float="true" normalimage="ExamSaveTo1.png" hotimage="ExamSaveTo2.png" pushedimage="ExamSaveTo3.png" name = "lcwst" menu="true"/>
+															</VerticalLayout>
+															<VerticalLayout width="50">
+																	<Button tooltip="打开试卷" pos="13,0,45,32" width="32" height="32" float="true" normalimage="ExamOpen1.png" hotimage="ExamOpen2.png" pushedimage="ExamOpen3.png" name = "dkst" menu="true"/>
+															</VerticalLayout>
+															<VerticalLayout width="45">
+																	<Button tooltip="下载Word试卷模版" pos="13,0,45,32" width="32" height="32" float="true" normalimage="ExamDoc1.png" hotimage="ExamDoc2.png" pushedimage="ExamDoc3.png" name = "xzsjmb" menu="true"/>
+															</VerticalLayout>
+													</HorizontalLayout>
+											</TabLayout>
+									</HorizontalLayout>
+									</VerticalLayout>
+									<VerticalLayout />
+									<VerticalLayout width="250">
+											<Text text="*不支持导入和导出包含图片和表格的word文档" float="true" pos="0,10,0,0" width="250" height="20" mouse="false" textcolor="#FFFF0000" font="7"/>
+									</VerticalLayout>
+							</HorizontalLayout>
+					</VerticalLayout>
+			</HorizontalLayout>
+			<HorizontalLayout height="2" bkimage="ExamTopLine.png" sepwidth="4" sepimm="true"/>
+			<HorizontalLayout >
+					<VerticalLayout >
+					<HorizontalLayout bordersize="0" bordercolor="#FFFF0000" height="60">
+							<VerticalLayout name="VExamNameEx" maxwidth="15" />
+							<VerticalLayout name="VExamName" width="205" bordersize="0" bordercolor="#FFFF0000" >
+									<Label text="试卷名称：" float="true" pos="8,20,0,0" width="65" height="20" font="1" />
+									<RichEdit name="ExamName" inset="0,2,0,0" wantreturn="false" wantctrlreturn="false" multiline="false" rich="false" autohscroll="true" enabled="true" float="true" pos="75,18,0,0" width="120" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" align="center" maxchar="50" font="1" />
+									<Label text="*" float="true" pos="200,20,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+							</VerticalLayout>
+							<VerticalLayout name="VGradeEx1" maxwidth="10" />
+							<VerticalLayout name="VGradeEx2" maxwidth="30" bordersize="0" bordercolor="#FFFF0000"/>
+							<VerticalLayout name="VGrade" width="240" >
+									<Label  text="年级班级："  pos="8,20,0,0" height="20" width="65" font="1"  float="true" />
+									<Combo name = "ExamGrade" float="true" pos="75,18,0,0" width="90" height="24" dropboxsize="90,80" itemfont="1" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='74,5,86,17' " hotimage="file='combo_right2.png' dest='74,5,86,17'  "  pushedimage="file='combo_right3.png' dest='74,5,86,17'" bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,20,0" itemendellipsis = "true" endellipsis = "true" bkcolor="#FFFFFFFF" >
+											<ListLabelElement text="一年级" font="1" selected="true" />
+											<ListLabelElement text="二年级" font="1" />
+											<ListLabelElement text="三年级" font="1" />
+											<ListLabelElement text="四年级" font="1" />
+											<ListLabelElement text="五年级" font="1" />
+											<ListLabelElement text="六年级" font="1" />
+											<ListLabelElement text="七年级" font="1" />
+											<ListLabelElement text="八年级" font="1" />
+											<ListLabelElement text="九年级" font="1" />
+									</Combo>
+									<RichEdit name="ExamClass" inset="8,6,8,6" wantreturn="false" wantctrlreturn="false" multiline="false" rich="false" autohscroll="true" numberonly="true" pos="170,18,0,0" height="24" width="40" float="true" numberonly="true" bordersize="1" bordercolor="#FFA9BEDD" align="center" bkcolor="#FFFFFFFF" textcolor="#FF000000" maxchar="2" font="1" />
+									<Label  text="班" pos="215,20,0,0" height="20" width="15" font="1" float="true" />
+									<Label  text="*" float="true" pos="235,20,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+							</VerticalLayout>
+							<VerticalLayout name="VDepartmentEx1" maxwidth="10" />
+							<VerticalLayout name="VDepartmentEx2" maxwidth="30" />
+							<VerticalLayout name="VDepartment" width="315" >
+									<Label  text="院系/专业/班级：" float="true" pos="8,20,0,0" width="100" height="24" font="1" />
+									<RichEdit inset="0,2,0,0" wantreturn="false" wantctrlreturn="false" multiline="false" rich="false" autohscroll="true" text="" name="EditDepartment" float="true" pos="105,18,0,0" width="200" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" align="center" maxchar="20" font="1" />
+									<Label  text="*" float="true" pos="310,20,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+							</VerticalLayout>
+							<VerticalLayout name="VSubjectEx1" maxwidth="10" />
+							<VerticalLayout name="VSubjectEx2" maxwidth="30" />
+							<VerticalLayout name="VSubject" width="149" >
+									<Label  text="考试科目：" float="true" pos="8,20,0,0" width="65" height="20" font="1" />
+									<RichEdit inset="0,2,0,0" wantreturn="false" wantctrlreturn="false" multiline="false" rich="false" autohscroll="true" text="" name="EditSubject" float="true" pos="75,18,0,0" width="64" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" align="center" maxchar="10" font="1" />
+									<Label  text="*" float="true" pos="144,20,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+							</VerticalLayout>
+							<VerticalLayout name="VTimeLen1" maxwidth="10" />
+							<VerticalLayout name="VTimeLen2" maxwidth="30" />
+							<VerticalLayout name="VTimeLen" width="155" >
+									<Label  text="考试时长：" float="true" pos="8,20,0,0" width="65" height="20" font="1" />
+									<RichEdit inset="0,2,0,0" wantreturn="false" wantctrlreturn="false" multiline="false" rich="false" autohscroll="true" numberonly="true" name="ExamTimeLen" enabled="true" numberonly="true" float="true" pos="75,18,0,0" width="40" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" align="center" maxchar="3" font="1" />
+									<Label  text="分钟" float="true" pos="120,20,0,0" width="25" height="20" font="1" />
+									<Label  text="*" float="true" pos="150,20,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+							</VerticalLayout>
+							<VerticalLayout name="VStuCountEx1" maxwidth="10" visible="false" />
+							<VerticalLayout name="VStuCountEx2" maxwidth="30" visible="false" />
+							<VerticalLayout name="VStuCount" width="125" name="ExamConStuCount" visible="false" >
+									<Label  text="考生人数：" float="true" pos="8,20,0,0" width="65" height="20" font="1" />
+									<Edit name="EditStuCount" enabled="true" numberonly="true" float="true" pos="75,18,0,0" width="40" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" align="center" maxchar="4" font="1" />
+									<Label  text="*" float="true" pos="120,23,0,0" width="5" height="20" textcolor="#FFFF0000" font="1" />
+							</VerticalLayout>
+							<VerticalLayout maxwidth="10" name="VZfEx1" />
+							<VerticalLayout maxwidth="30" name="VZfEx2" />
+							<VerticalLayout width="115" name="VZf" >
+									<Label  text="试卷总分：" float="true" pos="8,20,0,0" width="65" height="20" font="1" />
+									<Edit enabled="false" readonly="true" text="0" name="zf" float="true" pos="75,18,0,0" width="40" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" align="center" font="1" />
+							</VerticalLayout>
+							<VerticalLayout maxwidth="10" />
+							<VerticalLayout maxwidth="30" name="VDfEx" />
+							<VerticalLayout width="115" name="VDf" bordercolor="#FF00FF00" bordersize="0">
+									<Label  text="试卷得分：" name="Labeldf" float="true" pos="8,20,0,0" width="65" height="20" font="1" />
+									<Edit enabled="false" readonly="true" text="0" name="df" float="true" pos="75,18,0,0" width="40" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" align="center" font="1" />
+							</VerticalLayout>	
+							<VerticalLayout bordercolor="#FFA9BEDD" bordersize="0" minwidth="5" />
+							<VerticalLayout width="75" bordercolor="#FFFF0000" bordersize="0" >
+									<Button text="预览试卷" tooltip="预览试卷" pos="0,16,0,0" width="72" height="26" float="true" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" name = "ExamPreview" menu="true" font="7"/>
+							</VerticalLayout>
+							<VerticalLayout width="10" />
+					</HorizontalLayout>
+					<HorizontalLayout height="1" bordersize="0" bordercolor="#FFA9BEDD" />
+				
+					<HorizontalLayout bordersize="0" bordercolor="#FFFF0000" name="StateList" >
+							<HorizontalLayout width="10" />
+							<HorizontalLayout bordersize="0"  bordercolor="#FFFF0000" minwidth="650" sepwidth="7" sepimm="true" name="HorState" >
+									<VerticalLayout>
+									<ListEx name="TestList" sepwidth="-4" sepimm="false" itemmultiselected="true" bkcolor="#FFFFFFFF" itemalign = "center" menu="true" vscrollbar="true" hscrollbar="false" bordersize="1" bordercolor="#FFA8BEDD" borderround="2,2" inset="1,1,1,1" >
+											<ListHeader name="ListHead" bkcolor="#FFA9BEDD" >
+												<ListHeaderItem text="题号"   width="50" minwidth="80" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+												<ListHeaderItem text="标题/题型"   width="50" minwidth="80" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+												<ListHeaderItem name="ListHeaderItemResult" text="参考答案"   width="385" minwidth="80" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+												<ListHeaderItem visible="false" text="操作"   width="100" minwidth="80" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+												<ListHeaderItem text="本题分值"  width="100" minwidth="80" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+												<ListHeaderItem text="得分" name="ListHead_df" visible="false" width="100" minwidth="80" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+											</ListHeader>
+									</ListEx>
+									</VerticalLayout>
+									<VerticalLayout width="7" bordersize="0" bordercolor="#FFFF0000" >
+											<HorizontalLayout />
+											<HorizontalLayout height="57" bordersize="0" bordercolor="#FFFF0000" >
+													<Button name="HideState" pos="0,0,0,0" height="57" width="7" bkimage="sszt1.png" hotimage="sszt2.png" pushedimage="sszt3.png" />
+													<Button name="ShowState" pos="0,0,0,0" height="57" width="7" bkimage="sszt4.png" hotimage="sszt5.png" pushedimage="sszt6.png" visible="false" />
+											</HorizontalLayout>
+											<HorizontalLayout />
+									</VerticalLayout>
+							</HorizontalLayout>
+							<HorizontalLayout bordersize="0" bordercolor="#FFA9BEDD" name="State" >
+									<VerticalLayout>
+											<Container>
+													<ListEx name="TestListContent" bkcolor="#FFFFFFFF" itemalign="center" menu="true" vscrollbar="true" hscrollbar="true" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" inset="1,1,1,1" itemhotbkcolor="#FFFFFFFF" itemselectedbkcolor="#FFFFFFFF" >
+															<ListHeader name="ListHead" bkcolor="#FFA9BEDD" >
+																	<ListHeaderItem text="试题内容" minwidth="80" maxwidth="1600" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" font="1" >
+																	</ListHeaderItem>
+															</ListHeader>
+													</ListEx>
+											</Container>
+									</VerticalLayout>
+							</HorizontalLayout>
+							<HorizontalLayout visible="false" width="7" bordersize="0" bordercolor="#FFA9BEDD" name="HideContent" >
+									<VerticalLayout>
+											<Container>
+													<ListEx name="HideTestListContent" bkcolor="#FFFFFFFF" itemalign="center" menu="true" vscrollbar="true" hscrollbar="true" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" inset="1,1,1,1" itemhotbkcolor="#FFFFFFFF" itemselectedbkcolor="#FFFFFFFF" >
+															<ListHeader name="HideListHead" bkcolor="#FFA9BEDD" >
+																	<ListHeaderItem text="试题内容" minwidth="80" maxwidth="1600" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" font="1" >
+																	</ListHeaderItem>
+															</ListHeader>
+													</ListEx>
+											</Container>
+									</VerticalLayout>
+							</HorizontalLayout>
+							<HorizontalLayout width="10" name="StateEx" />
+					</HorizontalLayout>
+					</VerticalLayout>
+			</HorizontalLayout>
+			<HorizontalLayout height="36" >
+					<VerticalLayout />
+					<VerticalLayout width="100">
+							<Button name="ExamEditUpTcBtn" showhtml="true" tooltip="上一题" text="<a>上一题</a>" float="true" pos="10,5,0,0" width="45" height="26" font="6" align="center" textcolor="#FFFFFFFF" />
+							<Button name="ExamEditDownTcBtn" showhtml="true" tooltip="下一题" text="<a>下一题</a>" float="true" pos="55,5,0,0" width="45" height="26" font="6" align="center" textcolor="#FFFFFFFF" />
+					</VerticalLayout>
+					<VerticalLayout width="10" />
+			</HorizontalLayout>						
+	</VerticalLayout>
+</Window>

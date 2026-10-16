@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+<Font name="宋体" size="5" bold="false" italic="true" />
+<ListContainerElementEx padding="1,0,1,0">
+		 <Container  pos="0,4,0,0"  align="center" width="200" height="22" textcolor="#FF000000"  >
+		  <Edit name="Ip1" text="" pos="7,0,0,0" height="22" width="100" float="true"  bordersize="1" bordercolor="#FFA9BEDD" bkcolor="#FFFFFFFF" font="2" />
+		  <Label  text="~" pos="107,0,0,0"  align="center" float="true" width="10" height="20" textcolor="#FF000000"  />
+		  <Edit name="Ip2" text="" pos="117,0,0,0" height="22" width="100" float="true"  bordersize="1" bordercolor="#FFA9BEDD" bkcolor="#FFFFFFFF" font="2"/>
+		 </Container>
+		 <Edit name="Ip3" text="" pos="202,4,0,0" height="22" width="80"   bordersize="1" bordercolor="#FFA9BEDD" bkcolor="#FFFFFFFF" font="2"/>
+          <Button  name="DeleteBtn" text="<u>删除</u>" hottextcolor="#FFFF0000" pushedtextcolor="#FFFF0000"  selectedtextcolor="#FF00FF00" showhtml="true" pos="280,5,0,0"  align="center" width="30" height="18" textcolor="#FF0000FF"  />
+</ListContainerElementEx >
+</Window>

@@ -1,0 +1,6 @@
+[2024-10-09 19:40:24:883][ERROR][.\NetLimitInterface.cpp,145]disable internet true, server ip 192.168.1.200
+[2024-10-09 19:48:01:251][ERROR][.\NetLimitInterface.cpp,145]disable internet true, server ip 192.168.1.200
+[2024-12-09 17:39:02:481][ERROR][.\NetLimitInterface.cpp,145]disable internet true, server ip 192.168.1.200
+[2025-02-13 15:33:28:497][ERROR][.\NetLimitInterface.cpp,145]disable internet true, server ip 192.168.1.200
+[2026-01-16 14:46:23:829][ERROR][.\NetLimitInterface.cpp,145]disable internet true, server ip 192.168.1.200
+[2026-06-28 14:41:24:616][ERROR][.\NetLimitInterface.cpp,145]disable internet true, server ip 192.168.1.200

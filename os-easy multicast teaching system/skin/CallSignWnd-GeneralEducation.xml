@@ -1,0 +1,79 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="615,445"  caption="0,0,0,30" roundcorner="2,2">
+	<Font name="宋体" size="14" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Default name="VScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,16,16,32&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,48,16,64&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,96,16,112&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+    <Default name="HScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;16,0,32,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;48,0,64,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;96,0,112,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+	<Default name="CheckBox" value="textcolor=&quot;#FF000000&quot; textpadding=&quot;20,4,0,0&quot; align=&quot;left&quot; selectedimage=&quot;file=&apos;Icon/checked.png&apos; dest=&apos;0,2,16,18&apos;&quot; normalimage=&quot;file=&apos;Icon/unchecked.png&apos; dest=&apos;0,2,16,18&apos;&quot;" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout   height="30"  bkimage="title.png">
+			<VerticalLayout width="100">
+				<Text text="电子点名" float="true" pos="6,8,0,0" width="100" height="20" mouse="false" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+             <VerticalLayout width="60">
+				<Button name="minbtn" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+                <Button name="btn_close"  tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout >
+			<VerticalLayout width="10"  />
+			<VerticalLayout >
+				<HorizontalLayout height="5"/>
+				<HorizontalLayout bkcolor="#FFFFFFFF" bordersize="1" bordercolor="#FFA9BEDD" >
+					<List name="ListStu"  itemalign="center" itemtextpadding="5,0,0,0" childpadding = "2" bkcolor = "#FFFFFFFF" itemtextcolor="#FF000000"  itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FF000000" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" bordersize="1" bordercolor="#FFA9BEDD" inset="1,1,1,1">
+						<ListHeader name="recvfilelist" bkimage="List/list_header_bg.png">	
+							<ListHeaderItem text="姓 名" width="120" height="23" minwidth="50" maxwidth="200" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+							<ListHeaderItem name="num" text="学 号" width="100" height="23" minwidth="50" maxwidth="200" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+							<ListHeaderItem text="签到状态" width="70" height="23" minwidth="50" maxwidth="200" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+							<ListHeaderItem text="时 间" width="120" height="23" minwidth="50" maxwidth="200" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+						</ListHeader>
+					</List>
+				</HorizontalLayout>
+				<HorizontalLayout height="25" >
+					<Label text="电子点名不区分大小写和分组，可通过“导出学生信息”按钮获取学生信息导入模板" textcolor="#FF818181" pos="85,2,0,0" height="18" width="465" font="1"  float="true"/>
+				</HorizontalLayout>
+				<HorizontalLayout height="37" >
+					<Label name = "NumStar" pos = "3,5,0,0" height="9" width = "9" bkimage="bitian.png" float = "true" mouse="false" />
+					<Label text="年级班级 ：" pos="20,2,0,0" height="18" width="75" font="1" float="true"/>
+					<Combo name = "ComboGrade" float="true" pos="85,0,0,0" width="90" height="22" dropboxsize="90,80" itemfont="1" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='74,5,86,17' " hotimage="file='combo_right2.png' dest='74,5,86,17'  "  pushedimage="file='combo_right3.png' dest='74,5,86,17'" bordersize="1" bordercolor="#FFBFBFBF" itemtextpadding="5,0,0,0" textpadding="1,0,20,0" itemendellipsis = "true" endellipsis = "true" bkcolor="#FFFFFFFF" >
+							<ListLabelElement text="一年级" font="1" selected="true" />
+							<ListLabelElement text="二年级" font="1" />
+							<ListLabelElement text="三年级" font="1" />
+							<ListLabelElement text="四年级" font="1" />
+							<ListLabelElement text="五年级" font="1" />
+							<ListLabelElement text="六年级" font="1" />
+							<ListLabelElement text="七年级" font="1" />
+							<ListLabelElement text="八年级" font="1" />
+							<ListLabelElement text="九年级" font="1" />
+					</Combo>
+					<Edit name="EditClass" pos="190,0,0,0" height="22" width="50" float="true" bordersize="1" bordercolor="#FFA9BEDD" align="center" maxchar="2"/>
+					<Label text="班" pos="248,2,0,0" height="18" width="40" font="1" float="true"/>
+					<CheckBox name="CheckNumber" text="学号必填" pos="335,1,0,0" height="18" width="80" font="1" float="true"/>
+				</HorizontalLayout>
+				<HorizontalLayout height="30" >
+					<CheckBox name="CheckLater" text="在开始点名" pos="0,1,0,0" height="18" width="85" font="1" float="true"/>
+					<Edit name="EditMin" pos="85,0,0,0" height="20" width="50" float="true" bordersize="1" bordercolor="#FFA9BEDD" align="center" maxchar="3"/>
+					<Label text="分钟后签到的学生为迟到" pos="140,2,0,0" height="18" width="135" font="1" float="true"/>
+
+					<CheckBox name="CheckInstitute" text="院系必填" pos="440,1,0,0" height="18" width="80" font="1" float="true" visible="false"/>
+					<CheckBox name="CheckClass" text="班级必填" pos="460,1,0,0" height="18" width="80" font="1" float="true" visible="false"/>
+					<Button name="stop" text="停止点名" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png" textcolor="#FFFFFFFF"  float="true" pos="525,0,0,0" width="70" height="26"  align="center"  font="1" />
+				</HorizontalLayout>
+				<HorizontalLayout height="5" />
+				<HorizontalLayout height="32" >
+					<Button name="Import" text="导入学生信息" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png"  textcolor="#FFFFFFFF"  float="true" pos="0,2,0,0" width="96" height="26"   align="center"  font="1" />
+					<Button name="Export" text="导出学生信息" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png" textcolor="#FFFFFFFF"  float="true" pos="105,2,0,0" width="96" height="26"   align="center"  font="1" />
+					<Button name="ClearList" text="清空签到信息" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png" textcolor="#FFFFFFFF"  float="true" pos="210,2,0,0" width="96" height="26"   align="center"  font="1" />
+					<Button name="SaveClassSites" text="保存班级座位信息" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png" textcolor="#FFFFFFFF"  float="true" pos="315,2,0,0" width="96" height="26"   align="center"  font="1" />
+					<Label name="sample" text="" pos="440,7,0,0" float="true" width="100" height="16" textcolor="#FFFF0000" font="1" bkcolor="#FFE5ECF6" endellipsis="true" />
+					<Button name="start" text="开始点名" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png" textcolor="#FFFFFFFF"  float="true" pos="525,2,0,0" width="70" height="26"  align="center"  font="1" />
+				</HorizontalLayout>
+				<HorizontalLayout height="5" />
+			</VerticalLayout>
+			<VerticalLayout width="10" />
+			<Label float="true" pos="1,335,0,0" height="1" width="548" bordersize="1" bordercolor="#FFE7E7E7" />
+		</HorizontalLayout>
+	</VerticalLayout>
+</Window>

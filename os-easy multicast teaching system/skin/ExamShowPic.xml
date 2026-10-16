@@ -1,0 +1,26 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="113,210" caption="0,0,0,32" roundcorner="2,2">
+	<Font name="宋体" size="15" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="14" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="10" bold="true" italic="false" />
+	<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+	<Font name="宋体" size="13" bold="false" italic="false" />
+		<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FF999999" inset="1,0,1,1" >
+			  <HorizontalLayout height="30" bkimage="title.png" >
+					  <VerticalLayout width="100">
+								<Text name="ExamTitle" text="查看原图" float="true" pos="10,5,0,0" width="100" height="20" mouse="false" textcolor="#FFFFFFFF" font="7"/>
+						</VerticalLayout>
+						<VerticalLayout />
+          	<VerticalLayout width="60">
+								<Button name="minbtn" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+              	<Button name="closebtn"  tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+						</VerticalLayout>
+				</HorizontalLayout>
+				<HorizontalLayout>
+						<Button name="Btn_Pic" enabled="false" float="true" pos="0,0,0,0" height="28" width = "83"  align="center" font = "0" />
+				</HorizontalLayout>
+		</VerticalLayout>
+</Window>

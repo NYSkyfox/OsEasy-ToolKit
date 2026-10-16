@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+	<Container width="328" height="35" >
+		<Label float="true" pos="10,5,0,0" height="25" width="65" text="PC-001" font="2" align="center" mouse="false"/>
+		<Label float="true" pos="75,5,0,0" height="25" width="30" text="---" font="2" align="center" mouse="false"/>
+		<Edit name="EditChannelList" pos="110,3,0,0" height="27" width="120" float="true" bordersize="1" bordercolor="#FFA9BEDD" align="center" />
+		<Button name="DeBtn" text="<u>删除</u>" hottextcolor="#FFFF0000" pushedtextcolor="#FFFF0000" selectedtextcolor="#FF00FF00" showhtml="true" pos="269,10,0,0" align="center" float="true" width="30" height="18" textcolor="#FF000000" />
+	</Container>
+</Window>

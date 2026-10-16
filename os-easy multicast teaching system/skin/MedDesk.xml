@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+	<Container width="182" height="170" minwidth="100" minheight="40" maxheight="2000" maxwidth="2000" inset="2,2,2,2" >
+		<Button float="true" pos="10,10,0,0" height="96" width="128" minheight="64" minwidth="64" bkcolor="#FF000000" menu="true"/>
+		<Text float="true" pos="10,106,0,0" height="25" width="128" text="PC-001" font="2" align="center" mouse="false"/>	
+		<Label float="true" pos="138,10,0,0" height="20" width="20" bkimage="handsUp.png" mouse="false" visible="false" />
+
+		<Label float="true" pos="8,8,0,0" height="99" width="131" bordersize="2" bordercolor="#FFFF0033" mouse="false" visible="false"/>
+		<Label float="true" pos="138,35,0,0" height="20" width="20" bkimage="Floder.png" mouse="false" visible="false" />
+		<Label float="true" pos="138,60,0,0" height="20" width="20" bkimage="NewGroup-CapBtn2.png" mouse="false" visible="false" />
+		<Label float="true" pos="10,10,0,0" height="32" width="32" bkimage="element/mic_on.png" mouse="false" visible="false"/>
+		<Label float="true" pos="10,10,0,0" height="32" width="72" bkimage="element/mic_speaking.png" mouse="false" visible="false"/>
+		<Label float="true" pos="10,10,0,0" height="32" width="32" bkimage="element/mic_slient.png" mouse="false" visible="false"/>
+
+		<Label float="true" pos="80,75,0,0" height="30" width="30" bkimage="medredflower.png" mouse="false" visible="false"/>
+		<Label float="true" pos="110,85,0,0" height="20" width="30" text="X11" textcolor="FFFF0000" mouse="false" visible="false" font="0" />
+	</Container>
+</Window>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="120,92">
+ <Font name="宋体" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+	<HorizontalLayout height="1" />
+	<HorizontalLayout height="90">
+		<VerticalLayout width="30" bkcolor="#FFE5ECF6"/>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itembkcolor="#FFFFFFFF" itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="sc"  height="28">
+					<Label name="sc" text="删除" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement   height="1">
+					<Label  mouse="false" bordersize="1" bordercolor="#FFA9BEDD" />
+				</ListContainerElement>
+				<ListContainerElement name="Element_sy"  height="28" >
+					<Label name="sy" text="上移" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="Element_xy"  height="28" >
+					<Label name="xy" text="下移" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+	<HorizontalLayout height="1" />
+</VerticalLayout>
+</Window>

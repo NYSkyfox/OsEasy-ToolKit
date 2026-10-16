@@ -1,0 +1,27 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="155,94">
+ <Font name="微软雅黑" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+	<HorizontalLayout height="1"/>
+	<HorizontalLayout>
+		<VerticalLayout width="30" bkcolor="#FFE5ECF6"/>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="menu_Rebote" height="28" >
+					<Label text="远程开机" textpadding="15,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="menu_Restart" height="28" >
+					<Label text="远程重启" textpadding="15,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="menu_ShutDown" height="28" >
+					<Label text="远程关机" textpadding="15,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="menu_KillProc"  height="28">
+					<Label text="远程关闭应用程序" mouse="false" textpadding="15,6,0,5"  font = "0" />
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

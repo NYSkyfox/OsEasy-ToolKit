@@ -1,0 +1,84 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="970,500" caption="0,0,0,32" roundcorner="2,2">
+		<Font name="宋体" size="15" bold="true" italic="false" />
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<Font name="宋体" size="14" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<Font name="宋体" size="10" bold="true" italic="false" />
+		<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+		<Font name="宋体" size="13" bold="false" italic="false" />
+		<Default name="VScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,90,16,106' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,90,34,106' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,90,52,106' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,90,70,106' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,108,16,124' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,108,34,124' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,108,52,124' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,108,70,124' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,126,16,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,126,34,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,126,52,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,126,70,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,144,16,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,144,34,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,144,52,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,144,70,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,162,16,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,162,34,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,162,52,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,162,70,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+		<Default name="HScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,0,16,16' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,0,34,16' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,0,52,16' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,0,70,16' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,18,16,34' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,18,34,34' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,18,52,34' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,18,70,34' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,36,16,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,36,34,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,36,52,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,36,70,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,54,16,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,54,34,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,54,52,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,54,70,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,72,16,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,72,34,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,72,52,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,72,70,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+		<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+				<HorizontalLayout bordersize="0" height="30" bkimage="title.png" >
+						<VerticalLayout width="100">
+								<Text name="ExamTitle" text="试卷查询" float="true" pos="10,10,0,0" width="100" height="20" mouse="false" textcolor="#FFFFFFFF" font="7"/>
+						</VerticalLayout>
+						<VerticalLayout />
+          	<VerticalLayout width="60">
+              	<Button name="closebtn"  tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+          	</VerticalLayout>
+      	</HorizontalLayout>
+				<HorizontalLayout bordersize="0" height = "10" />
+				<HorizontalLayout height = "32" >
+						<VerticalLayout width="10" />
+						<VerticalLayout width="140" >
+								<Label text="开始：" float="true" pos="0,3,0,0" width="40" height="20" font="1" />
+								<DateTime name="ExamStartDateTime" enabled="true" float="true" pos="40,1,0,0" width="100" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" font="1" />
+						</VerticalLayout>
+						<VerticalLayout width="30" />
+						<VerticalLayout width="140" >
+								<Label text="结束：" float="true" pos="0,3,0,0" width="40" height="20" font="1" />
+								<DateTime name="ExamEndDateTime" enabled="true" float="true" pos="40,1,0,0" width="100" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" font="1" />
+						</VerticalLayout>
+						<VerticalLayout />
+						<VerticalLayout width="275" bordersize="0" bordercolor="#FFA8BEDD" >
+								<Label name="LabelExamHistoryGrade" text="年级班级：" align="right" valign="center" float="true" pos="0,7,0,0" width="100" height="20" font="1" />
+								<Edit name="EditExamHistoryGrade" readonly="true" float="true" menu="true" pos="100,1,0,0" width="150" height="25" bordersize="1" bordercolor="#FFA8BEDD" textcolor="#FF292929" font="1"/>
+								<Option name="btn_grade_string" pos="250,1,0,0" width="25" height="25" float="true" bordersize="1" bordercolor="#FFA8BEDD" bkcolor="#FFFFFFFF" normalimage="LoginChanel.png" hotimage="LoginChanel2.png" pushedimage="LoginChanel3.png" selectedimage="LoginChanel3.png" textcolor="#FFFFFFFF" menu="true" font="7" />
+						</VerticalLayout>
+						<VerticalLayout width="30" />
+						<VerticalLayout width="277" >
+								<Edit name="ExamEditSearchString" text="考试科目、考试试卷" enabled="true" float="true" pos="0,1,0,0" width="200" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FFB4B4B4" disabledtextcolor="#FFA7A6AA" maxchar="20" font="1" />
+								<Button name="ExamBtnSearch" text="搜索" pos="205,0,0,0" float="true" width="72" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" />
+						</VerticalLayout>
+						<VerticalLayout width="10" />
+				</HorizontalLayout>
+				<HorizontalLayout>
+						<VerticalLayout width="10" />
+						<VerticalLayout visible="false" width="150" bkcolor="#FFFFFFFF"  bordersize="1" bordercolor="#FFA9BEDD" name="State" >
+								<HorizontalLayout>
+										<VerticalLayout width="1" />
+										<VerticalLayout>
+												<TreeView text="年级班级" width="148" name="treePlaylist" itemselectedtextcolor="#FFFF0000" vscrollbar="true" borderround="2,2" itemalign="center" >
+												</TreeView>
+										</VerticalLayout>
+								</HorizontalLayout>
+						</VerticalLayout>
+						<VerticalLayout visible="false" width="5" />
+						<VerticalLayout bordersize="1"  bordercolor="#FFA9BEDD" >
+								<ListEx name="HistoryList" itemmultiselected="true" itemalign = "center" menu="true" bkcolor = "#FFFFFFFF" bordersize="1" bordercolor="#FFA8BEDD" borderround="2,2" vscrollbar="true" hscrollbar="false" inset="1,1,1,1" >
+										<ListHeader name="ListHead" bkcolor="#FFA9BEDD" >
+												<ListHeaderItemEx text="" width="160" height="30" minwidth="160" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" >
+														<CheckBox name="check_all" text="年级班级" float="true" pos="0,5,0,0" width="150" height="18" font="1" textcolor="#FF000000" textpadding="10,1,0,0" align="center" selectedimage="file='Icon/checked.png' dest='2,2,18,18'" normalimage="file='Icon/unchecked.png' dest='2,2,18,18'"/>
+												</ListHeaderItemEx >
+												<ListHeaderItem text="考试时间"   width="150" height="30" minwidth="80" maxwidth="150" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+												<ListHeaderItem text="考试科目"   width="100" height="30" minwidth="80" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+												<ListHeaderItem text="试卷名称"   width="150" height="30" minwidth="80" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+												<ListHeaderItem text="统计查询"   width="200" height="30" minwidth="80" maxwidth="200" textcolor="#FF000000" sepwidth="1" align="center" bkcolor="#FFA9BEDD" sepimage="List/list_header_sep.png" font="1" />
+										</ListHeader>
+								</ListEx>
+						</VerticalLayout>
+						<VerticalLayout width="10" />
+				</HorizontalLayout>
+				<HorizontalLayout bordersize="0" height = "50" >
+						<VerticalLayout />
+						<VerticalLayout width="154" >
+								<Button name="ExamHistoryDelBtn" text="删除" enabled="false" pos="0,10,0,0" float="true" width="72" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" />
+								<Button name="ExamHistoryCloseBtn" text="关闭" pos="82,10,0,0" float="true" width="72" height="26" font="7" align="center" normalimage="ExamBtn1.png" hotimage="ExamBtn1.png" pushedimage="ExamBtn2.png" textcolor="#FFFFFFFF" />
+						</VerticalLayout>
+						<VerticalLayout width="10" />
+				</HorizontalLayout>
+		</VerticalLayout>
+</Window>

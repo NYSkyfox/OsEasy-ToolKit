@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="480,280" caption="0,0,0,30" roundcorner="2,2">
+	<Include source="font.xml" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout height="30" bkimage="title.png">
+			<VerticalLayout width="100">
+				<Text name="labTitle" float="true" pos="4,7,0,0" width="80" height="20" textcolor="#FFFFFFFF" mouse="false" font="11"/>
+			</VerticalLayout>
+			<VerticalLayout />
+			<VerticalLayout width="90" padding="0,0,0,0">
+				<Button name="btnSysClose" float="true" pos="60,0,90,29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+			</VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="20" />
+		<HorizontalLayout>
+			<VerticalLayout width="30" />
+			<VerticalLayout childpadding="10" >
+				<Option name="opt1" group="proup1" textcolor="#FF000000" align="left" textpadding="22,3,0,0" width="130" height="20" font="11" selectedimage="file='element/select.png' dest='1,3,17,19'" normalimage="file='element/unselect.png' dest='1,3,17,19'" selected="false"/>
+				<Option name="opt2" group="proup1" textcolor="#FF000000" align="left" textpadding="22,3,0,0" width="140" height="20" font="11" selectedimage="file='element/select.png' dest='1,3,17,19'" normalimage="file='element/unselect.png' dest='1,3,17,19'"/>
+				<VerticalLayout height="40" bkcolor="#FFFFFFFF" inset="8,10,8,0" childpadding="10">
+					<HorizontalLayout height="24">
+						<Label width="8" mouse="false"/>
+						<Label name="labSel" width="100" enabled="true" textcolor="#FF000000" align="left" disabledtextcolor="#FFA7A6AA" mouse="false"/>
+						<HorizontalLayout width="226" height="22" bordersize="1" bordercolor="#FFA9BEDD">
+							<Label width="3" mouse="false"/>
+							<Label name="labSelStu" text="122222223" enabled="true" textcolor="#FF000000" align="left" disabledtextcolor="#FFA7A6AA" mouse="false"/>
+							<Label width="20" mouse="false"/>
+							<Button name="btnSelStu" float="true" pos="0,0,0,0" width="226" height="22" normalimage="file='LoginChanel.png' dest='202,0,226,24'" hotimage="file='LoginChanel2.png' dest='202,0,226,24'" pushedimage="file='LoginChanel3.png' dest='202,0,226,24'" textcolor="#FFFFFFFF" font="11" align="center"/>
+						</HorizontalLayout>
+						<Container />
+					</HorizontalLayout>
+				</VerticalLayout>
+				<HorizontalLayout height="40">
+					<Label name="labelTip" align="center" textcolor="#FF0000" mouse="false"/>
+				</HorizontalLayout>
+				<HorizontalLayout height="50">
+					<VerticalLayout />
+					<VerticalLayout width="100">
+						<Button name="btnOK" float="true" pos="10,0,0,0" width="56" height="26" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF" font="11" align="center"/>
+					</VerticalLayout>
+					<VerticalLayout width="100">
+						<Button name="btnCancel" float="true" pos="35,0,0,0" width="56" height="26" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF" font="11" align="center"/>
+					</VerticalLayout>
+					<VerticalLayout />
+				</HorizontalLayout>
+			</VerticalLayout>
+			<VerticalLayout width="30" />
+		</HorizontalLayout>
+	</VerticalLayout>
+</Window>

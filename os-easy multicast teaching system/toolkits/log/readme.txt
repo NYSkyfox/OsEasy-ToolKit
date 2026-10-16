@@ -1,0 +1,2 @@
+MmcPainter_rolling 客户端日志
+Server_rolling 服务器日志

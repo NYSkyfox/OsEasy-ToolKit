@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="340,310"  caption="0,0,0,30" roundcorner="2,2">
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout   height="30" bkimage="title.png">
+			<VerticalLayout width="100">
+				<Text name="title" text="击鼓传花" float="true" pos="4,7,0,0" width="80" height="20" textcolor="#FFFFFFFF" mouse="false" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+			<VerticalLayout width="90" padding="0,0,0,0">
+				<Button name="closebtn" tooltip="关闭" float="true" pos="60,0,90,29"  normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+			</VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="30" />
+		<HorizontalLayout height="96">
+			<VerticalLayout width="122" />
+			<VerticalLayout>
+				<Label pos="0,0,96,96" name="drum" bkimage="drum.png"  mouse = "false"/>
+			</VerticalLayout>
+			<VerticalLayout width="122" />
+		</HorizontalLayout >
+		<HorizontalLayout height="40">
+			<CheckBox name="CrossUnSignInAndUndefined" text="跳过未签到且未定义学生" selected="false" float="true" pos="100,22,0,0" width="180" height="23" selectedimage="file='Icon/checked.png' dest='0,2,16,18'" normalimage="file='Icon/unchecked.png' dest='0,2,16,18'" font="2"/>
+		</HorizontalLayout>
+		<HorizontalLayout height="50" >
+			<VerticalLayout width="100" />
+			<VerticalLayout>
+				<Label pos="0,0,140,50" name="stuname" text="已就绪！" align="center" font="1"  mouse = "false" endellipsis="true"/>
+			</VerticalLayout>
+			<VerticalLayout width="100" />
+		</HorizontalLayout>
+		<HorizontalLayout height="50">
+			<VerticalLayout />
+			<VerticalLayout width="100">
+				<Button name="okbtn" text="开 始"  float="true" pos="10,0,0,0" width="56" height="26" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF"  font="1" align="center"/>
+			</VerticalLayout>
+			<VerticalLayout width="100">
+				<Button name="cancel" text="停 止"  float="true" pos="35,0,0,0" width="56" height="26" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF"  font="1" align="center"/>
+			</VerticalLayout>
+			<VerticalLayout />
+		</HorizontalLayout>
+	</VerticalLayout>
+</Window>

@@ -1,0 +1,73 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="700,365"  caption="0,0,0,30" roundcorner="3,3">
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<Font name="微软雅黑" size="9" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout   height="30" bkimage="title.png" >
+			<VerticalLayout width="205">
+				<Label text="视频直播" float="true" pos="6,6,0,0" align="vcenter" width="65" height="16" mouse="false" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="60" >
+				<Button name="minbtn" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+                <Button name="btn_close"  tooltip="关闭" float="true" pos="30,0,0,0"  width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="5" />
+		<HorizontalLayout height="2">
+		</HorizontalLayout>
+		<HorizontalLayout height="2" />
+		<HorizontalLayout >
+			<VerticalLayout width="10" />
+			<VerticalLayout>
+				<HorizontalLayout height="10" />
+				<HorizontalLayout name="Camera" bkcolor="#FF000000">
+					<VerticalLayout />
+					<VerticalLayout width="30">
+						<HorizontalLayout />
+					</VerticalLayout>
+				</HorizontalLayout>
+				<HorizontalLayout height="15" />
+			</VerticalLayout>
+			<VerticalLayout width="270">
+				<HorizontalLayout height="5" />
+				<HorizontalLayout height="110">
+					<Control pos = "10,8,0,0" float="true" width="260" height="102" bordersize="1" bordercolor="#FFA8AFB8" mouse="false"/>
+					<CheckBox name="OpenVideo" text="显示视频" bkcolor="#FFE5ECF6" pos="20,0,0,0" textpadding="20,0,0,1" height="16" width="70" font="1" align="vcenter" float="true" selectedimage="file='Icon/checked.png' dest='0,0,16,16'" normalimage="file='Icon/unchecked.png' dest='0,0,16,16'"/>
+					<Text text="视频设备：" pos="30,35,0,0" height="14" width="70" font="1" mouse="false" float="true"/>
+					<Combo name="ComboVideo" bordersize="1"  bordercolor="#FFA9BEDD" bkcolor="#FFF8F8F8" float="true" pos="105,30,0,0" width="140" height="23" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FFFFFFFF" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FF4169E1" normalimage="file='combo_right1.png' dest='124,5,136,17' " hotimage="file='combo_right2.png' dest='124,5,136,17' " pushedimage="file='combo_right3.png' dest='124,5,136,17' " textpadding="1,2,1,1" itemtextpadding="5,0,0,0" >
+					</Combo>
+					<Edit name="VideoEdit" readonly="true" float="true" pos="106,31,0,0" width="120" height="21"  padding="0,0,0,0" textpadding="4,0,4,0" font = "1" />
+					<Text text="影像画质：" pos="30,76,0,0" height="14" width="70" font="1" mouse="false" float="true"/>
+					<Combo name="ComboQuality" bordersize="1"  bordercolor="#FFA9BEDD" bkcolor="#FFF8F8F8" float="true" pos="105,71,0,0" width="140" height="23" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FFFFFFFF" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FF4169E1"  normalimage="file='combo_right1.png' dest='124,5,136,17' " hotimage="file='combo_right2.png' dest='124,5,136,17' " pushedimage="file='combo_right3.png' dest='124,5,136,17' " itemtextpadding="5,0,0,0" textpadding="1,2,1,1" font="1" >
+						<ListLabelElement text="两者兼顾"  selected="true"/>
+						<ListLabelElement text="画质优先" />
+						<ListLabelElement text="速度优先" />
+					</Combo>
+					<Edit name="QualityEdit" readonly="true" float="true" pos="106,72,0,0" width="120" height="21"  padding="0,0,0,0" textpadding="4,0,4,0" font = "1" />
+				</HorizontalLayout>
+				<HorizontalLayout height="35"/>
+				<HorizontalLayout height="170">
+					<Control pos = "10,7,0,0" float="true" width="260" height="152" bordersize="1" bordercolor="#FFA8AFB8" mouse="false"/>
+					<Text text="语音设置" align="vcenter" bkcolor="#FFE5ECF6" pos="20,0,0,0" height="14" width="55" font="1" mouse="false" float="true"/>
+					<Text text="语音设备：" align="vcenter" pos="30,35,0,0" height="14" width="70" font="1" mouse="false" float="true"/>
+					<Combo name="ComboAudio" bordersize="1"  bordercolor="#FFA9BEDD" bkcolor="#FFF8F8F8" float="true" pos="105,30,0,0" width="140" height="23" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FFFFFFFF" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FF4169E1" normalimage="file='combo_right1.png' dest='124,5,136,17' " hotimage="file='combo_right2.png' dest='124,5,136,17' " pushedimage="file='combo_right3.png' dest='124,5,136,17' " textpadding="1,2,1,1" itemtextpadding="5,0,0,0" >
+					</Combo>
+					<Edit name="AudioEdit" readonly="true" float="true" pos="106,31,0,0" width="120" height="21"  padding="0,0,0,0" textpadding="4,0,4,0" font = "1" />
+					<Button name="onMicrophone" pos="28,68,0,0" width="30" height="30" float="true" normalimage="Microphone1.png" hotimage="Microphone2.png" pushedimage="Microphone3.png" />
+					<Button name="noMicrophone" pos="28,68,0,0" width="30" height="30"  float="true" normalimage="noMicrophone1.png" hotimage="noMicrophone2.png" pushedimage="noMicrophone3.png" visible="false" />
+					<Slider name="MicroSlider" float="true" pos="70,75,0,0" width="180" height="21" thumbsize="10,21" bkimage="file='Slider.png' dest='0,8,180,12'" thumbimage="thumb1.png" thumbpushedimage="thumb3.png" />
+					<Button name="onVoice" pos="30,113,0,0" width="30" height="30"  float="true" normalimage="Voice1.png" hotimage="Voice2.png" pushedimage="Voice3.png" />
+					<Button name="noVoice" pos="30,113,0,0" width="30" height="30"  float="true" normalimage="noVoice1.png" hotimage="noVoice2.png" pushedimage="noVoice3.png" visible="false" />
+					<Slider name="EarSlider" float="true" pos="70,119,0,0" width="180" height="18" height="21" thumbsize="10,21" bkimage="file='Slider.png' dest='0,8,180,12'" thumbimage="thumb1.png" thumbpushedimage="thumb3.png" />
+				</HorizontalLayout>
+				<HorizontalLayout>
+					<CheckBox visible="false" name="LockStu" text="锁定学生机" bkcolor="#FFE5ECF6" pos="10,0,0,0"  textpadding="20,0,0,1" height="16" width="80" font="1" align="vcenter" float="true" selectedimage="file='Icon/checked.png' dest='0,0,16,16'" normalimage="file='Icon/unchecked.png' dest='0,0,16,16'"/>
+				</HorizontalLayout>
+			</VerticalLayout>
+			<VerticalLayout width="10" />
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

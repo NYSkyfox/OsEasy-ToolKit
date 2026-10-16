@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="180,154">
+ <Font name="微软雅黑" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+	<HorizontalLayout height="1"/>
+	<HorizontalLayout>
+		<VerticalLayout width="30" bkcolor="#FFE5ECF6"/>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="menu_Open" height="28" >
+					<Label text="查看作业" textpadding="25,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="menu_Mark" height="28" >
+					<Label text="打开作业所在目录" textpadding="25,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="menu_Deletefile"  height="28">
+					<Label text="删除作业" mouse="false" textpadding="25,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_DeleteAllFile"  height="28">
+					<Label text="删除所有作业" mouse="false" textpadding="25,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_DeleteRecord"  height="28">
+					<Label text="清空所有记录" mouse="false" textpadding="25,6,0,5"  font = "0" />
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

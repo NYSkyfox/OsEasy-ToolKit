@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="640,430"  caption="0,0,0,30" roundcorner="2,2">
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<Default name="VScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,16,16,32&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,48,16,64&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,96,16,112&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+    <Default name="HScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;16,0,32,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;48,0,64,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;96,0,112,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" name="Trans">
+		<HorizontalLayout height="30" bkimage="title.png" >
+			<VerticalLayout width="205">
+				<Text text="一键收取路径" float="true" pos="8,6,0,0" width="200" height="20" textcolor="#FFFFFFFF" mouse="false" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="60">
+				<Button name="minbtn" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+                <Button name="closebtn" tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="3" >
+
+		</HorizontalLayout>
+		<HorizontalLayout  height="10"  />
+		<HorizontalLayout >
+			<VerticalLayout width="10"  />
+			<VerticalLayout >
+				<HorizontalLayout height="380" bordercolor="#FFC7C7C7" >
+					<VerticalLayout width="1"/>
+					<VerticalLayout bordercolor="#FFC7C7C7">
+						<HorizontalLayout height="30" >
+							<Label text="收取样本机 :" float="true" pos="10,7,0,0" height="16" width="155" font="1"/>
+							<Combo name="ComboComputer" bordersize="1"  bordercolor="#FFC7C7C7" bkcolor="#FFF8F8F8" float="true" pos="90,4,0,0" width="130" height="23" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FFFFFFFF" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FF4169E1" normalimage="file='combo_right1.png' dest='114,5,126,17' " hotimage="file='combo_right2.png' dest='114,5,126,17' " pushedimage="file='combo_right3.png' dest='114,5,126,17' " textpadding="1,2,20,1" itemtextpadding="5,0,0,0" >
+							</Combo>
+							<Edit name="computername" readonly="true" float="true" pos="91,5,0,0" width="113" height="21"  padding="0,0,0,0" textpadding="4,0,4,0" font="1" />
+							<Label text="收取路径 :" float="true" pos="230,7,0,0" height="16" width="265" font="1"/>
+							<Combo name="ComboRoute" bordersize="1"  bordercolor="#FFC7C7C7" bkcolor="#FFF8F8F8" float="true" pos="295,4,0,0" width="250" height="23" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FFFFFFFF" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FF4169E1" normalimage="file='combo_right1.png' dest='234,5,246,17' " hotimage="file='combo_right2.png' dest='234,5,246,17' " pushedimage="file='combo_right3.png' dest='234,5,246,17' " textpadding="1,2,18,1" itemtextpadding="5,0,0,0" >
+							</Combo>
+							<Edit name="path" readonly="true" float="true" pos="296,5,0,0" width="232" height="21"  padding="0,0,0,0" textpadding="4,0,4,0" font="1" />
+
+							<Button name="Return" tooltip="上一层" float="true" pos="548,4,0,0" width="20" height="20" normalimage="TransferReturn1.png" hotimage="TransferReturn2.png" pushedimage="TransferReturn3.png" />
+							<Button name="newfolder" tooltip="新建文件夹" float="true" pos="572,4,0,0" width="20" height="20" normalimage="TransferNew1.png" hotimage="TransferNew2.png" pushedimage="TransferNew3.png" />
+						</HorizontalLayout >
+						<HorizontalLayout  height="10"  />
+						<HorizontalLayout height="1" bordersize="1" bordercolor="#FFE7E7E7" />
+						<HorizontalLayout  bordersize="1" bordercolor="#FFC7C7C7" inset="1,1,1,1">
+							<VerticalLayout width="1"/>
+							<VerticalLayout>
+								<StuFileList bkcolor="#FFFFFFFF" name="stufilelist" vscrollbar="true" inset="1,1,1,1" >
+								</StuFileList>
+							</VerticalLayout>
+							<VerticalLayout width="1"/>
+							
+						</HorizontalLayout>
+						<HorizontalLayout height="15" />
+						<HorizontalLayout height="30">
+							<Button name="Ok" text="开始收取" tooltip="开始收取" float="true" pos="450,0,0,0" width="56" height="26" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF"  font="7" align="center" />
+							<Button name="Cancel" text="取消" tooltip="取消" float="true" pos="540,0,0,0" width="56" height="26" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF"  font="7" align="center" />
+						</HorizontalLayout>
+					</VerticalLayout>
+				</HorizontalLayout>
+				<HorizontalLayout height="25" >
+					<Label text="支持直接多选本地文件拖拽发送" textcolor="#FF818181" pos="763,2,0,0" height="24" width="190" font="1" float="true"/>
+				</HorizontalLayout>
+				<HorizontalLayout   >
+
+				</HorizontalLayout>
+				<HorizontalLayout height="10" />
+			</VerticalLayout>
+			<VerticalLayout width="10"  />
+		</HorizontalLayout>
+		<Container pos="0,0,1,1" inset="2,2,2,2" visible="false" name="mainwnd">
+			<Button float="true" pos="31,7,0,0" height="18" width="18" bkimage="90.bmp" mouse="false" />
+			<Button float="true" pos="0,25,0,0" height="20" width="80" text="" font="2" mouse="false" align="center" endellipsis="true" />
+		</Container>
+	</VerticalLayout>
+</Window>

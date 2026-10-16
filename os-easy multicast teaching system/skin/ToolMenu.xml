@@ -1,0 +1,31 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="200,201">
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<VerticalLayout bkimage="file='menu_bk.png' corner='40,8,8,8'" hole="false" bordercolor="#FFAAAAA0">
+		<List header="hidden" inset="8,8,8,8" itemhotbkcolor="FF999999"   childpadding = "1">
+			<ListContainerElement name="menu_new" height="30" inset = "0,2,0,2">
+				<Label float="true" pos="4,5,0,0" height="18" width = "18" mouse="false" bkimage = "30.bmp"/>
+				<Label text="新建班级模型(N)" float="true" pos="40,1,0,0" height="28" width = "120" mouse="false"  font = "0"/>
+			</ListContainerElement>
+			<ListContainerElement name="menu_open" height="30">
+				<Label float="true" pos="4,5,0,0" height="18" width = "18" mouse="false" bkimage = "31.bmp"/>
+				<Label text="打开班级(O)..." float="true" pos="40,1,0,0" height="28" width = "120" mouse="false" font = "0"/>
+			</ListContainerElement>
+			<ListContainerElement name="menu_save" height="30">
+				<Label float="true" pos="4,5,0,0" height="18" width = "18" mouse="false" bkimage = "32.bmp"/>
+				<Label text="保存班级(S)" float="true" pos="40,1,0,0" height="28" width = "120" mouse="false" font = "0"/>
+			</ListContainerElement>
+			<ListContainerElement name="menu_saveas" height="30">
+				<Label text="另存班级为(A)..." float="true" pos="40,1,0,0" height="28" width = "120" mouse="false" font = "0"/>
+			</ListContainerElement>
+			<ListContainerElement name="menu_changepas" height="30">
+				<Label text="更改登录密码(C)" float="true" pos="40,0,0,0" height="30" width = "120" mouse="false"  font = "0"/>
+			</ListContainerElement>
+			<ListContainerElement name="menu_quit" height="30">
+				<Label text="退出(X)" float="true" pos="40,1,0,0" height="28" width = "120" mouse="false" font = "0"/>
+			</ListContainerElement>
+		</List>
+		<Label float="true" pos="38,131,0,0" height="1" width = "150" mouse="false" bordersize="1" bordercolor="#FF666666"/>
+		<Label float="true" pos="38,162,0,0" height="1" width = "150" mouse="false" bordersize="1" bordercolor="#FF666666"/>
+	</VerticalLayout>
+</Window>

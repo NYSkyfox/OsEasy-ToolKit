@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="960,540" mininfo="600,400" caption="0,0,0,32" sizebox="4,4,4,4">
+	<Font id="0" name="微软雅黑" size="80" bold="true" italic="false" />
+	<Font id = "1" name="微软雅黑" size="100" bold="true" italic="false"  />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="10" bold="false" italic="false" />
+  <VerticalLayout bkimage="FixedPositionBK.png">
+    <HorizontalLayout name="HLayoutHeight1" height="300" />
+	<HorizontalLayout name="HLayoutHeight3" height="400" >
+		<VerticalLayout name="VLayoutWidth1" width="200" />
+		<VerticalLayout bkimage="FixedPositionTable.png">
+			<HorizontalLayout height="200">
+				<VerticalLayout width="100" />
+				<Text name="PCName" text="PC01" textcolor="#FFFFFFFF" font="1" align="center" mouse = "false" />
+				<VerticalLayout width="100" />
+			</HorizontalLayout>
+			<HorizontalLayout height="30" />
+			<HorizontalLayout height="120">
+				<VerticalLayout width="30" />
+				<Text name="StuNumLab" height="100" width="300" font="0"  text="学 号："  textcolor="#FFFFFFFF" font="0" align="center" mouse = "false"  />
+				<Text name="StuNum"  height="100"  font="0"  text="201413136043"  textcolor="#FFFFFFFF" font="0" align="center" mouse = "false" visible="false" />
+				<Edit name="StuNumEdit" height="120"  font="0" maxchar="20" text="" borderround="15,15" bkcolor="#7F666666" nativebkcolor="#7F666666"  textcolor="#FFFFFFFF" font="0" align="center" mouse = "true" visible="true" />
+				<VerticalLayout width="30" />
+			</HorizontalLayout>
+			<HorizontalLayout height="30" />
+			<HorizontalLayout  height="120">
+				<VerticalLayout width="30" />
+				<Text name="StuNameLab"  height="100" width="300" font="0" text="姓 名："  textcolor="#FFFFFFFF" font="0" align="center" mouse = "false"  />
+				<Text name="StuName"  height="100"  font="0" text="张三"  textcolor="#FFFFFFFF" font="0" align="center" mouse = "false" visible="false" />
+				<Edit name="StuNameEdit"  height="120" font="0" maxchar="20" borderround="15,15" text="" bkcolor="#7F666666" nativebkcolor="#7F666666"  textcolor="#FFFFFFFF" font="0" align="center" mouse = "true" visible="true" />
+				<VerticalLayout width="30" />
+			</HorizontalLayout>
+			<HorizontalLayout height="30" />
+		</VerticalLayout>
+		<VerticalLayout name="VLayoutWidth2" width="200" />
+	</HorizontalLayout>
+	<HorizontalLayout height="20" />
+    <HorizontalLayout height="56" >
+		<HorizontalLayout widht="130"/>
+			<Button name="ConfirmBtn" height="56" width="156" align="center" textcolor="#FF000000" normalimage="gdwzsj_sign.png"  font="2" />
+		<HorizontalLayout widht="30"/>
+    </HorizontalLayout>
+	 <HorizontalLayout name="HLayoutHeight2" height="20" />
+  </VerticalLayout>
+</Window>

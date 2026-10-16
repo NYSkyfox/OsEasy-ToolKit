@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="150,100">
+<Font name="微软雅黑" size="12" bold="false" italic="false" />
+<VerticalLayout bkimage="file='menu_bk.png' corner='40,8,8,8'" hole="false">
+	<List header="hidden" inset="8,8,8,8" itemhotbkcolor="FF999999"   childpadding = "1">
+		<ListContainerElement name="menu_Open" height="28" inset="40,0,0,0">
+			<Label text="产品激活" mouse="false" font= "0"/>
+		</ListContainerElement>
+		<ListContainerElement name="menu_Mark" height="28" inset="40,0,0,0">
+			<Label text="帮助" mouse="false" font= "0"/>
+		</ListContainerElement>
+		<ListContainerElement name="menu_Delete" height="28" inset="40,0,0,0">
+			<Label text="关于" mouse="false" font= "0"/>
+		</ListContainerElement>
+	</List>
+</VerticalLayout>
+</Window>

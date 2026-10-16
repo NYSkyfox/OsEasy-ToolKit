@@ -1,0 +1,48 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="530,70"  roundcorner="2,2" >
+	<Font name="微软雅黑" size="15" bold="false" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="10" bold="false" italic="false" />
+	<Default name="VScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,90,16,106' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,90,34,106' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,90,52,106' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,90,70,106' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,108,16,124' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,108,34,124' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,108,52,124' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,108,70,124' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,126,16,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,126,34,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,126,52,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,126,70,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,144,16,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,144,34,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,144,52,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,144,70,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,162,16,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,162,34,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,162,52,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,162,70,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+	<Default name="HScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,0,16,16' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,0,34,16' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,0,52,16' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,0,70,16' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,18,16,34' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,18,34,34' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,18,52,34' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,18,70,34' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,36,16,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,36,34,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,36,52,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,36,70,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,54,16,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,54,34,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,54,52,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,54,70,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,72,16,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,72,34,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,72,52,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,72,70,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+	<Default name="CheckBox" value="textcolor=&quot;#FF000000&quot; textpadding=&quot;20,1,0,0&quot; align=&quot;left&quot; selectedimage=&quot;file=&apos;Icon/checked.png&apos; dest=&apos;2,2,16,16&apos;&quot; normalimage=&quot;file=&apos;Icon/unchecked.png&apos; dest=&apos;2,2,16,16&apos;&quot;" />
+	<VerticalLayout bkimage="FloatingBarBk.png"  >
+		<HorizontalLayout height="5" >
+		</HorizontalLayout>
+		<HorizontalLayout   height="60"  >
+			<VerticalLayout width="40" />
+
+			<VerticalLayout width="90">
+				<Option name="Showwnd" selectedimage="RemoteWatchBtn2.png" normalimage="" hotimage="RemoteWatchBtn1.png" float="true" group="showorhide" pos="0,0,0,0" width="70" height="60" selected="true" />
+				 <Label bkimage="Showwnd.png" float="true" pos="19,5,0,0" width="32" height="32"  mouse="false" />
+				 <Label text = "显示窗口" float="true" pos="10,40,0,0" width="50" height="18" font="1" textcolor="#FFFFFFFF" align="center" mouse="false"/>
+			</VerticalLayout>
+			<VerticalLayout width="90">
+				<Option name="Hidewnd" selectedimage="RemoteWatchBtn2.png" normalimage="" hotimage="RemoteWatchBtn1.png" float="true" group="showorhide" pos="0,0,0,0" width="70" height="60" />
+				 <Label bkimage="Hidewnd.png" float="true" pos="19,5,0,0" width="32" height="32"  mouse="false" />
+				 <Label text = "隐藏窗口" float="true" pos="10,40,0,0" width="50" height="18" font="1" textcolor="#FFFFFFFF" align="center" mouse="false"/>
+			</VerticalLayout>
+			<VerticalLayout width="90">
+				<CheckBox name="studentsound" selectedimage="RemoteWatchBtn2.png" normalimage="" hotimage="RemoteWatchBtn1.png" float="true"  pos="0,0,0,0" width="70" height="60" selected="true"/>
+				 <Label bkimage="stubksound.png" float="true" pos="19,5,0,0" width="32" height="32"  mouse="false" />
+				 <Label text = "学生音频" float="true" pos="10,40,0,0" width="50" height="18" font="1" textcolor="#FFFFFFFF" align="center" mouse="false"/>
+			</VerticalLayout>
+			<VerticalLayout width="90">
+				<CheckBox name="wndsize" selectedimage="RemoteWatchBtn2.png" normalimage="" hotimage="RemoteWatchBtn1.png" float="true"  pos="0,0,0,0" width="70" height="60" />
+				 <Label bkimage="WindowSize.png" float="true" pos="19,5,0,0" width="32" height="32"  mouse="false" />
+				 <Label text = "窗口广播" float="true" pos="10,40,0,0" width="50" height="18" font="1" textcolor="#FFFFFFFF" align="center" mouse="false"/>
+			</VerticalLayout>
+			<VerticalLayout width="90">
+				 <Button name="closebtn" normalimage="" hotimage="RemoteWatchBtn1.png" pushedimage="RemoteWatchBtn2.png" float="true" pos="0,0,0,0" width="70" height="60" />
+				 <Label bkimage="tuichu.png" float="true" pos="19,5,0,0" width="32" height="32"  mouse="false" />
+				 <Label text = "退出" float="true" pos="10,40,0,0" width="50" height="18" font="1" textcolor="#FFFFFFFF" align="center" mouse="false"/>
+			</VerticalLayout>
+			<VerticalLayout width="40" >
+				 <Button name="aotohide" float="true" pos="0,35,0,0" bkimage="aotohide1.png" width="15" height="15"   />
+			</VerticalLayout>
+		</HorizontalLayout>
+
+		<HorizontalLayout height="5" >
+		</HorizontalLayout>
+	</VerticalLayout>
+</Window>

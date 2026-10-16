@@ -1,0 +1,31 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="270,165"  caption="0,0,0,30" roundcorner="2,2">
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="10" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout   height="30" bkimage="title.png" >
+			<VerticalLayout width="205">
+				<Text text="新建文件夹" float="true" pos="4,4,0,0" width="80" height="20" mouse="false" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="30" >
+				<Button name="closebtn"  tooltip="关闭" float="true" pos="0,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+
+		<HorizontalLayout height="2">
+			
+		</HorizontalLayout>
+		<HorizontalLayout height = "90">
+			<Edit name = "foldername" float="true" pos="35,35,0,0" height="25" width="200" font="1" bkcolor="#FFFFFFFF" bordersize="1" bordercolor="#FFA9BEDD" float = "true" maxchar = "100"/>
+			<Label text="请输入文件夹名:"  pos = "35,5,0,0" height="20" width = "100" font="1" float = "true"/>
+			
+			<Label name = "rename" text="文件夹重名，请重新输入！"  pos = "35,65,0,0" height="20" width = "200" align="center" font="1" float = "true" visible = "false"/>
+		</HorizontalLayout >
+		<HorizontalLayout >
+			<Button name="okbtn" text="确 定"  float="true" pos="55,1,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"  align="center" font="1" />
+			<Button name="cancelbtn" text="取 消"  float="true" pos="155,1,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"  align="center"  font="1" />
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

@@ -1,0 +1,25 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="300,170"  caption="0,0,0,30" roundcorner="3,3">
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="10" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout   height="30" bkimage="title.png" >
+			<VerticalLayout width="205">
+				<Text text="提示" float="true" pos="4,4,0,0" width="80" height="20" mouse="false" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+		</HorizontalLayout>
+		<HorizontalLayout height="5" />
+		<HorizontalLayout height="2">
+		</HorizontalLayout>
+		<HorizontalLayout height = "100">
+			<Label text="提交作业前，请输入以下信息！"  pos = "40,12,0,0" height="20" width = "200" font="1" float = "true"/>
+			<Label text="姓  名:"  pos = "40,50,0,0" height="20" width = "40" font="1" float = "true"/>
+			<Edit name = "Name" float="true" pos="83,46,0,0" height="27" width="150" font="1" bkcolor="#FFFFFFFF" bordersize="1" bordercolor="#FFA9BEDD" float = "true" maxchar = "30"/>
+		</HorizontalLayout >
+		<HorizontalLayout >
+			<Button name="btn_OK" text="提 交"  float="true" pos="123,0,0,0" width="70" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" font="1" align="center"/>
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

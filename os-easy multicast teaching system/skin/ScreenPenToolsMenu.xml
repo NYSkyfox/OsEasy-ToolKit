@@ -1,0 +1,136 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="315,120" caption="0,0,0,32" sizebox="4,4,6,6" roundcorner="2,2" mininfo="315,120" maxinfo="315,120">
+		<Font name="宋体" size="15" bold="true" italic="false" />
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<Font name="宋体" size="14" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<Font name="宋体" size="10" bold="true" italic="false" />
+		<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+		<Font name="宋体" size="13" bold="false" italic="false" />
+		<Font name="宋体" size="11" bold="false" italic="false" />
+		<Default name="VScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,90,16,106' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,90,34,106' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,90,52,106' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,90,70,106' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,108,16,124' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,108,34,124' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,108,52,124' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,108,70,124' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,126,16,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,126,34,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,126,52,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,126,70,142' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,144,16,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,144,34,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,144,52,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,144,70,160' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,162,16,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,162,34,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,162,52,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,162,70,178' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+		<Default name="HScrollBar" value="button1normalimage=&quot;file='scrollbar.bmp' source='0,0,16,16' mask='#FFFF00FF'&quot; button1hotimage=&quot;file='scrollbar.bmp' source='18,0,34,16' mask='#FFFF00FF'&quot; button1pushedimage=&quot;file='scrollbar.bmp' source='36,0,52,16' mask='#FFFF00FF'&quot; button1disabledimage=&quot;file='scrollbar.bmp' source='54,0,70,16' mask='#FFFF00FF'&quot; button2normalimage=&quot;file='scrollbar.bmp' source='0,18,16,34' mask='#FFFF00FF'&quot; button2hotimage=&quot;file='scrollbar.bmp' source='18,18,34,34' mask='#FFFF00FF'&quot; button2pushedimage=&quot;file='scrollbar.bmp' source='36,18,52,34' mask='#FFFF00FF'&quot; button2disabledimage=&quot;file='scrollbar.bmp' source='54,18,70,34' mask='#FFFF00FF'&quot; thumbnormalimage=&quot;file='scrollbar.bmp' source='0,36,16,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollbar.bmp' source='18,36,34,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollbar.bmp' source='36,36,52,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file='scrollbar.bmp' source='54,36,70,52' corner='2,2,2,2' mask='#FFFF00FF'&quot; railnormalimage=&quot;file='scrollbar.bmp' source='0,54,16,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railhotimage=&quot;file='scrollbar.bmp' source='18,54,34,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; railpushedimage=&quot;file='scrollbar.bmp' source='36,54,52,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; raildisabledimage=&quot;file='scrollbar.bmp' source='54,54,70,70' corner='2,2,2,2' mask='#FFFF00FF'&quot; bknormalimage=&quot;file='scrollbar.bmp' source='0,72,16,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkhotimage=&quot;file='scrollbar.bmp' source='18,72,34,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkpushedimage=&quot;file='scrollbar.bmp' source='36,72,52,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; bkdisabledimage=&quot;file='scrollbar.bmp' source='54,72,70,88' corner='2,2,2,2' mask='#FFFF00FF'&quot; " />
+		<VerticalLayout bkcolor="#FFE5ECF5" >
+				<HorizontalLayout bordersize="0" height="30" bkimage="title.png" >
+						<VerticalLayout width="60">
+								<Text name="wnd_title" text="屏幕笔" float="true" pos="4,8,0,0" width="60" height="20" mouse="false" textcolor="#FFFFFFFF" font="7"/>
+						</VerticalLayout>
+						<VerticalLayout />
+          	<VerticalLayout width="60">
+								<Button name="minbtn" visible="false" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+              	<Button name="closebtn"  tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+         	 	</VerticalLayout>
+      	</HorizontalLayout>
+				<HorizontalLayout height="15" />
+				<HorizontalLayout >
+						<VerticalLayout width="10"/>
+						<VerticalLayout width="86" >
+								<HorizontalLayout height="22" >
+										<VerticalLayout width="22" >
+												<Container  name="BlankContainerBtn" width="22" height="22" >
+		 												<Option group="groupdrawtype" name="btn_tools_lineex" tooltip="线条" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" menu="true" />
+		 												<Button name="btn_tools_lineex1" mouse="false" tooltip="线条" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/pen.png" hotimage="Discuss/pen.png" pushedimage="Discuss/pen.png" menu="true" />
+		 										</Container>
+										</VerticalLayout>
+										<VerticalLayout width="5" />
+										<VerticalLayout width="22" >
+		 										<Container  name="BlankContainerBtn" width="22" height="22" >
+		 												<Option group="groupdrawtype" name="btn_tools_text" tooltip="文字" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" menu="true" />
+		 												<Button name="btn_tools_text1" mouse="false" tooltip="文字" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/text.png" hotimage="Discuss/text.png" pushedimage="Discuss/text.png" menu="true" />
+		 										</Container>
+										</VerticalLayout>
+										<VerticalLayout width="5" />
+										<VerticalLayout width="22" >														
+		 										<Container  name="BlankContainerBtn" width="22" height="22" >
+		 												<Option group="groupdrawtype" name="btn_tools_eraser" tooltip="橡皮擦" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" menu="true" />
+		 												<Button name="btn_tools_eraser1" mouse="false" tooltip="橡皮擦" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/eraser.png" hotimage="Discuss/eraser.png" pushedimage="Discuss/eraser.png" menu="true" />
+		 										</Container>
+										</VerticalLayout>
+								</HorizontalLayout>
+								<HorizontalLayout height="10" />
+								<HorizontalLayout height="22" >
+										<VerticalLayout width="22" >
+		 										<Container  name="BlankContainerBtn" width="22" height="22" >
+		 												<Button name="btn_tools_cancel" tooltip="撤销" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" menu="true" />
+		 												<Button name="btn_tools_cancel1" mouse="false" tooltip="撤销" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/cancel.png" hotimage="Discuss/cancel.png" pushedimage="Discuss/cancel.png" menu="true" />
+		 										</Container>
+										</VerticalLayout>
+										<VerticalLayout width="5" />								
+										<VerticalLayout width="22" >														
+		 										<Container  name="BlankContainerBtn" width="22" height="22" >
+		 												<Button name="btn_tools_clear" tooltip="清屏" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" menu="true" />
+		 												<Button name="btn_tools_clear1" mouse="false" tooltip="清屏" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/delete1_s.png" hotimage="Discuss/delete1_s.png" pushedimage="Discuss/delete1_s.png" menu="true" />
+		 										</Container>
+										</VerticalLayout>
+								</HorizontalLayout>
+								
+						</VerticalLayout>
+						<VerticalLayout width="1" bkimage="Discuss/slip.png" />
+						<VerticalLayout width="3" />
+						<VerticalLayout width="46">
+
+								<HorizontalLayout height="57">
+										<Button tooltip="样式" name="do_btn_hb" pos="0,0,0,0" width="46" height="57" float="true" normalimage="" hotimage="Discuss/menu1.png" pushedimage="Discuss/menu2.png" menu="true"/>
+										<Button name="do_btn_hb1" tooltip="画笔" pos="4,4,0,0" width="38" height="38" mouse="false" float="true" normalimage="Discuss/setpen1.png" hotimage="Discuss/setpen2.png" pushedimage="Discuss/setpen3.png" menu="true"/>
+										<Button name="do_btn_hb2" tooltip="画笔" pos="18,44,0,0" width="10" height="5" mouse="false" float="true" normalimage="Discuss/menu4.png" hotimage="Discuss/menu4.png" pushedimage="Discuss/menu4.png" menu="true"/>
+										<Label align="center" float="true" pos="2,40,0,0" width="30" height="15" font="7" />
+								</HorizontalLayout>
+						</VerticalLayout>
+						<VerticalLayout width="3" />
+						<VerticalLayout width="1" bkimage="Discuss/slip.png" />
+						<VerticalLayout width="3" />
+						<VerticalLayout width="49">
+												
+								<HorizontalLayout height="22" >
+										<VerticalLayout width="22" >
+		 										<Container  name="BlankContainerBtn" width="22" height="22" >
+		 												<Option group="groupdrawtype" name="painting_btn_zhixian" tooltip="直线" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" textcolor="#FFFFFFFF" menu="false" font="7" />
+		 												<Button name="painting_btn_zhixian1" mouse="false" tooltip="直线" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/line1_s.png" hotimage="Discuss/line1_s.png" pushedimage="Discuss/line1_s.png" menu="true" />
+												</Container>
+										</VerticalLayout>
+										<VerticalLayout width="5"/>
+																						
+										<VerticalLayout width="22" >
+		 										<Container  name="BlankContainerBtn" width="22" height="22" >
+		 												<Option group="groupdrawtype" name="painting_btn_ellipse" tooltip="圆形" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" textcolor="#FFFFFFFF" menu="false" font="7" />
+		 												<Button name="painting_btn_ellipse1" mouse="false" tooltip="圆形" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/ellipse1_s.png" hotimage="Discuss/ellipse1_s.png" pushedimage="Discuss/ellipse1_s.png" menu="true" />
+		 										</Container>
+										</VerticalLayout>
+								</HorizontalLayout>
+																				
+								<HorizontalLayout height="22" >
+										<VerticalLayout width="22" >
+		 										<Container  name="BlankContainerBtn" width="22" height="22" >
+		 												<Option group="groupdrawtype" name="painting_btn_rectangle" tooltip="矩形" pos="0,0,0,0" width="22" height="22" float="true" normalimage="" hotimage="Discuss/tools2.png" pushedimage="Discuss/tools3.png" selectedimage="Discuss/tools3.png" textcolor="#FFFFFFFF" menu="false" font="7" />
+		 												<Button name="painting_btn_rectangle1" mouse="false" tooltip="矩形" pos="0,0,0,0" width="22" height="22" float="true" normalimage="Discuss/rectangle1_s.png" hotimage="Discuss/rectangle1_s.png" pushedimage="Discuss/rectangle1_s.png" menu="true" />
+		 										</Container>
+										</VerticalLayout>
+								</HorizontalLayout>
+						</VerticalLayout>
+						<VerticalLayout width="3" />
+						<VerticalLayout width="1" bkimage="Discuss/slip.png" />
+						<VerticalLayout width="3" />
+						<VerticalLayout width="46">
+								<HorizontalLayout height="57" >
+										<Button tooltip="线宽" name="do_btn_xt" pos="0,0,0,0" width="46" height="57" float="true" normalimage="" hotimage="Discuss/menu1.png" pushedimage="Discuss/menu2.png" menu="true"/>
+										<Button name="do_btn_xt1" tooltip="线条" pos="4,4,0,0" width="38" height="38" mouse="false" float="true" normalimage="Discuss/setline.png" hotimage="Discuss/setline.png" pushedimage="Discuss/setline.png" menu="true"/>
+										<Button name="do_btn_xt2" tooltip="线条" pos="18,44,0,0" width="10" height="5" mouse="false" float="true" normalimage="Discuss/menu4.png" hotimage="Discuss/menu4.png" pushedimage="Discuss/menu4.png" menu="true"/>
+										<Label align="center" float="true" pos="2,40,0,0" width="30" height="15" font="7" />
+								</HorizontalLayout>
+						</VerticalLayout>			
+						<VerticalLayout width="3" />
+						<VerticalLayout width="1" bkimage="Discuss/slip.png" />	
+						<VerticalLayout width="3" />		
+						<VerticalLayout width="46">
+
+								<HorizontalLayout  height="57">
+										<Button name = "do_btn_color" tooltip="编辑颜色" pos="0,0,0,0" width="46" height="57" float="true" normalimage="" hotimage="Discuss/menu1.png" pushedimage="Discuss/menu2.png" menu="true"/>
+										<Button name = "do_btn_color1" tooltip="调色板" pos="4,4,0,0" width="38" height="38" mouse="false" float="true" normalimage="Discuss/setcolor1.png" hotimage="Discuss/setcolor2.png" pushedimage="Discuss/setcolor3.png" menu="true"/>
+										<Button name = "do_btn_color2" tooltip="调色板" pos="20,44,0,0" width="10" height="5" mouse="false" float="true" normalimage="Discuss/menu4.png" hotimage="Discuss/menu4.png" pushedimage="Discuss/menu4.png" menu="true"/>
+								</HorizontalLayout>
+						</VerticalLayout>
+				</HorizontalLayout>
+				<HorizontalLayout height="10"/>
+		</VerticalLayout>
+</Window>

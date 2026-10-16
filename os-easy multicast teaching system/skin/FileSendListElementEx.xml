@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+<ListContainerElementEx padding="2,0,2,0" >
+         <Container  width="300" height="18">
+		  <CheckBox name="CheckBoxDemo1" text="" selected="false" float="true" pos="5,5,0,0" width="20" height="18" textpadding="20,4,0,0"  selectedimage="file='icon\checked.png' dest='0,2,16,18'" normalimage="file='icon\unchecked.png' dest='0,2,16,18'" />
+		 </Container>
+		<Label  float="true" pos="30,10,0,0" endellipsis="true" align="left"  width="280" height="18" textcolor="#FF000000"  />
+        <Label   float="true" pos="200,10,0,0" endellipsis="true" align="center" width="60" height="18" textcolor="#FF000000"  />
+		<Progress name="ProgressDemo1" text="Progress" float="true" pos="280,10,0,0" width="60" height="18"  foreimage="progress_fore.png" bkimage="progress_back.png" min="0" max="100" value="0" hor="true" align="center" />
+</ListContainerElementEx >
+</Window>

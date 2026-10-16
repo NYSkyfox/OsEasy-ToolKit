@@ -1,0 +1,30 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="280,150"  caption="0,0,0,30" roundcorner="2,2">
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="10" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD"  >
+		<HorizontalLayout  height="30" bkimage="title.png">
+			<VerticalLayout width="205">
+				<Text text="屏幕录制" float="true" pos="4,5,0,0" align="left" width="140" mouse="false" height="16" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="30" >
+			<Button name="closebtn"  tooltip="关闭" float="true" pos="0,0,0,0"  width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+           	</VerticalLayout>
+		</HorizontalLayout>
+
+		<HorizontalLayout height="2">
+			
+		</HorizontalLayout>
+		<HorizontalLayout />
+		<HorizontalLayout height="40">
+			<Text text="是否取消保存视频？" float="true" pos="0,10,0,0" align="center" width="280" mouse="false" height="16" textcolor="#FF000000" font="1"/>
+		</HorizontalLayout >
+		<HorizontalLayout />
+		<HorizontalLayout height="40">
+			<Button name="okbtn" text="确定"  float="true" pos="60,2,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" font="1" align="center"/>
+			<Button name="cancelbtn" text="取消"  float="true" pos="162,2,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" font="1" align="center" />
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

@@ -1,0 +1,22 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="135,90" roundcorner="2,2">
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<VerticalLayout>
+				<HorizontalLayout height = "1">
+				</HorizontalLayout>
+				<HorizontalLayout bkimage="FloatingBarBk.png">
+						<VerticalLayout width="10" />
+						<VerticalLayout >
+								<HorizontalLayout height = "3"/>
+								<HorizontalLayout height = "40" name="timu" visible="true">
+										<Button name="Btn_Control" text="仅控制" float="true" pos="0,6,0,0" height="28" width = "114"  align="center" textcolor="0xFFFFFFFF" font = "7"  hotimage="FunctionMenuBtn20.png" pushedimage="FunctionMenuBtn30.png" />
+										<Label float="true" pos="10,10,0,0" height="24" width = "24" mouse="false" bkimage = "RemoteControl.png"/>
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Button name="Btn_Audio" text="带语音" float="true" pos="0,6,0,0" height="28" width = "114"  align="center" textcolor="0xFFFFFFFF" font = "7"  hotimage="FunctionMenuBtn20.png" pushedimage="FunctionMenuBtn30.png" />
+										<Label float="true" pos="10,10,0,0" height="24" width = "24" mouse="false" bkimage = "RemoteControlAndAudio.png"/>
+								</HorizontalLayout>
+						</VerticalLayout>
+				</HorizontalLayout>
+	</VerticalLayout>
+</Window>

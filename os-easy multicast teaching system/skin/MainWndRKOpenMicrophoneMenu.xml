@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="150,100">
+	<Include source="font.xml" />
+	<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+		<HorizontalLayout height="1"/>
+		<HorizontalLayout>
+			<VerticalLayout bkcolor="#FFFFFFFF">
+				<List name="RKList" header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itemselectedbkcolor="#FFFFFFFF" >
+					<ListContainerElement name="menu_AllowOpenMic" height="28" >
+						<Label name="label_allow" textpadding="30,6,0,5" font="11" mouse="false"/>
+					</ListContainerElement>
+					<ListContainerElement name="menu_AutoOpenMic" height="28" >
+						<Label name="label_auto" textpadding="30,6,0,5" font="11" mouse="false"/>
+					</ListContainerElement>
+					<ListContainerElement name="menu_CloseMic" height="28" >
+						<Label name="label_off" textpadding="30,6,0,5" font="11" mouse="false"/>
+					</ListContainerElement>
+				</List>
+			</VerticalLayout>
+		</HorizontalLayout>
+	</VerticalLayout>
+</Window>

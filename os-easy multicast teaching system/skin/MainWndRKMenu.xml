@@ -1,0 +1,69 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="180,435">
+ <Font name="宋体" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1">
+	<HorizontalLayout height="1"/>
+	<HorizontalLayout>
+		<VerticalLayout width="30" bkcolor="#FFE5ECF6"/>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itembkcolor="#FFFFFFFF"  itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="menu_name" height="28" >
+					<Label text="按计算机名排序" textpadding="30,6,0,5"  font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_number" height="28" >
+					<Label text="按学号排序" textpadding="30,6,0,5"  font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_state" height="28" >
+					<Label text="按计算机状态排序" textpadding="30,6,0,5"  font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_defined_name" height="28" >
+					<Label text="按自定义名称排序" textpadding="30,6,0,5"  font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_ip" height="28" >
+					<Label text="按Ip排序" textpadding="30,6,0,5"  font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement   height="1">
+					<Label  mouse="false" bordersize="1" bordercolor="#FFA9BEDD" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_order_asc" height="28" >
+					<Label text="升序排列" textpadding="30,6,0,5"  font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_order_desc" height="28" >
+					<Label text="降序排列" textpadding="30,6,0,5"  font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement   height="1">
+					<Label  mouse="false" bordersize="1" bordercolor="#FFA9BEDD" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_RewardHandUp" height="28" >
+					<Label text="奖励举手学生" textpadding="30,6,0,5"  font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_RewardSubmitFile" height="28" >
+					<Label text="奖励提交作业学生" textpadding="30,6,0,5"  font = "0" mouse="false" />
+				</ListContainerElement>
+				<ListContainerElement   height="1">
+					<Label  mouse="false" bordersize="1" bordercolor="#FFA9BEDD" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_DeleteHand" height="28" >
+					<Label text="清除举手状态" textpadding="30,6,0,5"  font = "0" mouse="false"/>
+				</ListContainerElement>
+				<ListContainerElement name="menu_DeleteWorkState"  height="28">
+					<Label text="清除提交作业状态" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_DeleteStudent"  height="28">
+					<Label text="清除未登录学生" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement   height="1">
+					<Label  mouse="false" bordersize="1" bordercolor="#FFA9BEDD" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_Export"  height="28">
+					<Label text="导出座位模型" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="menu_Import"  height="28">
+					<Label text="导入座位模型" mouse="false" textpadding="30,6,0,5"  font = "0" />
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+<Font name="宋体" size="12" bold="false" italic="false" />
+<ListContainerElementEx padding="1,0,1,0">
+         <Label   pos="20,5,0,0"  align="center" float="true" width="70" height="20" textcolor="#FF000000" font="1" />
+		 <Container  pos="90,5,0,0"  align="center" float="true" width="110" height="20" textcolor="#FF000000"  >
+		  <Progress name="ProgressDemo1" float="true" pos="5,0,0,0" align="center" width="90" height="20" textpadding="0,1,0,0"  min="0" max="100" value="50" hor="true" font="1" visible="false"/>
+		  <Button  name="BackupBtn" text="<u>备份</u>" hottextcolor="#FF000000" pushedtextcolor="#FF000000"  selectedtextcolor="#FF00FF00" showhtml="true" pos="35,2,0,0"  align="center" float="true" width="30" height="18" textcolor="#FF000000" font="1" visible = "true" />
+		 </Container>
+</ListContainerElementEx>
+</Window>

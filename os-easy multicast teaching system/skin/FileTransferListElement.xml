@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+<Font name="微软雅黑" size="12" bold="false" italic="false" />
+<ListContainerElementEx padding="1,0,1,0">
+         <Label   pos="20,5,0,0"  align="center"  width="70" height="20" textcolor="#FF000000" font="1" />
+         <Label   pos="90,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+         <Label   pos="160,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+</ListContainerElementEx>
+</Window>

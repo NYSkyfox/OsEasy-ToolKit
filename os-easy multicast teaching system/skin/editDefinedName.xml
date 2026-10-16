@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="350,250"  caption="0,0,0,30" roundcorner="3,3" >
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="13" bold="false" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout   height="30" bkimage="title.png" >
+			<VerticalLayout width="205">
+				<Text text="自定义名称	" float="true" pos="4,4,0,0" width="80" height="20" mouse="false" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="30"  >
+				<Button name="closebtn"  tooltip="关闭" float="true" pos="0,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+		<VerticalLayout height="30">
+		</VerticalLayout>
+		<VerticalLayout height="30">
+			<Text text="*" align="right" bkcolor="#FFE5ECF6" pos="30,5,0,0" height="10" width="10" font="2" mouse="false" float="true" textcolor="#FFFF0000"/>
+			<Text text="自定义名称:" align="left" bkcolor="#FFE5ECF6" pos="40,5,0,0" height="18" width="80" font="2" mouse="false" float="true"/>
+			<Edit name="definedName" pos="120,0,0,0" height="24" width="200" float="true" text="" textcolor="#FFACACAC"  bordersize="1" bordercolor="#FFA9BEDD" maxchar="20"/>
+		</VerticalLayout >
+		<VerticalLayout height="50">
+			<CheckBox name="addNumberSuffix" text="添加数字后缀" selected="true" float="true" pos="120, 0, 0, 0" width="140" height="20" font="1" textpadding="20,1,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,2,16,18'" normalimage="file='icon\unchecked.png' dest='0,2,16,18'" />
+		</VerticalLayout>
+		<VerticalLayout height="40">
+			<Text text="后缀起始编号:" align="left" bkcolor="#FFE5ECF6" pos="30,5,0,0" height="18" width="90" font="2" mouse="false" float="true"/>
+			<Edit name="startNum" pos="120,0,0,0" height="24" width="100" float="true" text="1"  bordersize="1" textcolor="#FFACACAC" bordercolor="#FFA9BEDD" maxchar="4" numberonly="true" />
+			<CheckBox name="autoFill" text="位数自动补全" selected="true" float="true" pos="230, 2, 0, 0" width="140" height="20" font="1" textpadding="20,1,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,2,16,18'" normalimage="file='icon\unchecked.png' dest='0,2,16,18'" />
+		</VerticalLayout >
+		<VerticalLayout Height="30">
+		</VerticalLayout>
+		<HorizontalLayout height="45">
+			<Button name="okbtn" text="确 定"  float="true" pos="85,10,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" align="center" font="2" />
+			<Button name="cancelbtn" text="取 消"  float="true" pos="195,10,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" align="center"  font="2" />
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

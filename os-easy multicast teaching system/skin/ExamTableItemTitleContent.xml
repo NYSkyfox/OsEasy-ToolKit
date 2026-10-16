@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+		<Font name="宋体" size="19" bold="false" italic="false" />
+		<Font name="宋体" size="12" bold="true" italic="false" />
+		<ListContainerElementEx name="title_content" padding="1,0,1,0">
+				<Container width="20" height="40" />
+				<Label name="num" pos="18,0,0,0" float="true" width="30" height="40" textcolor="#FF000000" font="0" />
+				<Label pos="50,0,0,0" float="true" width="400" height="40" textcolor="#FF000000" font="0" />
+		</ListContainerElementEx >
+</Window>

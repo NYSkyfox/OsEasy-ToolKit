@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="120,90" roundcorner="2,2">
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" inset="1,0,1,1" >
+				<HorizontalLayout height = "1">
+				</HorizontalLayout>
+				<HorizontalLayout>
+						<VerticalLayout width="17" />
+						<VerticalLayout width="5" >
+								<Label float="true" pos="0,0,0,0" height="90" width="5" mouse="false" bkimage="Discuss/slip.png"/>
+						</VerticalLayout>
+						<VerticalLayout width="2" />
+						<VerticalLayout >
+								<HorizontalLayout height = "3"/>
+								<HorizontalLayout height = "40" name="timu" visible="true">
+										<Button name="tianjiatimu" text="添加题目" float="true" pos="0,6,0,0" height="28" width="90"  align="center" font="7"  hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+								</HorizontalLayout>
+								<HorizontalLayout height = "40">
+										<Button name="tianjiatixing" text="添加题型" float="true" pos="0,6,0,0" height="28" width="90"  align="center" font="7"  hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+								</HorizontalLayout>
+						</VerticalLayout>
+				</HorizontalLayout>
+		</VerticalLayout>
+</Window>

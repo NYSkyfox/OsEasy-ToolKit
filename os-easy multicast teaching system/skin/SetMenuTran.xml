@@ -1,0 +1,231 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="560,500" caption="0,0,0,30" roundcorner="2,2" >
+	<Font name="宋体" size="14" bold="true" italic="false" />
+  <Font name="宋体" size="13" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Default name="CheckBox" value="textpadding=&quot;20,1,0,0&quot; align=&quot;left&quot; selectedimage=&quot;file=&apos;Icon/checked.png&apos; dest=&apos;1,0,16,15&apos;&quot; normalimage=&quot;file=&apos;Icon/unchecked.png&apos; dest=&apos;1,0,16,15&apos;&quot;" />
+	 <Default name="VScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,16,16,32&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,48,16,64&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,96,16,112&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+    <Default name="HScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;16,0,32,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;48,0,64,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;96,0,112,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+    <VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+      <HorizontalLayout  height="30" bkimage="title.png" >
+			<VerticalLayout width="150">
+				<Text name="text_title" text="系统设置" float="true" pos="4,7,0,0" width="150" height="20" textcolor="#FFFFFFFF" mouse="false"  font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+			<VerticalLayout width="30" >
+				<Button name="btnclose"  tooltip="关闭" float="true" pos="0,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+			</HorizontalLayout>
+		<HorizontalLayout height="2" />
+		<HorizontalLayout height="15" />
+    <HorizontalLayout  >
+			<VerticalLayout name="vl_options_ex" width="20"/>
+      <VerticalLayout name="vl_options" bkcolor="#FFFFFFFF" width="170" inset = "20,10,0,0">
+				<Control name="control_menu" bkimage="88.bmp" pos = "5,2,0,0" width="20" height="234" float="true" />
+				<Option name="option66" group="SetMenuOpt" text="广播设置" align="left" float="true" pos = "30,22,0,0" height="18" width="80" font="1" normalimage="SetMenuOption1.png" selectedimage="SetMenuOption2.png" selected="true"/>
+				<Option name="option6" group="SetMenuOpt" text="收取作业" align="left" float="true" pos = "30,56,0,0" height="18" width="80" font="1" normalimage="SetMenuOption1.png" selectedimage="SetMenuOption2.png" />
+				<Option name="option3" group="SetMenuOpt" text="设置安全码" align="left" float="true" pos = "30,90,0,0" height="18" width="80" font="1" normalimage="SetMenuOption1.png" selectedimage="SetMenuOption2.png" />
+				<Option name="option5" group="SetMenuOpt" text="设置默认功能" align="left" float="true" pos = "30,124,0,0" height="18" width="80" font="1" normalimage="SetMenuOption1.png" selectedimage="SetMenuOption2.png" />
+				<Option name="option1" group="SetMenuOpt" text="班级管理" align="left" float="true" pos = "30,158,0,0" height="18" width="80" font="1" normalimage="SetMenuOption1.png" selectedimage="SetMenuOption2.png" />
+			</VerticalLayout>
+			<VerticalLayout width="20"/>
+			 <VerticalLayout width="330">
+				<TabLayout name="SetTab"  bordersize="1" bordercolor="#FFA9BEDD" bkcolor="#FFFFFFFF" >
+					<HorizontalLayout>
+						<Text text="频道" pos="8,15,0,0" height="18" width="30" font="2" mouse="false" float="true"/>
+						<Combo float="true" name="ComboChannel" pos="40,10,0,0" width="80" height="27" bkcolor="#FFFFFFFF" dropboxsize="80,80" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='64,7,76,19' " hotimage="file='combo_right2.png' dest='64,7,76,19' " pushedimage="file='combo_right3.png' dest='64,7,76,19' " bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,0,0">
+								<ListLabelElement text="1频道" font="2" userdata = "1"/>
+								<ListLabelElement text="2频道" font="2" userdata = "2"/>
+								<ListLabelElement text="3频道" font="2" userdata = "3"/>
+								<ListLabelElement text="4频道" font="2" userdata = "4"/>
+								<ListLabelElement text="5频道" font="2" userdata = "5"/>
+								<ListLabelElement text="6频道" font="2" userdata = "6"/>
+								<ListLabelElement text="7频道" font="2" userdata = "7"/>
+								<ListLabelElement text="8频道" font="2" userdata = "8"/>
+								<ListLabelElement text="9频道" font="2" userdata = "9"/>
+								<ListLabelElement text="10频道" font="2" userdata = "10"/>
+								<ListLabelElement text="11频道" font="2" userdata = "11"/>
+								<ListLabelElement text="12频道" font="2" userdata = "12"/>
+								<ListLabelElement text="13频道" font="2" userdata = "13"/>
+								<ListLabelElement text="14频道" font="2" userdata = "14"/>
+								<ListLabelElement text="15频道" font="2" userdata = "15"/>
+								<ListLabelElement text="16频道" font="2" userdata = "16"/>
+								<ListLabelElement text="17频道" font="2" userdata = "17"/>
+								<ListLabelElement text="18频道" font="2" userdata = "18"/>
+								<ListLabelElement text="19频道" font="2" userdata = "19"/>
+								<ListLabelElement text="20频道" font="2" userdata = "20"/>
+								<ListLabelElement text="21频道" font="2" userdata = "21"/>
+								<ListLabelElement text="22频道" font="2" userdata = "22"/>
+								<ListLabelElement text="23频道" font="2" userdata = "23"/>
+								<ListLabelElement text="24频道" font="2" userdata = "24"/>
+								<ListLabelElement text="25频道" font="2" userdata = "25"/>
+								<ListLabelElement text="26频道" font="2" userdata = "26"/>
+								<ListLabelElement text="27频道" font="2" userdata = "27"/>
+								<ListLabelElement text="28频道" font="2" userdata = "28"/>
+								<ListLabelElement text="29频道" font="2" userdata = "29"/>
+								<ListLabelElement text="30频道" font="2" userdata = "30"/>
+						</Combo>
+						<Text text="对应   班级" pos="125,15,0,0" height="18" width="100" font="2" mouse="false" float="true"/>
+						<Edit name="EditChannel" pos="195,10,0,0" height="27" width="100" float="true"  bordersize="1" bordercolor="#FFA9BEDD" />
+						<Button name="AddChannel" pos="300,13,0,0" height="20" width="20" float="true" bkimage = "tianjiakuaijiecaidan.png"/>
+						<List name="" float="true" pos="1,45,0,0" height="23" width="328" itemtextcolor="#FF000000"  itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000"  itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png"  bordersize="1"  bordercolor="#FFA9BEDD">
+								<ListHeader name="domain" bkimage="List/list_header_bg.png">
+									<ListHeaderItem name="image" text="频道" width="100" height="23" minwidth="100" maxwidth="100" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+									<ListHeaderItem name="stuCom"text="班级" width="160" height="23" minwidth="160" maxwidth="160" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+									<ListHeaderItem name="stuCom"text="操作" width="68" height="23" minwidth="68" maxwidth="68" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+								</ListHeader>
+						</List>
+						<ChannelList float="true" pos="1,69,0,0" height="300" width="328" name="ChannelList" menu="true" vscrollbar="true" bkcolor="FFFFFFFF" />
+						<Text name="channel_prompt1" text="提示：频道在当前环境，设置将不生效" pos="10,282,0,0" float="true" height="20" width="250" textcolor="#FFFF0000" font="2"/>
+					</HorizontalLayout>
+        	<HorizontalLayout>
+        		<VerticalLayout width="10" />
+        		<VerticalLayout>
+        			<HorizontalLayout height="65" >
+        				<Label  text="收取作业存放的路径:" float="true" pos="8,9,0,0" width="130" height="20" font="2" />
+								<Edit name="PathEdit1" enabled="false" float="true" pos="8,35,0,0" width="250" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" readonly="true" />
+								<Button name="BrowseBtn1" text="浏览" float="true" pos="270,33,0,0" width="40" height="27" font="2" align="center" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" />
+        			</HorizontalLayout>
+							<HorizontalLayout height="151" >
+								<Control  name="1" bordersize="1" float="true"  pos="0,7,0,0" width="310" height="140" bordercolor="#FFA8AFB8" />
+								<Label name="2" text="作业命名方式" pos="20,0,0,0"float="true" width="80" height="16" bkcolor="#FFFFFFFF" align="center"  font="2" />
+								<Option name = "NameBySelf" text="学生自定义命名" group="ChangeName" textcolor="#FF000000" textpadding="15,3,0,0" float="true" pos="15,17,0,0" width="130" height="26" font="2" selectedimage="file='option2.png'  dest='0,1,25,26'" normalimage="file='option1.png'  dest='0,1,25,26'" selected = "true"/>
+								<Option name = "namebyteacher" text="教师自定义命名：" textcolor="#FF000000" group="ChangeName" textpadding="15,3,0,0" float="true" pos="15,45,0,0" width="140" height="26" font="2" selectedimage="file='option2.png'  dest='0,1,25,26'" normalimage="file='option1.png'  dest='0,1,25,26'"/>
+								<Combo name="name_format" float="true" pos="160,45,0,0" width="100" height="26" bkcolor="#FFFFFFFF" dropboxsize="90,90" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='78,7,90,19' " hotimage="file='combo_right2.png' dest='78,7,90,19' " pushedimage="file='combo_right3.png' dest='78,7,90,19' " bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,0,0" >
+									<ListLabelElement text="前缀+文件名" font="2" userdata = "1" selected="true"/>
+									<ListLabelElement text="文件名+后缀" font="2" userdata = "0"/>
+								</Combo>
+								<Label    name="3"  pos="5,75,0,0"float="true" width="300" height="65"  font="1" bordersize="1" bordercolor="#FFA8AFB8" bkcolor="#FFFFFFFF"/>
+								<CheckBox name="CBAddStuName" text="命名加入学生姓名" float="true" pos="20,87,0,0" height="20" width="140" font="2"  textpadding="20,1,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,2,16,18'" normalimage="file='icon\unchecked.png' dest='0,2,16,18'" disabledtextcolor="#FFBFBFBF" enabled="false" />
+								<CheckBox name="CBAddNumber" text="命名加入学号"  float="true" pos="160,87,0,0" height="20" width="200"  font="2" textpadding="20,1,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,2,16,18'" normalimage="file='icon\unchecked.png' dest='0,2,16,18'" disabledtextcolor="#FFBFBFBF" enabled="false" />
+								<CheckBox name="CBAddPcName" text="命名加入学生机器名"  float="true"  pos="20,111,0,0" height="20" width="140" font="2"  textpadding="20,1,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,2,16,18'" normalimage="file='icon\unchecked.png' dest='0,2,16,18'" disabledtextcolor="#FFBFBFBF" enabled="false" />
+								<CheckBox name="CBAddStuIp" text="命名加入学生机IP地址" float="true" pos="160,111,0,0" height="20" width="200" font="2" textpadding="20,1,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,2,16,18'" normalimage="file='icon\unchecked.png' dest='0,2,16,18'" disabledtextcolor="#FFBFBFBF" enabled="false" />
+							</HorizontalLayout>
+							<HorizontalLayout bordercolor="#FFA9BEDD" bordersize="1" height="165" >
+								<CheckBox name="CBClearList" text="收取完成后清空列表" selected="false" float="true" pos="10, 10, 0, 0" width="140"  height="20" font="1" textpadding="20,4,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,4,16,20'" normalimage="file='icon\unchecked.png' dest='0,4,16,20'" />
+								<CheckBox name="CBOverWrite" text="作业同名覆盖" selected="true" float="true" pos="10, 30, 0, 0" width="140" height="20" font="1" textpadding="20,4,0,0" align="left" selectedimage="file='icon\checked.png' dest='0,4,16,20'" normalimage="file='icon\unchecked.png' dest='0,4,16,20'" />
+								<CheckBox name="LimitFileSizeCheck" text="限制作业大小"  float="true" pos="8,55,0,0" width="100" height="18" font="2" textcolor="#FF000000" textpadding="20,3,0,0" align="center" selectedimage="file='Icon/checked.png' dest='2,2,18,18'" normalimage="file='Icon/unchecked.png' dest='2,2,18,18'"/>
+								<Edit name="SetFileSizeEdit" enabled="false" text="10" pos="120,50,0,0" height="27" width="70" float="true"  bordersize="1" bordercolor="#FFA9BEDD" bkcolor="#FFFFFFFF" font="2" maxchar="5"/>
+								<Button name="Sizeup1" enabled="false" pos="172,57,0,0" height="5" width="10" float="true"  normalimage="up1.png" hotimage="up2.png" pushedimage="up3.png" />
+								<Button name="Sizedown1" enabled="false" pos="172,65,0,0" height="5" width="10" float="true" normalimage="down1.png" hotimage="down2.png" pushedimage="down3.png" />
+								<Text text="MB" align="center" bkcolor="#FFFFFFFF" pos="195,57,0,0" height="18" width="20" font="2" mouse="false" float="true"/>
+								<CheckBox name="AutoRecvCreateDir" text="一键收取作业时自动为每个学生创建文件夹"  float="true" pos="8,80,0,0" width="280" height="18" font="2" textcolor="#FF000000" textpadding="20,3,0,0" align="left" selectedimage="file='Icon/checked.png' dest='2,2,18,18'" normalimage="file='Icon/unchecked.png' dest='2,2,18,18'"/>
+								<Text text="说明:执行一键收取作业时已执行电子点名，则以学生姓名为文件夹命名，未执行电子点名，则以计算机名为文件夹命名" align="left" bkcolor="#FFFFFFFF" textcolor="#FFFF0000" pos="8,100,0,0" height="36" width="300" font="2" mouse="false" float="true"/>
+							</HorizontalLayout>
+        		</VerticalLayout>
+        		<VerticalLayout width="10" />
+        	</HorizontalLayout>
+					<HorizontalLayout inset="5,10,5,5">
+						<VerticalLayout>
+							<HorizontalLayout height="50" />
+
+
+							<HorizontalLayout >
+								<Control pos = "9,5,0,0" float="true" width="310" height="120" bordersize="1" bordercolor="#FFA8AFB8" mouse="false"/>
+								<Text text="设置安全验证码" align="center" bkcolor="#FFFFFFFF" pos="19,0,0,0" height="18" width="100" font="2" mouse="false" float="true"/>
+								<Text text="新密码：" pos="9,29,0,0" height="18" width="100" font="2" mouse="false" float="true" align="right"/>
+								<Edit name="StudentPas1" pos="114,24,0,0" height="27" width="180" float="true"  bordersize="1" bordercolor="#FFA9BEDD" password="true" maxchar="32"/>
+								<Text text="确认新密码：" pos="9,74,0,0" height="18" width="100" font="2" mouse="false" float="true" align="right"/>
+								<Edit name="StudentPas2" pos="114,69,0,0" height="27" width="180" float="true" bordersize="1" bordercolor="#FFA9BEDD" password="true" maxchar="32"/>
+								<Label name="StudentPasWarn" float="true" pos="294,71,0,0" height="23" width="23" bkimage="LoginWarn.png" visible="false" tooltip="输入不一致" />
+							</HorizontalLayout>
+							<HorizontalLayout height="180" >
+								<Label name="TeacherTip" float="true" pos="70,0,0,0" height="30" width="200"  text="请按安全码快捷键查看当前密码" visible="true" />
+							</HorizontalLayout>
+							<HorizontalLayout name="hl_daas" >
+								<Control pos = "9,20,0,0" float="true" width="310" height="100" bordersize="1" bordercolor="#FFA8AFB8" mouse="false"/>
+								<Text text="设置关服务器安全验证码" align="center" bkcolor="#FFFFFFFF" pos="19,12,0,0" height="18" width="140" font="2" mouse="false" float="true"/>
+								<Text text="新密码：" pos="9,49,0,0" height="18" width="100" font="2" mouse="false" float="true" align="right"/>
+								<Edit name="TeacherPas1" pos="114,44,0,0" height="27" width="180" float="true"  bordersize="1" bordercolor="#FFA9BEDD" password="true" maxchar="32"/>
+								<Text text="确认新密码：" pos="9,94,0,0" height="18" width="100" font="2" mouse="false" float="true" align="right"/>
+								<Edit name="TeacherPas2" pos="114,89,0,0" height="27" width="180" float="true" bordersize="1" bordercolor="#FFA9BEDD" password="true" maxchar="32"/>
+								<Label name="TeacherPasWarn" float="true" pos="294,91,0,0" height="23" width="23" bkimage="LoginWarn.png" visible="false" tooltip="输入不一致" />
+							</HorizontalLayout>
+						</VerticalLayout>
+					</HorizontalLayout>
+					<HorizontalLayout inset="5,10,5,5">
+					</HorizontalLayout>
+					<HorizontalLayout>
+						<Control pos = "9,15,0,0" float="true" width="310" height="80" bordersize="1" bordercolor="#FFA8AFB8" mouse="false"/>
+						<Text text="浮动工具栏设置" align="center" bkcolor="#FFFFFFFF" pos="19,8,0,0" height="18" width="90" font="2" mouse="false" float="true"/>
+						<CheckBox name="hidetoolscheck" text="默认自动收起浮动工具栏"  float="true" pos="40,29,0,0" width="170" height="18" font="2" textcolor="#FF000000" textpadding="20,3,0,0" align="center" selectedimage="file='Icon/checked.png' dest='2,2,18,18'" normalimage="file='Icon/unchecked.png' dest='2,2,18,18'"/>
+						<Text text="作用的功能：屏幕广播、区域广播、学生演示、屏幕录制、遥控监看、遥控转播" pos="19,60,0,0" float="true" height="40" width="300" textcolor="#FFFF0000" font="2"/>
+						<CheckBox name="check_savestudengpos" text="退出时保留座位模型"  float="true" pos="9,107,0,0" width="160" height="18" font="2" textcolor="#FF000000" textpadding="20,3,0,0" selectedimage="file='Icon/checked.png' dest='2,2,18,18'" normalimage="file='Icon/unchecked.png' dest='2,2,18,18'" selected="true" />
+						<CheckBox name="check_netbrokentolocked" text="学生端断网后锁定屏幕"  float="true" pos="9,137,0,0" width="160" height="18" font="2" textcolor="#FF000000" textpadding="20,3,0,0" selectedimage="file='Icon/checked.png' dest='2,2,18,18'" normalimage="file='Icon/unchecked.png' dest='2,2,18,18'" selected="false" />
+						<Text text="学生机断网锁屏后，插上网线可正常解锁，也可在锁屏界面按下Enter，输入学生机安全码进行解锁" pos="9,160,0,0" float="true" height="40" width="300" textcolor="#FFFF0000" font="2"/>
+						<CheckBox name="CSaveLastCallInfo" text="保留最近一次的点名信息" float="true" pos="9,190,0,0" width="180" height="18" textpadding="20,3,0,0" selectedimage="file='Icon/checked.png' dest='2,2,18,18'" normalimage="file='Icon/unchecked.png' dest='2,2,18,18'" selected="false"/>
+						<Text text="学生机默认访问网址：" align="right"  pos="9,230,0,0" height="18" width="140" font="2" mouse="false" float="true"/>
+						<Edit name = "EditInternet" pos="156,224,0,0" height="27" width="140" float="true" font="2"  bordersize="1" bordercolor="#FFA9BEDD"/>
+						<Text text="默认唤醒次数：" pos="9,270,0,0" align="right" height="18" width="140" font="2" mouse="false" float="true"/>
+						<Edit name = "edit_wakeup_count" pos="156,264,0,0" height="27" width="40" float="true" font="2" numberonly="true" maxchar="2" bordersize="1" bordercolor="#FFA9BEDD"/>
+						<Text text="请输入1~50之间的值" pos="207,270,0,0" float="true" height="40" width="120" enabled="false" font="2"/>
+						<Text text="下发作业速度限制级别：" pos="9,310,0,0" align="right" height="18" width="140" font="2" mouse="false" float="true"/>
+						<Combo name="ComboFTInterval" float="true" pos="156,303,0,0" width="70" height="27" bkcolor="#FFFFFFFF" dropboxsize="70,70" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='54,7,66,19' " hotimage="file='combo_right2.png' dest='54,7,66,19' " pushedimage="file='combo_right3.png' dest='54,7,66,19' " bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,0,0" >
+							<ListLabelElement text="无" font="2" userdata = "0" selected="true"/>
+							<ListLabelElement text="低" font="2" userdata = "1" />		
+							<ListLabelElement text="中" font="2" userdata = "2" />		
+							<ListLabelElement text="高" font="2" userdata = "4" />		
+						</Combo>
+						<Text text="日志级别：" pos="9,350,0,0" height="18" align="right" width="140" font="2" mouse="false" float="true"/>
+						<Combo name="combo_loglevel" float="true" pos="156,343,0,0" width="70" height="27" bkcolor="#FFFFFFFF" dropboxsize="70,70" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='54,7,66,19' " hotimage="file='combo_right2.png' dest='54,7,66,19' " pushedimage="file='combo_right3.png' dest='54,7,66,19' " bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,0,0" >
+							<ListLabelElement text="info" font="2" userdata = "info" selected="true"/>
+							<ListLabelElement text="debug" font="2" userdata = "debug"/>
+						</Combo>
+						<Text text="屏幕广播显示器：" name="multi_screen_text"pos="9,383,0,0" height="18" align="right" width="140" font="2" mouse="false" float="true"/>
+						<Combo name="combo_netmodel" float="true" pos="156,378,0,0" width="70" height="27" bkcolor="#FFFFFFFF" dropboxsize="70,70" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='54,7,66,19' " hotimage="file='combo_right2.png' dest='54,7,66,19' " pushedimage="file='combo_right3.png' dest='54,7,66,19' " bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,0,0" >
+							<ListLabelElement text="主显示器" font="2" userdata = "1" selected="true"/>
+							<ListLabelElement text="副显示器" font="2" userdata = "0"/>
+						</Combo>
+					</HorizontalLayout>
+					<HorizontalLayout inset="5,10,5,5">
+						<Text text="桌面云管理台服务端口：" pos="0,12,0,0" align="right" height="18" width="150" font="2" mouse="false" float="true"/>
+						<Edit name = "serverport" text="443" pos="155,2,0,0" height="27" width="40" float="true" font="2" numberonly="true" maxchar="5" bordersize="1" bordercolor="#FFA9BEDD"/>
+						<Text text="说明：此端口号请务必与噢易桌面云平台，系统设置，管理台服务端口保持一致。不一致，上课功能将不能正常使用" pos="10,60,0,0" float="true" height="50" width="320" textcolor="#FFFF0000" font="2"/>
+					</HorizontalLayout>
+        	<HorizontalLayout>
+						<VerticalLayout >														
+							<Control pos = "15,15,0,0" float="true" width="300" height="80" bordersize="1" bordercolor="#FFA8AFB8" mouse="false" />
+							<Text text="屏幕广播数据传输参数" align="center" bkcolor="#FFFFFFFF" pos="25,8,0,0" height="18" width="140" font="2" mouse="false" float="true" />
+							<Text text="传输方式：" pos="20,47,0,0" height="18" width="90" font="2" mouse="false" float="true" align="right" />
+							<Combo name="ComboTransfer" float="true" pos="110,41,0,0" width="90" height="27" bkcolor="#FFFFFFFF" dropboxsize="90,90" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='74,7,86,19' " hotimage="file='combo_right2.png' dest='74,7,86,19' " pushedimage="file='combo_right3.png' dest='74,7,86,19' " bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,0,0" >
+								<ListLabelElement text="组播（默认）" font="2" userdata = "1" selected="true"/>
+								<ListLabelElement text="单播" font="2" userdata = "2"/>		
+							</Combo>
+							<Control pos = "15,115,0,0" float="true" width="300" height="160" bordersize="1" bordercolor="#FFA8AFB8" mouse="false" />
+							<Text text="屏幕广播图像压缩参数" align="center" bkcolor="#FFFFFFFF" pos="25,108,0,0" height="18" width="140" font="2" mouse="false" float="true" />
+							<Text text="图像压缩方式：" pos="20,147,0,0" height="18" width="90" font="2" mouse="false" float="true" align="right" />
+							<Combo name="ComboCode" float="true" pos="110,141,0,0" width="90" height="27" bkcolor="#FFFFFFFF" dropboxsize="90,90" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='74,7,86,19' " hotimage="file='combo_right2.png' dest='74,7,86,19' " pushedimage="file='combo_right3.png' dest='74,7,86,19' " bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,0,0" >
+								<ListLabelElement text="h264（默认）" font="2" userdata = "1" selected="true"/>
+								<ListLabelElement text="jpeg" font="2" userdata = "2"/>		
+							</Combo>
+							<Text text="流畅度：" pos="20,193,0,0" height="18" width="90" font="2" mouse="false" float="true" align="right" />
+							<Combo name="ComboWait" float="true" pos="110,186,0,0" width="90" height="27" bkcolor="#FFFFFFFF" dropboxsize="90,90" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF"  itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='74,7,86,19' " hotimage="file='combo_right2.png' dest='74,7,86,19' " pushedimage="file='combo_right3.png' dest='74,7,86,19' " bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,0,0" >
+								<ListLabelElement text="最佳" font="2" userdata = "30" />
+								<ListLabelElement text="标准" font="2" userdata = "80" selected="true"/>		
+								<ListLabelElement text="普通" font="2" userdata = "200"/>		
+								<ListLabelElement text="自定义" font="2" userdata = "100"/>		
+							</Combo>
+							<Edit visible="false" name="SizeEdit" text="100" pos="210,186,0,0" width="90" height="27" float="true" numberonly="true"  bordersize="1" bordercolor="#FFA9BEDD" bkcolor="#FFFFFFFF" font="2" maxchar="3"/>
+							<Text visible="false" name="text_sizetips" text="请输入10~999之间的值，理论上数值越小越流畅" pos="55,218,0,0" height="18" width="280" font="2" enabled="false" float="true" align="left"/>
+							<Text text="图像质量：" pos="20,245,0,0" height="18" width="90" font="2" mouse="false" float="true" align="right" />
+							<Edit name="edit_quality" text="1" pos="110,238,0,0" width="90" height="27" float="true" numberonly="true"  bordersize="1" bordercolor="#FFA9BEDD" bkcolor="#FFFFFFFF" font="2" maxchar="3"/>
+							<Text name="text_qualitytips" text="请输入1~99之间的值，数值越大越清晰" pos="200,240,0,0" height="32" width="120" font="2" enabled="false" float="true" align="left"/>
+							<Text text="说明：修改参数后，重启教师机生效" pos="15,290,0,0" height="18" width="200" font="2" textcolor="#FF818181" float="true" align="left"/>
+						</VerticalLayout>
+      	  </HorizontalLayout>
+				</TabLayout>
+			</VerticalLayout>
+			<VerticalLayout width="20"/>
+    </HorizontalLayout>
+		<HorizontalLayout height="60">
+			<VerticalLayout name="vl_options_down" width="190"/>
+			<VerticalLayout width="20"/>
+			<VerticalLayout width="200" >
+			</VerticalLayout>
+			<VerticalLayout width="130" >
+				<Button name="btn_OK" text="保 存"  float="true" pos="0,25,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"  align="center" font="2" />
+				<Button name="btn_close" text="取 消"  float="true" pos="74,25,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"  align="center" font="2" />
+			</VerticalLayout>
+		</HorizontalLayout>
+    </VerticalLayout>
+</Window>

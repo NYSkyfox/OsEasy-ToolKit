@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window bktrans="true" size="120,60">
+ <Font name="宋体" size="12" bold="false" italic="false"/>
+ <Font name="宋体" size="12"/>
+<VerticalLayout bordersize="1" bordercolor="#FF999999" inset="1,0,1,1">
+	<HorizontalLayout height="1"/>
+	<HorizontalLayout>
+		<VerticalLayout width="20" bkcolor="#FFDFDFDF"/>
+		<VerticalLayout bkcolor="#FFFFFFFF">
+			<List name="list_draw_menu" header="hidden" inset="2,2,2,2" childpadding="2" itemhotimage="FunctionMenuBtn2.png" itemselectedbkcolor="#FFFFFFFF" >
+				<ListContainerElement name="drawmenu_clear"  height="28">
+					<Label name="label_drawmenu_clear" text="清除画板" mouse="false" textpadding="20,6,0,5"  font = "0" />
+				</ListContainerElement>
+				<ListContainerElement name="drawmenu_save"  height="28">
+					<Label name="label_drawmenu_save" text="保存画板" mouse="false" textpadding="20,6,0,5"  font = "0" />
+				</ListContainerElement>
+			</List>
+		</VerticalLayout>
+	</HorizontalLayout>
+</VerticalLayout>
+</Window>

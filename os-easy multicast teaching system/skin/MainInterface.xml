@@ -1,0 +1,752 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="1366,768" caption="0,0,0,32" roundcorner="2,2" sizebox="4,4,4,4" mininfo="1024,700">
+	<Font name="宋体" size="15" bold="true" italic="false" />
+	<Font name="宋体" size="13" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="14" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="10" bold="true" italic="false" />
+	<Font name="宋体" size="13" bold="false" italic="false" />
+	<Default name="VScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,16,16,32&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,48,16,64&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,96,16,112&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+	<Default name="HScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;16,0,32,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;48,0,64,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;96,0,112,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+	<VerticalLayout bkcolor="#FFDFDFDF" bkimage="MainInterface.png">
+		<HorizontalLayout height="30" >
+			<VerticalLayout />
+			<VerticalLayout width="212" bkimage="MainInterfaceTitle.png">
+			</VerticalLayout>
+			<VerticalLayout />
+			<VerticalLayout width="90" padding="0,0,0,0">
+				<Button name="SetMenu" tooltip="设置" float="true" pos="0,0,26,30" normalimage="set1.png" hotimage="set2.png" pushedimage="set3.png" />
+				<Button name="AboutMenu" tooltip="关于" float="true" pos="26,0,52,30" normalimage="about1.png" hotimage="about2.png" pushedimage="about3.png" />
+				<Button name="HelpMenu" tooltip="帮助" float="true" pos="52,0,78,30" normalimage="help1.png" hotimage="help2.png" pushedimage="help3.png" />
+			</VerticalLayout>
+			<VerticalLayout width="90" padding="0,0,0,0">
+				<Button name="minbtn" tooltip="最小化" float="true" pos="0,0,30,30" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+				<Button name="maxbtn" tooltip="最大化" float="true" pos="30,0,60,30" normalimage="max1.png" hotimage="max2.png" pushedimage="max3.png" visible="false" />
+				<Button name="restorebtn" tooltip="还原" visible="true" float="true" pos="30,0,60,30" normalimage="restore1.png" hotimage="restore2.png" pushedimage="restore3.png" />
+				<Button name="closebtn" tooltip="关闭" float="true" pos="60,0,90,30" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+			</VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="10" />
+		<HorizontalLayout height="35">
+			<VerticalLayout>
+				<HorizontalLayout height="27">
+					<VerticalLayout>
+					</VerticalLayout>
+					<VerticalLayout width="215">
+						<Button name="StartClassBtn" text="<u>上课</u>" hottextcolor="#FFFFFFFF" pushedtextcolor="#FFFFFFFF" selectedtextcolor="#FFFFFFFF" showhtml="true" pos="120,7,0,0" align="center" float="true" width="30" height="18" textcolor="#FFFFFFFF" font="2" />
+						<Button name="ClassOverBtn" text="<u>下课</u>" hottextcolor="#FFFFFFFF" pushedtextcolor="#FFFFFFFF" selectedtextcolor="#FFFFFFFF" showhtml="true" pos="160,7,0,0" align="center" float="true" width="30" height="18" textcolor="#FFFFFFFF" font="2" />
+					</VerticalLayout>
+				</HorizontalLayout>
+				<HorizontalLayout height="5" bkimage="MainInterfaceLine.png">
+				</HorizontalLayout>
+				<HorizontalLayout />
+			</VerticalLayout>
+			<VerticalLayout width="1" />
+			<Option pos="10, 1, 90, 33" float="true" text="常用功能" name="zdygn" textcolor="#FFFFFFFF" selectedtextcolor="#FFFFFFFF" font="1" selectedimage="functiontab1.png" hotimage="functiontab1.png" group="functiontab" selected="true"/>
+			<Option pos="100, 1, 180, 33" float="true" text="广播教学" name="jxgn" textcolor="#FFFFFFFF" selectedtextcolor="#FFFFFFFF" font="1" selectedimage="functiontab1.png" hotimage="functiontab1.png" group="functiontab" />
+			<Option pos="190, 1, 270, 33" float="true" text="课堂互动" name="jxhd" textcolor="#FFFFFFFF" selectedtextcolor="#FFFFFFFF" font="1" selectedimage="functiontab1.png" hotimage="functiontab1.png" group="functiontab"/>
+			<Option pos="280, 1, 360, 33" float="true" text="辅助教学" name="fzjx" textcolor="#FFFFFFFF" selectedtextcolor="#FFFFFFFF" font="1" selectedimage="functiontab1.png" hotimage="functiontab1.png" group="functiontab"/>
+			<Option pos="370, 1, 450, 33" float="true" text="课堂纪律" name="ktjl" textcolor="#FFFFFFFF" selectedtextcolor="#FFFFFFFF" font="1" group="functiontab" selectedimage="functiontab1.png" hotimage="functiontab1.png"/>
+			<Option pos="460, 1, 540, 33" float="true" text="学生考核" name="xskh" textcolor="#FFFFFFFF" selectedtextcolor="#FFFFFFFF" font="1" selectedimage="functiontab1.png" hotimage="functiontab1.png" group="functiontab" />
+		</HorizontalLayout>
+		<HorizontalLayout height="80">
+			<VerticalLayout>
+				<HorizontalLayout name="Func" height="75" >
+
+					<TabLayout name="Functions" >
+						<DefineDesk name="definedesk" inset="20,0,30,0">
+
+						</DefineDesk>
+						<HorizontalLayout menu="true">
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="pmgb" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="pmgb.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" text="屏幕广播" font="2" align="center" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="qygb" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="qygb.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" text="区域广播" font="2" align="center" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="spjx" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="yygb.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="影音广播" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="yyzb" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="spzb.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="视频直播" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="xsys" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="xsys.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="学生演示" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="ykzb" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="ykzb.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="遥控转播" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+						</HorizontalLayout>
+						<HorizontalLayout menu="true">
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="ykjk" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="ykjk.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="遥控监看" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="jgch" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="jgch.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="击鼓传花" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100" visible="false">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="fenzjx" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="fenzjx.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="分组教学" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="dzqd" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="dzqd.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="电子抢答" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100" visible="false">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="ljtl" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="ljtl.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="联机讨论" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="yylm" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="element/yylm.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" name="lab_yylm" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+						</HorizontalLayout>
+						<HorizontalLayout menu="true" name="Supplementary">
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="dzdm" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="dzdm.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="电子点名" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="wjcs" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="wjcs.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="下发作业" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="sqwj" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="sqwj.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="收取作业" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="ycml" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="ycml.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="远程命令" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="pmlz" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="pmlz.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="屏幕录制" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="pmhf" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="pmhf.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="屏幕回放" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="dzbb" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="dzbb.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="电子白板" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="yckj" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="yckj.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="远程开机" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="yccq" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="yccq.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="远程重启" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="ycgj" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="ycgj.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="远程关机" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout name="vl_yjgfwq" width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="yjgfwq" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="yjgfwq.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="一键关服务器" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout name="vl_ktzy" width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="ktzy" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="ktzy.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="课堂作业" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+						</HorizontalLayout>
+						<HorizontalLayout menu="true">
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="pmgb" menu="true"/>
+								<Label pos="34,10,66,42" float="true" normalimage="stbj1.png" hotimage="stbj2.png" pushedimage="stbj3.png" name="stbj" menu="true"/>
+								<Label name="shitibianji" pos="0,50,100,68" float="true" text="编辑试题" font="2" />
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Label pos="34,10,66,42" float="true" normalimage="zxks1.png" hotimage="zxks2.png" pushedimage="zxks3.png" name="zxks" menu="true"/>
+								<Label name="zaixiankaoshi" pos="0,50,100,68" float="true" text="在线考试" font="2" />
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Label pos="34,10,66,42" float="true" normalimage="dzqd1.png" hotimage="dzqd2.png" pushedimage="dzqd3.png" name="dzqd" menu="true"/>
+								<Label name="dianziqiangda" pos="0,50,100,68" float="true" text="电子抢答" font="2" />
+							</VerticalLayout>
+						</HorizontalLayout>
+						<HorizontalLayout menu="true">
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="hpsj" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="hpsj.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="黑屏肃静" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout name="vl_xwkg" width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="xwgk" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="xwgk.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="行为管控" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="gdwzsj" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="gdsj.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="固定位置上机" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="bjzwgl" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="zwgl.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" align="center" text="班级座位管理" font="2" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+						</HorizontalLayout>
+						<HorizontalLayout menu="true">
+							<VerticalLayout width="100">
+								<Button pos="34,10,66,42" float="true" normalimage="xjbjmx1.png" hotimage="xjbjmx2.png" pushedimage="xjbjmx3.png" name="xjbjmx" menu="true"/>
+								<Button name="xinjianbanjimoxing" pos="0,50,100,68" float="true" text="新建班级" font="2" />
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="34,10,66,42" float="true" normalimage="dkbj1.png" hotimage="dkbj2.png" pushedimage="dkbj3.png" name="dkbj" menu="true"/>
+								<Button pos="0,50,100,68" float="true" text="打开班级" font="2" />
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="34,10,66,42" float="true" normalimage="bcbj1.png" hotimage="bcbj2.png" pushedimage="bcbj3.png" name="bcbj" menu="true"/>
+								<Button pos="0,50,100,68" float="true" text="保存班级" font="2" />
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="34,10,66,42" float="true" normalimage="lcbj1.png" hotimage="lcbj2.png" pushedimage="lcbj3.png" name="lcbj" menu="true"/>
+								<Button pos="0,50,100,68" float="true" text="另存班级" font="2" />
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="34,10,66,42" float="true" normalimage="ggdlmm1.png" hotimage="ggdlmm2.png" pushedimage="ggdlmm3.png" name="ggdlmm" menu="true"/>
+								<Button pos="0,50,100,68" float="true" text="更改密码" font="2" />
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="34,10,66,42" float="true" normalimage="qcwdlxs1.png" hotimage="qcwdlxs2.png" pushedimage="qcwdlxs3.png" name="ggdlmm" name="qcwdlxs" menu="true"/>
+								<Button pos="0,50,100,68" float="true" text="清除未登录学生" font="2" />
+							</VerticalLayout>
+						</HorizontalLayout>
+						<HorizontalLayout menu="true">
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="bjst" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="stbj.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" text="试题编辑" font="2" align="center" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="xfsj" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="xfsj.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" text="下发试卷" font="2" align="center" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="ksjk" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="ksjk.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" text="收取试卷" font="2" align="center" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="drst" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="lsjl.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" text="试卷查询" font="2" align="center" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+							<VerticalLayout width="100">
+								<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name="examedittool" menu="true"/>
+								<Label pos="34,10,66,42" float="true" bkimage="examedittool.png" mouse="false"/>
+								<Label pos="0,50,100,68" float="true" text="试题工具下载" font="2" align="center" textcolor="#FFFFFFFF" mouse="false"/>
+							</VerticalLayout>
+						</HorizontalLayout>
+					</TabLayout>
+
+				</HorizontalLayout>
+
+			</VerticalLayout>
+
+		</HorizontalLayout>
+		<HorizontalLayout>
+			<VerticalLayout width="7"/>
+			<VerticalLayout bkcolor="#FFE5ECF6" borderround="0,0" bordersize="0" bordercolor="#FFBFBFBF" inset="8,5,0,8">
+
+				<HorizontalLayout height="33" >
+
+					<VerticalLayout width="300">
+						<Label text="频道 :" float="true" pos="10,10,0,0" height="16" width="40" font="6" textcolor="#FF000000" />
+						<Combo name="combochannel" float="true" pos="55,7,0,0" width="110" height="22" dropboxsize="110,80" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='94,5,106,17' " hotimage="file='combo_right2.png' dest='94,5,106,17' " pushedimage="file='combo_right3.png' dest='94,5,106,17'" bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,0,0" itemendellipsis="true" endellipsis="true" enabled="false">
+							<ListLabelElement text="全部频道" font="2" selected="true" />
+						</Combo>
+					</VerticalLayout>
+					<VerticalLayout>
+					</VerticalLayout>
+					<VerticalLayout width="395">
+						<Label text="总人数 :" float="true" pos="0,10,0,0" height="18" width="50" font="2" textcolor="#FF000000" />
+						<Button name="totalstu" text="<0>" float="true" pos="55,10,0,0" height="18" width="35" font="2" textcolor="#FFFB712D" />
+						<Label text="在线人数 :" float="true" pos="110,10,0,0" height="16" width="65" font="2" textcolor="#FF000000" />
+						<Button name="onlinestu" text="<0>" float="true" pos="180,10,0,0" height="18" width="35" font="2" textcolor="#FFFB712D" />
+						<CheckBox name="allSelect" text="全选/取消" float="true" pos="235,3,0,0" height="30" width="80" font="2" borderround="10,10" align="center" textcolor="#FF000000" normalimage="" hotimage="SelectOrCancel2.png" pushedimage="" hottextcolor="#FF000000" pushedtextcolor="#FF000000" selectedimage="SelectOrCancel3.png" />
+						<Button name="FunctionMenu" float="true" pos="340,5,0,0" height="26" width="50" normalimage="element/FunctionBtn1.png" hotimage="element/FunctionBtn2.png" pushedimage="element/FunctionBtn3.png" foreimage="file='element/tree.png' dest='8,6,22,20'"/>
+					</VerticalLayout>
+				</HorizontalLayout>
+
+				<HorizontalLayout height="5" />
+
+				<HorizontalLayout >
+					<VerticalLayout width="6">
+					</VerticalLayout>
+					<VerticalLayout padding="0,1,0,0" >
+						<HorizontalLayout name="subgroup" height="29">
+							<Container name="sub" height="30" float="false" width="90">
+								<Option text="" name="GroupOption" textcolor="#FF000000" font="1" normalimage="teamoption2.png" selectedimage="teamoption1.png" float="true" group="TeaGroup" pos="0,0,85,30" selected="true"/>
+							</Container>
+							<Container height="30" float="false" width="20">
+								<Button visible="true" name="AddGroup" float="true" pos="0,5,0,0" width="20" height="20" normalimage="BtnAddGroup1.png" hotimage="BtnAddGroup1.png" pushedimage="BtnAddGroup2.png"/>
+							</Container>
+						</HorizontalLayout>
+						<HorizontalLayout >
+							<TabLayout name="fenzu0" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+							<TabLayout name="fenzu1" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+							<TabLayout name="fenzu2" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+							<TabLayout name="fenzu3" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+							<TabLayout name="fenzu4" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+							<TabLayout name="fenzu5" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+							<TabLayout name="fenzu6" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+							<TabLayout name="fenzu7" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+							<TabLayout name="fenzu8" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+							<TabLayout name="fenzu9" visible="false" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" bkcolor="#FFFFFFFF">
+								<HorizontalLayout>
+									<AllSmallList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout >
+									<AllMedList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllBigList menu="true" vscrollbar="true" />
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<AllList menu="true" vscrollbar="true"/>
+								</HorizontalLayout>
+								<HorizontalLayout>
+									<List itemalign="center" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FFCCCCCC" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" inset="1,1,1,1">
+										<ListHeader bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="状态" width="50" height="23" minwidth="50" maxwidth="50" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="姓名" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="自定义名称" width="235" height="23" minwidth="170" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="学号" width="100" height="23" minwidth="100" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="计算机名" width="245" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="IP地址" width="240" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="登录时间" width="260" height="23" minwidth="140" maxwidth="500" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+							</TabLayout>
+						</HorizontalLayout>
+						<HorizontalLayout height="22" name="ListTip" align="right">
+							<VerticalLayout width="400">
+							</VerticalLayout>
+							<VerticalLayout>
+							</VerticalLayout>
+							<VerticalLayout height="22" width="250" >
+								<Label float="true" pos="1,3,18,20" bkimage="element/Compute.png" name="online1"/>
+								<Label text="在线状态" float="true" pos="18,3,78,18" font="2" align="center" name="online2"/>
+								<Label float="true" pos="87,3,104,20" bkimage="element/Compute0.png" name="offline1"/>
+								<Label text="离线状态" float="true" pos="104,3,164,18" font="2" align="center" name="offline2"/>
+								<Label float="true" pos="173,3,190,20" bkimage="element/Compute1.png" name="black1"/>
+								<Label text="黑屏肃静" float="true" pos="190,3,249,18" font="2" align="center" name="black2"/>
+							</VerticalLayout>
+						</HorizontalLayout>
+					</VerticalLayout>
+				</HorizontalLayout>
+
+				<HorizontalLayout height="35">
+					<VerticalLayout width="400">
+						<CheckBox name="lockseat" text="锁定座位" float="true" pos="5,12,0,0" width="80" height="18" font="6" textcolor="#FF000000" textpadding="20,3,0,0" align="center" selectedimage="file='element/checked.png' dest='2,2,16,16'" normalimage="file='element/unchecked.png' dest='2,2,16,16'"/>
+						<Label text="每行座位数:" float="true" pos="120,14,0,0" width="80" height="18" textcolor="#FF000000" font="6"/>
+						<Edit name="EachRowSeats" text="" bordersize="1" float="true" pos="198,13,0,0" width="80" height="18" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" padding="2,2,2,2" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FF000000" maxchar="2"/>
+						<Label name="HangTiShi" text="" float="true" pos="290,14,0,0" width="80" height="18" textcolor="#FF000000" font="6"/>
+					</VerticalLayout>
+					<VerticalLayout />
+					<VerticalLayout />
+					<VerticalLayout width="350">
+						<Option visible="false" name="showname" text="显示姓名" group="ChangeStuName" textcolor="#FF000000" textpadding="20,4,0,0" float="true" pos="0,8,0,0" width="100" height="26" font="6" selectedimage="file='option2.png' dest='0,1,25,26'" normalimage="file='option1.png' dest='0,1,25,26'"/>
+						<Option visible="false" name="showcomputername" text="显示计算机名" textcolor="#FF000000" group="ChangeStuName" textpadding="20,4,0,0" float="true" pos="110,8,0,0" width="120" height="26" font="6" selectedimage="file='option2.png' dest='0,1,25,26'" normalimage="file='option1.png' dest='0,1,25,26'" selected="true"/>
+						<Button name="ShowNameMenu" text="" align="center" float="true" pos="240,5,0,0" height="30" width="70" normalimage="FunctionShowModelBtn1.png" hotimage="FunctionShowModelBtn2.png" pushedimage="FunctionShowModelBtn2.png"/>
+						<Label mouse="false" text="显示" float="true" pos="252,6,0,0" width="40" height="28" textcolor="#FF000000" font="2"/>
+					</VerticalLayout>
+					<VerticalLayout>
+					</VerticalLayout>
+					<VerticalLayout width="120">
+						<Label text="已上课时间 :" float="true" pos="0,12,0,0" width="80" height="18" textcolor="#FF000000" font="2"/>
+						<Label name="pertime" text="00:00" float="true" pos="80,12,0,0" width="40" textcolor="#FF000000" height="18" font="2"/>
+						<Label text="当前时间 :" float="true" pos="150,12,0,0" width="70" height="18" textcolor="#FF000000" font="2" visible="false"/>
+						<Label name="currenttime" text="00:00" float="true" pos="220,12,0,0" width="40" textcolor="#FF000000" height="18" font="2" visible="false"/>
+					</VerticalLayout>
+				</HorizontalLayout>
+			</VerticalLayout>
+
+			<VerticalLayout width="14" name="HideStatePanel" bkcolor="#FFE5ECF6">
+				<HorizontalLayout />
+					<HorizontalLayout height="100">
+						<Button name="HideState" pos="0,0,0,0" height="14" width="14" bkimage="element/area_hide.png" hotimage="element/area_hide_hot.png" pushedimage="element/area_hide_hot.png"/>
+					</HorizontalLayout>
+				<HorizontalLayout />
+			</VerticalLayout>
+
+			<VerticalLayout width="309" bkcolor="#FFE5ECF6" bordersize="0" bordercolor="#FFBFBFBF" inset="0,6,7,6" name="State" >
+				<HorizontalLayout height="67">
+					<Label pos="4,7,0,0" width="16" height="16" float="true" text="" name="lab_liss_warning" textcolor="#FF000000" font="1" visible="false" bkimage="liss-warning.png"/>
+					<Label pos="24,0,0,0" width="240" height="26" float="true" text="噢易LISS系统已设置行为管控，不能重复设置" name="lab_liss_text" textcolor="#FF000000" font="1" visible="false" />
+					<Label pos="4,5,0,0" float="true" text="" name="la1" textcolor="#FF000000" font="1" visible="false" bkimage=""/>
+					<Label pos="24,1,0,0" width="183" height="26" float="true" text="已禁用网络" name="netlabel" textcolor="#FF000000" font="1" visible="false" />
+					<Label pos="137,5,0,0" float="true" text="" name="la2" textcolor="#FF000000" font="1" visible="false" bkimage=""/>
+					<Label pos="157,1,0,0" height="26" width="183" float="true" text="已禁用U盘" name="usblabel" textcolor="#FF000000" font="1" visible="false" />
+					<Label pos="4,35,0,0" float="true" text="" name="la3" textcolor="#FF000000" font="1" visible="false" bkimage=""/>
+					<Label pos="24,31,0,0" height="26" width="183" float="true" text="已禁用程序" name="applabel" textcolor="#FF000000" font="1" visible="false"/>
+					<Label pos="137,35,0,0" float="true" text="" name="la4" textcolor="#FF000000" font="1" visible="false" bkimage=""/>
+					<Label pos="157,31,0,0" height="26" width="183" float="true" text="已开启网络关键词过滤" name="keylabel" textcolor="#FF000000" font="1" visible="false"/>
+				</HorizontalLayout>
+				<HorizontalLayout name="FuncPanel" height="60" bkcolor="#FFFFFFFF" bordersize="1" bordercolor="#FFA9BEDD" >
+					<Option width="60" height="60" float="true" text="奖励排行" textpadding="0,32,0,0" pos="1,1,0,0" name="reward" textcolor="#FF46537D" font="1" selectedtextcolor="#FF3160F7" normalimage="file='element/func_list.png' source='864,192,912,240' dest='18,8,41,31'" selectedimage="file='element/func_list.png' source='864,288,912,336' dest='18,8,41,31'" group="contenttab"/>
+					<Option width="60" height="60" float="true" text="收发消息" textpadding="0,32,0,0" pos="61,1,0,0" name="news" textcolor="#FF46537D" font="1" selectedtextcolor="#FF3160F7" normalimage="file='element/func_list.png' source='0,192,48,240' dest='18,8,41,31'" selectedimage="file='element/func_list.png' source='0,288,48,336' dest='18,8,41,31'" group="contenttab" selected="true"/>
+					<Option width="60" height="60" float="true" text="举手状态" textpadding="0,32,0,0" pos="121,1,0,0" name="handup" textcolor="#FF46537D" font="1" selectedtextcolor="#FF3160F7" normalimage="file='element/func_list.png' source='96,192,144,240' dest='18,8,41,31'" selectedimage="file='element/func_list.png' source='96,288,144,336' dest='18,8,41,31'" group="contenttab"/>
+					<Option width="60" height="60" float="true" text="查看作业" textpadding="0,32,0,0" pos="181,1,0,0" name="homework" textcolor="#FF46537D" font="1" selectedtextcolor="#FF3160F7" normalimage="file='element/func_list.png' source='576,192,624,240' dest='18,8,41,31'" selectedimage="file='element/func_list.png' source='576,288,624,336' dest='18,8,41,31'" group="contenttab"/>
+					<Option width="60" height="60" float="true" text="语音连麦" textpadding="0,32,0,0" pos="241,1,0,0" name="btnVoice" textcolor="#FF46537D" font="1" selectedtextcolor="#FF3160F7" normalimage="file='element/func_list.png' source='672,192,720,240' dest='18,8,41,31'" selectedimage="file='element/func_list.png' source='672,288,720,336' dest='18,8,41,31'" group="contenttab"/>
+				</HorizontalLayout>
+				<HorizontalLayout height="5" />
+				<Label bkimage="number.png" name="MsgNum" float="true" pos="93,78,0,0" width="25" height="16" text="0" align="center" textcolor="#FFFFFFFF" visible="false" mouse="false"/>
+				<Label bkimage="number.png" name="HandNum" float="true" pos="153,78,0,0" width="25" height="16" text="0" align="center" textcolor="#FFFFFFFF" visible="false" mouse="false"/>
+				<Label bkimage="number.png" name="HomeWorkNum" float="true" pos="213,78,0,0" width="25" height="16" text="0" align="center" textcolor="#FFFFFFFF" visible="false" mouse="false"/>
+				<HorizontalLayout >
+					<VerticalLayout>
+						<TabLayout name="Prompts">
+							<VerticalLayout>
+								<Wnd name="Send" menu="true"/>
+								<HorizontalLayout height="94" bkcolor="#FFE5ECF6">
+									<Label text="发送到：" float="true" pos="12,10,0,0" height="18" width="60" font="2" textcolor="#FF000000" align="center"/>
+									<Combo name="MesCombo" float="true" vscrollbar="true" pos="67,7,0,0" width="226" height="22" dropboxsize="226,80" itemfont="2" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhottextcolor="#FF000000" itembkcolor="#FFFFFFFF" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" normalimage="file='combo_right1.png' dest='210,5,222,17' " hotimage="file='combo_right2.png' dest='210,5,222,17' " pushedimage="file='combo_right3.png' dest='210,5,222,17'" bordersize="1" bordercolor="#FFA9BEDD" itemtextpadding="5,0,0,0" textpadding="1,0,20,0" itemendellipsis="true" endellipsis="true" bkcolor="#FFFFFFFF">
+										<ListLabelElement text="所有学生" font="2" selected="true" userdata="*"/>
+									</Combo>
+									<Label text="消息内容：" float="true" pos="5,54,0,0" width="60" height="18" textcolor="#FF000000" font="2" align="center"/>
+									<RichEdit name="chatEdit" float="true" pos="67,38,0,0" width="155" height="54" padding="0,0,0,0" textpadding="4,0,4,0" font="2" bordersize="1" bordercolor="#FFA9BEDD" borderround="2,2" vscrollbar="true" autovscroll="true" inset="4,1,1,1" bkcolor="#FFFFFFFF"/>
+									<Button name="sendmessage" text="发 送" float="true" pos="233,67,0,0" height="26" width="60" textcolor="#FFFFFFFF" align="left" font="2" textpadding="10,4,0,0" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"/>
+									<Button name="chatsetmenu" text="" float="true" pos="278,76,0,0" height="8" width="8" normalimage="SendMesMenu1.png" hotimage="SendMesMenu2.png" pushedimage="SendMesMenu3.png" />
+									<Button name="clear" text="清 空" float="true" pos="233,37,0,0" height="26" width="60" textcolor="#FFFFFFFF" align="center" font="2" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"/>
+								</HorizontalLayout>
+							</VerticalLayout>
+							<VerticalLayout>
+								<List name="Listhand" itemalign="center" bkcolor="#FFFFFFFF" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FF000000" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" bordersize="1" bordercolor="#FFA9BEDD" inset="1,1,1,1" menu="true">
+									<ListHeader name="domain" bkimage="List/list_header_bg.png">
+										<ListHeaderItem text="学生机" width="100" height="23" minwidth="70" maxwidth="120" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										<ListHeaderItem text="时间" width="170" height="23" minwidth="170" maxwidth="230" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+									</ListHeader>
+								</List>
+							</VerticalLayout>
+							<VerticalLayout>
+								<List name="Listfile" itemalign="center" menu="true" bkcolor="#FFFFFFFF" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FF000000" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" bordersize="1" bordercolor="#FFA9BEDD" inset="1,1,1,1">
+									<ListHeader name="domain" bkimage="List/list_header_bg.png">
+										<ListHeaderItem text="序号" width="50" height="23" minwidth="16" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										<ListHeaderItem text="学生机" width="50" height="23" minwidth="16" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										<ListHeaderItem text="文件名" width="80" height="23" minwidth="16" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										<ListHeaderItem text="时间" width="130" height="23" minwidth="16" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+									</ListHeader>
+								</List>
+							</VerticalLayout>
+							<VerticalLayout>
+								<HorizontalLayout>
+									<List name="ListReward" itemalign="center" bkcolor="#FFFFFFFF" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FF000000" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" bordersize="1" bordercolor="#FFA9BEDD" inset="1,1,1,1" menu="true">
+										<ListHeader name="domain" bkimage="List/list_header_bg.png">
+											<ListHeaderItem text="学生" width="100" height="23" minwidth="70" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+											<ListHeaderItem text="奖励数量" width="170" height="23" minwidth="170" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										</ListHeader>
+									</List>
+								</HorizontalLayout>
+								<HorizontalLayout height="60">
+									<Label text="奖励人数：" float="true" pos="12,10,0,0" height="18" width="60" font="2" textcolor="#FF000000" align="center"/>
+									<Label name="RewardStudentNum" text="0" float="true" pos="60,10,0,0" height="18" width="60" font="2" textcolor="#FF000000" align="center"/>
+									<Label text="总奖励数量：" float="true" pos="150,10,0,0" height="18" width="70" font="2" textcolor="#FF000000" align="center"/>
+									<Label name="FlowerNum" text="0" float="true" pos="218,10,0,0" height="18" width="60" font="2" textcolor="#FF000000" align="center"/>
+									<Button name="PublishRankingList" text="发布奖励排行榜" float="true" pos="193,37,0,0" height="26" width="100" textcolor="#FFFFFFFF" align="center" font="2" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"/>
+								</HorizontalLayout>
+							</VerticalLayout>
+							<VerticalLayout>
+								<List name="ListVoice" itemalign="center" bkcolor="#FFFFFFFF" itemtextcolor="#FF000000" itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFE5ECF6" itemselectedbkcolor="#FFE5ECF6" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FF000000" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" bordersize="1" bordercolor="#FFA9BEDD" inset="1,1,1,1" menu="true">
+									<ListHeader bkimage="List/list_header_bg.png">
+										<ListHeaderItem text="学生" width="150" height="23" minwidth="150" maxwidth="150" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+										<ListHeaderItem text="状态" width="120" height="23" minwidth="120" maxwidth="240" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="2"/>
+									</ListHeader>
+								</List>
+								<HorizontalLayout height="10" />
+								<HorizontalLayout name="VoiceClientFuncPanel" height="26" bordersize="0" bordercolor="#FF00BEDD" visible="false"/>
+								<VerticalLayout name="NoVoiceClientPanel" float="true" pos="1,25,0,0" width="300" height="360" bordersize="0" bordercolor="#FF00BEDD">
+									<Label name="labPicNoVoiceClient" float="true" pos="70,60,0,0" height="160" width="160" bkimage="element/voice_no_data.png" mouse="false"/>
+									<Label name="labNoVoiceClient" float="true" pos="1,210,0,0" textcolor="#FF9296A9" height="25" width="300" mouse="false" align="center"/>
+								</VerticalLayout>
+							</VerticalLayout>
+						</TabLayout>
+					</VerticalLayout>
+				</HorizontalLayout>
+				<HorizontalLayout height="5" />
+			</VerticalLayout>
+			<VerticalLayout width="14" name="ShowStatePanel" bkcolor="#FFE5ECF6" visible="false">
+				<HorizontalLayout />
+					<HorizontalLayout height="100">
+						<Button name="ShowState" pos="0,0,0,0" height="14" width="14" bkimage="element/area_show.png" hotimage="element/area_show_hot.png" pushedimage="element/area_show_hot.png"/>
+					</HorizontalLayout>
+				<HorizontalLayout />
+			</VerticalLayout>
+			<VerticalLayout width="7"/>
+		</HorizontalLayout>
+		<HorizontalLayout height="10"/>
+	</VerticalLayout>
+</Window>

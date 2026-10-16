@@ -1,0 +1,62 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="330,150" caption="0,0,0,25" roundcorner="2,2">
+	<Font name="宋体" size="15" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="14" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="10" bold="true" italic="false" />
+	<Font name="宋体" size="12" underline="true" bold="false" italic="false" />
+	<Font name="宋体" size="13" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout height="30" bkimage="title.png" >
+			<VerticalLayout width="100">
+				<Text name="title" text="提示" float="true" pos="7,7,0,0" width="80" height="20" textcolor="#FFFFFFFF" mouse="false" font="3"/>
+			</VerticalLayout>
+			<VerticalLayout />
+           <VerticalLayout width="30">
+                <Button name="closebtn" tooltip="关闭" float="true" width="30" height="29" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="2" />
+		<HorizontalLayout height="2">
+			<Label float="true" pos="1,0,0,0" height="1" width="248" bordersize="1" bordercolor="#FFE7E7E7" />
+		</HorizontalLayout>
+		<HorizontalLayout height="2" />
+		<HorizontalLayout  />
+		<HorizontalLayout height = "40">
+			<VerticalLayout width="20" />
+			<VerticalLayout width="37" >
+				<Label name="LabelImageOK" float="true" pos="0,0,0,0" width="37" height="37" bkimage="messageboxok.png" visible="false" />
+				<Label name="LabelImageYN" float="true" pos="0,0,0,0" width="37" height="37" bkimage="messageboxyn.png" visible="false" />
+			</VerticalLayout>	
+			<VerticalLayout width="20" />
+			<VerticalLayout width="220" >
+				<RichEdit name="LabelText" width="220" enabled="false" align="left" bordercolor="#FFA9BEDD" bordersize="0" font="7" />
+			</VerticalLayout>
+			<VerticalLayout width="50" />
+		</HorizontalLayout >
+		<HorizontalLayout bordersize="0" bordercolor="#FF00FF00"/>
+		<TabLayout name="Tab" height="45">
+			<HorizontalLayout >
+				<VerticalLayout width="77" />
+				<VerticalLayout>
+						<Button name="okbtn" text="确 定"  float="true" pos="0,0,0,0" width="56" height="26" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF"  font="7" align="center" />
+				</VerticalLayout>
+				<VerticalLayout>
+						<Button name="cancel" text="取 消"  float="true" pos="0,0,0,0" width="56" height="26" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF"  font="7" align="center" />
+				</VerticalLayout>
+			</HorizontalLayout>
+			<HorizontalLayout bordersize="0" bordercolor="#FF00FF00">
+					<VerticalLayout />
+					<VerticalLayout width="56" bordersize="0" bordercolor="#FFFF0000" >
+							<Button name="return" text="确 定"  float="true" pos="0,0,0,0" width="56" height="26" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" textcolor="#FFFFFFFF"  font="7" align="center" />
+					</VerticalLayout>
+					<VerticalLayout width="25" bordersize="0" bordercolor="#FF0000FF" >
+							<Label name="LockTime"   float="true" pos="0,4,0,0" width="25" height="18" textcolor="#FF000000" font="7" align="center" visible="false" />
+					</VerticalLayout>
+					<VerticalLayout />
+			</HorizontalLayout>
+		</TabLayout >
+	</VerticalLayout>
+</Window>

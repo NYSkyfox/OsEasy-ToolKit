@@ -1,0 +1,76 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="350,377"  caption="0,0,0,30" roundcorner="3,3" >
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="13" bold="false" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout   height="30" bkimage="title.png" >
+			<VerticalLayout width="205">
+				<Text text="黑屏肃静" float="true" pos="4,4,0,0" width="80" height="20" mouse="false" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="30"  >
+				<Button name="closebtn"  tooltip="关闭" float="true" pos="0,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="2"/>
+		<HorizontalLayout height="5"/>
+		<HorizontalLayout height = "60">
+			<Text text="设置屏幕信息" align="center" bkcolor="#FFE5ECF6" pos="15,0,0,0" height="18" width="80" font="2" mouse="false" float="true"/>
+			<Edit name="lockMes" pos="25,25,0,0" height="24" width="300" float="true"  bordersize="1" bordercolor="#FFA9BEDD" />
+		</HorizontalLayout >
+		<HorizontalLayout >
+
+			<Text text="选择解锁方式" align="center" bkcolor="#FFE5ECF6" pos="15,8,0,0" height="18" width="80" font="2" mouse="false" float="true"/>
+			<Option name = "manual" text="手动解锁 - 学生机始终锁定，直到老师手动解锁" group="UnLockMethod" float="true"  pos="15,30,0,0" textpadding="30,2,0,0" width="288" height="26" font="2" selectedimage="file='option2.png'  dest='0,1,25,26'" normalimage="file='option1.png'  dest='0,1,25,26'"/>
+			<Option name = "ontime" text="按时解锁 - 学生机到设定时间自动解锁" group="UnLockMethod" float="true"  pos="15,85,0,0" textpadding="30,2,0,0" width="240" height="26" font="2" selectedimage="file='option2.png'  dest='0,1,25,26'" normalimage="file='option1.png'  dest='0,1,25,26'"/>
+			<Text text="(仅限当天有效)" pos="246,93,0,0" float="true" height="20" width="100" align="center" textcolor="#FFFF0000" font="2"/>
+			
+			<Edit name="SetHour1" text="14" pos="50,118,0,0" height="22" width="50" float="true"  textpadding="15,5,22,5" align="right" bordersize="1" bordercolor="#FFA9BEDD" borderround="1" maxchar="2"/>
+
+			<Button name="up1" pos="85,122,0,0" height="5" width="10" float="true" normalimage="up1.png" hotimage="up2.png" pushedimage="up3.png" />
+			<Button name="down1" pos="85,131,0,0" height="5" width="10" float="true" normalimage="down1.png" hotimage="down2.png" pushedimage="down3.png"/>
+			<Text text="时" align="center" pos="110,121,0,0" height="18" width="17" font="2" mouse="false" float="true"/>
+			
+			<Edit name="SetMin1" text="34" pos="140,118,0,0" height="22" width="50" float="true"  textpadding="15,5,22,5" align="right" bordersize="1" bordercolor="#FFA9BEDD" borderround="1" maxchar="2"/>
+
+			<Button name="up2" pos="175,122,0,0" height="5" width="10" float="true" normalimage="up1.png" hotimage="up2.png" pushedimage="up3.png"/>
+			<Button name="down2" pos="175,131,0,0" height="5" width="10" float="true" normalimage="down1.png" hotimage="down2.png" pushedimage="down3.png" />
+			<Text text="分" align="center" pos="200,121,0,0" height="18" width="17" font="2" mouse="false" float="true"/>
+			
+			<Edit name="SetSec1" text="15" pos="230,118,0,0" height="22" width="50" float="true"  textpadding="15,5,22,5" align="right" bordersize="1" bordercolor="#FFA9BEDD" borderround="1" maxchar="2"/>
+
+			<Button name="up3" pos="265,122,0,0" height="5" width="10" float="true" normalimage="up1.png" hotimage="up2.png" pushedimage="up3.png"/>
+			<Button name="down3" pos="265,131,0,0" height="5" width="10" float="true" normalimage="down1.png" hotimage="down2.png" pushedimage="down3.png" />
+			<Text text="秒" align="center" pos="285,121,0,0" height="18" width="17" font="2" mouse="false" float="true"/>
+			
+			<Option name = "timing" text="锁定时长 - 学生机经过设定时长自动解锁" group="UnLockMethod" float="true"  pos="15,160,0,0" textpadding="30,2,0,0" width="255" height="26" font="2" selectedimage="file='option2.png'  dest='0,1,25,26'" normalimage="file='option1.png'  dest='0,1,25,26'"/>
+			
+			<Edit name="SetHour2" text="0" pos="50,193,0,0" height="22" width="50" float="true" textpadding="15,5,22,5" align="right" bordersize="1" bordercolor="#FFA9BEDD" borderround="1" maxchar="2"/>
+
+			<Button name="up4" pos="85,197,0,0" height="5" width="10" float="true" normalimage="up1.png" hotimage="up2.png" pushedimage="up3.png"/>
+			<Button name="down4" pos="85,206,0,0" height="5" width="10" float="true" normalimage="down1.png" hotimage="down2.png" pushedimage="down3.png" />
+			<Text text="时" align="center" pos="110,196,0,0" height="18" width="17" font="2" mouse="false" float="true"/>
+			
+			<Edit name="SetMin2" text="0" pos="140,193,0,0" height="22" width="50" float="true"  textpadding="15,5,22,5" align="right" bordersize="1" bordercolor="#FFA9BEDD" borderround="1" maxchar="2"/>
+
+			<Button name="up5" pos="175,197,0,0" height="5" width="10" float="true" normalimage="up1.png" hotimage="up2.png" pushedimage="up3.png"/>
+			<Button name="down5" pos="175,206,0,0" height="5" width="10" float="true" normalimage="down1.png" hotimage="down2.png" pushedimage="down3.png" />
+			<Text text="分" align="center" pos="200,196,0,0" height="18" width="17" font="2" mouse="false" float="true"/>
+			
+			<Edit name="SetSec2" text="0" pos="230,193,0,0" height="22" width="50" float="true"  textpadding="15,5,22,5" align="right" bordersize="1" bordercolor="#FFA9BEDD" borderround="1" maxchar="2"/>
+
+			<Button name="up6" pos="265,197,0,0" height="5" width="10" float="true" normalimage="up1.png" hotimage="up2.png" pushedimage="up3.png"/>
+			<Button name="down6" pos="265,206,0,0" height="5" width="10" float="true" normalimage="down1.png" hotimage="down2.png" pushedimage="down3.png" />
+			<Text text="秒" align="center" pos="285,196,0,0" height="18" width="17" font="2" mouse="false" float="true"/>
+			
+		</HorizontalLayout>
+		<HorizontalLayout height="2">
+		</HorizontalLayout>
+		<HorizontalLayout height="45">
+			<Button name="okbtn" text="确 定"  float="true" pos="85,10,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" align="center" font="2" />
+			<Button name="cancelbtn" text="取 消"  float="true" pos="195,10,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" align="center"  font="2" />
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

@@ -1,0 +1,97 @@
+
+[version]
+Signature   	= "$Windows NT$"
+Class     	= NetService
+ClassGUID  	= {4D36E974-E325-11CE-BFC1-08002BE10318}
+Provider    	= %Msft%
+DriverVer	= 04/21/2009
+CatalogFile.ntx86	= OeNetLimitX86.cat
+CatalogFile.ntamd64	= OeNetLimitX64.cat
+
+[Manufacturer]
+%Msft%=MSFT,NTx86,NTia64,NTamd64
+
+[MSFT]
+%OeNetLimit_Desc%=Install, OeNetLimit
+
+[MSFT.NTx86]
+%OeNetLimit_Desc%=Install, OeNetLimit
+
+[MSFT.NTia64]
+%OeNetLimit_Desc%=Install, OeNetLimit
+
+[MSFT.NTamd64]
+%OeNetLimit_Desc%=Install, OeNetLimit
+
+[Install]
+AddReg=Inst_Ndi
+Characteristics=0x40008
+NetCfgInstanceId="{00007D53-7B62-04BF-5AC1-62E24E55183F}"
+Copyfiles = OeNetLimit.copyfiles.sys
+
+[SourceDisksNames]
+1=%OeNetLimit_Desc%,"",,
+
+[SourceDisksFiles]
+OeNetLimit.sys=1
+
+[DestinationDirs]
+DefaultDestDir=12
+OeNetLimit.copyfiles.sys=12
+
+[OeNetLimit.copyfiles.sys]
+OeNetLimit.sys,,,2
+
+
+;-------------------------------------------------------------------------
+; Ndi installation support
+;-------------------------------------------------------------------------
+[Inst_Ndi]
+HKR, Ndi,Service,,"OeNetLimit"
+HKR, Ndi,CoServices,0x00010000,"OeNetLimit"
+HKR, Ndi,HelpText,,%OeNetLimit_HelpText%
+HKR, Ndi,FilterClass,, compression
+HKR, Ndi,FilterType,0x00010001,0x00000002
+HKR, Ndi\Interfaces,UpperRange,,"noupper"
+HKR, Ndi\Interfaces,LowerRange,,"nolower"
+HKR, Ndi\Interfaces, FilterMediaTypes,,"ethernet"
+HKR, Ndi,FilterRunType, 0x00010001, 1 
+
+;-------------------------------------------------------------------------
+; Service installation support
+;-------------------------------------------------------------------------
+[Install.Services]
+AddService=OeNetLimit,,OeNetLimit_Service_Inst
+
+[OeNetLimit_Service_Inst]
+DisplayName     = %OeNetLimit_Desc%
+ServiceType     = 1 ;SERVICE_KERNEL_DRIVER
+StartType       = 1 ;SERVICE_SYSTEM_START
+ErrorControl    = 1 ;SERVICE_ERROR_NORMAL
+ServiceBinary   = %12%\OeNetLimit.sys
+LoadOrderGroup  = NDIS
+Description     = %OeNetLimit_Desc%
+AddReg          = Common.Params.reg
+
+[Install.Remove.Services]
+DelService=OeNetLimit,0x200
+
+[Common.Params.reg]
+
+HKR, FilterDriverParams\DriverParam, 		ParamDesc, 	, "Driverparam for lwf"
+HKR, FilterDriverParams\DriverParam, 		default, 	, "5"
+HKR, FilterDriverParams\DriverParam, 		type, 		, "int"
+
+HKR, FilterAdapterParams\AdapterParam, 		ParamDesc, 	, "Adapterparam for lwf"
+HKR, FilterAdapterParams\AdapterParam, 		default, 	, "10"
+HKR, FilterAdapterParams\AdapterParam, 		type, 		, "int"
+
+[Strings]
+Msft = "OeNetLimit"
+OeNetLimit_Desc = "OeNetLimit"
+OeNetLimit_HelpText = "OeNetLimit"
+
+
+
+
+

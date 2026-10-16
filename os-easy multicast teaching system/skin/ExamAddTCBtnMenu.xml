@@ -1,0 +1,22 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window size="120,90" roundcorner="2,2">
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FF999999" inset="1,0,1,1" >
+				<HorizontalLayout height = "1">
+				</HorizontalLayout>
+				<HorizontalLayout>
+						<VerticalLayout >
+								<HorizontalLayout height = "3"/>
+								<HorizontalLayout height = "40" name="timu" visible="true">
+										<Button name="tianjiawenzi" text="添加文字" float="true" pos="0,6,0,0" height="28" width = "150"  align="center" font = "0"  hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+										<Label float="true" pos="10,10,0,0" height="18" width = "18" mouse="false" bkimage = "xiaotubiao.png"/>
+								</HorizontalLayout>
+								
+								<HorizontalLayout height = "40">
+										<Button name="tianjiatupian" text="添加图片" float="true" pos="0,6,0,0" height="28" width = "150"  align="center" font = "0"  hotimage="FunctionMenuBtn2.png" pushedimage="FunctionMenuBtn3.png" />
+										<Label float="true" pos="10,10,0,0" height="18" width = "18" mouse="false" bkimage = "xiaotubiao.png"/>
+								</HorizontalLayout>
+						</VerticalLayout>
+				</HorizontalLayout>
+		</VerticalLayout>
+</Window>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="640,480" caption = "0,0,0,30">
+	<VerticalLayout  >
+		<HorizontalLayout height="30" bkcolor = "#FF000000"/>
+		<HorizontalLayout>
+			<UIImageRenderWnd name="videopreview"/>
+		</HorizontalLayout>
+	</VerticalLayout>
+</Window>

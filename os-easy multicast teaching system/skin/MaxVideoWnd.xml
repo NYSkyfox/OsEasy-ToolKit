@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="800,600"  caption="0,0,0,25" roundcorner="18,18">
+	<Font name="微软雅黑" size="13" bold="false" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FF000000"  >
+		<HorizontalLayout >
+			<VerticalLayout>
+				<HorizontalLayout name="Camera" bkcolor="#FF000000">
+					<VerticalLayout />
+					<VerticalLayout width="30">
+						<HorizontalLayout />
+					</VerticalLayout>
+				</HorizontalLayout>
+			</VerticalLayout>
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

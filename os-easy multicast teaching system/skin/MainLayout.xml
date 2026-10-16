@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="500,500">
+	<HorizontalLayout>
+		<VerticalLayout height="25">
+						
+		</VerticalLayout>
+		<VerticalLayout bkcolor="#FF000000" bordercolor="#FF768D9B" bordersize="1">
+			
+		</VerticalLayout>
+	</HorizontalLayout>
+</Window>

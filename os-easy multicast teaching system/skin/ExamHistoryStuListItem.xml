@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+		<Font name="宋体" size="12" bold="false" italic="false" />
+		<ListContainerElementEx name="ListElement1" padding="1,0,1,0" menu="true" >
+				<Container  name="itemC1" pos="0,2,0,0"  align="center"  width="180" height="25" textcolor="#FF000000"  >
+						<CheckBox name="stu_name_btn"  pos="5,0,0,0" width="175" height="18" maxwidth="200" font="1" textcolor="#FF000000" textpadding="15,1,0,0" align="center" selectedimage="file='Icon/checked.png' dest='7,7,23,23'" normalimage="file='Icon/unchecked.png' dest='7,7,23,23'"/>
+        </Container>
+		 		<Label pos="0,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+		 		<Label pos="0,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+		 		<Label pos="0,5,0,0"  align="center" width="70" height="20" textcolor="#FF000000" font="1" />
+				<Button name="stu_score_btn" showhtml="true" mouse="false"  pos="0,2,0,0" width="80" height="25" font="1" align="center"  textcolor="#FF000000" />
+      	<Container name="do_item_ctrl_btn" pos="0,0,0,0"  align="center"  width="135" height="30" textcolor="#FFFB712D"  >
+		 				<Button name="stu_query_btn" text="<a>查询</a>" showhtml="true" float="true"   pos="10,2,0,0" width="40" height="25" font="1" align="center"  textcolor="#FFFB712D" />
+		 				<Button name="stu_del_btn" text="<a>删除</a>" showhtml="true" float="true" pos="50,2,0,0" width="40" height="25" font="1" align="center"  textcolor="#FFFB712D" />
+		 				<Button name="stu_download_btn" text="<a>下载</a>" showhtml="true" float="true"   pos="90,2,0,0" width="40" height="25" font="1" align="center"  textcolor="#FFFB712D" />
+		 		</Container>
+		</ListContainerElementEx >
+</Window>

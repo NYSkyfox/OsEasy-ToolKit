@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="1440,900">
+	<HorizontalLayout>
+		<UIImageRenderWnd name="videopreview"/>
+	</HorizontalLayout>
+</Window>

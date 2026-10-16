@@ -1,0 +1,33 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="370,260"  caption="0,0,0,30" roundcorner="2,2">
+	<Font name="宋体" size="14" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="11" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFF8F8F8" bordersize="1" bordercolor="#FF999999" >
+		<HorizontalLayout   height="30" bkimage="title.png" >
+			<VerticalLayout width="100">
+				<Text name="title" text="提示" float="true" pos="4,6,0,0" width="80" height="20" textcolor="#FFFFFFFF" mouse="false" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+		</HorizontalLayout>
+		<HorizontalLayout  height = "10"/>
+		<HorizontalLayout >
+			<VerticalLayout width="10" />
+			<VerticalLayout>
+				<RichEdit name="LabelText" text=""  font="1" align="center" mouse = "false" />
+			</VerticalLayout>
+			<VerticalLayout width="10" />
+		</HorizontalLayout >
+		<HorizontalLayout  height = "10"/>
+		<TabLayout name="Tab" height="35">
+			<HorizontalLayout>
+				<Button name="okbtn" text="确 定"  float="true" pos="104,0,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" font="1" align="center"/>
+				<Button name="cancel" text="取 消"  float="true" pos="210,0,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" font="1" align="center" />
+			</HorizontalLayout>
+			<HorizontalLayout>
+				<Button name="return" text="确 定"  float="true" pos="153,0,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png" font="1" align="center" />
+				<Label name="LockTime"   float="true" pos="210,4,0,0" width="25" height="18" textcolor="#FF000000" font="1" align="center" visible="false" />
+			</HorizontalLayout>
+		</TabLayout >
+	</VerticalLayout>
+</Window>

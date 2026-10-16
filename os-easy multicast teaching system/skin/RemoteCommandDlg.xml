@@ -1,0 +1,84 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="640,540"  caption="0,0,0,30" roundcorner="2,2">
+	<Font name="宋体" size="14" bold="true" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="true" italic="false" />
+	<Font name="宋体" size="14" bold="true" italic="false" />
+	<Default name="VScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,16,16,32&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,48,16,64&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scroll.png' source='0,64,16,80' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,96,16,112&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+    <Default name="HScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;16,0,32,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;48,0,64,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbhotimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbpushedimage=&quot;file='scrollH.png' source='112,0,128,16' corner='2,2,2,2' mask='#FFFF00FF'&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;96,0,112,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout   height="30" bkimage="title.png" >
+			<VerticalLayout width="205">
+				<Text text="远程命令" float="true" pos="4,7,0,0" width="150" height="20" mouse="false" textcolor="#FFFFFFFF" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="60" >
+				<Button name="minbtn" tooltip="最小化" float="true" pos="0,0,0,0" width="30" height="29" normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+                <Button name="closebtn"  tooltip="关闭" float="true" pos="30,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="2">
+		</HorizontalLayout>
+		<HorizontalLayout height="230" >
+			<VerticalLayout width="325">
+				<Label text="编辑命令" float="true" pos="10,4,0,0" width="50" height="20" textcolor="#FF5E5E5E" font="2"/>
+				<Label  float="true" pos="10,24,0,0" width="310" height="200" bordersize="1" bordercolor="#FFA9BEDD" bkcolor="#FFFFFFFF" mouse="false"/>
+				<Label  text="*" pos = "17,49,0,0" height="16" width = "12" float = "true" mouse="false" font="3" textcolor="#FFFB712D" />
+				<Label  text="命令路径:" float="true" pos="10,50,0,0" width="70" height="20" font="1" align="right" />
+				<Edit name="Path" text="C:\Windows\System32\cmd.exe"  float="true" pos="90,46,0,0" width="150" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA"  />
+				<Button name="BrowseBtn1" text="浏览..." float="true" pos="250,44,0,0" width="60" height="27" font="1" align="center" bkimage="FileRecvBtn.png" textcolor="#FF000000" hottextcolor="#FFFB712D" pushedtextcolor="#FFFB712D" />
+				<Label  text="命令重命名:" float="true" pos="10,95,0,0" width="70" height="20" font="1" align="right" />
+				<Edit name="PathRename"  float="true" pos="90,91,0,0" width="150" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA"  />
+				<Label  text="命令参数:" float="true" pos="10,140,0,0" width="70" height="20" font="1" align="right" />
+				<Edit name="PathPara"  float="true" pos="90,136,0,0" width="150" height="24" bkcolor="#FFFFFFFF" bordercolor="#FFA9BEDD" bordersize="1" textpadding="4,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA"  />
+				<Label  text="运行窗口:" float="true" pos="10,185,0,0" width="70" height="20" font="1" align="right" />
+				<Combo name="WindowSize" bordersize="1"  bordercolor="#FFBFBFBF" bkcolor="#FFFFFFFF" float="true" pos="90,181,0,0" width="150" height="23" focusbordercolor="FFA9BEDD" itemtextcolor="#FF000000"  itemselectedtextcolor="#FF000000"   itemhotbkcolor="#FFE8E8E8" itemselectedbkcolor="#FFE8E8E8"  normalimage="file='combo_right1.png' dest='134,5,146,17' " hotimage="file='combo_right2.png' dest='134,5,146,17' " pushedimage="file='combo_right3.png' dest='134,5,146,17' " itemtextpadding="5,0,0,0" textpadding="1,2,1,1" font="1" >
+					<ListLabelElement text="默认"  selected="true"/>
+					<ListLabelElement text="最大化" />
+					<ListLabelElement text="最小化" />
+				</Combo>
+			</VerticalLayout>
+			<VerticalLayout>
+				<Button name="Save" text="保存命令" float="true" pos="10,60,0,0" width="96" height="26"  textcolor="#FFFFFFFF" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png" align="center" font="1"/>
+				<Button name="Delete" text="删除命令" float="true" pos="10,110,0,0" width="96" height="26"  textcolor="#FFFFFFFF" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png" align="center" font="1"/>
+				<Button name="Empty" text="清空列表" float="true" pos="10,160,0,0" width="96" height="26"  textcolor="#FFFFFFFF" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png" align="center" font="1"/>
+			</VerticalLayout>
+			<VerticalLayout width="190">
+				<Label text="命令列表" float="true" pos="1,4,0,0" width="50" height="20" textcolor="#FF5E5E5E" font="2"/>
+				<List name="ListCommand"  itemalign="left"   float="true" bkcolor = "#FFFFFFFF" itemtextcolor="#FF000000"  itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FF000000" itemdisabledbkcolor="#FFFFFFFF" vscrollbar="true" hscrollbar="true"  pos="1,24,0,0" width="179" height="200" bordersize="1" bordercolor="#FFA9BEDD" inset="2,2,2,2" header = "hidden" itemtextpadding="2,0,2,0" >
+				</List>
+			</VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="36" >
+			<Label text="执行日志" float="true" pos="10,3,0,0" height="30" width="80" textcolor="#FF5E5E5E" font="2"/>
+			<Button name="up" pos="65,15,0,0" height="5" width="10" float="true" normalimage="up1.png" hotimage="up2.png" pushedimage="up3.png" visible="false"/>
+			<Button name="down" pos="65,15,0,0" height="5" width="10" float="true" normalimage="down1.png" hotimage="down2.png" pushedimage="down3.png"/>
+		</HorizontalLayout>
+		<HorizontalLayout name="Check">
+			<VerticalLayout width="10">
+			</VerticalLayout>
+			<VerticalLayout >
+				<HorizontalLayout height="5">
+				</HorizontalLayout>
+				<HorizontalLayout>
+					<List name="ListDate"  itemalign="center"  bkcolor = "#FFFFFFFF" itemtextcolor="#FF000000"  itemselectedtextcolor="#FF000000" itemhotbkcolor="#FFFCD3A7" itemselectedbkcolor="#FFFB712D" itemhottextcolor="#FF000000" itemdisabledtextcolor="#FF000000" itemdisabledbkcolor="#FFFFFFFF" headerbkimage="List/list_header_bg.png" vscrollbar="true" hscrollbar="true" bordersize="1" bordercolor="#FFA9BEDD" inset="1,1,1,1">
+						<ListHeader name="domain" bkimage="List/list_header_bg.png">
+							<ListHeaderItem text="计算机名" width="100" height="23" minwidth="70" maxwidth="120" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+							<ListHeaderItem text="IP地址" width="170" height="23" minwidth="170" maxwidth="230" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+							<ListHeaderItem text="执行结果" width="170" height="23" minwidth="170" maxwidth="230" textcolor="#FF000000" sepwidth="1" align="center" hotimage="List/list_header_hot.png" pushedimage="List/list_header_pushed.png" sepimage="List/list_header_sep.png" font="1"/>
+						</ListHeader>
+					</List>
+				</HorizontalLayout>
+				<HorizontalLayout height="5">
+				</HorizontalLayout>
+			</VerticalLayout>
+			<VerticalLayout width="10">
+			</VerticalLayout>
+		</HorizontalLayout >
+		<HorizontalLayout height="10" />
+		<HorizontalLayout height="40">
+			<Button name="Execute" text="执行命令" float="true" pos="470,3,0,0" width="96" height="26"  textcolor="#FFFFFFFF" normalimage="CallSignPortBtn1.png" hotimage="CallSignPortBtn1.png" pushedimage="CallSignPortBtn2.png" align="center" font="1"/>
+			<Button name="cancelbtn" text="关 闭"  float="true" pos="575,3,0,0" width="56" height="26" textcolor="#FFFFFFFF" normalimage="sendmessageBtn1.png" hotimage="sendmessageBtn1.png" pushedimage="sendmessageBtn2.png"  align="center"  font="1" />
+		</HorizontalLayout >
+	</VerticalLayout>
+</Window>

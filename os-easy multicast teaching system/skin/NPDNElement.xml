@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window>
+    <HorizontalLayout width="550" height="20" bkcolor="#FFD2D2D2" > 
+        <Label   pos="0,5,0,0"   align="center" float="false" width="70" textcolor="#FF000000" font="1" />
+        <Label   pos="70,5,0,0"  align="center" float="false" width="360"  textcolor="#FF000000" font="1" />
+        <Label   pos="430,5,0,0"  align="center" float="false" width="60"  textcolor="#FF000000" font="1" />
+        <Button  text="<u>删除</u>" hottextcolor="#FF000000" pushedtextcolor="#FF000000"  selectedtextcolor="#FF00FF00" showhtml="true" pos="490,2,0,0"  align="center"  height="18" width="60" textcolor="#FF0000FF" font="1" />
+    </HorizontalLayout>
+</Window>

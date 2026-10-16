@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="400,290" caption="0,0,0,120" roundcorner="2,2">
+    <Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="12" bold="false" italic="false" />
+	<Font name="宋体" size="15" bold="false" italic="false" />
+    <Default name="VScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,16,16,32&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,48,16,64&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,32,16,48&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbpushedimage=&quot;ffile=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,64,16,80&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,96,16,112&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,80,16,96&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scroll.png&apos; source=&apos;0,128,16,146&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+    <Default name="HScrollBar" value="button1normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos;&quot; button1hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;16,0,32,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button1disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;0,0,16,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2normalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2hotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2pushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;48,0,64,16&apos; mask=&apos;#FFFF00FF&apos;&quot; button2disabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;32,0,48,16&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbpushedimage=&quot;ffile=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; thumbdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;64,0,80,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railnormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; railpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;96,0,112,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; raildisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;80,0,96,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bknormalimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkhotimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkpushedimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; bkdisabledimage=&quot;file=&apos;ScrollBar/scrollH.png&apos; source=&apos;128,0,146,16&apos; corner=&apos;2,2,2,2&apos; mask=&apos;#FFFF00FF&apos;&quot; " />
+    <Default name="CheckBox" value="textcolor=&quot;#FF6D6D6D&quot; hottextcolor=&quot;#FF999999&quot; selectedtextcolor=&quot;#FF999999&quot; disabledtextcolor=&quot;#FFbac0c5&quot; textpadding=&quot;20,4,0,0&quot; align=&quot;left&quot; selectedimage=&quot;file=&apos;Icon/checked.png&apos; dest=&apos;0,2,16,18&apos;&quot; normalimage=&quot;file=&apos;Icon/unchecked.png&apos; dest=&apos;0,2,16,18&apos;&quot;" />
+    <VerticalLayout width="400" height="300"  bkcolor="#FFDFDFDF" bkimage="LoginInterface.png">
+        <HorizontalLayout  height="120" >
+			<VerticalLayout />
+			<VerticalLayout width="87">
+				<HorizontalLayout />
+				<HorizontalLayout height="87">
+					<Button float="true" name="BtnSet" pos="0,0,0,0" height="87" width="87" bkimage="LoginTop.png"  />
+				</HorizontalLayout>
+				<HorizontalLayout />
+			</VerticalLayout>
+			<VerticalLayout />
+			<Button name="auth_menu" tooltip="激活" float="true" pos="309,0,339,33"  normalimage="auth1.png" hotimage="auth2.png" pushedimage="auth3.png" />
+			<Button name="minbtn" tooltip="最小化" float="true" pos="339,0,369,33"  normalimage="min1.png" hotimage="min2.png" pushedimage="min3.png" />
+            <Button name="closebtn1" tooltip="关闭" float="true" pos="369,0,399,33"  normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+		</HorizontalLayout>
+		
+        <HorizontalLayout >
+			<Label name="group_label" float="true" pos="60,0,0,0" height="80" width="290"  bordersize="1" bordercolor="#FFD7D7D7" borderround="6,6" bkcolor="#FFFFFFFF" mouse="false" />
+			<Label name="fengexian" float="true" pos="68,40,0,0" height="1" width="274"  bordersize="1" bordercolor="#FFBCBCBC"  bkcolor="#FFFFFFFF" mouse="false" />
+			
+			<Label name="label_channel_3" float="true" pos="71,11,0,0" height="18" width="18" bkimage="Login2.png" mouse="false" />
+			<Label name="ip_icon_label" float="true" pos="71,50,0,0" height="18" width="18" bkimage="Login3.png" mouse="false" />
+			
+            <Label name="label_channel_1" text="教师机管理频道(教室)" float="true" pos="97,8,0,0" width="130" height="25" textpadding="2,0,2,0" textcolor="#FFACACAC" mouse="false" font="1" align="wrap" />
+            <Label name="ip_icon_text" text="教师机IP地址" float="true" pos="97,47,0,0" width="96" height="25" textpadding="2,0,2,0"  textcolor="#FFACACAC" mouse="false" font="1" align="wrap" />
+            
+			<Label name="label_channel_repeat" text="" float="true" pos="67,85,0,0" width="300" height="25" textpadding="2,0,2,0"  textcolor="#FFFFFFFF" mouse="false" font="1" align="wrap" />
+			
+			<Button name="btn_Channel" float="true" pos="315,8,0,0" width="23" height="23"  normalimage="LoginChanel.png" hotimage="LoginChanel2.png" pushedimage="LoginChanel3.png" mouse="true" />
+			
+			<Button name="btn_login" text="登 录" float="true" pos="60,105,0,0" width="290" height="45" textcolor="#FFFFFFFF" hottextcolor="#FFFFFFFF" focusedtextcolor="#FFFFFFFF"  align="center" normalimage="Loginbk1.png" hotimage="Loginbk2.png" pushedimage="Loginbk3.png" font="2" />
+			<Button name="closebtn" text="取 消" float="true" pos="165,115,0,0" width="100" height="45"  textcolor="#FFFFFFFF" hottextcolor="#FFFFFFFF" focusedtextcolor="#FFFFFFFF" align="center" normalimage="" hotimage="Loginbk1.png" pushedimage="Loginbk1.png" font="2" focusedimage="Loginbk1.png" visible="false"/>
+			
+			<Combo name = "comboteacherip" float="true" pos="225,47,0,0" width="114" height="25" bordersize="1" bordercolor="#FFFFFFFF" focusbordercolor="FFA9BEDD" dropboxsize="114,80" itemfont="0" font="0" itemtextcolor="#FF000000"  itemselectedtextcolor="#FF000000"   itemhotbkcolor="#FFE8E8E8" itemselectedbkcolor="#FFE8E8E8" normalimage="file='LoginChanel.png' dest='90,1,113,24' " hotimage="file='LoginChanel2.png' dest='90,1,113,24'  "  pushedimage="file='LoginChanel3.png' dest='90,1,113,24'" itemtextpadding="5,0,0,0" textpadding="1,0,0,0" >
+			</Combo>
+			
+            <Label name="LabelChannel" endellipsis="true" float="true" pos="207,8,0,0" width="112" height="25" textpadding="25,3,4,3" textcolor="#FF000000" disabledtextcolor="#FFA7A6AA" font="0"   />
+
+        </HorizontalLayout>
+
+    </VerticalLayout>
+</Window>

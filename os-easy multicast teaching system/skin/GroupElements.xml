@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+	<Container width="250" height="30" inset="2,2,2,2" >
+		<CheckBox float="true" pos="15,5,0,0" width="240" height="20" font="3" align="center" selectedimage="file='Icon/checked.png' dest='0,2,16,18'" normalimage="file='Icon/unchecked.png' dest='0,2,16,18'"/>
+	</Container>
+</Window>

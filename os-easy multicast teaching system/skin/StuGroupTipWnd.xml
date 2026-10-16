@@ -1,0 +1,28 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="250,135"  caption="0,0,0,30" roundcorner="2,2">
+	<Font name="微软雅黑" size="14" bold="true" italic="false" />
+	<Font name="微软雅黑" size="12" bold="false" italic="false" />
+	<Font name="微软雅黑" size="11" bold="false" italic="false" />
+	<VerticalLayout bkcolor="#FFE5ECF6" bordersize="1" bordercolor="#FFA9BEDD" >
+		<HorizontalLayout   height="30" bkimage="title.png">
+			<VerticalLayout width="100">
+				<Text name="title" text="分组教学" float="true" pos="4,4,0,0" width="120" height="20" textcolor="#FFFFFFFF" mouse="false" font="0"/>
+			</VerticalLayout>
+			<VerticalLayout />
+            <VerticalLayout width="30" >
+				<Button name="closebtn"  tooltip="关闭" float="true" pos="0,0,0,0" width="30" height="29" normalimage="close1.png" hotimage="close2.png" pushedimage="close3.png" />
+            </VerticalLayout>
+		</HorizontalLayout>
+		<HorizontalLayout height="2" />
+		<HorizontalLayout  />
+		<HorizontalLayout height = "60">
+			<VerticalLayout width="10" />
+			<VerticalLayout>
+				<RichEdit name="LabelText" text=""  font="1" align="center" mouse = "false" />
+			</VerticalLayout>
+			<VerticalLayout width="10" />
+			
+		</HorizontalLayout >
+		<HorizontalLayout  />
+	</VerticalLayout>
+</Window>

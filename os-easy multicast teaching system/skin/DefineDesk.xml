@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Window>
+	<Container width="100" height="75" >
+		<Button pos="13,0,87,75" float="true" hotimage="FuncBtn2.png" pushedimage="FuncBtn3.png" name = "" menu="true"/>
+		<Label  pos="34,10,66,42" float="true" bkimage="" mouse="false"/>
+		<Label  pos="0,50,100,68" float="true"  text="" font="2" align="center" textcolor="#FFFFFFFF" mouse="false"/>
+	</Container>
+</Window>
