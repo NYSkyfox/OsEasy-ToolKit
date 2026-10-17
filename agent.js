@@ -2,7 +2,7 @@
     function hx(buf, n) {
         var s = '';
         try { for (var i = 0; i < n; i++) s += ('0' + buf[i].toString(16)).slice(-2); }
-        catch (e) { s += '<err>'; }
+        catch (e) { s += '<err@' + i + '>'; }
         return s;
     }
     function readmem(p, n) {
@@ -10,76 +10,63 @@
         try { for (var i = 0; i < n; i++) a.push(p.add(i).readU8()); return a; }
         catch (e) { return null; }
     }
-    try {
-        var mod = Process.findModuleByName('Student.exe');
-        if (mod) {
-            Interceptor.attach(mod.base.add(0x992f0), {
-                onEnter: function (a) { this.out = a[0]; },
-                onLeave: function () {
-                    try {
-                        var so = this.out;
-                        var len = so.add(16).readU32();
-                        if (len < 0 || len > 1024) return;
-                        var ptr = so.readU32();
-                        if (!ptr || ptr < 0x10000 || ptr > 0xffff0000) return;
-                        var b = readmem(new NativePointer(ptr), len);
-                        if (b) send({ type: 'log', msg: '[992f0] OUT len=' + len + ' hex=' + hx(b, len) });
-                    } catch (e) {}
-                }
-            });
-            send({ type: 'log', msg: '[ok] 0x992f0 output hook' });
-        }
-    } catch (e) { send({ type: 'log', msg: '[err] 992f0 ' + e }); }
+    var mod = Process.findModuleByName('Student.exe');
+    if (!mod) { send({ type: 'log', msg: '[ERR] no module' }); return; }
+    var base = mod.base;
 
-    var done = false;
-    var names = ['CryptAcquireContext','CryptImportKey','CryptEncrypt','CryptDecrypt','CryptHashData'];
-    function tryHook() {
-        if (done) return true;
-        var ok = 0;
-        for (var i = 0; i < names.length; i++) {
-            var name = names[i];
-            var addr = null;
-            try { addr = Module.getExportByName('advapi32.dll', name); } catch (e) {}
-            if (!addr) continue;
+    Interceptor.attach(base.add(0x992f0), {
+        onEnter: function (a) { this.out = a[0]; },
+        onLeave: function () {
             try {
-                Interceptor.attach(addr, {
-                    onEnter: function (a) {
-                        var esp = this.context.esp;
-                        try {
-                            if (name === 'CryptImportKey') {
-                                var pb = esp.add(8).readPointer();
-                                var len = esp.add(12).readU32();
-                                var flags = esp.add(24).readU32();
-                                send({ type: 'log', msg: '>>> CryptImportKey len=' + len + ' flags=0x' + flags.toString(16) });
-                                if (len > 0 && len <= 256) { var b = readmem(pb, len); if (b) send({ type: 'log', msg: '    KEY=' + hx(b, len) }); }
-                            } else if (name === 'CryptDecrypt' || name === 'CryptEncrypt') {
-                                var flags2 = esp.add(20).readU32();
-                                var pb2 = esp.add(24).readPointer();
-                                var pcb = esp.add(28).readPointer();
-                                var cb = 0; try { cb = pcb.readU32(); } catch (e) {}
-                                var d = null; if (cb > 0 && cb <= 2048) d = readmem(pb2, cb);
-                                send({ type: 'log', msg: '>>> ' + name + ' flags=0x' + flags2.toString(16) + ' len=' + cb + ' data=' + (d ? hx(d, Math.min(cb, 64)) : '?') });
-                            } else if (name === 'CryptHashData') {
-                                var pb3 = esp.add(16).readPointer();
-                                var len3 = esp.add(20).readU32();
-                                var d3 = null; if (len3 > 0 && len3 <= 2048) d3 = readmem(pb3, len3);
-                                send({ type: 'log', msg: '>>> CryptHashData len=' + len3 + ' data=' + (d3 ? hx(d3, Math.min(len3, 64)) : '?') });
-                            }
-                        } catch (e) { send({ type: 'log', msg: '[hook-err] ' + name + ': ' + e }); }
-                    }
-                });
-                ok++;
-            } catch (e) { send({ type: 'log', msg: '[attach-err] ' + name + ' ' + e }); }
+                var so = this.out;
+                var len = so.add(16).readU32();
+                if (len < 0 || len > 1024) return;
+                var ptr = so.readU32();
+                if (!ptr || ptr < 0x10000 || ptr > 0xffff0000) return;
+                var b = readmem(new NativePointer(ptr), len);
+                if (b) send({ type: 'log', msg: '[992f0] PT len=' + len + ' hex=' + hx(b, len) });
+            } catch (e) {}
         }
-        if (ok >= names.length) { done = true; send({ type: 'log', msg: '[OK] all crypto hooks armed (' + ok + '/' + names.length + ')' }); }
-        return done;
-    }
-    if (!tryHook()) {
-        var tries = 0;
-        var t = setInterval(function () {
-            tries++;
-            if (tryHook()) { clearInterval(t); }
-            else if (tries > 300) { send({ type: 'log', msg: '[giveup] advapi32 crypto not found in 30s' }); clearInterval(t); }
-        }, 100);
-    }
+    });
+
+    var decCalls = 0;
+    Interceptor.attach(base.add(0xd0290), {
+        onEnter: function (a) {
+            this.thisp = this.context.ecx;
+            var esp = this.context.esp;
+            var args = '';
+            for (var k = 4; k <= 0x1c; k += 4) {
+                var v = null;
+                try { v = esp.add(k).readU32(); } catch (e) { v = -1; }
+                args += (k === 4 ? '' : ' ') + (v < 0 ? '<x>' : '0x' + v.toString(16));
+                if (v > 0x10000 && v < 0xffff0000) {
+                    var dd = readmem(new NativePointer(v), 16);
+                    if (dd) args += '([' + hx(dd, 16) + '])';
+                }
+            }
+            send({ type: 'log', msg: '[dec-ENTER] this=' + this.thisp + ' args: ' + args });
+        },
+        onLeave: function () {
+            decCalls++;
+            var obj = this.thisp;
+            if (!obj || obj.isNull()) return;
+            var raw = readmem(obj, 256);
+            if (!raw) { send({ type: 'log', msg: '[dec#' + decCalls + '] obj unreadable' }); return; }
+            send({ type: 'log', msg: '===== DECRYPTOR#' + decCalls + ' obj@' + obj + ' =====' });
+            for (var r = 0; r < 256; r += 32) {
+                var off = r.toString(16);
+                if (off.length < 2) off = '0' + off;
+                send({ type: 'log', msg: '  +' + off + '  ' + hx(raw.slice(r), 32) });
+            }
+            for (var i = 0; i < 16; i++) {
+                var v = null;
+                try { v = obj.add(i * 4).readU32(); } catch (e) { continue; }
+                if (v > 0x10000 && v < 0xffff0000) {
+                    var d = readmem(new NativePointer(v), 32);
+                    if (d) send({ type: 'log', msg: '  PTR[+' + (i * 4).toString(16) + ']@0x' + v.toString(16) + '->' + hx(d, 32) });
+                }
+            }
+        }
+    });
+    send({ type: 'log', msg: '[OK] 0x992f0 + 0x4d0290(destructor obj dump) armed' });
 })();
