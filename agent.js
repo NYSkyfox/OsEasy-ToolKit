@@ -15,6 +15,7 @@
     if (!mod) { send({ type: 'log', msg: '[ERR] no module' }); return; }
     var base = mod.base;
 
+    // PT output hook
     Interceptor.attach(base.add(0x992f0), {
         onEnter: function (a) { this.out = a[0]; },
         onLeave: function () {
@@ -30,46 +31,24 @@
         }
     });
 
-    var ec = 0, lc = 0;
-    Interceptor.attach(base.add(0x452e0), {
+    // Constructor hook: dump passphrase (arg1) + all stack args
+    var ct = 0;
+    Interceptor.attach(base.add(0xd0290), {
         onEnter: function (a) {
-            this.thisp = this.context.ecx;
-            if (ec >= 8) return;
-            ec++;
+            ct++;
             var esp = this.context.esp;
-            var line = '[KEY-ENTER#' + ec + '] this=' + this.thisp + ' args:';
-            for (var k = 4; k <= 0x24; k += 4) {
+            var args = '';
+            for (var k = 4; k <= 0x1c; k += 4) {
                 var v = 0;
                 try { v = esp.add(k).readU32(); } catch (e) { v = -1; }
-                line += ' 0x' + (v < 0 ? 'x' : v.toString(16));
+                args += ' 0x' + (v < 0 ? 'x' : v.toString(16));
                 if (vp(v)) {
-                    var d = readmem(new NativePointer(v), 32);
-                    if (d) line += '([' + hx(d, 32) + '])';
+                    var d = readmem(new NativePointer(v), 40);
+                    if (d) args += '([' + hx(d, 40) + '])';
                 }
             }
-            send({ type: 'log', msg: line });
-        },
-        onLeave: function () {
-            if (lc >= 8) return;
-            lc++;
-            var obj = this.thisp;
-            if (!obj || obj.isNull()) return;
-            var raw = readmem(obj, 0x60);
-            if (!raw) { send({ type: 'log', msg: '[KEY-LEAVE#' + lc + '] obj unreadable' }); return; }
-            send({ type: 'log', msg: '===== KEY-LEAVE#' + lc + ' obj@' + obj + ' =====' });
-            for (var r = 0; r < 0x60; r += 32) {
-                var off = r.toString(16); if (off.length < 2) off = '0' + off;
-                send({ type: 'log', msg: '  +' + off + '  ' + hx(raw.slice(r), 32) });
-            }
-            for (var i = 0; i < 0x60 / 4; i++) {
-                var v = 0;
-                try { v = obj.add(i * 4).readU32(); } catch (e) { continue; }
-                if (vp(v)) {
-                    var d = readmem(new NativePointer(v), 32);
-                    if (d) send({ type: 'log', msg: '  PTR[+' + (i * 4).toString(16) + ']@0x' + v.toString(16) + '->' + hx(d, 32) });
-                }
-            }
+            send({ type: 'log', msg: '[CCTOR#' + ct + '] ' + args });
         }
     });
-    send({ type: 'log', msg: '[OK] v6 armed: 0x452e0(DES-EDE2 cipher ctor/key) + 0x992f0 PT' });
+    send({ type: 'log', msg: '[OK] v7 armed: ctor args + PT output' });
 })();
