@@ -86,27 +86,48 @@ def lan_ips():
     return ips
 
 
+class _PROCESSENTRY32W(ctypes.Structure):
+    _fields_ = [
+        ("dwSize", wintypes.DWORD),
+        ("cntUsage", wintypes.DWORD),
+        ("th32ProcessID", wintypes.DWORD),
+        ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
+        ("th32ModuleID", wintypes.DWORD),
+        ("cntThreads", wintypes.DWORD),
+        ("th32ParentProcessID", wintypes.DWORD),
+        ("pcPriClassBase", ctypes.c_long),
+        ("dwFlags", wintypes.DWORD),
+        ("szExeFile", ctypes.c_wchar * 260),
+    ]
+
+
 def process_map():
-    """pid -> image name, via tasklist CSV."""
-    try:
-        res = subprocess.run(
-            ["tasklist", "/FO", "CSV", "/NH"],
-            capture_output=True, text=True, errors="replace",
-        )
-    except OSError as exc:
-        log("tasklist failed: %s" % exc)
+    """pid -> image name, via a Toolhelp snapshot (spawns no helper process)."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.Process32FirstW.restype = wintypes.BOOL
+    kernel32.Process32FirstW.argtypes = [wintypes.HANDLE,
+                                         ctypes.POINTER(_PROCESSENTRY32W)]
+    kernel32.Process32NextW.restype = wintypes.BOOL
+    kernel32.Process32NextW.argtypes = [wintypes.HANDLE,
+                                        ctypes.POINTER(_PROCESSENTRY32W)]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    snap = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+    if not snap or snap == wintypes.HANDLE(-1).value:
+        log("CreateToolhelp32Snapshot failed: %d" % ctypes.get_last_error())
         return {}
     out = {}
-    for line in res.stdout.splitlines():
-        line = line.strip()
-        if not line.startswith('"'):
-            continue
-        parts = [p.strip('"') for p in line.split('","')]
-        if len(parts) < 2:
-            continue
-        pid = parts[1].strip()
-        if pid.isdigit():
-            out[int(pid)] = parts[0]
+    try:
+        entry = _PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(_PROCESSENTRY32W)
+        ok = kernel32.Process32FirstW(snap, ctypes.byref(entry))
+        while ok:
+            out[int(entry.th32ProcessID)] = entry.szExeFile
+            ok = kernel32.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snap)
     return out
 
 
@@ -256,12 +277,20 @@ def snapshot_procs():
     return process_map()
 
 
+IGNORE_PROCS = ("tasklist.exe", "netstat.exe", "wmic.exe", "conhost.exe",
+                "python.exe", "pwsh.exe", "powershell.exe", "cmd.exe",
+                "findstr.exe", "whoami.exe", "systeminfo.exe")
+
+
 def new_procs(before, after):
-    """Processes that appeared since `before` (pid -> name)."""
+    """Processes that appeared since `before` (pid -> name), minus our tooling."""
     out = {}
     for pid, name in after.items():
-        if pid not in before:
-            out[pid] = name
+        if pid in before:
+            continue
+        if name.lower() in IGNORE_PROCS:
+            continue
+        out[pid] = name
     return out
 
 
