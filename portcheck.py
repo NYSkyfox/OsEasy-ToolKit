@@ -358,6 +358,12 @@ SKIP_SWEEP_PORTS = {135, 139, 445, 3389, 5985, 5986, 47001, 80, 22, 53, 443}
 
 def udp_listener_rows(annotated):
     """Group UDP endpoints (netstat has no LISTEN state for UDP)."""
+    pid2name = {}
+    for r in annotated or []:
+        try:
+            pid2name[r["pid"]] = r.get("proc") or "?"
+        except (TypeError, KeyError):
+            continue
     groups = {}
     for r in netstat_rows():
         if r["proto"] != "UDP":
@@ -368,7 +374,7 @@ def udp_listener_rows(annotated):
         g["pids"].add(r["pid"])
     out = []
     for port, g in groups.items():
-        owners = [annotated.get(p, "pid=%d" % p) for p in sorted(g["pids"])]
+        owners = ["%s(pid=%d)" % (pid2name.get(p, "?"), p) for p in sorted(g["pids"])]
         addrs = sorted(g["addrs"])
         wildcard = any(a in ("0.0.0.0", "::", "[::]", "*") for a in addrs)
         loop = any(a in ("127.0.0.1", "[::1]") for a in addrs)
@@ -659,9 +665,7 @@ def main():
         report["exposed_local_only_udp"] = suspicious_udp
         report["udp_oe_listeners"] = [
             r for r in udps
-            if any(o.split("(")[0].strip().lower().endswith((".exe", ".dll"))
-                   and any(h in o.lower() for h in OE_PROC_HINTS)
-                   for o in r["owners"])
+            if any(h in o.lower() for o in r["owners"] for h in OE_PROC_HINTS)
         ]
         log("--- UDP endpoints: %d total, %d wildcard, %d exposed(local-only) ---"
             % (len(udps),
