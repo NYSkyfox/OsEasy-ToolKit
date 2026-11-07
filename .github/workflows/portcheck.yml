@@ -7,7 +7,7 @@ on:
         required: false
         default: 'student'
         type: choice
-        options: [student, teacher, multiclient, both]
+        options: [student, teacher, multiclient, both, mmpc, full]
       wait_seconds:
         description: 'How long to keep the program running while polling'
         required: false
@@ -42,17 +42,45 @@ jobs:
 
           # --- what we will launch -------------------------------------------
           $targets = @()
+          $asService = @()
           switch ($which) {
             'student'    { $targets = @('Student.exe') }
             'teacher'    { $targets = @('Teacher.exe') }
             'multiclient'{ $targets = @('MultiClient.exe') }
             'both'       { $targets = @('Teacher.exe','Student.exe') }
+            'mmpc'       { $asService = @('MMPC.exe') }
+            'full'       { $asService = @('MMPC.exe'); $targets = @('Student.exe','MultiClient.exe') }
           }
 
           # --- baseline before launch ----------------------------------------
           netstat -ano | Out-File -Encoding utf8 (Join-Path $outDir "netstat_before.txt")
 
           $started = @()
+
+          # --- services first (MMPC is a Windows service: SYSTEM, Session 0) ---
+          foreach ($t in $asService) {
+            $exe = Join-Path $lnk $t
+            if (-not (Test-Path $exe)) { Write-Host "MISSING $exe"; continue }
+            $svc = "OE_" + [System.IO.Path]::GetFileNameWithoutExtension($t)
+            Write-Host ("SERVICE create {0} -> {1}" -f $svc, $exe)
+            & sc.exe create $svc binPath= "\"$exe\"" start= auto DisplayName= "OE $t" | Out-Null
+            & sc.exe start $svc | Out-Null
+            Start-Sleep -Seconds 3
+            $proc = Get-Process -Name ([System.IO.Path]::GetFileNameWithoutExtension($t)) -ErrorAction SilentlyContinue
+            if ($proc) {
+              Write-Host ("SERVICE STARTED {0} pid={1}" -f $svc, $proc.Id)
+              $started += [pscustomobject]@{ Name = $t; Pid = $proc.Id; Proc = $proc }
+            } else {
+              Write-Host ("SERVICE FAILED {0}, falling back to Start-Process" -f $svc)
+              try {
+                $p = Start-Process -FilePath $exe -WorkingDirectory $lnk -PassThru
+                Write-Host ("LAUNCHED {0} pid={1}" -f $t, $p.Id)
+                $started += [pscustomobject]@{ Name = $t; Pid = $p.Id; Proc = $p }
+              } catch { Write-Host ("LAUNCH_FAILED {0}: {1}" -f $t, $_) }
+            }
+            Start-Sleep -Seconds 2
+          }
+
           foreach ($t in $targets) {
             $exe = Join-Path $lnk $t
             if (-not (Test-Path $exe)) { Write-Host "MISSING $exe"; continue }
@@ -137,12 +165,22 @@ jobs:
             Out-String -Width 250 |
             Out-File -Encoding utf8 (Join-Path $outDir "procs.txt")
           try {
+            $pmap = @{}
+            Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $pmap[[int]$_.Id] = $_.ProcessName }
             Get-NetTCPConnection -State Listen -ErrorAction Stop |
-              Select-Object LocalAddress, LocalPort, OwningProcess |
+              Select-Object LocalAddress, LocalPort, OwningProcess,
+                @{n='ProcName';e={ $pmap[[int]$_.OwningProcess] }} |
               Sort-Object LocalPort |
               Format-Table -AutoSize |
               Out-String -Width 200 |
               Out-File -Encoding utf8 (Join-Path $outDir "getnettcp_listen.txt")
+            Get-NetUDPEndpoint -ErrorAction SilentlyContinue |
+              Select-Object LocalAddress, LocalPort, OwningProcess,
+                @{n='ProcName';e={ $pmap[[int]$_.OwningProcess] }} |
+              Sort-Object LocalPort |
+              Format-Table -AutoSize |
+              Out-String -Width 200 |
+              Out-File -Encoding utf8 (Join-Path $outDir "udp_endpoints.txt")
           } catch {
             Write-Host "Get-NetTCPConnection failed: $_"
           }
@@ -160,6 +198,8 @@ jobs:
               if ($_ -match '^\d+$') { Stop-Process -Id ([int]$_) -Force -ErrorAction SilentlyContinue }
             }
           }
+          & sc.exe stop OE_MMPC | Out-Null
+          & sc.exe delete OE_MMPC | Out-Null
           Get-Process | Where-Object { $_.ProcessName -match 'Student|Teacher|MultiClient|Screen|MMPC|Liss' } |
             Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
@@ -171,3 +211,4 @@ jobs:
         with:
           name: portcheck_output
           path: ${{ github.workspace }}/portcheck_output/
+
