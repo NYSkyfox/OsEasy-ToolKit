@@ -356,6 +356,109 @@ KNOWN_LOCAL_ONLY = {
 SKIP_SWEEP_PORTS = {135, 139, 445, 3389, 5985, 5986, 47001, 80, 22, 53, 443}
 
 
+def udp_listener_rows(annotated):
+    """Group UDP endpoints (netstat has no LISTEN state for UDP)."""
+    groups = {}
+    for r in netstat_rows():
+        if r["proto"] != "UDP":
+            continue
+        key = r["port"]
+        g = groups.setdefault(key, {"port": key, "addrs": set(), "pids": set()})
+        g["addrs"].add(r["addr"])
+        g["pids"].add(r["pid"])
+    out = []
+    for port, g in groups.items():
+        owners = [annotated.get(p, "pid=%d" % p) for p in sorted(g["pids"])]
+        addrs = sorted(g["addrs"])
+        wildcard = any(a in ("0.0.0.0", "::", "[::]", "*") for a in addrs)
+        loop = any(a in ("127.0.0.1", "[::1]") for a in addrs)
+        if wildcard:
+            bind = "UDP-WILDCARD"
+        elif loop:
+            bind = "UDP-LOOPBACK-ONLY"
+        else:
+            bind = "UDP-IFACE-BOUND"
+        rec = {"port": port, "proto": "UDP", "addrs": addrs,
+               "owners": owners, "bind": bind}
+        hint = KNOWN_LOCAL_ONLY.get(port)
+        if hint and wildcard:
+            rec["SECURITY"] = "EXPOSED-LOCAL-ONLY: %s (bound wildcard)" % hint
+        elif hint:
+            rec["note"] = hint
+        out.append(rec)
+    out.sort(key=lambda r: r["port"])
+    return out
+
+
+_JSON_UDP_PORTS = {9030: "MMPC.exe"}
+
+
+def udp_send_json(host, port, obj, timeout=2.0):
+    """Fire one JSON datagram, wait briefly for any reply."""
+    payload = json.dumps(obj, separators=(",", ":")).encode()
+    res = {"target": "%s:%d" % (host, port), "sent": payload.decode()}
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(timeout)
+    except OSError as exc:
+        res["error"] = str(exc)
+        return res
+    try:
+        s.sendto(payload, (host, port))
+    except OSError as exc:
+        res["error"] = str(exc)
+        try:
+            s.close()
+        except OSError:
+            pass
+        return res
+    buf = b""
+    try:
+        while len(buf) < 4096:
+            data, src = s.recvfrom(4096)
+            buf += data
+            res["reply_from"] = "%s:%d" % (src[0], src[1])
+    except socket.timeout:
+        res["reply"] = None
+        res["reply_state"] = "timeout/no-reply"
+    except OSError as exc:
+        res["reply_state"] = str(exc)
+    else:
+        res["reply"] = buf.decode("latin-1", "replace")[:2000]
+        res["reply_state"] = "got-reply"
+    try:
+        s.close()
+    except OSError:
+        pass
+    return res
+
+
+def probe_mmpc_udp(host, port=9030):
+    """MMPC binds UDP 9030 on the wildcard address and dispatches JSON
+    datagrams by their "type" field without any sender authentication.
+    Prove that by driving a command that spawns an observable process."""
+    out = {"host": host, "port": port, "transport": "UDP", "attempts": []}
+
+    def one(label, obj, watch=True):
+        before = snapshot_procs() if watch else None
+        res = udp_send_json(host, port, obj)
+        after = snapshot_procs() if watch else None
+        if watch:
+            res["new_procs"] = new_procs(before, after)
+        res["label"] = label
+        out["attempts"].append(res)
+        log("mmpc-udp[%s] %s sent=%r reply=%r%s" % (
+            label, res["target"], res["sent"], res.get("reply_state"),
+            (" new=%s" % res["new_procs"]) if res.get("new_procs") else ""))
+        return res
+
+    one("unknown_type", {"type": "__rea_probe_nonexistent__"})
+    one("start-teacher", {"type": "start-teacher"})
+    one("start-teacher-vender",
+        {"type": "start-teacher", "vender_id": "oseasy.mmc.udp"})
+    return out
+
+
 def sweep_all_listeners(annotated, lan):
     """Classify EVERY TCP listener as wildcard / loopback-only / lan-only.
 
@@ -547,21 +650,50 @@ def main():
         report["listener_sweep_error"] = traceback.format_exc()
         log("listener sweep failed:\n" + report["listener_sweep_error"])
 
-    # ---- MMPC 9030: unauthenticated JSON command bus? ---------------------- #
+    # ---- UDP listener surface + wildcard-vs-loopback classification ------- #
     try:
-        mmpc_ports = [r["port"] for r in report.get("listener_sweep", [])
-                      if r["port"] == 9030]
-        if mmpc_ports:
-            rec = next(r for r in report["listener_sweep"] if r["port"] == 9030)
-            if rec.get("bind", "").startswith(("WILDCARD", "LAN-ONLY")):
-                host = (rec["lan"][0]["ip"] if rec.get("lan") and
-                        rec["lan"][0]["ok"] else "127.0.0.1")
-                report["mmpc_probe"] = probe_mmpc_9030(host)
-            else:
-                report["mmpc_probe"] = {"skipped": "9030 not remotely reachable",
-                                        "bind": rec.get("bind")}
+        udps = udp_listener_rows(annotated)
+        report["udp_listeners"] = udps
+        suspicious_udp = [r for r in udps
+                          if r.get("SECURITY", "").startswith("EXPOSED")]
+        report["exposed_local_only_udp"] = suspicious_udp
+        report["udp_oe_listeners"] = [
+            r for r in udps
+            if any(o.split("(")[0].strip().lower().endswith((".exe", ".dll"))
+                   and any(h in o.lower() for h in OE_PROC_HINTS)
+                   for o in r["owners"])
+        ]
+        log("--- UDP endpoints: %d total, %d wildcard, %d exposed(local-only) ---"
+            % (len(udps),
+               len([r for r in udps if r["bind"] == "UDP-WILDCARD"]),
+               len(suspicious_udp)))
+        for r in udps:
+            if r.get("SECURITY") or r["bind"] != "UDP-WILDCARD" or \
+                    r["port"] < 10000:
+                log("  %-5d %-20s %-30s %s" % (
+                    r["port"], r["bind"], ",".join(r["addrs"]),
+                    r.get("SECURITY", "")))
+    except Exception:
+        report["udp_listener_error"] = traceback.format_exc()
+        log("udp listener pass failed:\n" + report["udp_listener_error"])
+
+    # ---- MMPC UDP 9030: unauthenticated JSON command bus? ----------------- #
+    try:
+        rec = next((r for r in report.get("udp_listeners", [])
+                    if r["port"] == 9030), None)
+        if rec is None:
+            report["mmpc_probe"] = {"skipped": "UDP 9030 not bound"}
         else:
-            report["mmpc_probe"] = {"skipped": "9030 not listening"}
+            host = "127.0.0.1"
+            for ip in report["lan_ips"]:
+                host = ip
+                break
+            report["mmpc_probe"] = {
+                "bind": rec["bind"], "addrs": rec["addrs"],
+                "owners": rec["owners"],
+                "via_loopback": probe_mmpc_udp("127.0.0.1"),
+                "via_lan": probe_mmpc_udp(host),
+            }
     except Exception:
         report["mmpc_probe_error"] = traceback.format_exc()
         log("mmpc probe failed:\n" + report["mmpc_probe_error"])
@@ -691,6 +823,40 @@ def main():
         for x in e["lan"]:
             a("        lan %-15s ok=%-5s %ss %s"
               % (x["ip"], x["ok"], x["secs"], x["err"]))
+    udps = report.get("udp_listeners") or []
+    if udps:
+        a("")
+        a("--- UDP endpoints (%d) : bind type ---" % len(udps))
+        for r in udps:
+            a("    %-5d %-20s %-28s %s" % (
+                r["port"], r["bind"], ",".join(r["addrs"]),
+                ",".join(r["owners"])))
+            if r.get("SECURITY"):
+                a("        SECURITY  %s" % r["SECURITY"])
+    exposed_udp = report.get("exposed_local_only_udp") or []
+    if exposed_udp:
+        a("")
+        a("--- EXPOSED UDP services that should be loopback-only ---")
+        for r in exposed_udp:
+            a("    port %-5d %s  <- %s" % (
+                r["port"], ",".join(r["owners"]), r["SECURITY"]))
+
+    mp = report.get("mmpc_probe")
+    if mp:
+        a("")
+        a("--- MMPC UDP 9030 probe (SYSTEM service, design = local IPC bus) ---")
+        a("    bind=%s addrs=%s owners=%s" % (
+            mp.get("bind"), mp.get("addrs"), mp.get("owners")))
+        for via_key in ("via_loopback", "via_lan"):
+            blk = mp.get(via_key)
+            if not blk:
+                continue
+            a("    [%s] host=%s port=%s" % (via_key, blk["host"], blk["port"]))
+            for at in blk["attempts"]:
+                a("        %-20s sent=%r" % (at["label"], at["sent"]))
+                a("            reply_state=%s reply=%r new_procs=%s" % (
+                    at.get("reply_state"), at.get("reply"), at.get("new_procs")))
+
     if ws_results:
         a("")
         a("--- websocket probe ---")
