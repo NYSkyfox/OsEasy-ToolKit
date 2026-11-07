@@ -1,0 +1,173 @@
+name: portcheck
+on:
+  workflow_dispatch:
+    inputs:
+      proc:
+        description: 'Which Os-Easy program to launch'
+        required: false
+        default: 'student'
+        type: choice
+        options: [student, teacher, multiclient, both]
+      wait_seconds:
+        description: 'How long to keep the program running while polling'
+        required: false
+        default: '60'
+      inject:
+        description: 'Also try WebSocket upgrade + forged dispatcher frames (cmd 0x0d)'
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  portcheck:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Launch Os-Easy program and poll listeners
+        shell: pwsh
+        run: |
+          $ws   = $env:GITHUB_WORKSPACE
+          $src  = Join-Path $ws "os-easy multicast teaching system"
+          $lnk  = Join-Path $ws "oe"
+          $outDir = Join-Path $ws "portcheck_output"
+            if (Test-Path $lnk) { Remove-Item $lnk -Force -Recurse }
+          New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          $which = "${{ inputs.proc }}"
+          $wait  = [int]"${{ inputs.wait_seconds }}"
+          Write-Host "selected: $which  wait=${wait}s"
+
+          # --- what we will launch -------------------------------------------
+          $targets = @()
+          switch ($which) {
+            'student'    { $targets = @('Student.exe') }
+            'teacher'    { $targets = @('Teacher.exe') }
+            'multiclient'{ $targets = @('MultiClient.exe') }
+            'both'       { $targets = @('Teacher.exe','Student.exe') }
+          }
+
+          # --- baseline before launch ----------------------------------------
+          netstat -ano | Out-File -Encoding utf8 (Join-Path $outDir "netstat_before.txt")
+
+          $started = @()
+          foreach ($t in $targets) {
+            $exe = Join-Path $lnk $t
+            if (-not (Test-Path $exe)) { Write-Host "MISSING $exe"; continue }
+            try {
+              $p = Start-Process -FilePath $exe -WorkingDirectory $lnk -PassThru
+              Write-Host ("LAUNCHED {0} pid={1}" -f $t, $p.Id)
+              $started += [pscustomobject]@{ Name = $t; Pid = $p.Id; Proc = $p }
+            } catch {
+              Write-Host ("LAUNCH_FAILED {0}: {1}" -f $t, $_)
+            }
+            Start-Sleep -Seconds 3
+          }
+          $started | ForEach-Object { "$($_.Name) $($_.Pid)" } |
+            Out-File -Encoding utf8 (Join-Path $outDir "launched.txt")
+
+          # --- poll ------------------------------------------------------------
+          # Snapshot netstat repeatedly so we can see *when* each listener appears.
+          # First-detection table is the important artifact.
+          $seen = @{}
+          $i = 0
+          $elapsed = 0
+          $step = 5
+          while ($elapsed -lt $wait) {
+            Start-Sleep -Seconds $step
+            $elapsed += $step
+            $i++
+            $snap = netstat -ano
+            $snap | Out-File -Encoding utf8 (Join-Path $outDir ("netstat_{0:d3}_{1}s.txt" -f $i, $elapsed))
+            foreach ($line in $snap) {
+              if ($line -match '^\s*(TCP|UDP)\s+(\S+):(\d+)\s+') {
+                $proto = $Matches[1]; $addr = $Matches[2]; $port = [int]$Matches[3]
+                $key = "$proto/$port/$addr"
+                if (-not $seen.ContainsKey($key)) {
+                  $seen[$key] = [pscustomobject]@{
+                    Proto = $proto; Addr = $addr; Port = $port
+                    FirstAt = $elapsed; Line = $line.Trim()
+                  }
+                }
+              }
+            }
+            Write-Host "poll ${elapsed}s: unique endpoints so far = $($seen.Count)"
+          }
+
+          $seen.Values |
+            Sort-Object Port, Proto |
+            Format-Table Proto, Addr, Port, FirstAt -AutoSize |
+            Out-String -Width 200 |
+            Out-File -Encoding utf8 (Join-Path $outDir "first_seen.txt")
+
+          # pass the tracked pids along
+          $started | ForEach-Object { $_.Pid } |
+            Out-File -Encoding utf8 (Join-Path $outDir "pids.txt")
+
+          Write-Host "===== first_seen.txt ====="
+          Get-Content (Join-Path $outDir "first_seen.txt")
+        timeout-minutes: 12
+
+      - name: Probe bind addresses and optionally inject
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          $outDir = Join-Path $ws "portcheck_output"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $injectArg = ""
+          if ("${{ inputs.inject }}" -eq "true") { $injectArg = "--inject" }
+          Write-Host "injectArg=[$injectArg]"
+          python "$ws\portcheck.py" $outDir $injectArg
+          Write-Host "probe exit=$LASTEXITCODE"
+        timeout-minutes: 6
+
+      - name: Collect process + connection snapshot
+        if: always()
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          $outDir = Join-Path $ws "portcheck_output"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          netstat -ano | Out-File -Encoding utf8 (Join-Path $outDir "netstat_after.txt")
+          tasklist /FO CSV /NH | Out-File -Encoding utf8 (Join-Path $outDir "tasklist_after.txt")
+          Get-Process | Where-Object { $_.ProcessName -match 'Student|Teacher|Multi|Screen|MMPC|Liss|Scr' } |
+            Format-Table Id, ProcessName, Path -AutoSize |
+            Out-String -Width 250 |
+            Out-File -Encoding utf8 (Join-Path $outDir "procs.txt")
+          try {
+            Get-NetTCPConnection -State Listen -ErrorAction Stop |
+              Select-Object LocalAddress, LocalPort, OwningProcess |
+              Sort-Object LocalPort |
+              Format-Table -AutoSize |
+              Out-String -Width 200 |
+              Out-File -Encoding utf8 (Join-Path $outDir "getnettcp_listen.txt")
+          } catch {
+            Write-Host "Get-NetTCPConnection failed: $_"
+          }
+          Write-Host "=== procs.txt ==="
+          Get-Content (Join-Path $outDir "procs.txt")
+        timeout-minutes: 3
+
+      - name: Kill everything
+        if: always()
+        shell: pwsh
+        run: |
+          $pids = Join-Path $env:GITHUB_WORKSPACE "portcheck_output\pids.txt"
+          if (Test-Path $pids) {
+            Get-Content $pids | ForEach-Object {
+              if ($_ -match '^\d+$') { Stop-Process -Id ([int]$_) -Force -ErrorAction SilentlyContinue }
+            }
+          }
+          Get-Process | Where-Object { $_.ProcessName -match 'Student|Teacher|MultiClient|Screen|MMPC|Liss' } |
+            Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          Write-Host "cleanup done"
+
+      - name: Upload portcheck output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portcheck_output
+          path: ${{ github.workspace }}/portcheck_output/
