@@ -20,6 +20,7 @@ Everything is written to <out>/ as both JSON and readable text.
 """
 
 import base64
+import ctypes
 import json
 import os
 import socket
@@ -27,6 +28,8 @@ import struct
 import subprocess
 import sys
 import time
+
+from ctypes import wintypes
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "."
 INJECT = "--inject" in sys.argv
@@ -559,4 +562,15 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:
+        import traceback
+        tb = traceback.format_exc()
+        log("FATAL:\n" + tb)
+        try:
+            write("report.txt", "FATAL\n" + tb + "\n")
+            write("traceback.txt", tb)
+        except Exception:
+            pass
+        sys.exit(3)
