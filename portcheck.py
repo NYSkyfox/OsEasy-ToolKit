@@ -28,6 +28,7 @@ import struct
 import subprocess
 import sys
 import time
+import traceback
 
 from ctypes import wintypes
 
@@ -338,6 +339,129 @@ def find_markers():
 # --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
+# --------------------------------------------------------------------------- #
+# full listener sweep: find "designed for loopback, actually bound to 0.0.0.0"
+# --------------------------------------------------------------------------- #
+# Ports that the Os-Easy design intends to be LOCAL ONLY (127.0.0.1 / ::1).
+# Evidence: reports/mmpc/01_FULL_REVERSE.md, reports/others/03_LISSHELPER_REVERSE.md
+KNOWN_LOCAL_ONLY = {
+    9030: "MMPC.exe JSON IPC bus (design: 127.0.0.1, SYSTEM service, 19 commands)",
+    8045: "LissHelper.exe UDP command channel (design: localhost)",
+    9002: "media transport",
+    9003: "media transport",
+    9004: "media transport",
+    9005: "media transport",
+}
+# Windows system listeners we do not want to probe (noise + slow)
+SKIP_SWEEP_PORTS = {135, 139, 445, 3389, 5985, 5986, 47001, 80, 22, 53, 443}
+
+
+def sweep_all_listeners(annotated, lan):
+    """Classify EVERY TCP listener as wildcard / loopback-only / lan-only.
+
+    The trick: from the same host, connect to the machine's own LAN address.
+    A 127.0.0.1-only bind refuses that; a 0.0.0.0 bind accepts it.
+    """
+    tcp = [r for r in annotated if r["proto"] == "TCP" and r["state"] == "LISTENING"]
+    by_port = {}
+    for row in tcp:
+        by_port.setdefault(row["port"], []).append(row)
+
+    sweep = []
+    for port in sorted(by_port):
+        entries = by_port[port]
+        owners = sorted({"%s(%d)" % (e["proc"], e["pid"]) for e in entries})
+        addrs = sorted({e["addr"] for e in entries})
+        rec = {"port": port, "owners": owners, "local_addrs": addrs}
+        if port in SKIP_SWEEP_PORTS:
+            rec["bind"] = "SKIPPED (system port)"
+            sweep.append(rec)
+            continue
+        loop_ok, loop_dt, loop_err = tcp_connect("127.0.0.1", port, timeout=1.5)
+        lan_tries = []
+        for ip in lan:
+            ok, dt, err = tcp_connect(ip, port, timeout=1.5)
+            lan_tries.append({"ip": ip, "ok": ok, "secs": dt, "err": err})
+        lan_ok = any(x["ok"] for x in lan_tries)
+        rec["loopback"] = {"ok": loop_ok, "secs": loop_dt, "err": loop_err}
+        rec["lan"] = lan_tries
+        if loop_ok and lan_ok:
+            rec["bind"] = "WILDCARD - reachable from LAN"
+        elif loop_ok:
+            rec["bind"] = "LOOPBACK-ONLY"
+        elif lan_ok:
+            rec["bind"] = "LAN-ONLY"
+        else:
+            rec["bind"] = "NO-ACCEPT"
+        # the finding we are hunting for
+        if port in KNOWN_LOCAL_ONLY and rec["bind"].startswith("WILDCARD"):
+            rec["SECURITY"] = "EXPOSED-LOCAL-ONLY: " + KNOWN_LOCAL_ONLY[port]
+        elif port in KNOWN_LOCAL_ONLY:
+            rec["SECURITY"] = "ok (not remotely reachable)"
+        sweep.append(rec)
+    return sweep
+
+
+def readline_sock(sock, timeout=3.0, maxlen=4096):
+    sock.settimeout(timeout)
+    buf = b""
+    try:
+        while len(buf) < maxlen:
+            chunk = sock.recv(512)
+            if not chunk:
+                break
+            buf += chunk
+            if b"\n" in buf:
+                break
+    except OSError as exc:
+        return buf.decode("latin-1", "replace"), str(exc)
+    return buf.decode("latin-1", "replace"), ""
+
+
+def probe_mmpc_9030(host, port=9030):
+    """Talk to the MMPC JSON line protocol. Proves whether an unauthenticated
+    remote peer can drive a SYSTEM service."""
+    out = {"host": host, "port": port, "attempts": []}
+    try:
+        sock = socket.create_connection((host, port), timeout=3.0)
+    except OSError as exc:
+        out["connect_error"] = str(exc)
+        return out
+    out["connected"] = True
+
+    def one(label, obj):
+        line = json.dumps(obj, separators=(",", ":")) + "\n"
+        before = snapshot_procs()
+        try:
+            sock.sendall(line.encode())
+        except OSError as exc:
+            out["attempts"].append({"label": label, "sent": line,
+                                    "send_error": str(exc)})
+            return None
+        resp, err = readline_sock(sock, 3.0)
+        after = snapshot_procs()
+        rec = {"label": label, "sent": line, "resp": resp[:2000], "err": err,
+               "new_procs": new_procs(before, after)}
+        out["attempts"].append(rec)
+        log("mmpc[%s] sent=%r resp=%r%s" % (
+            label, line.strip(), resp[:200],
+            (" new=%s" % rec["new_procs"]) if rec["new_procs"] else ""))
+        return rec
+
+    # 1) does it answer at all?  unknown type => error string, zero side effect
+    one("unknown_type", {"type": "__rea_probe_nonexistent__"})
+    # 2) a real command from MMPC's own 19-command table.
+    #    start-teacher spawns Teacher.exe -> observable new process.
+    one("start-teacher", {"type": "start-teacher"})
+    # 3) harmless read-only-ish command, changes only system clock display
+    one("npd-auto", {"type": "npd-auto"})
+    try:
+        sock.close()
+    except OSError:
+        pass
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     report = {"generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
@@ -405,6 +529,42 @@ def main():
         classifications.append(entry)
         log("port %-5d %s" % (port, entry["bind"]))
     report["bind_classification"] = classifications
+
+    # ---- full local listener sweep (find loopback services exposed on LAN) -- #
+    lan = report["lan_ips"]
+    try:
+        sweep = sweep_all_listeners(annotated, lan)
+        report["listener_sweep"] = sweep
+        suspicious = [r for r in sweep if r.get("SECURITY", "").startswith("EXPOSED")]
+        report["exposed_local_only"] = suspicious
+        log("--- listener sweep: %d TCP listeners, %d exposed ---"
+            % (len(sweep), len(suspicious)))
+        for r in sweep:
+            log("  %-5d %-45s %s %s" % (
+                r["port"], r.get("bind", "?"), ",".join(r["owners"]),
+                r.get("SECURITY", "")))
+    except Exception:
+        report["listener_sweep_error"] = traceback.format_exc()
+        log("listener sweep failed:\n" + report["listener_sweep_error"])
+
+    # ---- MMPC 9030: unauthenticated JSON command bus? ---------------------- #
+    try:
+        mmpc_ports = [r["port"] for r in report.get("listener_sweep", [])
+                      if r["port"] == 9030]
+        if mmpc_ports:
+            rec = next(r for r in report["listener_sweep"] if r["port"] == 9030)
+            if rec.get("bind", "").startswith(("WILDCARD", "LAN-ONLY")):
+                host = (rec["lan"][0]["ip"] if rec.get("lan") and
+                        rec["lan"][0]["ok"] else "127.0.0.1")
+                report["mmpc_probe"] = probe_mmpc_9030(host)
+            else:
+                report["mmpc_probe"] = {"skipped": "9030 not remotely reachable",
+                                        "bind": rec.get("bind")}
+        else:
+            report["mmpc_probe"] = {"skipped": "9030 not listening"}
+    except Exception:
+        report["mmpc_probe_error"] = traceback.format_exc()
+        log("mmpc probe failed:\n" + report["mmpc_probe_error"])
 
     # ---- websocket + injection ------------------------------------------- #
     ws_results = []
@@ -574,3 +734,4 @@ if __name__ == "__main__":
         except Exception:
             pass
         sys.exit(3)
+
