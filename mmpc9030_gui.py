@@ -416,16 +416,30 @@ class App(object):
     def _build_ui(self):
         self._build_top_bar()
 
-        paned = ttk.Panedwindow(self.root, orient=tk.HORIZONTAL)
+        # 用经典 tk.PanedWindow：sash 更宽（8px）、有凸起边，肉眼能看出可拖动
+        paned = tk.PanedWindow(self.root, orient=tk.HORIZONTAL,
+                               sashwidth=8, sashrelief=tk.RAISED, bd=1,
+                               background="#d9d9d9")
         paned.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 6))
+        self.paned = paned
 
         left = ttk.Frame(paned)
-        paned.add(left, weight=3)
+        paned.add(left, minsize=360, stretch="always")
         self._build_command_list(left)
 
         right = ttk.Frame(paned)
-        paned.add(right, weight=2)
+        paned.add(right, minsize=420, stretch="always")
         self._build_detail(right)
+
+        # 初始位置：左约 56%
+        def _init_sash(_evt=None):
+            try:
+                total = paned.winfo_width()
+                if total > 100:
+                    paned.sash_place(0, int(total * 0.56), 0)
+            except Exception:                              # noqa: BLE001
+                pass
+        self.root.after(120, _init_sash)
 
         bottom = ttk.Frame(self.root)
         bottom.pack(fill=tk.BOTH, expand=False, padx=8, pady=(0, 8))
@@ -465,13 +479,10 @@ class App(object):
         box = ttk.LabelFrame(parent, text="命令（19 条）")
         box.pack(fill=tk.BOTH, expand=True)
 
-        # 先 pack 底部按钮条，再 pack 树；否则 expand 的 Treeview 会吃掉整块区域，
-        # 导致按钮条被挤到右侧、宽度为 0（第一版截图里就看不到发送按钮）。
-        bar = ttk.Frame(box)
-        bar.pack(side=tk.BOTTOM, fill=tk.X)
-
         cols = ("type", "risk", "desc")
-        self.tree = ttk.Treeview(box, columns=cols, show="headings", height=18)
+        # height 只是"请求高度"；pack(expand=True) 会随窗口拉伸。给 12 行即可，
+        # 其余用右侧滚动条查看。
+        self.tree = ttk.Treeview(box, columns=cols, show="headings", height=12)
         self.tree.heading("type", text="type")
         self.tree.heading("risk", text="危险")
         self.tree.heading("desc", text="说明")
@@ -486,44 +497,54 @@ class App(object):
         self.tree.bind("<<TreeviewSelect>>", self._on_select)
         self.tree.tag_configure("risk_high", foreground="#b00020")
         self.tree.tag_configure("risk_mid", foreground="#8a5a00")
-
-        # 两行按钮：保证窄窗口下也不会被截掉
-        btns = [
-            (0, 0, "发送选中（F5）", self.send_selected, "#1f5fa8"),
-            (0, 1, "安全探测组合", self.preset_probe, None),
-            (1, 0, "让学生端退出", self.preset_exit_student, None),
-            (1, 1, "恢复守护", self.preset_restore, None),
-            (1, 2, "SYSTEM 验证(marker)", self.preset_killallproc, None),
-        ]
-        for r, c, text, cmd, _color in btns:
-            ttk.Button(bar, text=text, command=cmd).grid(
-                row=r, column=c, sticky="ew", padx=4, pady=3)
-        for c in range(3):
-            bar.columnconfigure(c, weight=1)
+        ttk.Label(box, text="选中一行 → 右侧填参数；拖动中间分隔条可调整左右宽度",
+                  foreground="#666").pack(side=tk.BOTTOM, anchor=tk.W, padx=6, pady=3)
 
     def _build_detail(self, parent):
         box = ttk.LabelFrame(parent, text="参数与报文")
         box.pack(fill=tk.BOTH, expand=True)
 
-        self.param_frame = ttk.Frame(box)
-        self.param_frame.pack(fill=tk.X, padx=8, pady=8)
+        # ---- 顶部：发送操作区（右侧上方空白较多，放这里不拥挤） ----
+        actions = ttk.Frame(box)
+        actions.pack(side=tk.TOP, fill=tk.X, padx=8, pady=(8, 4))
+        btns = [
+            (0, 0, "发送选中（F5）", self.send_selected),
+            (0, 1, "安全探测组合", self.preset_probe),
+            (1, 0, "让学生端退出", self.preset_exit_student),
+            (1, 1, "恢复守护", self.preset_restore),
+            (1, 2, "SYSTEM 验证(marker)", self.preset_killallproc),
+        ]
+        for r, c, text, cmd in btns:
+            ttk.Button(actions, text=text, command=cmd).grid(
+                row=r, column=c, sticky="ew", padx=3, pady=3)
+        for c in range(3):
+            actions.columnconfigure(c, weight=1)
 
-        ttk.Label(box, text="JSON 预览（实际发送内容）").pack(anchor=tk.W, padx=8)
-        self.preview = scrolledtext.ScrolledText(box, height=8, wrap=tk.WORD)
-        self.preview.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 8))
-        self.preview.configure(state=tk.DISABLED)
+        ttk.Separator(box, orient=tk.HORIZONTAL).pack(side=tk.TOP, fill=tk.X, padx=8, pady=2)
 
-        self.len_label = ttk.Label(box, text="")
-        self.len_label.pack(anchor=tk.W, padx=8, pady=(0, 8))
-
+        # ---- 底部：判据提示 + 字节数（先 pack，避免被 expand 的预览区挤掉） ----
         tips = ttk.LabelFrame(box, text="判据提示")
-        tips.pack(fill=tk.X, padx=8, pady=(0, 8))
+        tips.pack(side=tk.BOTTOM, fill=tk.X, padx=8, pady=(0, 8))
         ttk.Label(
             tips,
             text=("desktop-type / terminal-mac / idv-terminal-mac 会回包；\n"
                   "killallproc 的判据是目标机上出现 cmd3 写的文件；\n"
                   "quit-daemon + kill-student 才能真正让 Student.exe 保持退出。"),
             justify=tk.LEFT, foreground="#444").pack(anchor=tk.W, padx=8, pady=6)
+
+        self.len_label = ttk.Label(box, text="")
+        self.len_label.pack(side=tk.BOTTOM, anchor=tk.W, padx=10, pady=(0, 6))
+
+        # ---- 参数表单 ----
+        self.param_frame = ttk.Frame(box)
+        self.param_frame.pack(side=tk.TOP, fill=tk.X, padx=8, pady=6)
+
+        # ---- JSON 预览（占用剩余高度） ----
+        ttk.Label(box, text="JSON 预览（实际发送内容）").pack(
+            side=tk.TOP, anchor=tk.W, padx=8)
+        self.preview = scrolledtext.ScrolledText(box, height=8, wrap=tk.WORD)
+        self.preview.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 6))
+        self.preview.configure(state=tk.DISABLED)
 
     def _build_log(self, parent):
         box = ttk.LabelFrame(parent, text="日志")
