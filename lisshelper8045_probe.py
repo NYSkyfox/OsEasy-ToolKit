@@ -45,7 +45,7 @@ EXPECT = {
     "can-broadcast": {"replies": {"success", "failed"},
                       "note": "无 SDK 时代码直接返回 success"},
     "support-use-device-control": {"replies": {"success", "failed"},
-                                   "note": "需 SDK 且两个导出齐全才 success"},
+                                   "note": "无 SDK 时 fail-open success；有 SDK 时需 ret==0&&support!=0"},
     "stop-device-control": {"replies": {"success"},
                             "note": "恒 success（无 SDK 也 success）"},
     "send-broadcast-type": {"replies": None, "note": "无回包"},
