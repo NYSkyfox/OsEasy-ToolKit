@@ -518,8 +518,7 @@ class App(object):
         self.tree.bind("<<TreeviewSelect>>", self._on_select)
         self.tree.tag_configure("risk_high", foreground="#b00020")
         self.tree.tag_configure("risk_mid", foreground="#8a5a00")
-        ttk.Label(box, text="选中一行 → 右侧填参数；拖动中间分隔条可调整左右宽度",
-                  foreground="#666").pack(side=tk.BOTTOM, anchor=tk.W, padx=6, pady=3)
+
 
     def _build_detail(self, parent):
         box = ttk.LabelFrame(parent, text="参数与报文")
