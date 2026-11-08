@@ -2,9 +2,11 @@ name: fake9003
 
 # Live validation of the Os-Easy 9003 "fake teacher" research tool.
 #   1. byte-exact codec selftest against captured teacher frames
-#   2. bring up the fake teacher, then prove the full handshake with a simulated student
-#   3. optional: start the real MMPC/Student stack and watch whether the real Student.exe
-#      connects to our fake teacher (the fake teacher also emits 7777 channel broadcasts)
+#   2. one combined probe step (a fake teacher started inside the same step so the runner's
+#      job-object teardown cannot kill it between steps):
+#        - simulated student handshake test against the fake teacher
+#        - optional: start the real MMPC/Student stack and watch whether the real Student.exe
+#          connects to the fake teacher (the fake teacher also emits 7777 channel broadcasts)
 #
 # This workflow only emits protocol frames and reads local process/connection state.
 
@@ -18,7 +20,7 @@ on:
       duration:
         description: "fake teacher lifetime (seconds)"
         required: false
-        default: "300"
+        default: "240"
       expect:
         description: "comma separated cmd ids the simulated student must receive"
         required: false
@@ -63,17 +65,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Write-Error "selftest failed"; exit 1 }
           exit 0
 
-      - name: Start fake teacher (9003 listener + 7777 broadcasts)
+      - name: Run live probes (fake teacher + simulated student + optional real student)
         shell: pwsh
         run: |
           $out = Join-Path $env:GITHUB_WORKSPACE "fake9003_output"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
           $port = "${{ inputs.listen_port }}"
+          $env:PYTHONIOENCODING = "utf-8"
+          $env:PYTHONUNBUFFERED = "1"
+
+          # --- start fake teacher in THIS step so it survives until we stop it ---
           $argv = @(
             "-u",
             "tools/fake_teacher_9003.py",
             "--listen", "0.0.0.0:$port",
             "--handshake",
-            "--teacher-ip", "127.0.0.1",
+            "--teacher-ip", "192.168.1.200",
             "--student-ip", "192.168.1.57",
             "--student-name", "1234",
             "--policy",
@@ -81,67 +88,63 @@ jobs:
             "--heartbeat", "5",
             "--duration", "${{ inputs.duration }}",
             "--broadcast-channel", "${{ inputs.broadcast_channel }}",
-            "--broadcast-ip", "127.0.0.1"
+            "--broadcast-ip", "192.168.1.200"
           ) -join " "
-          $p = Start-Process -FilePath "python" -ArgumentList $argv -PassThru -RedirectStandardOutput (Join-Path $out "fake_teacher.log") -RedirectStandardError (Join-Path $out "fake_teacher.err")
-          $p.Id | Set-Content (Join-Path $out "fake_teacher.pid")
-          $ok = $false
+          $teacher = Start-Process -FilePath "python" -ArgumentList $argv -PassThru `
+            -RedirectStandardOutput (Join-Path $out "fake_teacher.log") `
+            -RedirectStandardError  (Join-Path $out "fake_teacher.err")
+          $teacher.Id | Set-Content (Join-Path $out "fake_teacher.pid")
+          $listening = $false
           for ($i = 0; $i -lt 40; $i++) {
             $c = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
-            if ($c) { $ok = $true; break }
+            if ($c) { $listening = $true; break }
             Start-Sleep -Seconds 1
           }
           Start-Sleep -Seconds 1
-          $alive = -not $p.HasExited
-          "listening=$ok alive=$alive port=$port pid=$($p.Id)" | Set-Content (Join-Path $out "listener.txt")
-          Start-Sleep -Seconds 1
-          Get-Content (Join-Path $out "fake_teacher.log") -ErrorAction SilentlyContinue | Select-Object -First 5 | Add-Content (Join-Path $out "listener.txt")
-          if (-not $ok -or -not $alive) { exit 1 }
-          exit 0
+          "listening=$listening alive=$(-not $teacher.HasExited) port=$port pid=$($teacher.Id)" | Set-Content (Join-Path $out "listener.txt")
 
-      - name: Simulated student handshake test
-        shell: pwsh
-        run: |
-          $out = Join-Path $env:GITHUB_WORKSPACE "fake9003_output"
-          $port = "${{ inputs.listen_port }}"
-          $env:PYTHONIOENCODING = "utf-8"
-          $env:PYTHONUNBUFFERED = "1"
-          python -u tools/fake_student_9003.py --server "127.0.0.1:$port" --expect "${{ inputs.expect }}" --timeout 20 --output (Join-Path $out "student_test.json") 2>&1 | Tee-Object -FilePath (Join-Path $out "student_test.log")
-          $LASTEXITCODE | Set-Content (Join-Path $out "student_exit.txt")
-          exit 0
-
-      - name: Start real MMPC/Student stack (optional, watch for real connect)
-        if: ${{ inputs.start_real_student == 'true' }}
-        shell: pwsh
-        run: |
-          $out = Join-Path $env:GITHUB_WORKSPACE "fake9003_output"
-          $ws = $env:GITHUB_WORKSPACE
-          $src = Join-Path $ws "os-easy multicast teaching system"
-          $lnk = Join-Path $ws "oe"
-          if (-not (Test-Path $lnk)) { New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null }
-          $exe = Join-Path $lnk "MMPC.exe"
-          try {
-            New-Service -Name OE_MMPC -BinaryPathName ('"' + $exe + '"') -DisplayName "OE MMPC" -StartupType Automatic -ErrorAction Stop | Out-Null
-            Start-Service -Name OE_MMPC -ErrorAction Stop
-          } catch {
-            Start-Process -FilePath $exe -WorkingDirectory $lnk
+          # --- simulated student: proves the full handshake end to end ---
+          if ($listening) {
+            python -u tools/fake_student_9003.py --server "127.0.0.1:$port" --expect "${{ inputs.expect }}" --timeout 20 --output (Join-Path $out "student_test.json") 2>&1 | Tee-Object -FilePath (Join-Path $out "student_test.log")
+            $LASTEXITCODE | Set-Content (Join-Path $out "student_exit.txt")
+          } else {
+            "no listener, simulated student skipped" | Set-Content (Join-Path $out "student_exit.txt")
           }
-          "service start attempted" | Set-Content (Join-Path $out "real_student_start.txt")
-          for ($i = 0; $i -lt 25; $i++) {
-            Start-Sleep -Seconds 2
-            $paths = @(Get-Process | Where-Object { $_.ProcessName -match 'MMPC|Student|LissHelper|DeviceControl' } | ForEach-Object { "$($_.ProcessName):$($_.Id):$($_.Path)" })
-            $paths | Set-Content (Join-Path $out ("procs_{0:d2}.txt" -f $i))
-            $u = Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 7777, 8045, 9030, 8454 }
-            $u | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) pid=$($_.OwningProcess)" } | Set-Content (Join-Path $out ("udp_{0:d2}.txt" -f $i))
-            $t = Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $_.RemotePort -eq "${{ inputs.listen_port }}" }
-            $t | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) -> $($_.RemoteAddress):$($_.RemotePort) $($_.State) pid=$($_.OwningProcess)" } | Set-Content (Join-Path $out ("tcp9003_{0:d2}.txt" -f $i))
+
+          # --- optional real stack: watch whether real Student.exe connects to us ---
+          if ("${{ inputs.start_real_student }}" -eq "true") {
+            $ws = $env:GITHUB_WORKSPACE
+            $src = Join-Path $ws "os-easy multicast teaching system"
+            $lnk = Join-Path $ws "oe"
+            if (-not (Test-Path $lnk)) { New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null }
+            $exe = Join-Path $lnk "MMPC.exe"
+            try {
+              New-Service -Name OE_MMPC -BinaryPathName ('"' + $exe + '"') -DisplayName "OE MMPC" -StartupType Automatic -ErrorAction Stop | Out-Null
+              Start-Service -Name OE_MMPC -ErrorAction Stop
+            } catch {
+              Start-Process -FilePath $exe -WorkingDirectory $lnk
+            }
+            "service start attempted" | Set-Content (Join-Path $out "real_student_start.txt")
+            for ($i = 0; $i -lt 25; $i++) {
+              Start-Sleep -Seconds 2
+              @(Get-Process | Where-Object { $_.ProcessName -match 'MMPC|Student|LissHelper|DeviceControl' } | ForEach-Object { "$($_.ProcessName):$($_.Id):$($_.Path)" }) | Set-Content (Join-Path $out ("procs_{0:d2}.txt" -f $i))
+              @(Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 7777, 8045, 9030, 8454 } | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) pid=$($_.OwningProcess)" }) | Set-Content (Join-Path $out ("udp_{0:d2}.txt" -f $i))
+              @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $_.RemotePort -eq $port } | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) -> $($_.RemoteAddress):$($_.RemotePort) $($_.State) pid=$($_.OwningProcess)" }) | Set-Content (Join-Path $out ("tcp9003_{0:d2}.txt" -f $i))
+              $conns = @(Select-String -Path (Join-Path $out "fake_teacher.log") -Pattern "student connected from" -ErrorAction SilentlyContinue)
+              if ($conns.Count -gt 0) { break }
+            }
             $conns = @(Select-String -Path (Join-Path $out "fake_teacher.log") -Pattern "student connected from" -ErrorAction SilentlyContinue)
-            if ($conns.Count -gt 0) { break }
+            $real = @($conns | Where-Object { $_.Line -notmatch "127\.0\.0\.1" })
+            "connections_total=$($conns.Count) real_non_loopback=$($real.Count)" | Set-Content (Join-Path $out "real_student_connect.txt")
+            if ($real.Count -gt 0) { $real | ForEach-Object { $_.Line } | Add-Content (Join-Path $out "real_student_connect.txt") }
+          } else {
+            "skipped" | Set-Content (Join-Path $out "real_student_connect.txt")
           }
-          $conns = @(Select-String -Path (Join-Path $out "fake_teacher.log") -Pattern "student connected from" -ErrorAction SilentlyContinue)
-          $real = @($conns | Where-Object { $_.Line -notmatch "127\.0\.0\.1" })
-          "connections_total=$($conns.Count) real_non_loopback=$($real.Count)" | Set-Content (Join-Path $out "real_student_connect.txt")
-          if ($real.Count -gt 0) { $real | ForEach-Object { $_.Line } | Add-Content (Join-Path $out "real_student_connect.txt") }
+
+          # --- stop teacher here so logs are flushed and summary reads final state ---
+          Stop-Process -Id $teacher.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          "teacher_stopped=$(-not (Get-Process -Id $teacher.Id -ErrorAction SilentlyContinue))" | Add-Content (Join-Path $out "listener.txt")
           exit 0
 
       - name: Summarize
