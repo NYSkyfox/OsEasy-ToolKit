@@ -465,6 +465,11 @@ class App(object):
         box = ttk.LabelFrame(parent, text="命令（19 条）")
         box.pack(fill=tk.BOTH, expand=True)
 
+        # 先 pack 底部按钮条，再 pack 树；否则 expand 的 Treeview 会吃掉整块区域，
+        # 导致按钮条被挤到右侧、宽度为 0（第一版截图里就看不到发送按钮）。
+        bar = ttk.Frame(box)
+        bar.pack(side=tk.BOTTOM, fill=tk.X)
+
         cols = ("type", "risk", "desc")
         self.tree = ttk.Treeview(box, columns=cols, show="headings", height=18)
         self.tree.heading("type", text="type")
@@ -482,18 +487,19 @@ class App(object):
         self.tree.tag_configure("risk_high", foreground="#b00020")
         self.tree.tag_configure("risk_mid", foreground="#8a5a00")
 
-        bar = ttk.Frame(box)
-        bar.pack(side=tk.BOTTOM, fill=tk.X)
-        ttk.Button(bar, text="发送选中（F5）", command=self.send_selected).pack(
-            side=tk.LEFT, padx=4, pady=4)
-        ttk.Button(bar, text="安全探测组合", command=self.preset_probe).pack(
-            side=tk.LEFT, padx=4, pady=4)
-        ttk.Button(bar, text="让学生端退出", command=self.preset_exit_student).pack(
-            side=tk.LEFT, padx=4, pady=4)
-        ttk.Button(bar, text="恢复守护", command=self.preset_restore).pack(
-            side=tk.LEFT, padx=4, pady=4)
-        ttk.Button(bar, text="SYSTEM 验证(marker)", command=self.preset_killallproc).pack(
-            side=tk.LEFT, padx=4, pady=4)
+        # 两行按钮：保证窄窗口下也不会被截掉
+        btns = [
+            (0, 0, "发送选中（F5）", self.send_selected, "#1f5fa8"),
+            (0, 1, "安全探测组合", self.preset_probe, None),
+            (1, 0, "让学生端退出", self.preset_exit_student, None),
+            (1, 1, "恢复守护", self.preset_restore, None),
+            (1, 2, "SYSTEM 验证(marker)", self.preset_killallproc, None),
+        ]
+        for r, c, text, cmd, _color in btns:
+            ttk.Button(bar, text=text, command=cmd).grid(
+                row=r, column=c, sticky="ew", padx=4, pady=3)
+        for c in range(3):
+            bar.columnconfigure(c, weight=1)
 
     def _build_detail(self, parent):
         box = ttk.LabelFrame(parent, text="参数与报文")
@@ -522,6 +528,12 @@ class App(object):
     def _build_log(self, parent):
         box = ttk.LabelFrame(parent, text="日志")
         box.pack(fill=tk.BOTH, expand=True)
+        # 同样先 pack 底部按钮条，再 pack 会 expand 的文本框
+        bar = ttk.Frame(box)
+        bar.pack(side=tk.BOTTOM, fill=tk.X, padx=4, pady=(0, 4))
+        ttk.Button(bar, text="清空日志", command=self.clear_log).pack(side=tk.LEFT, padx=4)
+        ttk.Button(bar, text="另存日志…", command=self.save_log).pack(side=tk.LEFT, padx=4)
+
         self.logbox = scrolledtext.ScrolledText(box, height=12, wrap=tk.WORD)
         self.logbox.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
         self.logbox.configure(state=tk.DISABLED)
@@ -529,11 +541,6 @@ class App(object):
         self.logbox.tag_configure("ok", foreground="#0a6b28")
         self.logbox.tag_configure("warn", foreground="#8a5a00")
         self.logbox.tag_configure("info", foreground="#333333")
-
-        bar = ttk.Frame(box)
-        bar.pack(fill=tk.X, padx=4, pady=(0, 4))
-        ttk.Button(bar, text="清空日志", command=self.clear_log).pack(side=tk.LEFT, padx=4)
-        ttk.Button(bar, text="另存日志…", command=self.save_log).pack(side=tk.LEFT, padx=4)
 
     # ---------------- command list ---------------- #
     def _fill_command_tree(self):
