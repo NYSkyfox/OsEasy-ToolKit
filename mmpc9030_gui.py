@@ -451,16 +451,17 @@ class App(object):
             try:
                 w = paned.winfo_width()
                 if w > 100:
-                    _set_sash(paned, 0, w * 0.56)
+                    _set_sash(paned, 0, w * 0.50)
             except Exception:                              # noqa: BLE001
                 pass
             try:
                 h = vpaned.winfo_height()
                 if h > 150:
-                    _set_sash(vpaned, 0, h * 0.84)
+                    _set_sash(vpaned, 0, h * 0.82)
             except Exception:                              # noqa: BLE001
                 pass
-        self.root.after(150, _init_sash)
+        for _ms in (150, 700, 1500, 2500):
+            self.root.after(_ms, _init_sash)
 
         bottom = ttk.Frame(self.vpaned)
         self._build_log(bottom)
@@ -549,7 +550,7 @@ class App(object):
             tips,
             text=("信息类 3 条会回包；killallproc 看目标机上的 marker 文件；\n"
                   "退出学生端 = quit-daemon + kill-student。"),
-            justify=tk.LEFT, foreground="#444").pack(anchor=tk.W, padx=8, pady=4)
+            justify=tk.LEFT, foreground="#444", wraplength=380).pack(anchor=tk.W, padx=8, pady=4)
 
         # 字节数标签随后放进预览标题行（不再独占一行）
 
@@ -622,12 +623,13 @@ class App(object):
         head.grid(row=0, column=0, columnspan=3, sticky=tk.W, pady=(0, 3))
         ttk.Label(head, text=cmd["type"],
                   font=("Consolas", 10, "bold")).pack(side=tk.LEFT)
-        ttk.Label(head, text="  " + cmd["desc"], foreground="#444").pack(side=tk.LEFT)
+        ttk.Label(head, text="  " + cmd["desc"], foreground="#444",
+                  wraplength=300).pack(side=tk.LEFT)
 
         r0 = 2
         if cmd.get("warn"):
             ttk.Label(self.param_frame, text="⚠ " + cmd["warn"],
-                      foreground="#b00020", wraplength=430,
+                      foreground="#b00020", wraplength=360,
                       justify=tk.LEFT).grid(row=r0, column=0, columnspan=3,
                                             sticky=tk.W, pady=(0, 4))
             r0 += 1
