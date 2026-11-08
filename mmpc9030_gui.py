@@ -416,11 +416,19 @@ class App(object):
     def _build_ui(self):
         self._build_top_bar()
 
+        # 垂直分栏：上=主区（左命令/右参数），下=日志区。两条分隔线都可拖动，
+        # 且比固定高度更能适配不同窗口大小（避免底部按钮被挤出窗口）。
+        vpaned = tk.PanedWindow(self.root, orient=tk.VERTICAL,
+                                sashwidth=6, sashrelief=tk.RAISED, bd=1,
+                                background="#d9d9d9")
+        vpaned.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 6))
+        self.vpaned = vpaned
+
         # 用经典 tk.PanedWindow：sash 更宽（8px）、有凸起边，肉眼能看出可拖动
-        paned = tk.PanedWindow(self.root, orient=tk.HORIZONTAL,
+        paned = tk.PanedWindow(vpaned, orient=tk.HORIZONTAL,
                                sashwidth=8, sashrelief=tk.RAISED, bd=1,
                                background="#d9d9d9")
-        paned.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 6))
+        vpaned.add(paned, minsize=360, stretch="always")
         self.paned = paned
 
         left = ttk.Frame(paned)
@@ -431,19 +439,25 @@ class App(object):
         paned.add(right, minsize=420, stretch="always")
         self._build_detail(right)
 
-        # 初始位置：左约 56%
+        # 初始位置：左 56%，上下 72%
         def _init_sash(_evt=None):
             try:
-                total = paned.winfo_width()
-                if total > 100:
-                    paned.sash_place(0, int(total * 0.56), 0)
+                w = paned.winfo_width()
+                if w > 100:
+                    paned.sash_place(0, int(w * 0.56), 0)
             except Exception:                              # noqa: BLE001
                 pass
-        self.root.after(120, _init_sash)
+            try:
+                h = vpaned.winfo_height()
+                if h > 150:
+                    vpaned.sash_place(0, 0, int(h * 0.88))
+            except Exception:                              # noqa: BLE001
+                pass
+        self.root.after(150, _init_sash)
 
-        bottom = ttk.Frame(self.root)
-        bottom.pack(fill=tk.BOTH, expand=False, padx=8, pady=(0, 8))
+        bottom = ttk.Frame(self.vpaned)
         self._build_log(bottom)
+        self.vpaned.add(bottom, minsize=100, stretch="always")
 
         self.status = ttk.Label(self.root, text="就绪", anchor=tk.W)
         self.status.pack(fill=tk.X, side=tk.BOTTOM, padx=10, pady=(0, 4))
@@ -506,7 +520,7 @@ class App(object):
 
         # ---- 顶部：发送操作区（右侧上方空白较多，放这里不拥挤） ----
         actions = ttk.Frame(box)
-        actions.pack(side=tk.TOP, fill=tk.X, padx=8, pady=(8, 4))
+        actions.pack(side=tk.TOP, fill=tk.X, padx=8, pady=(6, 2))
         btns = [
             (0, 0, "发送选中（F5）", self.send_selected),
             (0, 1, "安全探测组合", self.preset_probe),
@@ -516,7 +530,7 @@ class App(object):
         ]
         for r, c, text, cmd in btns:
             ttk.Button(actions, text=text, command=cmd).grid(
-                row=r, column=c, sticky="ew", padx=3, pady=3)
+                row=r, column=c, sticky="ew", padx=3, pady=2)
         for c in range(3):
             actions.columnconfigure(c, weight=1)
 
@@ -527,22 +541,23 @@ class App(object):
         tips.pack(side=tk.BOTTOM, fill=tk.X, padx=8, pady=(0, 8))
         ttk.Label(
             tips,
-            text=("desktop-type / terminal-mac / idv-terminal-mac 会回包；\n"
-                  "killallproc 的判据是目标机上出现 cmd3 写的文件；\n"
-                  "quit-daemon + kill-student 才能真正让 Student.exe 保持退出。"),
-            justify=tk.LEFT, foreground="#444").pack(anchor=tk.W, padx=8, pady=6)
+            text=("信息类 3 条会回包；killallproc 看目标机上的 marker 文件；\n"
+                  "退出学生端 = quit-daemon + kill-student。"),
+            justify=tk.LEFT, foreground="#444").pack(anchor=tk.W, padx=8, pady=4)
 
-        self.len_label = ttk.Label(box, text="")
-        self.len_label.pack(side=tk.BOTTOM, anchor=tk.W, padx=10, pady=(0, 6))
+        # 字节数标签随后放进预览标题行（不再独占一行）
 
         # ---- 参数表单 ----
         self.param_frame = ttk.Frame(box)
         self.param_frame.pack(side=tk.TOP, fill=tk.X, padx=8, pady=6)
 
         # ---- JSON 预览（占用剩余高度） ----
-        ttk.Label(box, text="JSON 预览（实际发送内容）").pack(
-            side=tk.TOP, anchor=tk.W, padx=8)
-        self.preview = scrolledtext.ScrolledText(box, height=8, wrap=tk.WORD)
+        hdr = ttk.Frame(box)
+        hdr.pack(side=tk.TOP, fill=tk.X, padx=8)
+        ttk.Label(hdr, text="JSON 预览（实际发送内容）").pack(side=tk.LEFT)
+        self.len_label = ttk.Label(hdr, text="")
+        self.len_label.pack(side=tk.RIGHT)
+        self.preview = scrolledtext.ScrolledText(box, height=5, wrap=tk.WORD)
         self.preview.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 6))
         self.preview.configure(state=tk.DISABLED)
 
@@ -555,7 +570,7 @@ class App(object):
         ttk.Button(bar, text="清空日志", command=self.clear_log).pack(side=tk.LEFT, padx=4)
         ttk.Button(bar, text="另存日志…", command=self.save_log).pack(side=tk.LEFT, padx=4)
 
-        self.logbox = scrolledtext.ScrolledText(box, height=10, wrap=tk.WORD)
+        self.logbox = scrolledtext.ScrolledText(box, height=4, wrap=tk.WORD)
         self.logbox.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
         self.logbox.configure(state=tk.DISABLED)
         self.logbox.tag_configure("err", foreground="#b00020")
@@ -597,19 +612,18 @@ class App(object):
             child.destroy()
         self.field_vars = {}
 
-        ttk.Label(self.param_frame, text=cmd["type"],
-                  font=("Consolas", 10, "bold")).grid(row=0, column=0, columnspan=2,
-                                                      sticky=tk.W, pady=(0, 4))
-        ttk.Label(self.param_frame, text=cmd["desc"], foreground="#444",
-                  wraplength=420, justify=tk.LEFT).grid(
-            row=1, column=0, columnspan=2, sticky=tk.W, pady=(0, 6))
+        head = ttk.Frame(self.param_frame)
+        head.grid(row=0, column=0, columnspan=3, sticky=tk.W, pady=(0, 3))
+        ttk.Label(head, text=cmd["type"],
+                  font=("Consolas", 10, "bold")).pack(side=tk.LEFT)
+        ttk.Label(head, text="  " + cmd["desc"], foreground="#444").pack(side=tk.LEFT)
 
         r0 = 2
         if cmd.get("warn"):
             ttk.Label(self.param_frame, text="⚠ " + cmd["warn"],
                       foreground="#b00020", wraplength=430,
                       justify=tk.LEFT).grid(row=r0, column=0, columnspan=3,
-                                            sticky=tk.W, pady=(0, 6))
+                                            sticky=tk.W, pady=(0, 4))
             r0 += 1
         if not cmd["fields"]:
             ttk.Label(self.param_frame, text="（该命令无参数）",
