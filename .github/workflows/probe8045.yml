@@ -154,6 +154,24 @@ jobs:
           $text | Out-File -Encoding utf8 (Join-Path $out "bringup.txt")
           Write-Host $text
 
+      - name: Inventory-LISS-files-and-registry
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE "probe8045_output"
+          $lnk = Join-Path $env:GITHUB_WORKSPACE "oe"
+          $lines = @("== LISS inventory ==")
+          $lines += "files matching LISS/Liss under package:"
+          Get-ChildItem -Path $lnk -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match 'LISS|Liss' } |
+            ForEach-Object { $lines += ("  " + $_.FullName + "  " + $_.Length) }
+          $lines += ""
+          $lines += "registry HKLM\SOFTWARE\LISSClient:"
+          try { $lines += ((& reg.exe query "HKLM\SOFTWARE\LISSClient" /s 2>&1 | Out-String)) }
+          catch { $lines += "reg query failed" }
+          $text = $lines -join "`r`n"
+          $text | Out-File -Encoding utf8 (Join-Path $out "liss_inventory.txt")
+          Write-Host $text
+
       - name: Fallback-start-LissHelper
         if: ${{ inputs.auto_start_lisshelper }}
         shell: pwsh
