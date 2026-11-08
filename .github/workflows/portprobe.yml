@@ -1,0 +1,417 @@
+name: portprobe
+# 通用端口探测：不硬编码端口，执行时输入要探测的端口（逗号分隔）。
+# 轮询记录「谁在监听/使用这些端口」+ 可选拉起某个组件 + 可选在空闲端口上抓 UDP 入包。
+on:
+  workflow_dispatch:
+    inputs:
+      ports:
+        description: '要探测的端口，逗号/空格分隔（必填），例如 8040,8041,8454'
+        required: true
+      wait_seconds:
+        description: '轮询总时长（秒）'
+        required: false
+        default: '30'
+      poll_interval:
+        description: '轮询间隔（秒）'
+        required: false
+        default: '2'
+      start_mmpc_service:
+        description: '是否安装并启动 OE_MMPC 服务（会拉起 Student/LissHelper 等）'
+        required: false
+        default: true
+        type: boolean
+      start_exe:
+        description: '可选：额外启动的组件，相对包根目录，例如 MultiRender.exe / x86\LissHelper.exe'
+        required: false
+        default: ''
+      start_args:
+        description: '可选：传给 start_exe 的命令行参数'
+        required: false
+        default: ''
+      start_wait:
+        description: '额外启动组件后先等待的秒数'
+        required: false
+        default: '5'
+      capture_udp_ports:
+        description: '可选：在这些端口上抓 UDP 入包（逗号分隔；端口空闲时才能抓）'
+        required: false
+        default: ''
+
+jobs:
+  portprobe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare-and-start
+        shell: pwsh
+        env:
+          PORTS: ${{ inputs.ports }}
+          START_MMPC: ${{ inputs.start_mmpc_service }}
+          START_EXE: ${{ inputs.start_exe }}
+          START_ARGS: ${{ inputs.start_args }}
+          START_WAIT: ${{ inputs.start_wait }}
+          WAIT_SECONDS: ${{ inputs.wait_seconds }}
+          CAPTURE_UDP: ${{ inputs.capture_udp_ports }}
+        run: |
+          $ErrorActionPreference = "Continue"
+          $ws  = $env:GITHUB_WORKSPACE
+          $src = Join-Path $ws "os-easy multicast teaching system"
+          $lnk = Join-Path $ws "oe"
+          $out = Join-Path $ws "portprobe_output"
+          if (Test-Path $lnk) { Remove-Item $lnk -Force -Recurse }
+          New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+          function Parse-Ports([string]$raw) {
+            $r = @()
+            foreach ($tok in ($raw -split '[,;\s]+')) {
+              if ($tok -match '^\d{1,5}$') {
+                $p = [int]$tok
+                if ($p -ge 1 -and $p -le 65535) { $r += $p }
+              }
+            }
+            return @($r | Sort-Object -Unique)
+          }
+
+          $ports = Parse-Ports $env:PORTS
+          $capPorts = Parse-Ports $env:CAPTURE_UDP
+          if ($ports.Count -eq 0) { Write-Host "ERROR: no valid ports in '$($env:PORTS)'"; exit 1 }
+          ConvertTo-Json -InputObject @($ports) -Compress | Out-File -Encoding utf8 (Join-Path $out "ports.json")
+          ConvertTo-Json -InputObject @($capPorts) -Compress | Out-File -Encoding utf8 (Join-Path $out "capture_ports.json")
+          $wait = 0; [int]::TryParse($env:WAIT_SECONDS, [ref]$wait) | Out-Null
+          if ($wait -le 0) { $wait = 30 }
+          $interval = 2
+          $startWait = 0; [int]::TryParse($env:START_WAIT, [ref]$startWait) | Out-Null
+
+          $meta = [ordered]@{
+            ports = $ports; capture_udp_ports = $capPorts
+            wait_seconds = $wait; poll_interval = $interval
+            start_mmpc_service = ("$($env:START_MMPC)" -eq "true")
+            start_exe = $env:START_EXE; start_args = $env:START_ARGS
+            start_wait = $startWait
+          }
+          $meta | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8 (Join-Path $out "meta.json")
+
+          Write-Host "== baseline =="
+          netstat -ano | Out-File -Encoding utf8 (Join-Path $out "netstat_before.txt")
+          tasklist /FO CSV /NH | Out-File -Encoding utf8 (Join-Path $out "tasklist_before.csv")
+
+          $started = @()
+          if ("$($env:START_MMPC)" -eq "true") {
+            $exe = Join-Path $lnk "MMPC.exe"
+            if (-not (Test-Path $exe)) {
+              Write-Host "ERROR: MISSING $exe"; exit 1
+            }
+            $svc = "OE_MMPC"
+            try {
+              sc.exe stop $svc | Out-Null; sc.exe delete $svc | Out-Null; Start-Sleep -Seconds 1
+              New-Service -Name $svc -BinaryPathName ('"' + $exe + '"') `
+                          -DisplayName "OE MMPC" -StartupType Automatic -ErrorAction Stop | Out-Null
+              Start-Sleep -Seconds 1
+              Start-Service -Name $svc -ErrorAction Stop
+              $started += "service:OE_MMPC pid=n/a started"
+              Write-Host "SERVICE started: $svc"
+            } catch {
+              Write-Host "SERVICE ERROR: $_ ; fallback Start-Process"
+              try {
+                $p = Start-Process -FilePath $exe -WorkingDirectory $lnk -PassThru
+                $started += ("MMPC.exe pid=" + $p.Id)
+              } catch { Write-Host "LAUNCH_FAILED: $_" }
+            }
+            Start-Sleep -Seconds 2
+          }
+
+          if ($env:START_EXE -and $env:START_EXE.Trim() -ne "") {
+            $rel = $env:START_EXE.Trim()
+            $p2 = Join-Path $lnk $rel
+            if (-not (Test-Path $p2)) { Write-Host ("ERROR: start_exe not found: " + $p2) }
+            else {
+              try {
+                $argsArr = @()
+                if ($env:START_ARGS -and $env:START_ARGS.Trim() -ne "") { $argsArr = @($env:START_ARGS) }
+                $proc = Start-Process -FilePath $p2 -ArgumentList $argsArr -WorkingDirectory $lnk -PassThru
+                $started += ($rel + " pid=" + $proc.Id)
+                Write-Host ("launched " + $rel + " pid=" + $proc.Id)
+              } catch { Write-Host ("LAUNCH_EXE_FAILED: " + $_) }
+            }
+            if ($startWait -gt 0) { Start-Sleep -Seconds $startWait }
+          }
+          $started | Out-File -Encoding utf8 (Join-Path $out "started.txt")
+          Write-Host ("started: " + ($started -join "; "))
+
+      - name: Poll-and-capture
+        shell: pwsh
+        env:
+          WAIT_SECONDS: ${{ inputs.wait_seconds }}
+        run: |
+          $ErrorActionPreference = "Continue"
+          $ws  = $env:GITHUB_WORKSPACE
+          $out = Join-Path $ws "portprobe_output"
+          $meta = Get-Content (Join-Path $out "meta.json") -Raw | ConvertFrom-Json
+          $ports = @($meta.ports) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }
+          $capPorts = @($meta.capture_udp_ports) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ } | Where-Object { $_ -ge 1 }
+          $wait = [int]$meta.wait_seconds
+          $interval = [int]$meta.poll_interval
+          if ($interval -le 0) { $interval = 2 }
+
+          $listenSet = @{}
+          foreach ($p in $ports) { $listenSet[$p] = $true }
+
+          # ---- optional UDP capture jobs on (hopefully) free ports --------
+          $capJobs = @()
+          if ($capPorts.Count -gt 0) {
+            $capDur = $wait + 5
+            foreach ($cp in $capPorts) {
+              $file = Join-Path $out ("udp_capture_{0}.txt" -f $cp)
+              $capJobs += Start-Job -ScriptBlock {
+                param($port, $file, $dur)
+                $sw = [Diagnostics.Stopwatch]::StartNew()
+                $u = New-Object System.Net.Sockets.UdpClient
+                $bound = $false
+                try {
+                  $u.Client.SetSocketOption([System.Net.Sockets.SocketOptionLevel]::Socket, [System.Net.Sockets.SocketOptionName]::ReuseAddress, $true)
+                  $u.Client.Bind((New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, $port)))
+                  $bound = $true
+                  "BOUND port=$port" | Out-File -Encoding utf8 $file
+                } catch {
+                  ("BIND_FAILED port=$port err=$_") | Out-File -Encoding utf8 $file
+                }
+                if ($bound) {
+                  $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+                  while ($sw.Elapsed.TotalSeconds -lt $dur) {
+                    try {
+                      $u.Client.ReceiveTimeout = 500
+                      $b = $u.Receive([ref]$ep)
+                      if ($b -and $b.Length -gt 0) {
+                        $hex = (($b | ForEach-Object { $_.ToString('x2') }) -join '')
+                        $asc = [Text.Encoding]::ASCII.GetString($b)
+                        ("{0,8:N0}ms port={1} from={2}:{3} len={4} hex={5} ascii={6}" -f `
+                          $sw.Elapsed.TotalMilliseconds, $port, $ep.Address, $ep.Port, $b.Length, $hex, $asc) |
+                          Out-File -Append -Encoding utf8 $file
+                      }
+                    } catch { }
+                  }
+                }
+                try { $u.Close() } catch { }
+              } -ArgumentList $cp, $file, $capDur
+            }
+            Write-Host ("capture jobs started for: " + ($capPorts -join ','))
+          }
+
+          # ---- poll -------------------------------------------------------
+          $firstSeen = @{}   # "PROTO/port" -> object
+          $obsCount = @{}
+          $i = 0; $elapsed = 0
+          while ($elapsed -lt $wait) {
+            Start-Sleep -Seconds $interval
+            $elapsed += $interval
+            $i += 1
+
+            $procMap = @{}
+            try {
+              Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
+                $procMap[[int]$_.Id] = $_
+              }
+            } catch { }
+
+            $rows = @()
+            try {
+              foreach ($c in (Get-NetTCPConnection -ErrorAction Stop)) {
+                $lp = [int]$c.LocalPort
+                $rp = [int]$c.RemotePort
+                $matched = 0
+                if ($listenSet.ContainsKey($lp)) { $matched = $lp } elseif ($listenSet.ContainsKey($rp)) { $matched = $rp }
+                if ($matched -gt 0) {
+                  $rows += [pscustomobject]@{
+                    Proto = 'TCP'; Local = $c.LocalAddress; Port = $matched
+                    LocalPort = $lp
+                    Remote = $c.RemoteAddress; RemotePort = $rp
+                    State = $c.State; Pid = [int]$c.OwningProcess
+                  }
+                }
+              }
+            } catch { Write-Host ("Get-NetTCPConnection failed: " + $_) }
+            try {
+              foreach ($e in (Get-NetUDPEndpoint -ErrorAction Stop)) {
+                $lp = [int]$e.LocalPort
+                if ($listenSet.ContainsKey($lp)) {
+                  $rows += [pscustomobject]@{
+                    Proto = 'UDP'; Local = $e.LocalAddress; Port = $lp
+                    LocalPort = $lp
+                    Remote = ''; RemotePort = 0; State = 'Bound'; Pid = [int]$e.OwningProcess
+                  }
+                }
+              }
+            } catch { Write-Host ("Get-NetUDPEndpoint failed: " + $_) }
+
+            $fmt = @()
+            foreach ($r in $rows) {
+              $pr = $procMap[$r.Pid]
+              $pname = if ($pr) { $pr.ProcessName } else { '?' }
+              $ppath = if ($pr -and $pr.Path) { $pr.Path } else { '' }
+              $key = "$($r.Proto)/$($r.Port)"
+              if (-not $firstSeen.ContainsKey($key)) {
+                $firstSeen[$key] = [pscustomobject]@{
+                  Proto = $r.Proto; Port = $r.Port; At = $elapsed
+                  Local = $r.Local; LocalPort = $r.LocalPort
+                  Remote = $r.Remote; RemotePort = $r.RemotePort
+                  State = $r.State; Pid = $r.Pid; Process = $pname; Path = $ppath
+                }
+              }
+              if (-not $obsCount.ContainsKey($key)) { $obsCount[$key] = 0 }
+              $obsCount[$key] += 1
+              $fmt += ("{0} matchedPort={1} local={2}:{3} remote={4}:{5} state={6} pid={7}({8}) path={9}" -f `
+                        $r.Proto, $r.Port, $r.Local, $r.LocalPort, $r.Remote, $r.RemotePort, $r.State, $r.Pid, $pname, $ppath)
+            }
+            $text = @("== poll #{0} t={1}s ==" -f $i, $elapsed) + $fmt
+            $text -join "`r`n" | Out-File -Encoding utf8 (Join-Path $out ("ports_{0:d3}_{1}s.txt" -f $i, $elapsed))
+            netstat -ano | Out-File -Encoding utf8 (Join-Path $out ("netstat_{0:d3}_{1}s.txt" -f $i, $elapsed))
+            Write-Host ("poll {0}s: matched={1} firstSeen={2}" -f $elapsed, $rows.Count, $firstSeen.Count)
+          }
+
+          # ---- stop capture jobs and collect ------------------------------
+          if ($capJobs.Count -gt 0) {
+            foreach ($j in $capJobs) {
+              try {
+                Wait-Job -Job $j -Timeout 8 | Out-Null
+                $msg = Receive-Job -Job $j -ErrorAction SilentlyContinue
+                if ($msg) { $msg | Out-File -Append -Encoding utf8 (Join-Path $out "udp_capture_jobs.txt") }
+                Remove-Job -Job $j -Force -ErrorAction SilentlyContinue
+              } catch { }
+            }
+          }
+
+          # ---- persist results -------------------------------------------
+          $rowsOut = @()
+          foreach ($k in ($firstSeen.Keys | Sort-Object)) { $rowsOut += $firstSeen[$k] }
+          $rowsOut | ConvertTo-Json -Depth 5 | Out-File -Encoding utf8 (Join-Path $out "first_seen.json")
+
+          $counts = @()
+          foreach ($k in ($obsCount.Keys | Sort-Object)) {
+            $counts += [pscustomobject]@{ Key = $k; ObservedPolls = $obsCount[$k] }
+          }
+          $counts | ConvertTo-Json -Depth 3 | Out-File -Encoding utf8 (Join-Path $out "obs_counts.json")
+          Write-Host ("firstSeen keys: " + (($firstSeen.Keys | Sort-Object) -join ', '))
+
+      - name: Summarize
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $out = Join-Path $env:GITHUB_WORKSPACE "portprobe_output"
+          $metaPath = Join-Path $out "meta.json"
+          $lines = @("# 端口探测报告", "")
+          if (-not (Test-Path $metaPath)) {
+            $lines += "meta.json 缺失：准备步骤可能失败。"
+            $lines -join "`r`n" | Out-File -Encoding utf8 (Join-Path $out "summary.md")
+            exit 0
+          }
+          $meta = Get-Content $metaPath -Raw | ConvertFrom-Json
+          $ports = @($meta.ports) | ForEach-Object { [int]$_ }
+          $lines += ("- 探测端口: " + ($ports -join ', '))
+          $lines += ("- 轮询: {0}s / 每 {1}s" -f $meta.wait_seconds, $meta.poll_interval)
+          $lines += ("- MMPC 服务: " + $meta.start_mmpc_service)
+          if ($meta.start_exe) { $lines += ("- 额外启动: " + $meta.start_exe + " " + $meta.start_args) }
+          if (@($meta.capture_udp_ports).Count -gt 0) { $lines += ("- UDP 抓包端口: " + (@($meta.capture_udp_ports) -join ', ')) }
+          $started = @()
+          if (Test-Path (Join-Path $out "started.txt")) { $started = Get-Content (Join-Path $out "started.txt") }
+          if ($started.Count -gt 0) { $lines += ""; $lines += "**启动记录**"; $started | ForEach-Object { $lines += ("- " + $_) } }
+
+          $rows = @()
+          if ((Test-Path (Join-Path $out "first_seen.json"))) {
+            $j = Get-Content (Join-Path $out "first_seen.json") -Raw | ConvertFrom-Json
+            if ($null -ne $j) { $rows = @($j) }
+          }
+          $seenPorts = @{}
+          $lines += ""
+          if ($rows.Count -eq 0) {
+            $lines += "**结论**: 探测窗口内未观测到任何请求端口被监听/使用。"
+          } else {
+            $lines += "**结论表**（首次出现）"
+            $lines += ""
+            $lines += "| 端口 | 协议 | 首次出现(s) | 本地端点 | 远端 | 状态 | PID | 进程 | 路径 |"
+            $lines += "|---|---|---|---|---|---|---|---|---|"
+            foreach ($r in $rows) {
+              $seenPorts[[int]$r.Port] = $true
+              $lines += ("| {0} | {1} | {2} | {3}:{4} | {5}:{6} | {7} | {8} | {9} | {10} |" -f `
+                $r.Port, $r.Proto, $r.At, $r.Local, $r.Port, $r.Remote, $r.RemotePort, $r.State, $r.Pid, $r.Process, $r.Path)
+            }
+            $missing = @()
+            foreach ($p in $ports) { if (-not $seenPorts.ContainsKey($p)) { $missing += $p } }
+            $lines += ""
+            if ($missing.Count -gt 0) {
+              $lines += ("**未观测到监听/使用的端口**: " + ($missing -join ', '))
+            } else {
+              $lines += "**所有请求端口均被观测到。**"
+            }
+          }
+
+          # UDP capture summary
+          if (@($meta.capture_udp_ports).Count -gt 0) {
+            $lines += ""
+            $lines += "**UDP 抓包结果**"
+            foreach ($cp in @($meta.capture_udp_ports)) {
+              $f = Join-Path $out ("udp_capture_{0}.txt" -f $cp)
+              if (Test-Path $f) {
+                $content = @(Get-Content $f)
+                $head = if ($content.Count -gt 0) { $content[0] } else { "(empty)" }
+                $n = [Math]::Max(0, $content.Count - 1)
+                $lines += ("- port {0}: {1}，入包 {2} 条" -f $cp, $head, $n)
+                if ($content.Count -gt 1) { $lines += ("  - 样例: " + ($content[1..([Math]::Min(3, $content.Count - 1))] -join " / ")) }
+              } else {
+                $lines += ("- port {0}: 无抓包文件" -f $cp)
+              }
+            }
+          }
+          $lines += ""
+          $lines += "原始文件: ports_*.txt / netstat_*.txt / first_seen.json / udp_capture_*.txt"
+          $text = $lines -join "`r`n"
+          $text | Out-File -Encoding utf8 (Join-Path $out "summary.md")
+          $text | Write-Host
+
+      - name: Cleanup
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $ws = $env:GITHUB_WORKSPACE
+          $out = Join-Path $ws "portprobe_output"
+          netstat -ano | Out-File -Encoding utf8 (Join-Path $out "netstat_after.txt")
+          tasklist /FO CSV /NH | Out-File -Encoding utf8 (Join-Path $out "tasklist_after.csv")
+          try {
+            $procMap = @{}
+            Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $procMap[[int]$_.Id] = $_.ProcessName }
+            Get-NetUDPEndpoint -ErrorAction Stop |
+              Select-Object LocalAddress, LocalPort, OwningProcess,
+                @{n='ProcName';e={ $procMap[[int]$_.OwningProcess] }} |
+              Sort-Object LocalPort | Format-Table -AutoSize | Out-String -Width 200 |
+              Out-File -Encoding utf8 (Join-Path $out "udp_endpoints_after.txt")
+            Get-NetTCPConnection -State Listen -ErrorAction Stop |
+              Select-Object LocalAddress, LocalPort, OwningProcess,
+                @{n='ProcName';e={ $procMap[[int]$_.OwningProcess] }} |
+              Sort-Object LocalPort | Format-Table -AutoSize | Out-String -Width 200 |
+              Out-File -Encoding utf8 (Join-Path $out "tcp_listen_after.txt")
+          } catch { Write-Host ("endpoint dump failed: " + $_) }
+          try { sc.exe stop OE_MMPC | Out-Null; Start-Sleep -Seconds 2; sc.exe delete OE_MMPC | Out-Null } catch { }
+          Get-Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProcessName -match 'MMPC|Student|LissHelper|LISSNetInfoSniffer|DeviceControl|MultiRender|MultiClient|Screen|Audio|Teacher' } |
+            Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+
+      - name: Append-summary
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE "portprobe_output"
+          $sum = Join-Path $out "summary.md"
+          if (Test-Path $sum) { Get-Content $sum | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
+          else { "summary.md missing" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
+
+      - name: Upload-output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portprobe_output
+          path: ${{ github.workspace }}/portprobe_output/
