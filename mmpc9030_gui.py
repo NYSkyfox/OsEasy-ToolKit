@@ -379,6 +379,12 @@ class App(object):
                 self.tree.see(name)
                 self._on_select()
 
+        def top():
+            try:
+                self.tree.yview_moveto(0.0)
+            except Exception:                              # noqa: BLE001
+                pass
+
         if shot in ("killallproc", "authorized"):
             self.authorized.set(True)
             pick("killallproc")
@@ -392,6 +398,7 @@ class App(object):
         elif shot in ("lissnet", "start-lissnet"):
             self.authorized.set(True)
             pick("start-lissNet")
+        self.root.after(200, top)
 
     # ---------------- style ---------------- #
     def _setup_style(self):
@@ -407,7 +414,7 @@ class App(object):
             else:
                 base = ("DejaVu Sans", 10)
             self.style.configure(".", font=base)
-            self.style.configure("Treeview", rowheight=22)
+            self.style.configure("Treeview", rowheight=20)
             self.style.configure("RiskHigh.TLabel", foreground="#b00020")
         except Exception:                       # pragma: no cover
             self.style = ttk.Style()
