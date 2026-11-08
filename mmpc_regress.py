@@ -548,6 +548,27 @@ def main():
         observe=lambda: {"before": fw_before, "after": firewall_rule_count()},
         note="期望防火墙规则数下降（MMC_ 前缀规则被删）")
 
+    # ---------------- 阶段 K3：抓取 MMPC 自身日志与产物（诊断用） ----------------
+    try:
+        log_src = os.path.join(install_dir, "log.txt")
+        log_info = file_info(log_src)
+        if log_info.get("exists"):
+            import shutil
+            shutil.copyfile(log_src, os.path.join(outdir, "mmpc_log.txt"))
+            log("copied %s (%d bytes)" % (log_src, log_info.get("size", 0)))
+            with open(log_src, "r", encoding="utf-8", errors="replace") as fh:
+                tail = fh.readlines()[-400:]
+            write(outdir, "mmpc_log_tail.txt", "".join(tail))
+        for name in ("log.txt", "TeaSide.ini", "kill3.bat", "kill1.bat"):
+            src = os.path.join(install_dir, name)
+            info = file_info(src)
+            if info.get("exists"):
+                import shutil
+                shutil.copyfile(src, os.path.join(outdir, "oe_" + name))
+                log("copied %s (%d bytes)" % (name, info.get("size", 0)))
+    except Exception as exc:                                # noqa: BLE001
+        log("copy artifacts failed: %s" % exc)
+
     # ---------------- 阶段 L：quit（最后） ----------------
     rec_quit2 = run("quit", {"type": "quit"}, "127.0.0.1", wait=1.0,
                     note="应使 MMPC io_context 停止，之后 9030 不再响应")
