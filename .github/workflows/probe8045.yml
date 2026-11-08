@@ -178,9 +178,15 @@ jobs:
             $lines += "  key NOT found"
           }
           $lines += ""
-          $lines += "LISSClientSDK.dll anywhere on disk (limited search):"
-          $sdk = Get-ChildItem -Path "C:\" -Filter "LISSClientSDK.dll" -Recurse -ErrorAction SilentlyContinue -Force | Select-Object -First 5
-          if ($sdk) { foreach ($d in $sdk) { $lines += ("  " + $d.FullName) } } else { $lines += "  none found" }
+          $lines += "LISSClientSDK.dll in common dirs (depth<=2):"
+          $dirs = @("$env:ProgramFiles", "${env:ProgramFiles(x86)}", "$env:WINDIR\System32", "$env:WINDIR\SysWOW64", $lnk)
+          $found = @()
+          foreach ($d in $dirs) {
+            if ($d -and (Test-Path $d)) {
+              $found += Get-ChildItem -Path $d -Filter "LISSClientSDK.dll" -Recurse -Depth 2 -ErrorAction SilentlyContinue -Force | Select-Object -First 5
+            }
+          }
+          if ($found.Count -gt 0) { foreach ($d in $found) { $lines += ("  " + $d.FullName) } } else { $lines += "  none found" }
           $text = $lines -join "`r`n"
           $text | Out-File -Encoding utf8 (Join-Path $out "liss_inventory.txt")
           Write-Host $text
