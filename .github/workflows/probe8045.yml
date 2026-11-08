@@ -122,14 +122,15 @@ jobs:
           $procMap = @{}
           Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $procMap[[int]$_.Id] = $_.ProcessName }
           $listeners = @()
-          foreach ($line in (netstat -ano -p UDP)) {
-            if ($line -match '^\s*UDP\s+(\S+):(\d+)\s+\S+\s+(\d+)\s*$') {
-              $port = [int]$Matches[2]; $pid = [int]$Matches[3]
-              if (($port -eq 8045) -or ($port -eq 9030) -or ($port -eq 8454)) {
-                $name = $procMap[$pid]; if (-not $name) { $name = "?" }
-                $listeners += ("UDP {0}:{1}  pid={2}({3})" -f $Matches[1], $port, $pid, $name)
-              }
+          try {
+            foreach ($ep in (Get-NetUDPEndpoint -ErrorAction Stop |
+                             Where-Object { ($_.LocalPort -eq 8045) -or ($_.LocalPort -eq 9030) -or ($_.LocalPort -eq 8454) })) {
+              $pid2 = [int]$ep.OwningProcess
+              $name = $procMap[$pid2]; if (-not $name) { $name = "?" }
+              $listeners += ("UDP {0}:{1}  pid={2}({3})" -f $ep.LocalAddress, $ep.LocalPort, $pid2, $name)
             }
+          } catch {
+            $listeners += ("Get-NetUDPEndpoint failed: " + $_)
           }
           $lines = @()
           $lines += "== MMPC bring-up evidence =="
@@ -193,6 +194,7 @@ jobs:
         run: |
           $ws  = $env:GITHUB_WORKSPACE
           $out = Join-Path $ws "probe8045_output"
+          $env:PYTHONIOENCODING = "utf-8"
           $argv = @("$ws\lisshelper8045_probe.py", $out, "--timeout", "${{ inputs.probe_timeout }}")
           if ("${{ inputs.skip_lissnet }}" -eq "true") { $argv += "--no-start-lissnet" }
           Write-Host ("python " + ($argv -join " "))
