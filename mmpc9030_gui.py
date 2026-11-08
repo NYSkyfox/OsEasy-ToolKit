@@ -534,7 +534,7 @@ class App(object):
         ttk.Button(bar, text="清空日志", command=self.clear_log).pack(side=tk.LEFT, padx=4)
         ttk.Button(bar, text="另存日志…", command=self.save_log).pack(side=tk.LEFT, padx=4)
 
-        self.logbox = scrolledtext.ScrolledText(box, height=12, wrap=tk.WORD)
+        self.logbox = scrolledtext.ScrolledText(box, height=10, wrap=tk.WORD)
         self.logbox.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
         self.logbox.configure(state=tk.DISABLED)
         self.logbox.tag_configure("err", foreground="#b00020")
@@ -866,8 +866,14 @@ def main():
     root = tk.Tk()
     app = App(root, shot=opts["shot"])
     if opts["maximize"]:
+        # 不用 zoomed：在部分 runner 上它会把窗口撑得比可用工作区还大，
+        # 导致底部按钮（清空/另存日志）被挤出屏幕。改为按屏幕留边距。
         try:
-            root.state("zoomed")
+            sw = root.winfo_screenwidth()
+            sh = root.winfo_screenheight()
+            w = max(980, min(1180, sw - 60))
+            h = max(640, min(760, sh - 100))
+            root.geometry("%dx%d+%d+%d" % (w, h, 20, 20))
         except Exception:                                  # noqa: BLE001
             pass
     root.bind("<F5>", lambda _e: app.send_selected())
