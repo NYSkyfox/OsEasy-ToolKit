@@ -423,48 +423,48 @@ class App(object):
     def _build_ui(self):
         self._build_top_bar()
 
-        # 垂直分栏：上=主区（左命令/右参数），下=日志区。两条分隔线都可拖动，
-        # 且比固定高度更能适配不同窗口大小（避免底部按钮被挤出窗口）。
-        vpaned = tk.PanedWindow(self.root, orient=tk.VERTICAL,
-                                sashwidth=6, sashrelief=tk.RAISED, bd=1,
-                                background="#d9d9d9")
+        # 两条分割线都用 ttk.Panedwindow：由当前主题（Windows 下 vista）绘制原生 sash
+        vpaned = ttk.Panedwindow(self.root, orient=tk.VERTICAL)
         vpaned.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 6))
         self.vpaned = vpaned
 
-        # 用经典 tk.PanedWindow：sash 更宽（8px）、有凸起边，肉眼能看出可拖动
-        paned = tk.PanedWindow(vpaned, orient=tk.HORIZONTAL,
-                               sashwidth=8, sashrelief=tk.RAISED, bd=1,
-                               background="#d9d9d9")
-        vpaned.add(paned, minsize=360, stretch="always")
+        paned = ttk.Panedwindow(vpaned, orient=tk.HORIZONTAL)
+        vpaned.add(paned, weight=4)
         self.paned = paned
 
         left = ttk.Frame(paned)
-        paned.add(left, minsize=360, stretch="always")
+        paned.add(left, weight=5)
         self._build_command_list(left)
 
         right = ttk.Frame(paned)
-        paned.add(right, minsize=420, stretch="always")
+        paned.add(right, weight=4)
         self._build_detail(right)
 
-        # 初始位置：左 56%，上下 72%
+        # 初始位置：左 56%，上下约 84%（ttk 用 sashpos，Python 无封装则直接调 Tk）
+        def _set_sash(widget, index, pos):
+            try:
+                widget.tk.call(str(widget), "sashpos", index, int(pos))
+            except Exception:                              # noqa: BLE001
+                pass
+
         def _init_sash(_evt=None):
             try:
                 w = paned.winfo_width()
                 if w > 100:
-                    paned.sash_place(0, int(w * 0.56), 0)
+                    _set_sash(paned, 0, w * 0.56)
             except Exception:                              # noqa: BLE001
                 pass
             try:
                 h = vpaned.winfo_height()
                 if h > 150:
-                    vpaned.sash_place(0, 0, int(h * 0.88))
+                    _set_sash(vpaned, 0, h * 0.84)
             except Exception:                              # noqa: BLE001
                 pass
         self.root.after(150, _init_sash)
 
         bottom = ttk.Frame(self.vpaned)
         self._build_log(bottom)
-        self.vpaned.add(bottom, minsize=100, stretch="always")
+        self.vpaned.add(bottom, weight=1)
 
         self.status = ttk.Label(self.root, text="就绪", anchor=tk.W)
         self.status.pack(fill=tk.X, side=tk.BOTTOM, padx=10, pady=(0, 4))
@@ -907,16 +907,16 @@ def main():
     root = tk.Tk()
     app = App(root, shot=opts["shot"])
     if opts["maximize"]:
-        # 不用 zoomed：在部分 runner 上它会把窗口撑得比可用工作区还大，
-        # 导致底部按钮（清空/另存日志）被挤出屏幕。改为按屏幕留边距。
+        # 真正最大化（工作流再用 ShowWindow(SW_MAXIMIZE) 兜底）
         try:
-            sw = root.winfo_screenwidth()
-            sh = root.winfo_screenheight()
-            w = max(980, min(1180, sw - 60))
-            h = max(640, min(760, sh - 100))
-            root.geometry("%dx%d+%d+%d" % (w, h, 20, 20))
+            root.state("zoomed")
         except Exception:                                  # noqa: BLE001
-            pass
+            try:
+                sw = root.winfo_screenwidth()
+                sh = root.winfo_screenheight()
+                root.geometry("%dx%d+0+0" % (sw, sh))
+            except Exception:                              # noqa: BLE001
+                pass
     root.bind("<F5>", lambda _e: app.send_selected())
     try:
         root.mainloop()
