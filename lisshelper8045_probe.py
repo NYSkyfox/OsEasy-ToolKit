@@ -102,6 +102,12 @@ def proc_names(mapping):
     return set(name.lower() for name in mapping.values())
 
 
+def proc_set(mapping=None):
+    mapping = mapping or ps_map()
+    return set("%s:%d" % (n, p) for p, n in mapping.items()
+               if PROC_FILTER.search(n))
+
+
 def netstat_udp():
     """[(local_addr, port, pid)]，来自 netstat -ano -p UDP。"""
     out = run(["netstat", "-ano", "-p", "UDP"])
@@ -271,6 +277,11 @@ def main(argv):
     summary["status"] = "RUNNING"
 
     # ---- 发包 ---------------------------------------------------------- #
+    # 给 LissHelper/其 SDK 初始化留出时间（消除启动竞态）
+    settle = 2.0
+    log("settle %.1fs before first probe" % settle)
+    time.sleep(settle)
+
     lan = lan_ip()
     mac = mac_text()
     requests = []
@@ -289,6 +300,7 @@ def main(argv):
         requests.append((cmd, req))
 
     violations = 0
+    prev_procs = proc_set()
     for cmd, req in requests:
         if cmd == "start-lissNet" and not do_lissnet:
             continue
@@ -306,14 +318,35 @@ def main(argv):
                 % (rep["from"], rep["text"], rep["hex"], rep["port_ok"]))
         if res["error"]:
             log("    !! %s" % res["error"])
+        ps_now = proc_set()
+        new_after = sorted(ps_now - prev_procs)
+        prev_procs = ps_now
+        if new_after:
+            log("    new procs after this cmd: %s" % new_after)
         summary["results"].append({
             "type": cmd, "request": req, "bytes": res["bytes"],
             "sent": res["sent"], "replies": res["replies"],
             "latency_ms": res["latency_ms"], "error": res["error"],
             "verdict": verdict, "ok": ok,
             "note": EXPECT[cmd]["note"],
+            "new_procs_after": new_after,
         })
         time.sleep(0.15)
+
+    # ---- 末尾重测 check-liss-sdk（判断是否启动竞态/状态变化） ---------- #
+    log("")
+    log(">>> re-check-liss-sdk (after all commands)")
+    res = send_cmd(host, port, {"type": "check-liss-sdk"}, timeout, True)
+    verdict, ok = judge("check-liss-sdk", res)
+    if not ok:
+        violations += 1
+    log("    %s" % verdict)
+    for rep in res["replies"]:
+        log("    <- %s %r" % (rep["from"], rep["text"]))
+    summary["recheck_check_liss_sdk"] = {
+        "replies": res["replies"], "verdict": verdict, "ok": ok,
+        "latency_ms": res["latency_ms"],
+    }
 
     # ---- start-lissNet 副作用 ----------------------------------------- #
     ps1 = ps_map()
@@ -351,6 +384,11 @@ def main(argv):
                      % (idx, r["type"], r["bytes"], reply,
                         r["latency_ms"] if r["latency_ms"] is not None else "—",
                         r["verdict"]))
+    lines.append("")
+    rc = summary.get("recheck_check_liss_sdk") or {}
+    lines.append("## 末尾重测 check-liss-sdk")
+    lines.append("- 回包: `%s`" % (
+        ", ".join("%r" % x["text"] for x in rc.get("replies", [])) or "无"))
     lines.append("")
     lines.append("## start-lissNet 副作用")
     lines.append("- 新增进程: `%s`" % (new_procs or "none"))
