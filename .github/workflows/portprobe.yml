@@ -32,6 +32,10 @@ on:
         description: '额外启动组件后先等待的秒数'
         required: false
         default: '5'
+      start_cmdline:
+        description: '可选：完整命令行（写入启动脚本原样执行，适合需要精确引号的场景，例如 MultiRender + JSON 参数）'
+        required: false
+        default: ''
       capture_udp_ports:
         description: '可选：在这些端口上抓 UDP 入包（逗号分隔；端口空闲时才能抓）'
         required: false
@@ -52,6 +56,7 @@ jobs:
           START_EXE: ${{ inputs.start_exe }}
           START_ARGS: ${{ inputs.start_args }}
           START_WAIT: ${{ inputs.start_wait }}
+          START_CMDLINE: ${{ inputs.start_cmdline }}
           WAIT_SECONDS: ${{ inputs.wait_seconds }}
           CAPTURE_UDP: ${{ inputs.capture_udp_ports }}
         run: |
@@ -90,6 +95,7 @@ jobs:
             wait_seconds = $wait; poll_interval = $interval
             start_mmpc_service = ("$($env:START_MMPC)" -eq "true")
             start_exe = $env:START_EXE; start_args = $env:START_ARGS
+            start_cmdline = $env:START_CMDLINE
             start_wait = $startWait
           }
           $meta | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8 (Join-Path $out "meta.json")
@@ -99,6 +105,7 @@ jobs:
           tasklist /FO CSV /NH | Out-File -Encoding utf8 (Join-Path $out "tasklist_before.csv")
 
           $started = @()
+          $startedPids = @()
           if ("$($env:START_MMPC)" -eq "true") {
             $exe = Join-Path $lnk "MMPC.exe"
             if (-not (Test-Path $exe)) {
@@ -118,6 +125,7 @@ jobs:
               try {
                 $p = Start-Process -FilePath $exe -WorkingDirectory $lnk -PassThru
                 $started += ("MMPC.exe pid=" + $p.Id)
+                $startedPids += $p.Id
               } catch { Write-Host "LAUNCH_FAILED: $_" }
             }
             Start-Sleep -Seconds 2
@@ -133,12 +141,27 @@ jobs:
                 if ($env:START_ARGS -and $env:START_ARGS.Trim() -ne "") { $argsArr = @($env:START_ARGS) }
                 $proc = Start-Process -FilePath $p2 -ArgumentList $argsArr -WorkingDirectory $lnk -PassThru
                 $started += ($rel + " pid=" + $proc.Id)
+                $startedPids += $proc.Id
                 Write-Host ("launched " + $rel + " pid=" + $proc.Id)
               } catch { Write-Host ("LAUNCH_EXE_FAILED: " + $_) }
             }
             if ($startWait -gt 0) { Start-Sleep -Seconds $startWait }
           }
+          if ($env:START_CMDLINE -and $env:START_CMDLINE.Trim() -ne "") {
+            $launcher = Join-Path $out "start_launcher.cmd"
+            $cmdBody = "@echo off`r`ncd /d `"$lnk`"`r`n" + $env:START_CMDLINE + "`r`n"
+            [IO.File]::WriteAllText($launcher, $cmdBody, [Text.Encoding]::ASCII)
+            try {
+              $proc = Start-Process -FilePath "cmd.exe" -ArgumentList @("/c", $launcher) -WorkingDirectory $lnk -PassThru
+              $started += ("cmdline: " + $env:START_CMDLINE + " pid=" + $proc.Id)
+              $startedPids += $proc.Id
+              Write-Host ("launched cmdline via " + $launcher + " pid=" + $proc.Id)
+            } catch { Write-Host ("LAUNCH_CMDLINE_FAILED: " + $_) }
+            if ($startWait -gt 0) { Start-Sleep -Seconds $startWait }
+          }
+
           $started | Out-File -Encoding utf8 (Join-Path $out "started.txt")
+          ConvertTo-Json -InputObject @($startedPids) -Compress | Out-File -Encoding utf8 (Join-Path $out "started_pids.json")
           Write-Host ("started: " + ($started -join "; "))
           exit 0
 
@@ -153,6 +176,11 @@ jobs:
           $meta = Get-Content (Join-Path $out "meta.json") -Raw | ConvertFrom-Json
           $ports = @($meta.ports) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ }
           $capPorts = @($meta.capture_udp_ports) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ } | Where-Object { $_ -ge 1 }
+          $capSet = @{}
+          foreach ($cp0 in $capPorts) { $capSet[$cp0] = $true }
+          $startedPids = @()
+          $pidFile = Join-Path $out "started_pids.json"
+          if (Test-Path $pidFile) { $startedPids = @(Get-Content $pidFile -Raw | ConvertFrom-Json) | Where-Object { $null -ne $_ } | ForEach-Object { [int]$_ } }
           $wait = [int]$meta.wait_seconds
           $interval = [int]$meta.poll_interval
           if ($interval -le 0) { $interval = 2 }
@@ -251,6 +279,9 @@ jobs:
             foreach ($r in $rows) {
               $pr = $procMap[$r.Pid]
               $pname = if ($pr) { $pr.ProcessName } else { '?' }
+              if ($capSet.ContainsKey([int]$r.Port) -and ($pname -match '^(pwsh|powershell)$')) {
+                continue   # 本探针自己的抓包 socket，不算业务监听者
+              }
               $ppath = if ($pr -and $pr.Path) { $pr.Path } else { '' }
               $key = "$($r.Proto)/$($r.Port)"
               if (-not $firstSeen.ContainsKey($key)) {
@@ -269,7 +300,16 @@ jobs:
             $text = @("== poll #{0} t={1}s ==" -f $i, $elapsed) + $fmt
             $text -join "`r`n" | Out-File -Encoding utf8 (Join-Path $out ("ports_{0:d3}_{1}s.txt" -f $i, $elapsed))
             netstat -ano | Out-File -Encoding utf8 (Join-Path $out ("netstat_{0:d3}_{1}s.txt" -f $i, $elapsed))
-            Write-Host ("poll {0}s: matched={1} firstSeen={2}" -f $elapsed, $rows.Count, $firstSeen.Count)
+            $alive = @()
+            foreach ($sp in $startedPids) {
+              $pp = Get-Process -Id $sp -ErrorAction SilentlyContinue
+              if ($pp) { $alive += ("{0}({1})=alive" -f $sp, $pp.ProcessName) } else { $alive += ("{0}=exited" -f $sp) }
+            }
+            if ($startedPids.Count -gt 0) {
+              @("== poll #{0} t={1}s started-pid liveness ==" -f $i, $elapsed) + $alive |
+                Out-File -Encoding utf8 (Join-Path $out ("pids_{0:d3}_{1}s.txt" -f $i, $elapsed))
+            }
+            Write-Host ("poll {0}s: matched={1} firstSeen={2} pids=[{3}]" -f $elapsed, $rows.Count, $firstSeen.Count, ($alive -join ','))
           }
 
           # ---- stop capture jobs and collect ------------------------------
@@ -316,7 +356,24 @@ jobs:
           $lines += ("- 轮询: {0}s / 每 {1}s" -f $meta.wait_seconds, $meta.poll_interval)
           $lines += ("- MMPC 服务: " + $meta.start_mmpc_service)
           if ($meta.start_exe) { $lines += ("- 额外启动: " + $meta.start_exe + " " + $meta.start_args) }
-          if (@($meta.capture_udp_ports).Count -gt 0) { $lines += ("- UDP 抓包端口: " + (@($meta.capture_udp_ports) -join ', ')) }
+          $capList = @($meta.capture_udp_ports) | Where-Object { $null -ne $_ }
+          if ($capList.Count -gt 0) { $lines += ("- UDP 抓包端口: " + ($capList -join ', ')) }
+          $startedPids = @()
+          if (Test-Path (Join-Path $out "started_pids.json")) {
+            $startedPids = @(Get-Content (Join-Path $out "started_pids.json") -Raw | ConvertFrom-Json) | Where-Object { $null -ne $_ }
+          }
+          if ($startedPids.Count -gt 0) {
+            $lines += ""
+            $lines += "**被启动进程状态（运行结束时）**"
+            foreach ($sp in $startedPids) {
+              $pp = Get-Process -Id ([int]$sp) -ErrorAction SilentlyContinue
+              if ($pp) {
+                $lines += ("- pid {0}: alive，进程名 {1}，路径 {2}" -f $sp, $pp.ProcessName, $pp.Path)
+              } else {
+                $lines += ("- pid {0}: 已退出（启动后未能存活；常见原因：缺少必需参数/依赖 DLL/图形环境）" -f $sp)
+              }
+            }
+          }
           $started = @()
           if (Test-Path (Join-Path $out "started.txt")) { $started = Get-Content (Join-Path $out "started.txt") }
           if ($started.Count -gt 0) { $lines += ""; $lines += "**启动记录**"; $started | ForEach-Object { $lines += ("- " + $_) } }
@@ -340,6 +397,10 @@ jobs:
               $lines += ("| {0} | {1} | {2} | {3}:{4} | {5}:{6} | {7} | {8} | {9} | {10} |" -f `
                 $r.Port, $r.Proto, $r.At, $r.Local, $r.Port, $r.Remote, $r.RemotePort, $r.State, $r.Pid, $r.Process, $r.Path)
             }
+            if ($capList.Count -gt 0) {
+              $lines += ""
+              $lines += ("注：抓包端口 " + ($capList -join ', ') + " 由本探针自身的监听 socket 占用，已在监听者表中剔除；抓包文件显示其可绑定，说明抓包开始时这些端口空闲。")
+            }
             $missing = @()
             foreach ($p in $ports) { if (-not $seenPorts.ContainsKey($p)) { $missing += $p } }
             $lines += ""
@@ -351,10 +412,10 @@ jobs:
           }
 
           # UDP capture summary
-          if (@($meta.capture_udp_ports).Count -gt 0) {
+          if ($capList.Count -gt 0) {
             $lines += ""
             $lines += "**UDP 抓包结果**"
-            foreach ($cp in @($meta.capture_udp_ports)) {
+            foreach ($cp in $capList) {
               $f = Join-Path $out ("udp_capture_{0}.txt" -f $cp)
               if (Test-Path $f) {
                 $content = @(Get-Content $f)
