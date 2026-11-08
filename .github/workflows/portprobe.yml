@@ -140,6 +140,7 @@ jobs:
           }
           $started | Out-File -Encoding utf8 (Join-Path $out "started.txt")
           Write-Host ("started: " + ($started -join "; "))
+          exit 0
 
       - name: Poll-and-capture
         shell: pwsh
@@ -294,6 +295,7 @@ jobs:
           }
           $counts | ConvertTo-Json -Depth 3 | Out-File -Encoding utf8 (Join-Path $out "obs_counts.json")
           Write-Host ("firstSeen keys: " + (($firstSeen.Keys | Sort-Object) -join ', '))
+          exit 0
 
       - name: Summarize
         if: always()
@@ -370,6 +372,7 @@ jobs:
           $text = $lines -join "`r`n"
           $text | Out-File -Encoding utf8 (Join-Path $out "summary.md")
           $text | Write-Host
+          exit 0
 
       - name: Cleanup
         if: always()
@@ -399,6 +402,7 @@ jobs:
             Where-Object { $_.ProcessName -match 'MMPC|Student|LissHelper|LISSNetInfoSniffer|DeviceControl|MultiRender|MultiClient|Screen|Audio|Teacher' } |
             Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 1
+          exit 0
 
       - name: Append-summary
         if: always()
@@ -408,6 +412,7 @@ jobs:
           $sum = Join-Path $out "summary.md"
           if (Test-Path $sum) { Get-Content $sum | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
           else { "summary.md missing" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY }
+          exit 0
 
       - name: Upload-output
         if: always()
