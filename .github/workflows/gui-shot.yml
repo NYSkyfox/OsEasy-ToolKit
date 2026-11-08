@@ -1,0 +1,56 @@
+name: gui-shot
+on:
+  workflow_dispatch:
+    inputs:
+      states:
+        description: '逗号分隔的界面状态: default,killallproc,settime,probe,lissnet'
+        required: false
+        default: 'default,killallproc,settime,probe'
+
+jobs:
+  shot:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Capture GUI screenshots
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          $out = Join-Path $ws "gui_shots"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $states = "${{ inputs.states }}".Split(",")
+          $i = 0
+          foreach ($st in $states) {
+            $st = $st.Trim()
+            if (-not $st) { continue }
+            $i = $i + 1
+            $idx = "{0:D2}" -f $i
+            Write-Host "=== state=$st ==="
+            $args = @("`"$ws\mmpc9030_gui.py`"", "--max", "--shot", $st)
+            $p = Start-Process -FilePath "python" -ArgumentList $args -PassThru
+            Start-Sleep -Seconds 7
+            python "$ws\tools\gui_capture.py" "$out\shot_${idx}_${st}.bmp" "MMPC UDP 9030"
+            Start-Sleep -Seconds 1
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+          }
+
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem $out -Filter *.bmp | ForEach-Object {
+            $img = [System.Drawing.Image]::FromFile($_.FullName)
+            $png = Join-Path $out ($_.BaseName + ".png")
+            $img.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+            $img.Dispose()
+            Remove-Item $_.FullName -Force
+          }
+          Write-Host "=== captured ==="
+          Get-ChildItem $out | Format-Table Name, Length
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui_shots
+          path: ${{ github.workspace }}/gui_shots/
