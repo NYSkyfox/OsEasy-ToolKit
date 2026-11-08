@@ -146,11 +146,12 @@ def main():
             w = max(1, rect.right - rect.left)
             h = max(1, rect.bottom - rect.top)
             sw, sh = save_bmp(out, x, y, w, h)
-            print("window=%r hwnd=%s rect=(%d,%d,%d,%d) saved=%dx%d -> %s"
-                  % (title, hwnd, x, y, w, h, sw, sh, out))
+            safe = title.encode("unicode_escape").decode("ascii", "replace")
+            print("window=%s hwnd=%s rect=(%d,%d,%d,%d) saved=%dx%d -> %s"
+                  % (safe, hwnd, x, y, w, h, sw, sh, out))
             return 0
-        print("window with title containing %r not found; fallback to screen"
-              % substr)
+        print("window not found (substr escaped); fallback to screen: %s"
+              % substr.encode("unicode_escape").decode("ascii", "replace"))
 
     sw = user32.GetSystemMetrics(78)      # SM_CXVIRTUALSCREEN
     sh = user32.GetSystemMetrics(79)      # SM_CYVIRTUALSCREEN
