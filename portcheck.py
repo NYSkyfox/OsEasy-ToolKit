@@ -994,11 +994,12 @@ def main():
         a("--- MMPC UDP 9030 probe (SYSTEM service, design = local IPC bus) ---")
         a("    bind=%s addrs=%s owners=%s" % (
             mp.get("bind"), mp.get("addrs"), mp.get("owners")))
-        a("    windows_version=%s" % (mp.get("windows_version"),))
-        a("    mmpc_image=%s" % (mp.get("mmpc_image"),))
-        a("    candidate_dirs=%s" % (mp.get("candidate_dirs"),))
-        if mp.get("bats_before"):
-            a("    bats_before: %s" % sorted(mp["bats_before"]))
+        _lb = mp.get("via_loopback") or {}
+        a("    windows_version=%s" % (_lb.get("windows_version"),))
+        a("    mmpc_image=%s" % (_lb.get("mmpc_image"),))
+        a("    candidate_dirs=%s" % (_lb.get("candidate_dirs"),))
+        if _lb.get("bats_before"):
+            a("    bats_before: %s" % sorted(_lb["bats_before"]))
         else:
             a("    bats_before: (none)")
         for via_key in ("via_loopback", "via_lan"):
