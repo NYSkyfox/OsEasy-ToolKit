@@ -74,6 +74,20 @@ jobs:
           $env:PYTHONIOENCODING = "utf-8"
           $env:PYTHONUNBUFFERED = "1"
 
+          # --- optional: add 192.168.1.200 as a local alias so a real Student configured with
+          #     that teacher IP would reach this fake teacher without ARP spoofing ---
+          $alias_ok = $false
+          try {
+            New-NetIPAddress -IPAddress 192.168.1.200 -PrefixLength 24 -InterfaceAlias "Loopback" -ErrorAction Stop | Out-Null
+            $alias_ok = $true
+          } catch {
+            try {
+              New-NetIPAddress -IPAddress 192.168.1.200 -PrefixLength 24 -InterfaceAlias "Loopback Pseudo-Interface 1" -ErrorAction Stop | Out-Null
+              $alias_ok = $true
+            } catch { }
+          }
+          "alias_192.168.1.200=$alias_ok" | Set-Content (Join-Path $out "alias.txt")
+
           # --- start fake teacher in THIS step so it survives until we stop it ---
           $argv = @(
             "-u",
@@ -125,13 +139,14 @@ jobs:
               Start-Process -FilePath $exe -WorkingDirectory $lnk
             }
             "service start attempted" | Set-Content (Join-Path $out "real_student_start.txt")
-            for ($i = 0; $i -lt 25; $i++) {
+            for ($i = 0; $i -lt 60; $i++) {
               Start-Sleep -Seconds 2
               @(Get-Process | Where-Object { $_.ProcessName -match 'MMPC|Student|LissHelper|DeviceControl' } | ForEach-Object { "$($_.ProcessName):$($_.Id):$($_.Path)" }) | Set-Content (Join-Path $out ("procs_{0:d2}.txt" -f $i))
               @(Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 7777, 8045, 9030, 8454 } | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) pid=$($_.OwningProcess)" }) | Set-Content (Join-Path $out ("udp_{0:d2}.txt" -f $i))
               @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $_.RemotePort -eq $port } | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort) -> $($_.RemoteAddress):$($_.RemotePort) $($_.State) pid=$($_.OwningProcess)" }) | Set-Content (Join-Path $out ("tcp9003_{0:d2}.txt" -f $i))
               $conns = @(Select-String -Path (Join-Path $out "fake_teacher.log") -Pattern "student connected from" -ErrorAction SilentlyContinue)
-              if ($conns.Count -gt 0) { break }
+              $realNow = @($conns | Where-Object { $_.Line -notmatch "127\.0\.0\.1" })
+              if ($realNow.Count -gt 0) { break }
             }
             $conns = @(Select-String -Path (Join-Path $out "fake_teacher.log") -Pattern "student connected from" -ErrorAction SilentlyContinue)
             $real = @($conns | Where-Object { $_.Line -notmatch "127\.0\.0\.1" })
@@ -139,6 +154,36 @@ jobs:
             if ($real.Count -gt 0) { $real | ForEach-Object { $_.Line } | Add-Content (Join-Path $out "real_student_connect.txt") }
           } else {
             "skipped" | Set-Content (Join-Path $out "real_student_connect.txt")
+          }
+
+          # --- inventory: where does the real stack persist state (teacher ip, caches)? ---
+          $inv = Join-Path $out "inventory.txt"
+          "== app dir recently modified (depth 3)" | Set-Content $inv
+          $lnk2 = Join-Path $env:GITHUB_WORKSPACE "oe"
+          if (Test-Path $lnk2) {
+            Get-ChildItem $lnk2 -Recurse -Depth 3 -File -ErrorAction SilentlyContinue |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 60 |
+              ForEach-Object { "$($_.LastWriteTime.ToString('HH:mm:ss')) $($_.FullName)" } | Add-Content $inv
+            "== config-ish files containing teacher/192.168 (depth 3)" | Add-Content $inv
+            $cfg = @(Get-ChildItem $lnk2 -Recurse -Depth 3 -File -Include *.xml,*.ini,*.json,*.cache,*.conf,*.dat -ErrorAction SilentlyContinue)
+            if ($cfg.Count -gt 0) {
+              Select-String -Path $cfg.FullName -Pattern 'teacher|Teacher|192\.168\.' -ErrorAction SilentlyContinue |
+                Select-Object -First 60 | ForEach-Object { "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" } | Add-Content $inv
+            }
+          }
+          "== user/profile config-ish files modified in the last 20 min" | Add-Content $inv
+          foreach ($root in @($env:ProgramData, $env:APPDATA, $env:LOCALAPPDATA)) {
+            if (-not (Test-Path $root)) { continue }
+            Get-ChildItem $root -Recurse -Depth 3 -File -Include *.xml,*.ini,*.json,*.cache,*.conf -ErrorAction SilentlyContinue |
+              Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-20) } | Select-Object -First 60 |
+              ForEach-Object { "$($_.LastWriteTime.ToString('HH:mm:ss')) $($_.FullName)" } | Add-Content $inv
+          }
+          "== registry OsEasy / Student keys" | Add-Content $inv
+          foreach ($k in @("HKLM:\SOFTWARE\OsEasy","HKLM:\SOFTWARE\WOW6432Node\OsEasy","HKCU:\SOFTWARE\OsEasy","HKLM:\SOFTWARE\WOW6432Node\LISSClient","HKLM:\SOFTWARE\LISSClient")) {
+            if (Test-Path $k) {
+              "REG $k" | Add-Content $inv
+              Get-ItemProperty -Path $k -ErrorAction SilentlyContinue | Out-String | Add-Content $inv
+            }
           }
 
           # --- stop teacher here so logs are flushed and summary reads final state ---
@@ -171,7 +216,10 @@ jobs:
           Get-Content (Join-Path $out "student_test.json") -ErrorAction SilentlyContinue | Add-Content $md
           "````" | Add-Content $md
           "" | Add-Content $md
-          "## 4. Real Student attempt" | Add-Content $md
+          "## 4. Real Student attempt (loopback alias 192.168.1.200)" | Add-Content $md
+          "````" | Add-Content $md
+          Get-Content (Join-Path $out "alias.txt") -ErrorAction SilentlyContinue | Add-Content $md
+          "````" | Add-Content $md
           "````" | Add-Content $md
           Get-Content (Join-Path $out "real_student_connect.txt") -ErrorAction SilentlyContinue | Add-Content $md
           if (Test-Path (Join-Path $out "procs_24.txt")) {
@@ -180,7 +228,12 @@ jobs:
           }
           "````" | Add-Content $md
           "" | Add-Content $md
-          "## 5. Fake teacher log (tail)" | Add-Content $md
+          "## 5. Where the real stack stores its teacher/ip state" | Add-Content $md
+          "````" | Add-Content $md
+          Get-Content (Join-Path $out "inventory.txt") -ErrorAction SilentlyContinue | Select-Object -First 120 | Add-Content $md
+          "````" | Add-Content $md
+          "" | Add-Content $md
+          "## 6. Fake teacher log (tail)" | Add-Content $md
           "````" | Add-Content $md
           Get-Content (Join-Path $out "fake_teacher.log") -ErrorAction SilentlyContinue | Select-Object -Last 40 | Add-Content $md
           "````" | Add-Content $md
