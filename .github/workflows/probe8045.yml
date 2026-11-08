@@ -157,20 +157,34 @@ jobs:
       - name: Inventory-LISS-files-and-registry
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Continue"
           $out = Join-Path $env:GITHUB_WORKSPACE "probe8045_output"
           $lnk = Join-Path $env:GITHUB_WORKSPACE "oe"
           $lines = @("== LISS inventory ==")
           $lines += "files matching LISS/Liss under package:"
-          Get-ChildItem -Path $lnk -Recurse -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -match 'LISS|Liss' } |
-            ForEach-Object { $lines += ("  " + $_.FullName + "  " + $_.Length) }
+          $files = Get-ChildItem -Path $lnk -Recurse -ErrorAction SilentlyContinue |
+                   Where-Object { $_.Name -match 'LISS|Liss' }
+          foreach ($f in $files) { $lines += ("  " + $f.FullName + "  " + $f.Length) }
           $lines += ""
-          $lines += "registry HKLM\SOFTWARE\LISSClient:"
-          try { $lines += ((& reg.exe query "HKLM\SOFTWARE\LISSClient" /s 2>&1 | Out-String)) }
-          catch { $lines += "reg query failed" }
+          $lines += "registry HKLM:\SOFTWARE\LISSClient:"
+          $key = "HKLM:\SOFTWARE\LISSClient"
+          if (Test-Path $key) {
+            $lines += ("  key exists: " + $key)
+            Get-ChildItem -Path $key -Recurse -ErrorAction SilentlyContinue |
+              ForEach-Object { $lines += ("  subkey: " + $_.Name) }
+            $item = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+            if ($item) { $item.PSObject.Properties | ForEach-Object { $lines += ("  " + $_.Name + " = " + $_.Value) } }
+          } else {
+            $lines += "  key NOT found"
+          }
+          $lines += ""
+          $lines += "LISSClientSDK.dll anywhere on disk (limited search):"
+          $sdk = Get-ChildItem -Path "C:\" -Filter "LISSClientSDK.dll" -Recurse -ErrorAction SilentlyContinue -Force | Select-Object -First 5
+          if ($sdk) { foreach ($d in $sdk) { $lines += ("  " + $d.FullName) } } else { $lines += "  none found" }
           $text = $lines -join "`r`n"
           $text | Out-File -Encoding utf8 (Join-Path $out "liss_inventory.txt")
           Write-Host $text
+          exit 0
 
       - name: Fallback-start-LissHelper
         if: ${{ inputs.auto_start_lisshelper }}
