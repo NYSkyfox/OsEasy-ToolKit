@@ -169,6 +169,17 @@ jobs:
           Write-Host "probe exit=$LASTEXITCODE"
         timeout-minutes: 6
 
+      - name: Regression: send all 19 MMPC UDP9030 commands
+        if: always()
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          $outDir = Join-Path $ws "portcheck_output"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          python "$ws\mmpc_regress.py" $outDir
+          Write-Host "regress exit=$LASTEXITCODE"
+        timeout-minutes: 10
+
       - name: Collect process + connection snapshot
         if: always()
         shell: pwsh
@@ -234,4 +245,5 @@ jobs:
         with:
           name: portcheck_output
           path: ${{ github.workspace }}/portcheck_output/
+
 
