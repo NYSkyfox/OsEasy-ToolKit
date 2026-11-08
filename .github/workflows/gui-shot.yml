@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Capture GUI screenshots
+      - name: Capture full-screen GUI screenshots
         shell: pwsh
         run: |
           $ws = $env:GITHUB_WORKSPACE
@@ -26,27 +26,22 @@ jobs:
           Add-Type -TypeDefinition @"
           using System;
           using System.Runtime.InteropServices;
-          public struct RECT { public int Left, Top, Right, Bottom; }
           public class Win32 {
-            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
             [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+            [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
           }
           "@
 
-          function Save-WindowShot {
-            param([IntPtr]$Handle, [string]$Path)
-            $r = New-Object RECT
-            if (-not [Win32]::GetWindowRect($Handle, [ref]$r)) { throw "GetWindowRect failed" }
-            $w = $r.Right - $r.Left
-            $h = $r.Bottom - $r.Top
-            if ($w -le 0 -or $h -le 0) { throw "bad window rect ${w}x${h}" }
-            $bmp = New-Object System.Drawing.Bitmap $w, $h
+          function Save-FullScreen {
+            param([string]$Path)
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $g.CopyFromScreen($r.Left, $r.Top, 0, 0, (New-Object System.Drawing.Size $w, $h))
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
             $g.Dispose(); $bmp.Dispose()
-            Write-Host ("  saved {0} ({1}x{2})" -f (Split-Path $Path -Leaf), $w, $h)
+            Write-Host ("  saved {0} (full screen {1}x{2})" -f (Split-Path $Path -Leaf), $b.Width, $b.Height)
           }
 
           $states = "${{ inputs.states }}".Split(",")
@@ -62,7 +57,7 @@ jobs:
             $proc = Start-Process -FilePath "python" -ArgumentList $argList -PassThru
             Start-Sleep -Seconds 8
 
-            # 找 tkinter 主窗口句柄（优先本次启动的进程）
+            # 找到 tkinter 主窗口并强制最大化
             $proc.Refresh()
             $h = $proc.MainWindowHandle
             if ($h -eq [IntPtr]::Zero) {
@@ -71,23 +66,16 @@ jobs:
                       Select-Object -First 1
               if ($cand) { $h = $cand.MainWindowHandle }
             }
-            Write-Host "  hwnd=$h"
             if ($h -ne [IntPtr]::Zero) {
-              [Win32]::ShowWindow($h, 9) | Out-Null       # SW_RESTORE
+              [Win32]::ShowWindow($h, 3) | Out-Null        # SW_MAXIMIZE
               [Win32]::SetForegroundWindow($h) | Out-Null
-              Start-Sleep -Milliseconds 800
-              try {
-                Save-WindowShot -Handle $h -Path (Join-Path $out "shot_${idx}_${st}.png")
-              } catch {
-                Write-Host "  window shot failed: $_ ; fallback full screen"
-                $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-                $bmp = New-Object System.Drawing.Bitmap $s.Width, $s.Height
-                $g = [System.Drawing.Graphics]::FromImage($bmp)
-                $g.CopyFromScreen($s.Location, [System.Drawing.Point]::Empty, $s.Size)
-                $bmp.Save((Join-Path $out "shot_${idx}_${st}.png"), [System.Drawing.Imaging.ImageFormat]::Png)
-                $g.Dispose(); $bmp.Dispose()
-              }
+              Start-Sleep -Milliseconds 1200
+              Write-Host ("  hwnd=$h maximized=" + [Win32]::IsZoomed($h))
+            } else {
+              Write-Host "  window handle not found; capturing current screen anyway"
             }
+            Start-Sleep -Seconds 2      # 等布局完成（最大化后 sash 重排）
+            Save-FullScreen -Path (Join-Path $out "shot_${idx}_${st}.png")
 
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 1
