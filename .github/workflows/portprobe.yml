@@ -150,7 +150,7 @@ jobs:
           if ($env:START_CMDLINE -and $env:START_CMDLINE.Trim() -ne "") {
             $launcher = Join-Path $out "start_launcher.cmd"
             $cmdBody = "@echo off`r`ncd /d `"$lnk`"`r`n" + $env:START_CMDLINE + `
-                       "`r`n(set EXITCODE=%ERRORLEVEL%)> `"$out\start_exit.txt`"`r`n"
+                       "`r`n(echo EXITCODE=%ERRORLEVEL%)> `"$out\start_exit.txt`"`r`n"
             [IO.File]::WriteAllText($launcher, $cmdBody, [Text.Encoding]::ASCII)
             try {
               $proc = Start-Process -FilePath "cmd.exe" -ArgumentList @("/c", $launcher) -WorkingDirectory $lnk -PassThru
