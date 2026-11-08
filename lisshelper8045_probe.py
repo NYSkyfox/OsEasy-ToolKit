@@ -29,6 +29,13 @@ import sys
 import time
 
 MAX_PAYLOAD = 1024
+
+# Windows 控制台默认 cp1252，输出中文 verdict 会 UnicodeEncodeError
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:  # noqa: BLE001  (Python <3.7 或非 TextIOWrapper)
+    pass
 REPLY_TOKENS = ("success", "failed")
 
 # 期望矩阵：reply = {"success","failed" 的子集} / None = 无回包
