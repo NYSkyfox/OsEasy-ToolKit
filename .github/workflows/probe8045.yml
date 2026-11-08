@@ -1,0 +1,256 @@
+name: probe8045
+on:
+  workflow_dispatch:
+    inputs:
+      wait_seconds:
+        description: '等待 MMPC 拉起学生端组件的秒数'
+        required: false
+        default: '30'
+      auto_start_lisshelper:
+        description: '若 8045 无监听，是否手动启动 LissHelper.exe 作为回退'
+        required: false
+        default: true
+        type: boolean
+      probe_timeout:
+        description: 'UDP 回包等待秒数'
+        required: false
+        default: '1.0'
+      skip_lissnet:
+        description: '跳过 start-lissNet（不拉起嗅探器）'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  probe8045:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup-Python-3.8
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.8'
+
+      - name: Install-and-start-MMPC-service
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          $ws  = $env:GITHUB_WORKSPACE
+          $src = Join-Path $ws "os-easy multicast teaching system"
+          $lnk = Join-Path $ws "oe"
+          $out = Join-Path $ws "probe8045_output"
+          if (Test-Path $lnk) { Remove-Item $lnk -Force -Recurse }
+          New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+          Write-Host "== baseline =="
+          netstat -ano | Out-File -Encoding utf8 (Join-Path $out "netstat_before.txt")
+          tasklist /FO CSV /NH | Out-File -Encoding utf8 (Join-Path $out "tasklist_before.csv")
+          Get-Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProcessName -match 'MMPC|Student|LissHelper|DeviceControl|MultiClient|Teacher' } |
+            Format-Table Id, ProcessName -AutoSize | Out-String | Write-Host
+
+          $exe = Join-Path $lnk "MMPC.exe"
+          if (-not (Test-Path $exe)) { Write-Host "MISSING $exe"; exit 1 }
+          $svc = "OE_MMPC"
+          Write-Host "installing service $svc -> $exe"
+          try {
+            sc.exe stop $svc | Out-Null
+            sc.exe delete $svc | Out-Null
+            Start-Sleep -Seconds 1
+            New-Service -Name $svc -BinaryPathName ('"' + $exe + '"') `
+                        -DisplayName "OE MMPC" -StartupType Automatic -ErrorAction Stop | Out-Null
+            Start-Sleep -Seconds 1
+            Start-Service -Name $svc -ErrorAction Stop
+            Write-Host "SERVICE started: $svc"
+          } catch {
+            Write-Host "SERVICE ERROR: $_"
+            Write-Host "fallback: Start-Process MMPC.exe"
+            try {
+              $p = Start-Process -FilePath $exe -WorkingDirectory $lnk -PassThru
+              Write-Host ("LAUNCHED(no-svc) MMPC.exe pid={0}" -f $p.Id)
+            } catch {
+              Write-Host "LAUNCH_FAILED: $_"
+            }
+          }
+          Start-Sleep -Seconds 2
+
+          # --- poll: first-seen ports + first-seen processes -----------------
+          $wait = [int]"${{ inputs.wait_seconds }}"
+          $re = 'MMPC|Student|StudentLogic|DeviceControl|LissHelper|LISSNetInfoSniffer|MultiClient|Screen|Audio|Teacher|AntiHelper'
+          $pseen = @{}
+          $portseen = @{}
+          $elapsed = 0
+          $i = 0
+          while ($elapsed -lt $wait) {
+            Start-Sleep -Seconds 2
+            $elapsed += 2
+            $i += 1
+
+            $psNow = Get-Process -ErrorAction SilentlyContinue
+            foreach ($p in $psNow) {
+              if ($p.ProcessName -match $re) {
+                if (-not $pseen.ContainsKey($p.ProcessName)) {
+                  $pseen[$p.ProcessName] = [pscustomobject]@{ At = $elapsed; Pid = $p.Id }
+                }
+              }
+            }
+            $ns = netstat -ano
+            $ns | Out-File -Encoding utf8 (Join-Path $out ("netstat_{0:d3}_{1}s.txt" -f $i, $elapsed))
+            foreach ($line in $ns) {
+              if ($line -match '^\s*(TCP|UDP)\s+(\S+):(\d+)\s+') {
+                $proto = $Matches[1]; $port = [int]$Matches[3]
+                if (($port -eq 8045) -or ($port -eq 9030) -or ($port -eq 8454)) {
+                  $key = "$proto/$port"
+                  if (-not $portseen.ContainsKey($key)) {
+                    $portseen[$key] = [pscustomobject]@{ At = $elapsed; Line = $line.Trim() }
+                  }
+                }
+              }
+            }
+            $has8045 = $false
+            foreach ($line in $ns) {
+              if ($line -match '^\s*UDP\s+\S+:8045\s+') { $has8045 = $true }
+            }
+            Write-Host ("poll {0}s: procs={1} 8045={2}" -f $elapsed, $pseen.Count, $has8045)
+            if ($has8045) { Write-Host "8045 listener appeared"; break }
+          }
+
+          # --- summarize bring-up --------------------------------------------
+          $procMap = @{}
+          Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $procMap[[int]$_.Id] = $_.ProcessName }
+          $listeners = @()
+          foreach ($line in (netstat -ano -p UDP)) {
+            if ($line -match '^\s*UDP\s+(\S+):(\d+)\s+\S+\s+(\d+)\s*$') {
+              $port = [int]$Matches[2]; $pid = [int]$Matches[3]
+              if (($port -eq 8045) -or ($port -eq 9030) -or ($port -eq 8454)) {
+                $name = $procMap[$pid]; if (-not $name) { $name = "?" }
+                $listeners += ("UDP {0}:{1}  pid={2}({3})" -f $Matches[1], $port, $pid, $name)
+              }
+            }
+          }
+          $lines = @()
+          $lines += "== MMPC bring-up evidence =="
+          $lines += "service: OE_MMPC"
+          try { $lines += ((& sc.exe query OE_MMPC | Out-String)) } catch { $lines += "sc query failed" }
+          $lines += ""
+          $lines += "first-seen ports:"
+          foreach ($k in ($portseen.Keys | Sort-Object)) {
+            $lines += ("  {0}  at {1}s  {2}" -f $k, $portseen[$k].At, $portseen[$k].Line)
+          }
+          if ($portseen.Count -eq 0) { $lines += "  (none of 8045/9030/8454 seen)" }
+          $lines += ""
+          $lines += "first-seen processes:"
+          foreach ($k in ($pseen.Keys | Sort-Object)) {
+            $lines += ("  {0}  pid={1}  at {2}s" -f $k, $pseen[$k].Pid, $pseen[$k].At)
+          }
+          $lines += ""
+          $lines += "current UDP listeners (8045/9030/8454):"
+          if ($listeners.Count -eq 0) { $lines += "  (none)" } else { $listeners | ForEach-Object { $lines += ("  " + $_) } }
+          $text = $lines -join "`r`n"
+          $text | Out-File -Encoding utf8 (Join-Path $out "bringup.txt")
+          Write-Host $text
+
+      - name: Fallback-start-LissHelper
+        if: ${{ inputs.auto_start_lisshelper }}
+        shell: pwsh
+        run: |
+          $ws  = $env:GITHUB_WORKSPACE
+          $lnk = Join-Path $ws "oe"
+          $out = Join-Path $ws "probe8045_output"
+          $ns = netstat -ano -p UDP
+          $has = $false
+          foreach ($line in $ns) { if ($line -match '^\s*UDP\s+\S+:8045\s+') { $has = $true } }
+          $msg = @("has8045=$has")
+          if (-not $has) {
+            $cand = @()
+            foreach ($rel in @("LissHelper.exe", "x86\LissHelper.exe", "x64\LissHelper.exe")) {
+              $p = Join-Path $lnk $rel
+              if (Test-Path $p) { $cand += $p }
+            }
+            if ($cand.Count -gt 0) {
+              $msg += ("fallback exe: " + $cand[0])
+              try {
+                $pr = Start-Process -FilePath $cand[0] -WorkingDirectory $lnk -PassThru
+                $msg += ("launched pid=" + $pr.Id)
+              } catch { $msg += ("launch failed: " + $_) }
+              Start-Sleep -Seconds 4
+              $ns2 = netstat -ano -p UDP
+              $has2 = $false
+              foreach ($line in $ns2) { if ($line -match '^\s*UDP\s+\S+:8045\s+') { $has2 = $true; $msg += ("listener: " + $line.Trim()) } }
+              $msg += ("has8045_after=" + $has2)
+            } else {
+              $msg += "LissHelper.exe not found in package"
+            }
+          }
+          $msg | Out-File -Encoding utf8 (Join-Path $out "fallback_lisshelper.txt")
+          $msg | Write-Host
+
+      - name: Run-8045-probe
+        shell: pwsh
+        run: |
+          $ws  = $env:GITHUB_WORKSPACE
+          $out = Join-Path $ws "probe8045_output"
+          $argv = @("$ws\lisshelper8045_probe.py", $out, "--timeout", "${{ inputs.probe_timeout }}")
+          if ("${{ inputs.skip_lissnet }}" -eq "true") { $argv += "--no-start-lissnet" }
+          Write-Host ("python " + ($argv -join " "))
+          python @argv
+          $code = $LASTEXITCODE
+          Write-Host "probe exit=$code"
+          "probe_exit=$code" | Out-File -Encoding utf8 (Join-Path $out "probe_exit.txt")
+
+      - name: Append-summary
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE "probe8045_output"
+          $sum = Join-Path $out "summary.md"
+          if (Test-Path $sum) {
+            Get-Content $sum | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Write-Host "summary appended"
+          } else {
+            "summary.md missing" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Snapshot-after-and-cleanup
+        if: always()
+        shell: pwsh
+        run: |
+          $ws  = $env:GITHUB_WORKSPACE
+          $out = Join-Path $ws "probe8045_output"
+          netstat -ano | Out-File -Encoding utf8 (Join-Path $out "netstat_after.txt")
+          tasklist /FO CSV /NH | Out-File -Encoding utf8 (Join-Path $out "tasklist_after.csv")
+          Get-Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProcessName -match 'MMPC|Student|LissHelper|LISSNetInfoSniffer|DeviceControl|MultiClient|Screen|Audio|Teacher' } |
+            Format-Table Id, ProcessName, Path -AutoSize | Out-String -Width 250 |
+            Out-File -Encoding utf8 (Join-Path $out "procs_after.txt")
+          try {
+            $procMap = @{}
+            Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $procMap[[int]$_.Id] = $_.ProcessName }
+            Get-NetUDPEndpoint -ErrorAction Stop |
+              Select-Object LocalAddress, LocalPort, OwningProcess,
+                @{n='ProcName';e={ $procMap[[int]$_.OwningProcess] }} |
+              Sort-Object LocalPort | Format-Table -AutoSize | Out-String -Width 200 |
+              Out-File -Encoding utf8 (Join-Path $out "udp_endpoints_after.txt")
+          } catch { Write-Host ("udp endpoints failed: " + $_) }
+
+          # cleanup
+          try {
+            sc.exe stop OE_MMPC | Out-Null
+            Start-Sleep -Seconds 2
+            sc.exe delete OE_MMPC | Out-Null
+          } catch { Write-Host ("service cleanup: " + $_) }
+          Get-Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProcessName -match 'MMPC|Student|LissHelper|LISSNetInfoSniffer|DeviceControl|MultiClient|Screen|Audio|Teacher' } |
+            Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          Write-Host "cleanup done"
+
+      - name: Upload-probe-output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe8045_output
+          path: ${{ github.workspace }}/probe8045_output/
