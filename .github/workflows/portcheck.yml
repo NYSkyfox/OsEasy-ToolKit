@@ -169,7 +169,7 @@ jobs:
           Write-Host "probe exit=$LASTEXITCODE"
         timeout-minutes: 6
 
-      - name: Regression: send all 19 MMPC UDP9030 commands
+      - name: Regression - send all 19 MMPC UDP9030 commands
         if: always()
         shell: pwsh
         run: |
@@ -245,5 +245,6 @@ jobs:
         with:
           name: portcheck_output
           path: ${{ github.workspace }}/portcheck_output/
+
 
 
