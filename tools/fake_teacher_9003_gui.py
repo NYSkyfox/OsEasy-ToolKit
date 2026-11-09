@@ -363,31 +363,35 @@ class App(object):
 
         row1 = ttk.Frame(f)
         row1.pack(fill="x", padx=4, pady=1)
-        self.net_block = tk.BooleanVar(value=False)
-        ttk.Checkbutton(row1, text="限制学生上网（禁用外网 Disable NetWork）",
-                        variable=self.net_block).pack(side="left")
+        ttk.Label(row1, text="网络管控", width=10).pack(side="left")
+        self.net_mode = tk.StringVar(value="不限制")
+        ttk.Combobox(row1, textvariable=self.net_mode, width=22, state="readonly",
+                     values=("不限制", "禁止外网（Disable NetWork）")
+                     ).pack(side="left", padx=4)
 
         row2 = ttk.Frame(f)
         row2.pack(fill="x", padx=4, pady=1)
-        ttk.Label(row2, text="应用管控").pack(side="left")
+        ttk.Label(row2, text="程序管控", width=10).pack(side="left")
         self.app_mode = tk.StringVar(value="不启用")
-        ttk.Combobox(row2, textvariable=self.app_mode, width=11, state="readonly",
+        ttk.Combobox(row2, textvariable=self.app_mode, width=14, state="readonly",
                      values=("不启用", "黑名单模式", "白名单模式", "停止管控")
                      ).pack(side="left", padx=4)
-        ttk.Label(row2, text="USB 管控").pack(side="left", padx=(10, 0))
-        self.usb_mode = tk.StringVar(value="不启用")
-        ttk.Combobox(row2, textvariable=self.usb_mode, width=13, state="readonly",
-                     values=("不启用", "开启 USB 管控", "停止 USB 管控")
-                     ).pack(side="left", padx=4)
+        ttk.Label(row2, text="程序动作").pack(side="left", padx=(10, 0))
+        self.app_act = tk.StringVar(value="阻止运行")
+        ttk.Combobox(row2, textvariable=self.app_act, width=8, state="readonly",
+                     values=("阻止运行", "允许运行")).pack(side="left", padx=4)
 
         row3 = ttk.Frame(f)
         row3.pack(fill="x", padx=4, pady=1)
-        self.fbd_switch = tk.BooleanVar(value=False)
-        ttk.Checkbutton(row3, text="FbdAssets 外设开关", variable=self.fbd_switch).pack(side="left")
-        ttk.Label(row3, text="程序动作").pack(side="left", padx=(10, 0))
-        self.app_act = tk.StringVar(value="阻止运行")
-        ttk.Combobox(row3, textvariable=self.app_act, width=8, state="readonly",
-                     values=("阻止运行", "允许运行")).pack(side="left", padx=4)
+        ttk.Label(row3, text="USB 管控", width=10).pack(side="left")
+        self.usb_mode = tk.StringVar(value="不启用")
+        ttk.Combobox(row3, textvariable=self.usb_mode, width=14, state="readonly",
+                     values=("不启用", "开启 USB 管控", "停止 USB 管控")
+                     ).pack(side="left", padx=4)
+        ttk.Label(row3, text="外设 FbdAssets").pack(side="left", padx=(10, 0))
+        self.fbd_mode = tk.StringVar(value="不启用")
+        ttk.Combobox(row3, textvariable=self.fbd_mode, width=10, state="readonly",
+                     values=("不启用", "开启外设开关")).pack(side="left", padx=4)
 
         ttk.Label(f, text="程序限制列表（每行一个程序路径；用于黑/白名单模式）").pack(
             anchor="w", padx=6)
@@ -424,8 +428,8 @@ class App(object):
         ttk.Label(row6, text="策略类型位 0xBC000000 自动带上（与真实教师端一致）。",
                   foreground="#777").pack(side="left")
 
-        for var in (self.net_block, self.app_mode, self.usb_mode, self.fbd_switch,
-                    self.app_act, self.manual_ctrl, self.ctrlcode, self.send_state):
+        for var in (self.net_mode, self.app_mode, self.app_act, self.usb_mode,
+                    self.fbd_mode, self.manual_ctrl, self.ctrlcode, self.send_state):
             var.trace_add("write", lambda *a: self._update_policy_preview())
         self._update_policy_preview()
 
@@ -438,7 +442,7 @@ class App(object):
                 return None
         ctrl = self.POLICY_TYPE_BITS
         acts = []
-        if self.net_block.get():
+        if self.net_mode.get().startswith("禁止外网"):
             ctrl |= self.BIT_NET_DISABLE
             acts.append("禁用外网")
         mode = self.app_mode.get()
@@ -458,7 +462,7 @@ class App(object):
         elif usb == "停止 USB 管控":
             ctrl |= self.BIT_DUOC_DISABLE
             acts.append("停止 USB 管控")
-        if self.fbd_switch.get():
+        if self.fbd_mode.get() == "开启外设开关":
             ctrl |= self.BIT_FBDAssets
             acts.append("FbdAssets 外设开关")
         return ctrl, acts
@@ -487,10 +491,10 @@ class App(object):
 
     def _reset_policy(self, silent=False):
         self.preset_var.set("自定义")
-        self.net_block.set(False)
+        self.net_mode.set("不限制")
         self.app_mode.set("不启用")
         self.usb_mode.set("不启用")
-        self.fbd_switch.set(False)
+        self.fbd_mode.set("不启用")
         self.manual_ctrl.set(False)
         self.ctrlcode.set("")
         self._update_policy_preview()
@@ -498,10 +502,9 @@ class App(object):
     def _apply_preset(self):
         name = self.preset_var.get()
         if name == "禁止外网":
-            self._reset_policy(silent=True)
-            self.net_block.set(True)
+            self.net_mode.set("禁止外网（Disable NetWork）")
         elif name == "解除网络限制":
-            self.net_block.set(False)
+            self.net_mode.set("不限制")
         elif name == "程序黑名单管控":
             self.app_mode.set("黑名单模式")
             if not self.apps_text.get("1.0", "end").strip():
