@@ -1328,6 +1328,8 @@ def agent_test(out_dir, srv="127.0.0.1", rev_port=4545, http_port=8085, wait=90)
             conn, peer = srv_sock.accept()
             a = Agent(conn)
             hello = a._line()
+            if hello.startswith("HELLO "):
+                a.greeting = hello[6:]
             accepted["agent"] = a
             accepted["hello"] = hello
             accepted["peer"] = peer
@@ -1398,7 +1400,7 @@ def agent_test(out_dir, srv="127.0.0.1", rev_port=4545, http_port=8085, wait=90)
                 step("SHOT session0", True,
                      "Session 0 无交互桌面（预期）；真实截图需用户会话 Agent：%s" % exc)
             else:
-                step("SHOT png", False, exc)
+                step("SHOT png", False, repr(exc))
         out = a.exec_cmd("whoami")
         step("EXEC whoami", "system" in out.lower(), out.strip()[:120])
         step("RM tree", a.op("RM", workdir).strip() == "OK")
