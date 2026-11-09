@@ -309,8 +309,11 @@ class Agent(object):
             raise IOError("agent 已断开")
         return data.decode("utf-8", "replace").rstrip("\r\n")
 
-    def _blob(self, tag):
-        head = self._line()
+    def _blob(self, tag, head=None):
+        if head is None:
+            head = self._line()
+        if head.startswith("ERR "):
+            raise IOError(base64.b64decode(head[4:]).decode("utf-8", "replace"))
         parts = head.split(" ")
         if len(parts) < 2 or parts[0] != tag + "B":
             raise IOError("非预期应答: %r" % head)
@@ -370,23 +373,7 @@ class Agent(object):
     def get_chunk(self, path, offset, length):
         self._send("GETB %s %d %d" % (
             base64.b64encode(path.encode("utf-8")).decode("ascii"), offset, length))
-        line = self._line()
-        if line.startswith("ERR "):
-            raise IOError(base64.b64decode(line[4:]).decode("utf-8", "replace"))
-        head = line.split(" ")
-        if len(head) != 2 or head[0] != "DB":
-            raise IOError("GETB 异常: %r" % line)
-        total = int(head[1])
-        buf = []
-        got = 0
-        while got < total:
-            chunk = self._line()
-            buf.append(chunk)
-            got += len(chunk)
-        end = self._line()
-        if end != "DE":
-            raise IOError("GETB 结束异常: %r" % end)
-        return base64.b64decode("".join(buf)[:total])
+        return self._blob("DB", self._line())
 
     def put_file(self, local_path, remote_path, progress=None):
         size = os.path.getsize(local_path)
