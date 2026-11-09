@@ -166,7 +166,9 @@ while ($true) {
             SendBlob 'SHOT' $ms.ToArray()
             $g.Dispose(); $bmp.Dispose(); $ms.Dispose()
         } catch {
-            Send 'ERR ' + (B64S ('shot failed: ' + $_.Exception.Message))
+            $m = $_.Exception.Message
+            if (-not $m) { $m = $_.Exception.GetType().FullName }
+            Send 'ERR ' + (B64S ('shot failed: ' + $m))
         }
     } elseif ($c -eq 'EXEC') {
         $cmd = B64D($sp[1])
@@ -1384,11 +1386,19 @@ def agent_test(out_dir, srv="127.0.0.1", rev_port=4545, http_port=8085, wait=90)
         step("GET roundtrip", same and got == size, "%d B same=%s" % (got, same))
         step("REN", a.op("REN", workdir + "\\src.bin", workdir + "\\renamed.bin").strip() == "OK")
         step("CP", a.op("CP", workdir + "\\renamed.bin", workdir + "\\copy.bin").strip() == "OK")
-        png = a.shot()
-        shot_path = os.path.join(out_dir, "remote_shot.png")
-        with open(shot_path, "wb") as fh:
-            fh.write(png)
-        step("SHOT png", len(png) > 100 and png[:8] == b"\x89PNG\r\n\x1a\n", "%d B" % len(png))
+        sess = a.greeting.split("|")[1] if "|" in (a.greeting or "") else "?"
+        try:
+            png = a.shot()
+            shot_path = os.path.join(out_dir, "remote_shot.png")
+            with open(shot_path, "wb") as fh:
+                fh.write(png)
+            step("SHOT png", len(png) > 100 and png[:8] == b"\x89PNG\r\n\x1a\n", "%d B" % len(png))
+        except Exception as exc:  # noqa: BLE001
+            if sess == "0":
+                step("SHOT session0", True,
+                     "Session 0 无交互桌面（预期）；真实截图需用户会话 Agent：%s" % exc)
+            else:
+                step("SHOT png", False, exc)
         out = a.exec_cmd("whoami")
         step("EXEC whoami", "system" in out.lower(), out.strip()[:120])
         step("RM tree", a.op("RM", workdir).strip() == "OK")
