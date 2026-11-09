@@ -251,8 +251,8 @@ class App(object):
     # ------------------------------------------------------------ UI 构建
     def _build(self):
         self.root.title(APP_TITLE)
-        self.root.geometry("1180x760")
-        self.root.minsize(980, 640)
+        self.root.geometry("1200x860")
+        self.root.minsize(1000, 720)
         style = ttk.Style(self.root)
         for theme in ("vista", "winnative", "clam", "alt", "default"):
             if theme in style.theme_names():
@@ -318,12 +318,12 @@ class App(object):
         grid = ttk.Frame(f)
         grid.pack(fill="x", padx=4, pady=3)
         buttons = [
-            ("握手序列 24/116/11/111/28/45", self.on_handshake),
-            ("策略 500(网页拦截)", self.on_policy),
+            ("握手序列", self.on_handshake),
+            ("发送策略 500", self.on_policy),
             ("配置 45", self.on_config),
-            ("键盘锁 70 (f1=0 开/1 关)", self.on_keyboard_lock),
-            ("黑屏肃静 0c", self.on_black_screen),
-            ("结束考试 35(收取试卷)", self.on_exam_end),
+            ("键盘锁 70", self.on_keyboard_lock),
+            ("黑屏 0c", self.on_black_screen),
+            ("结束考试 35", self.on_exam_end),
             ("心跳 89", lambda: self.on_single_heartbeat()),
         ]
         for i, (text, cb) in enumerate(buttons):
@@ -332,26 +332,212 @@ class App(object):
         for c in range(4):
             grid.columnconfigure(c, weight=1)
 
+    # CtrlCode 位（devicecontrol/01 §7.2 的日志-函数对应表；策略类型位固定 0xBC000000）
+    POLICY_TYPE_BITS = 0xBC000000
+    BIT_NET_DISABLE = 0x1
+    BIT_DUOC_DISABLE = 0x4
+    BIT_APP_LIMIT_DISABLE = 0x8
+    BIT_APP_BLACK = 0x10
+    BIT_APP_LIMIT_ENABLE = 0x100
+    BIT_DUOC_ENABLE = 0x1000
+    BIT_FBDAssets = 0x10000
+    BIT_APP_WHITE = 0x100000
+
     def _build_policy(self, parent):
-        f = ttk.LabelFrame(parent, text="行为管控策略 (cmd 500)")
+        f = ttk.LabelFrame(parent, text="行为管控策略 (cmd 500) — 勾选后点“发送策略”")
         f.pack(fill="x", padx=4, pady=3)
-        row = ttk.Frame(f)
-        row.pack(fill="x", padx=4, pady=2)
-        ttk.Label(row, text="CtrlCode").pack(side="left")
-        self.ctrlcode = tk.StringVar(value=str(core.POLICY_DEFAULT_CTRLCODE
-                                               if core and hasattr(core, "POLICY_DEFAULT_CTRLCODE")
-                                               else -1140850671))
-        ttk.Entry(row, textvariable=self.ctrlcode, width=13).pack(side="left", padx=3)
-        ttk.Label(row, text="sendState").pack(side="left")
-        self.send_state = tk.StringVar(value="1")
-        ttk.Entry(row, textvariable=self.send_state, width=5).pack(side="left", padx=3)
-        ttk.Label(row, text="serverIp").pack(side="left")
-        self.policy_server = tk.StringVar(value="192.168.1.200")
-        ttk.Entry(row, textvariable=self.policy_server, width=14).pack(side="left", padx=3)
-        ttk.Label(f, text="tipInfo（GBK 编码）").pack(anchor="w", padx=6)
-        self.tip_info = tk.Text(f, height=2, wrap="word")
+
+        row0 = ttk.Frame(f)
+        row0.pack(fill="x", padx=4, pady=2)
+        ttk.Label(row0, text="常用方案").pack(side="left")
+        self.preset_var = tk.StringVar(value="自定义")
+        box = ttk.Combobox(row0, textvariable=self.preset_var, width=18,
+                           state="readonly",
+                           values=("自定义", "禁止外网", "解除网络限制",
+                                   "程序黑名单管控", "程序白名单管控",
+                                   "停止应用管控", "开启 USB 管控",
+                                   "停止 USB 管控", "全部解除"))
+        box.pack(side="left", padx=4)
+        box.bind("<<ComboboxSelected>>", lambda e: self._apply_preset())
+        ttk.Button(row0, text="重置", command=self._reset_policy).pack(side="left", padx=3)
+
+        row1 = ttk.Frame(f)
+        row1.pack(fill="x", padx=4, pady=1)
+        self.net_block = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row1, text="限制学生上网（禁用外网 Disable NetWork）",
+                        variable=self.net_block).pack(side="left")
+
+        row2 = ttk.Frame(f)
+        row2.pack(fill="x", padx=4, pady=1)
+        ttk.Label(row2, text="应用管控").pack(side="left")
+        self.app_mode = tk.StringVar(value="不启用")
+        ttk.Combobox(row2, textvariable=self.app_mode, width=11, state="readonly",
+                     values=("不启用", "黑名单模式", "白名单模式", "停止管控")
+                     ).pack(side="left", padx=4)
+        ttk.Label(row2, text="USB 管控").pack(side="left", padx=(10, 0))
+        self.usb_mode = tk.StringVar(value="不启用")
+        ttk.Combobox(row2, textvariable=self.usb_mode, width=13, state="readonly",
+                     values=("不启用", "开启 USB 管控", "停止 USB 管控")
+                     ).pack(side="left", padx=4)
+
+        row3 = ttk.Frame(f)
+        row3.pack(fill="x", padx=4, pady=1)
+        self.fbd_switch = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row3, text="FbdAssets 外设开关", variable=self.fbd_switch).pack(side="left")
+        ttk.Label(row3, text="程序动作").pack(side="left", padx=(10, 0))
+        self.app_act = tk.StringVar(value="阻止运行")
+        ttk.Combobox(row3, textvariable=self.app_act, width=8, state="readonly",
+                     values=("阻止运行", "允许运行")).pack(side="left", padx=4)
+
+        ttk.Label(f, text="程序限制列表（每行一个程序路径；用于黑/白名单模式）").pack(
+            anchor="w", padx=6)
+        self.apps_text = tk.Text(f, height=2, wrap="none")
+        self.apps_text.pack(fill="x", padx=6)
+
+        ttk.Label(f, text="网页拦截提示 tipInfo（GBK 编码）").pack(anchor="w", padx=6)
+        self.tip_info = tk.Text(f, height=1, wrap="word")
         self.tip_info.insert("1.0", "网页已经被拦截，请不要搜索限制内容!")
-        self.tip_info.pack(fill="x", padx=6, pady=(0, 4))
+        self.tip_info.pack(fill="x", padx=6)
+
+        row4 = ttk.Frame(f)
+        row4.pack(fill="x", padx=4, pady=2)
+        ttk.Label(row4, text="serverIp").pack(side="left")
+        self.policy_server = tk.StringVar(value="192.168.1.200")
+        ttk.Entry(row4, textvariable=self.policy_server, width=14).pack(side="left", padx=3)
+        ttk.Label(row4, text="sendState").pack(side="left")
+        self.send_state = tk.StringVar(value="1")
+        ttk.Entry(row4, textvariable=self.send_state, width=4).pack(side="left", padx=3)
+        self.manual_ctrl = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row4, text="手动 CtrlCode", variable=self.manual_ctrl).pack(
+            side="left", padx=(8, 0))
+        self.ctrlcode = tk.StringVar(value="")
+        ttk.Entry(row4, textvariable=self.ctrlcode, width=12).pack(side="left", padx=3)
+
+        row5 = ttk.Frame(f)
+        row5.pack(fill="x", padx=4, pady=(2, 0))
+        self.policy_preview = tk.StringVar(value="")
+        ttk.Label(row5, textvariable=self.policy_preview, foreground="#444",
+                  wraplength=470).pack(side="left")
+        row6 = ttk.Frame(f)
+        row6.pack(fill="x", padx=4, pady=(0, 3))
+        ttk.Button(row6, text="发送策略 500", command=self.on_policy).pack(side="right")
+        ttk.Label(row6, text="策略类型位 0xBC000000 自动带上（与真实教师端一致）。",
+                  foreground="#777").pack(side="left")
+
+        for var in (self.net_block, self.app_mode, self.usb_mode, self.fbd_switch,
+                    self.app_act, self.manual_ctrl, self.ctrlcode, self.send_state):
+            var.trace_add("write", lambda *a: self._update_policy_preview())
+        self._update_policy_preview()
+
+    def _policy_ctrlcode(self):
+        """勾选项 → (CtrlCode, 动作说明列表)；手动模式下解析输入框。"""
+        if self.manual_ctrl.get():
+            try:
+                return int(self.ctrlcode.get(), 0), ["手动指定"]
+            except ValueError:
+                return None
+        ctrl = self.POLICY_TYPE_BITS
+        acts = []
+        if self.net_block.get():
+            ctrl |= self.BIT_NET_DISABLE
+            acts.append("禁用外网")
+        mode = self.app_mode.get()
+        if mode == "黑名单模式":
+            ctrl |= self.BIT_APP_LIMIT_ENABLE | self.BIT_APP_BLACK
+            acts.append("应用黑名单")
+        elif mode == "白名单模式":
+            ctrl |= self.BIT_APP_LIMIT_ENABLE | self.BIT_APP_WHITE
+            acts.append("应用白名单")
+        elif mode == "停止管控":
+            ctrl |= self.BIT_APP_LIMIT_DISABLE
+            acts.append("停止应用管控")
+        usb = self.usb_mode.get()
+        if usb == "开启 USB 管控":
+            ctrl |= self.BIT_DUOC_ENABLE
+            acts.append("开启 USB 管控")
+        elif usb == "停止 USB 管控":
+            ctrl |= self.BIT_DUOC_DISABLE
+            acts.append("停止 USB 管控")
+        if self.fbd_switch.get():
+            ctrl |= self.BIT_FBDAssets
+            acts.append("FbdAssets 外设开关")
+        return ctrl, acts
+
+    def _policy_apps(self):
+        if self.app_mode.get() not in ("黑名单模式", "白名单模式"):
+            return []
+        act = "1" if self.app_act.get() == "阻止运行" else "0"
+        out = []
+        for line in self.apps_text.get("1.0", "end").splitlines():
+            line = line.strip().strip('"')
+            if line:
+                out.append({"app": line, "act": act})
+        return out
+
+    def _update_policy_preview(self):
+        res = self._policy_ctrlcode()
+        if res is None:
+            self.policy_preview.set("CtrlCode 无效（需整数，如 0xBC000011）")
+            return
+        ctrl, acts = res
+        signed = ctrl - 0x100000000 if ctrl > 0x7FFFFFFF else ctrl
+        self.policy_preview.set("CtrlCode = 0x%08X (%d)｜%s" % (
+            ctrl & 0xFFFFFFFF, signed,
+            "、".join(acts) if acts else "仅策略类型位（不附加动作）"))
+
+    def _reset_policy(self, silent=False):
+        self.preset_var.set("自定义")
+        self.net_block.set(False)
+        self.app_mode.set("不启用")
+        self.usb_mode.set("不启用")
+        self.fbd_switch.set(False)
+        self.manual_ctrl.set(False)
+        self.ctrlcode.set("")
+        self._update_policy_preview()
+
+    def _apply_preset(self):
+        name = self.preset_var.get()
+        if name == "禁止外网":
+            self._reset_policy(silent=True)
+            self.net_block.set(True)
+        elif name == "解除网络限制":
+            self.net_block.set(False)
+        elif name == "程序黑名单管控":
+            self.app_mode.set("黑名单模式")
+            if not self.apps_text.get("1.0", "end").strip():
+                self.apps_text.insert("1.0", r"C:\Windows\System32\notepad.exe")
+        elif name == "程序白名单管控":
+            self.app_mode.set("白名单模式")
+        elif name == "停止应用管控":
+            self.app_mode.set("停止管控")
+        elif name == "开启 USB 管控":
+            self.usb_mode.set("开启 USB 管控")
+        elif name == "停止 USB 管控":
+            self.usb_mode.set("停止 USB 管控")
+        elif name == "全部解除":
+            self._reset_policy(silent=True)
+        self._update_policy_preview()
+
+    def on_policy(self):
+        if core is None:
+            return
+        res = self._policy_ctrlcode()
+        if res is None:
+            messagebox.showerror("CtrlCode 无效", "手动 CtrlCode 必须是整数（支持 0x 前缀）")
+            return
+        ctrl, _acts = res
+        signed = ctrl - 0x100000000 if ctrl > 0x7FFFFFFF else ctrl
+        tip = self.tip_info.get("1.0", "end").strip()
+        try:
+            payload = core.policy_payload(signed, int(self.send_state.get() or 1),
+                                          self.policy_server.get().strip(), tip,
+                                          apps=self._policy_apps())
+        except Exception as exc:
+            messagebox.showerror("构造策略失败", str(exc))
+            return
+        self._send_frame(core.build_frame(500, 0, 0, len(payload) - 1, payload))
+        self._append("已发送策略 500 (%d B, f3=%d, CtrlCode=0x%08X)" % (
+            len(payload), len(payload) - 1, ctrl & 0xFFFFFFFF))
 
     def _build_custom(self, parent):
         f = ttk.LabelFrame(parent, text="自定义帧（cmd / f1 / f2 / f3 / payload）")
@@ -603,6 +789,9 @@ def selftest():
     assert flen == 21 and cmd == 45, (flen, cmd)
     p = core.policy_payload()
     assert p.endswith(b"\x00") and len(p) == 140
+    pa = core.policy_payload(0xBC000111, 1, "192.168.1.200", "x",
+                             apps=[{"app": r"C:\Windows\notepad.exe", "act": "1"}])
+    assert b'"apps"' in pa and b'"CtrlCode" : -1140850415' in pa, pa[:60]
     assert core.teacher_broadcast_payload(2, "192.168.1.200")
     print("GUI selftest OK: frame builder, policy preset, 7777 broadcast payload")
     return 0
