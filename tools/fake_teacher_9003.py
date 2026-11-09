@@ -242,6 +242,14 @@ def policy_payload(ctrlcode=-1140850671, send_state=1, server_ip="192.168.1.200"
     return _policy_default(ctrlcode, send_state, server_ip, tip)
 
 
+def teacher_broadcast_payload(channel, ip, checksum=None):
+    """7777 频道广播载荷（与抓包逐字节格式一致，行尾无换行）。"""
+    if checksum is None:
+        checksum = FakeTeacher.channel_checksum()
+    return ('{\n "channel" : %d,\n "checksum" : %d,\n "msg_id" : "teacherip",\n'
+            ' "teacher_ip" : "%s"\n}' % (channel, checksum, ip)).encode("utf-8")
+
+
 def config_payload(assist_ip="192.168.1.200", controller_port=8040,
                    file_transfer_port=8555, screen_udp_verity_port=7788,
                    transfer_type="multicast", waitseconds=80,
