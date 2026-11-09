@@ -238,8 +238,23 @@ def decode_blob(raw):
 # policy / config templates
 # ---------------------------------------------------------------------------
 def policy_payload(ctrlcode=-1140850671, send_state=1, server_ip="192.168.1.200",
-                   tip="网页已经被拦截，请不要搜索限制内容!"):
-    return _policy_default(ctrlcode, send_state, server_ip, tip)
+                   tip="网页已经被拦截，请不要搜索限制内容!", apps=None):
+    """cmd 500 策略载荷。apps=[{"app": 路径, "act": "1"|"0"}] 时附加程序限制数组。
+
+    默认（apps 为空）与真实抓包 140 B 逐字节一致；带 apps 时沿用抓包的空格风格。
+    """
+    if not apps:
+        return _policy_default(ctrlcode, send_state, server_ip, tip)
+    cval = ctrlcode - 0x100000000 if ctrlcode > 0x7FFFFFFF else ctrlcode
+    head = ('{\n   "CtrlCode" : %d,\n   "sendState" : %d,\n'
+            '   "serverIp" : "%s",\n   "apps" : [\n' % (cval, send_state, server_ip))
+    lines = []
+    for item in apps:
+        app = item.get("app", "")
+        act = str(item.get("act", "1"))
+        lines.append('      {"app" : %s, "act" : "%s"}' % (json.dumps(app, ensure_ascii=False), act))
+    tail = '\n   ],\n   "tipInfo" : "'
+    return (head + ",\n".join(lines) + tail).encode("utf-8") + tip.encode("gbk") + b'"\n}\n\x00'
 
 
 def teacher_broadcast_payload(channel, ip, checksum=None):
