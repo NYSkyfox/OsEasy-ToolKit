@@ -41,13 +41,18 @@ def run_remote_command(para, timeout=30.0):
     shell exits after the command instead of waiting forever.
     POSIX (lab only): sh -c <Para>.
     """
+    t0 = time.time()
     if os.name == "nt":
+        # systemoper!SYS_RunCommand builds the string "cmd.exe /k <Para>" itself and hands it
+        # to CreateProcess; nothing re-escapes quotes.  shell=True reproduces that exactly
+        # (whereas Popen(list) would backslash-escape every inner quote and corrupt the URL).
         argv = ["cmd.exe", "/d", "/c", para]
+        p = subprocess.Popen(para, shell=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT)
     else:
         argv = ["sh", "-c", para]
-    t0 = time.time()
-    try:
         p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
         try:
             out, _ = p.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
