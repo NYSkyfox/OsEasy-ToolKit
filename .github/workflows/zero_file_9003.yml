@@ -59,7 +59,7 @@ jobs:
             '--http-bind', '0.0.0.0:8080',
             '--http-url-host', '127.0.0.1',
             '--policy', 'clear',
-            '--linger', '20',
+            '--linger', '45',
             '--wait', $wait,
             '--out', $out
           )
