@@ -611,9 +611,10 @@ def selftest():
 # GUI
 # --------------------------------------------------------------------------- #
 class App(object):
-    def __init__(self, root, shot=""):
+    def __init__(self, root, shot="", shot_state=""):
         self.root = root
         self.shot = shot or ""
+        self.shot_state = shot_state or ""
         self.agent = None            # SYSTEM Agent（killallproc）
         self.user_agent = None       # 用户会话 Agent（multi-config，用于真实桌面截图）
         self.httpd = None
@@ -1545,12 +1546,12 @@ class App(object):
 
     # ---- 截图模式（CI/演示） --------------------------------------------
     def _apply_shot(self):
-        state = (self.shot or "").lower()
+        state = (self.shot_state or "").lower()
         if not state:
             return
         try:
             if state in ("files", "file"):
-                self.nb.select(1)
+                self.nb.select(0)
             elif state in ("log", "session"):
                 self.nb.select(5)
             elif state in ("single", "cmd1"):
@@ -1558,7 +1559,7 @@ class App(object):
             elif state in ("exec", "cmd"):
                 self.nb.select(3)
             elif state in ("shot", "screenshot"):
-                self.nb.select(2)
+                self.nb.select(1)
         except Exception:  # noqa: BLE001
             pass
 
@@ -1770,7 +1771,7 @@ def single_cmd_test(out_dir, cmd="echo OE-SINGLE-CMD-OK", host="127.0.0.1",
 
 def parse_argv(argv):
     opts = {"selftest": False, "shot": "", "agent_test": False, "out": "agent_test_out",
-            "single_cmd_test": False, "cmd": "echo OE-SINGLE-CMD-OK",
+            "shot_state": "", "single_cmd_test": False, "cmd": "echo OE-SINGLE-CMD-OK",
             "exfil_port": EXFIL_PORT, "udp_port": UDP_PORT, "wait": 60, "oe_dir": "",
             "require_system": False}
     i = 0
@@ -1807,6 +1808,9 @@ def parse_argv(argv):
             i += 1
         elif a.startswith("--shot="):
             opts["shot"] = a.split("=", 1)[1]
+        elif a == "--shot-state" and i + 1 < len(argv):
+            opts["shot_state"] = argv[i + 1]
+            i += 1
         i += 1
     return opts
 
@@ -1827,7 +1831,7 @@ def main():
         sys.stderr.write("无法初始化 tkinter（%s）。\n" % TK_ERR)
         return 2
     root = tk.Tk()
-    App(root, shot=opts["shot"])
+    App(root, shot=opts["shot"], shot_state=opts["shot_state"])
     try:
         root.mainloop()
     except KeyboardInterrupt:
