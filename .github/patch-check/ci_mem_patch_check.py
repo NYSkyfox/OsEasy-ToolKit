@@ -356,15 +356,19 @@ def check_process(spec, samples, do_write=False):
                     skip("%s：模块 %s 未加载（可能未登录/需安装）" % (proc, mod))
                     continue
                 delta = 0
-                if any(site.get("relocs") for site in entry["sites"]):
+                has_reloc = any(site.get("relocs") for site in entry["sites"])
+                if has_reloc:
                     pref = _proc_image_base(p.pid, base)
+                    print("  [DEBUG] %s relocs=%s pref=%s base=0x%X"
+                          % (entry["key"],
+                             [s.get("relocs") for s in entry["sites"]],
+                             "None" if pref is None else "0x%X" % pref, base))
                     if pref is None:
                         skip("%s：读取模块 preferred base 失败，跳过重定位感知" % entry["key"])
                     else:
                         delta = base - pref
-                        if delta:
-                            print("  [INFO] %s 模块重定位 delta=0x%X（base=0x%X pref=0x%X）"
-                                  % (entry["key"], delta, base, pref))
+                        print("  [INFO] %s 模块重定位 delta=0x%X（base=0x%X pref=0x%X）"
+                              % (entry["key"], delta, base, pref))
                 for site in entry["sites"]:
                     relocs = [tuple(x) for x in (site.get("relocs") or [])]
                     anchor = _apply_delta(bytes.fromhex(site["anchor"]), relocs, delta,
