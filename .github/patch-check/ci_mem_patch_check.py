@@ -238,6 +238,17 @@ def _apply_delta(blob, relocs, delta, shift=0):
     return bytes(buf)
 
 
+def _derive_delta(actual, anchor_off, orig, relocs):
+    """用内存中的实际绝对地址与文件值求差，反推重定位 delta。"""
+    for roff, size in relocs:
+        pos = anchor_off + roff
+        if pos + size > len(actual) or roff + size > len(orig):
+            continue
+        return (int.from_bytes(actual[pos:pos + size], "little")
+                - int.from_bytes(orig[roff:roff + size], "little"))
+    return 0
+
+
 def _proc_image_base(pid, base):
     """从目标进程读取模块 PE 头里的 preferred ImageBase。"""
     import ctypes
@@ -355,28 +366,26 @@ def check_process(spec, samples, do_write=False):
                 if not base:
                     skip("%s：模块 %s 未加载（可能未登录/需安装）" % (proc, mod))
                     continue
-                delta = 0
-                has_reloc = any(site.get("relocs") for site in entry["sites"])
-                if has_reloc:
-                    pref = _proc_image_base(p.pid, base)
-                    print("  [DEBUG] %s relocs=%s pref=%s base=0x%X"
-                          % (entry["key"],
-                             [s.get("relocs") for s in entry["sites"]],
-                             "None" if pref is None else "0x%X" % pref, base))
-                    if pref is None:
-                        skip("%s：读取模块 preferred base 失败，跳过重定位感知" % entry["key"])
-                    else:
-                        delta = base - pref
-                        print("  [INFO] %s 模块重定位 delta=0x%X（base=0x%X pref=0x%X）"
-                              % (entry["key"], delta, base, pref))
                 for site in entry["sites"]:
                     relocs = [tuple(x) for x in (site.get("relocs") or [])]
-                    anchor = _apply_delta(bytes.fromhex(site["anchor"]), relocs, delta,
-                                          shift=site["anchor_off"])
-                    orig = _apply_delta(bytes.fromhex(site["orig"]), relocs, delta)
-                    new = _apply_delta(bytes.fromhex(site["new"]), relocs, delta)
+                    raw_anchor = bytes.fromhex(site["anchor"])
+                    raw_orig = bytes.fromhex(site["orig"])
+                    raw_new = bytes.fromhex(site["new"])
+                    aoff = site["anchor_off"]
+                    need = max(len(raw_anchor), aoff + len(raw_orig), aoff + len(raw_new))
                     addr = base + site["rva"]
-                    got = _read_proc_mem(p.pid, addr, len(anchor))
+                    got_all = _read_proc_mem(p.pid, addr, need)
+                    if got_all is None:
+                        skip("%s @0x%X：ReadProcessMemory 失败" % (entry["key"], addr))
+                        continue
+                    delta = _derive_delta(got_all, aoff, raw_orig, relocs)
+                    if relocs and delta:
+                        print("  [INFO] %s 重定位 delta=0x%X（base=0x%X）"
+                              % (entry["key"], delta, base))
+                    anchor = _apply_delta(raw_anchor, relocs, delta, shift=aoff)
+                    orig = _apply_delta(raw_orig, relocs, delta)
+                    new = _apply_delta(raw_new, relocs, delta)
+                    got = got_all[:len(anchor)]
                     if got is None:
                         skip("%s @0x%X：ReadProcessMemory 失败" % (entry["key"], addr))
                         continue
