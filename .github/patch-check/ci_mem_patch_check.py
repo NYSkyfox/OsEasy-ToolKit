@@ -222,12 +222,14 @@ def _toolhelp(pid, module_name):
 
 
 def _apply_delta(blob, relocs, delta, shift=0):
-    """按加载基址差值调整 blob 中的绝对地址字段（重定位）。"""
+    """按加载基址差值调整 blob 中的绝对地址字段（重定位）。
+
+    relocs 偏移以 orig 为坐标；shift 是 blob 起点在 orig 坐标里的偏移（anchor 用 anchor_off）。"""
     if not relocs or not delta:
         return bytes(blob)
     buf = bytearray(blob)
     for roff, size in relocs:
-        pos = roff - shift
+        pos = roff + shift
         if pos < 0 or pos + size > len(buf):
             continue
         val = int.from_bytes(bytes(buf[pos:pos + size]), "little") + delta
