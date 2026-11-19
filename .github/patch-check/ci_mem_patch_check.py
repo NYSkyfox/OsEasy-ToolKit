@@ -221,6 +221,49 @@ def _toolhelp(pid, module_name):
         k32.CloseHandle(snap)
 
 
+def _apply_delta(blob, relocs, delta, shift=0):
+    """按加载基址差值调整 blob 中的绝对地址字段（重定位）。"""
+    if not relocs or not delta:
+        return bytes(blob)
+    buf = bytearray(blob)
+    for roff, size in relocs:
+        pos = roff - shift
+        if pos < 0 or pos + size > len(buf):
+            continue
+        val = int.from_bytes(bytes(buf[pos:pos + size]), "little") + delta
+        val &= (1 << (8 * size)) - 1
+        buf[pos:pos + size] = val.to_bytes(size, "little")
+    return bytes(buf)
+
+
+def _proc_image_base(pid, base):
+    """从目标进程读取模块 PE 头里的 preferred ImageBase。"""
+    import ctypes
+
+    PROCESS_VM_READ = 0x0010
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    h = k32.OpenProcess(PROCESS_VM_READ, False, pid)
+    if not h:
+        return None
+    try:
+        n = ctypes.c_size_t(0)
+        dos = ctypes.create_string_buffer(0x40)
+        if not k32.ReadProcessMemory(h, ctypes.c_void_p(base), dos, 0x40, ctypes.byref(n)):
+            return None
+        e = struct.unpack_from("<I", dos.raw, 0x3C)[0]
+        if e <= 0 or e > 0x1000:
+            return None
+        size = e + 24 + 32
+        hdr = ctypes.create_string_buffer(size)
+        if not k32.ReadProcessMemory(h, ctypes.c_void_p(base), hdr, size, ctypes.byref(n)):
+            return None
+        magic = struct.unpack_from("<H", hdr.raw, e + 24)[0]
+        off = e + 24 + 28
+        return struct.unpack_from("<I" if magic == 0x10B else "<Q", hdr.raw, off)[0]
+    finally:
+        k32.CloseHandle(h)
+
+
 def _read_proc_mem(pid, addr, size, k32=None):
     import ctypes
     from ctypes import wintypes
@@ -310,10 +353,22 @@ def check_process(spec, samples, do_write=False):
                 if not base:
                     skip("%s：模块 %s 未加载（可能未登录/需安装）" % (proc, mod))
                     continue
+                delta = 0
+                if any(site.get("relocs") for site in entry["sites"]):
+                    pref = _proc_image_base(p.pid, base)
+                    if pref is None:
+                        skip("%s：读取模块 preferred base 失败，跳过重定位感知" % entry["key"])
+                    else:
+                        delta = base - pref
+                        if delta:
+                            print("  [INFO] %s 模块重定位 delta=0x%X（base=0x%X pref=0x%X）"
+                                  % (entry["key"], delta, base, pref))
                 for site in entry["sites"]:
-                    anchor = bytes.fromhex(site["anchor"])
-                    orig = bytes.fromhex(site["orig"])
-                    new = bytes.fromhex(site["new"])
+                    relocs = [tuple(x) for x in (site.get("relocs") or [])]
+                    anchor = _apply_delta(bytes.fromhex(site["anchor"]), relocs, delta,
+                                          shift=site["anchor_off"])
+                    orig = _apply_delta(bytes.fromhex(site["orig"]), relocs, delta)
+                    new = _apply_delta(bytes.fromhex(site["new"]), relocs, delta)
                     addr = base + site["rva"]
                     got = _read_proc_mem(p.pid, addr, len(anchor))
                     if got is None:
