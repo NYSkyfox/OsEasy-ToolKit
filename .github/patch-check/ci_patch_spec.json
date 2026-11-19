@@ -13,7 +13,8 @@
      "anchor": "558bec51894dfc8b450850e8",
      "anchor_off": 0,
      "orig": "558bec",
-     "new": "31c0c3"
+     "new": "31c0c3",
+     "relocs": []
     }
    ]
   },
@@ -29,7 +30,8 @@
      "anchor": "3b91b00000000f8da6000000",
      "anchor_off": 6,
      "orig": "0f8da6000000",
-     "new": "909090909090"
+     "new": "909090909090",
+     "relocs": []
     },
     {
      "label": "拒绝泵 jnz→jmp 接受块",
@@ -37,7 +39,8 @@
      "anchor": "3b82b00000007560",
      "anchor_off": 6,
      "orig": "7560",
-     "new": "eb74"
+     "new": "eb74",
+     "relocs": []
     }
    ]
   },
@@ -53,7 +56,8 @@
      "anchor": "558bec6aff68",
      "anchor_off": 0,
      "orig": "558bec6aff68",
-     "new": "b801000000c3"
+     "new": "b801000000c3",
+     "relocs": []
     }
    ]
   },
@@ -69,7 +73,8 @@
      "anchor": "558bec81ec2c010000",
      "anchor_off": 0,
      "orig": "558bec",
-     "new": "31c0c3"
+     "new": "31c0c3",
+     "relocs": []
     },
     {
      "label": "shutdown.exe 调用点 call→NOP",
@@ -77,7 +82,8 @@
      "anchor": "e847ddffff",
      "anchor_off": 0,
      "orig": "e847ddffff",
-     "new": "9090909090"
+     "new": "9090909090",
+     "relocs": []
     }
    ]
   },
@@ -93,7 +99,8 @@
      "anchor": "558bec",
      "anchor_off": 0,
      "orig": "558bec",
-     "new": "31c0c3"
+     "new": "31c0c3",
+     "relocs": []
     }
    ]
   },
@@ -109,7 +116,8 @@
      "anchor": "83bddcfbffff120f85d6030000",
      "anchor_off": 7,
      "orig": "0f85d6030000",
-     "new": "e90311000090"
+     "new": "e90311000090",
+     "relocs": []
     }
    ]
   },
@@ -125,7 +133,8 @@
      "anchor": "558bec6aff68c6f74d0064a1000000005081ec98000000a16433510033c58945f0508d45f464a300",
      "anchor_off": 0,
      "orig": "558bec",
-     "new": "31c0c3"
+     "new": "31c0c3",
+     "relocs": []
     }
    ]
   },
@@ -141,7 +150,8 @@
      "anchor": "8b4520508d8d14ffffffe8",
      "anchor_off": 0,
      "orig": "8b4520",
-     "new": "31c090"
+     "new": "31c090",
+     "relocs": []
     }
    ]
   },
@@ -157,7 +167,8 @@
      "anchor": "750a8b45d4c6801001000001",
      "anchor_off": 0,
      "orig": "750a8b45d4c6801001000001",
-     "new": "750a8b45d4c6801001000000"
+     "new": "750a8b45d4c6801001000000",
+     "relocs": []
     }
    ]
   },
@@ -173,7 +184,13 @@
      "anchor": "c785e4f7ffff",
      "anchor_off": 6,
      "orig": "00a95500",
-     "new": "40da5c00"
+     "new": "40da5c00",
+     "relocs": [
+      [
+       0,
+       4
+      ]
+     ]
     }
    ]
   },
@@ -189,7 +206,8 @@
      "anchor": "e85f8c0000c645fc008d8dec",
      "anchor_off": 0,
      "orig": "e85f8c0000",
-     "new": "9090909090"
+     "new": "9090909090",
+     "relocs": []
     }
    ]
   }
