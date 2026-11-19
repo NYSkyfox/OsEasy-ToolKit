@@ -29,6 +29,20 @@ PASSES = 0
 SKIPS = []
 
 
+def _utf8_stdout():
+    """Windows 控制台默认 cp1252，直接打印中文会 UnicodeEncodeError。"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            enc = (stream.encoding or "").lower()
+            if enc not in ("utf-8", "utf8"):
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+_utf8_stdout()
+
+
 def ok(msg):
     global PASSES
     PASSES += 1
