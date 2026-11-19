@@ -50,7 +50,7 @@
     {
      "label": "Student 退出密码",
      "rva": 742496,
-     "anchor": "558bec6aff681caf5600",
+     "anchor": "558bec6aff68",
      "anchor_off": 0,
      "orig": "558bec6aff68",
      "new": "b801000000c3"
@@ -73,9 +73,9 @@
     },
     {
      "label": "shutdown.exe 调用点 call→NOP",
-     "rva": 694143,
-     "anchor": "68c87c5800e847ddffff",
-     "anchor_off": 5,
+     "rva": 694148,
+     "anchor": "e847ddffff",
+     "anchor_off": 0,
      "orig": "e847ddffff",
      "new": "9090909090"
     }
@@ -170,7 +170,7 @@
     {
      "label": "Teacher 狗状态回调指针",
      "rva": 1590139,
-     "anchor": "c785e4f7ffff00a95500",
+     "anchor": "c785e4f7ffff",
      "anchor_off": 6,
      "orig": "00a95500",
      "new": "40da5c00"
