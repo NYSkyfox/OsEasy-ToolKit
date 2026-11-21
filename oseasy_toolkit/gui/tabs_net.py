@@ -1087,50 +1087,91 @@ class Liss8045Tab(ttk.Frame):
         self.app = app
         left = ttk.Frame(self)
         left.grid(row=0, column=0, sticky="nsw", padx=(0, 6))
+
+        # 与 9030 页一致：目标与批量合并成一个输入框（单发取第一个，批量发全部）
         self.v_host = tk.StringVar(value="127.0.0.1")
-        labeled_entry(left, "目标", self.v_host, width=18, row=0)
-        self.v_batch = tk.StringVar(value="")
-        labeled_entry(left, "批量(可空)", self.v_batch, width=18, row=1)
+        self.v_batch = self.v_host
+        ttk.Label(left, text="目标/批量").grid(row=0, column=0, sticky="w", padx=(0, 6), pady=2)
+        self.e_target = ttk.Entry(left, textvariable=self.v_host, width=22)
+        self.e_target.grid(row=0, column=1, sticky="we", pady=2)
+        ttk.Button(left, text="扫描局域网…", command=self.scan_lan).grid(
+            row=0, column=2, sticky="w", padx=(4, 0))
+
         self.v_workers = tk.StringVar(value="16")
-        labeled_entry(left, "批量并发", self.v_workers, width=6, row=2)
+        ttk.Label(left, text="批量并发").grid(row=1, column=0, sticky="w", padx=(0, 6), pady=2)
+        self.e_workers = ttk.Entry(left, textvariable=self.v_workers, width=6)
+        self.e_workers.grid(row=1, column=1, sticky="w", pady=2)
+
         self.lbl_batch = ttk.Label(left, text="", foreground="#666666")
-        self.lbl_batch.grid(row=3, column=0, sticky="w")
+        self.lbl_batch.grid(row=2, column=0, columnspan=3, sticky="w")
         self.table = CommandTable(left, [(c["type"], c["desc"], c["risk"]) for c in L.COMMANDS],
                                   on_select=self._select)
-        self.table.grid(row=4, column=0, sticky="nsew", pady=4)
-        left.rowconfigure(4, weight=1)
-        btns = ttk.Frame(left)
-        btns.grid(row=5, column=0, sticky="we")
-        ttk.Button(btns, text="发送到批量", command=self.send_batch).pack(side="left")
-        ttk.Button(btns, text="一键探测回包", command=self.probe).pack(side="left", padx=4)
-        ttk.Button(btns, text="扫描局域网…", command=self.scan_lan).pack(side="left")
-        self.v_batch.trace_add("write", lambda *_a: self._update_batch_hint())
+        self.table.grid(row=3, column=0, columnspan=3, sticky="nsew", pady=4)
+        left.rowconfigure(3, weight=1)
+        left.columnconfigure(1, weight=1)
         self.v_host.trace_add("write", lambda *_a: self._update_batch_hint())
 
         mid = ttk.Frame(self)
         mid.grid(row=0, column=1, sticky="nsew", padx=(0, 6))
-        self.form_holder = ttk.LabelFrame(mid, text="参数", padding=6)
-        self.form_holder.pack(fill="x")
-        self.form = None
-        self.preview = tk.Text(mid, height=10, wrap="word", font=("Consolas", 9))
-        self.preview.pack(fill="both", expand=True, pady=4)
-        self.lbl_size = ttk.Label(mid, text="", foreground="#666666")
-        self.lbl_size.pack(anchor="w")
-        ttk.Button(mid, text="发送", command=self.send).pack(anchor="w", pady=4)
+        mid.columnconfigure(0, weight=1)
 
-        right = ttk.LabelFrame(self, text="日志", padding=4)
+        # 1) 参数：当前命令的字段
+        self.form_holder = ttk.LabelFrame(mid, text="参数", padding=6)
+        self.form_holder.grid(row=0, column=0, sticky="we")
+        self.form = None
+
+        # 2) 报文正文：参数详情放下面
+        body_box = ttk.LabelFrame(mid, text="报文正文", padding=4)
+        body_box.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        body_box.rowconfigure(0, weight=1)
+        body_box.columnconfigure(0, weight=1)
+        mid.rowconfigure(1, weight=1)
+        self.preview = tk.Text(body_box, height=10, wrap="word", font=("Consolas", 9))
+        self.preview.grid(row=0, column=0, sticky="nsew")
+        self.lbl_size = ttk.Label(mid, text="", foreground="#666666")
+        self.lbl_size.grid(row=2, column=0, sticky="w", pady=(2, 0))
+
+        right = ttk.Frame(self)
         right.grid(row=0, column=2, sticky="nsew")
-        self.log = LogPanel(right, height=18)
-        self.log.pack(fill="both", expand=True)
-        ttk.Button(right, text="清空", command=self.log.clear).pack(anchor="e")
+        right.columnconfigure(0, weight=1)
+        right.rowconfigure(1, weight=1)
+
+        # 发送报文：动作紧贴日志上方
+        send_box = ttk.LabelFrame(right, text="发送报文", padding=4)
+        send_box.grid(row=0, column=0, sticky="we")
+        line1 = ttk.Frame(send_box)
+        line1.pack(fill="x")
+        ttk.Button(line1, text="发送", command=self.send).pack(side="left")
+        ttk.Button(line1, text="发送到批量", command=self.send_batch).pack(side="left", padx=4)
+        self.v_want = tk.BooleanVar(value=True)
+        ttk.Checkbutton(line1, text="等待回包", variable=self.v_want).pack(side="left", padx=6)
+        line2 = ttk.Frame(send_box)
+        line2.pack(fill="x", pady=(3, 0))
+        ttk.Button(line2, text="一键探测回包", command=self.probe).pack(side="left")
+        ttk.Label(line2, text="本机探针 → probe8045_output/", foreground="#666666",
+                  wraplength=240, justify="left").pack(side="left", padx=(6, 0))
+
+        log_box = ttk.LabelFrame(right, text="日志", padding=4)
+        log_box.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        log_box.rowconfigure(0, weight=1)
+        log_box.columnconfigure(0, weight=1)
+        self.log = LogPanel(log_box, height=18)
+        self.log.grid(row=0, column=0, sticky="nsew")
+        ttk.Button(log_box, text="清空", command=self.log.clear).grid(
+            row=1, column=0, sticky="e", pady=(2, 0))
+
         self.rowconfigure(0, weight=1)
         self.columnconfigure(1, weight=1)
         self.columnconfigure(2, weight=1)
         self._select(L.COMMANDS[0]["type"])
         self._update_batch_hint()
 
+    def _targets(self):
+        """解析「目标/批量」输入框里的全部目标。"""
+        return NET.parse_targets(self.v_host.get().strip())
+
     def _batch_targets(self):
-        return NET.parse_targets(self.v_batch.get().strip() or self.v_host.get().strip())
+        return self._targets()
 
     def _batch_workers(self):
         try:
@@ -1139,21 +1180,40 @@ class Liss8045Tab(ttk.Frame):
             return 16
 
     def _update_batch_hint(self):
-        targets = self._batch_targets()
-        text = "按当前输入将发送到 %d 个目标，并发 %d" % (len(targets), self._batch_workers())
-        if any(":" in t for t in targets):
-            text += "（批量只填主机/IP，端口固定 8045）"
-        self.lbl_batch.config(text=text)
+        try:
+            targets = self._batch_targets()
+            if len(targets) <= 1:
+                text = "将发送到 1 个目标（单发）"
+            else:
+                text = "共 %d 个目标：单发只发第一个，批量全发，并发 %d" % (
+                    len(targets), self._batch_workers())
+            if any(":" in t for t in targets):
+                text += "（只填主机/IP，端口固定 8045）"
+            self.lbl_batch.config(text=text)
+        except Exception as exc:
+            self.lbl_batch.config(text="目标解析失败: %s" % exc)
 
-    def _send_to(self, host, obj, want):
-        return LS.send_one(host, 8045, obj, timeout=1.2, want_reply=want)
+    def _first_target(self, who):
+        """单发/探针取第一个目标；多个目标时提示改用批量。"""
+        try:
+            targets = self._targets()
+        except Exception as exc:
+            self.log.log("目标解析失败: %s" % exc, "err")
+            return None
+        if not targets:
+            self.log.log("请先填写目标 IP", "err")
+            return None
+        if len(targets) > 1:
+            self.log.log("已填 %d 个目标，%s只针对第一个 %s（全部发送请用「发送到批量」）" % (
+                len(targets), who, targets[0]), "warn")
+        return targets[0]
 
     def scan_lan(self):
         def use(hosts):
             if not hosts:
                 return
-            self.v_batch.set(", ".join(hosts))
-            self.log.log("扫描选中 %d 台，已填入批量目标" % len(hosts), "done")
+            self.v_host.set(", ".join(hosts))
+            self.log.log("扫描选中 %d 台，已填入「目标/批量」" % len(hosts), "done")
         ScanDialog(self.winfo_toplevel(), use, title="扫描局域网 → 8045 批量",
                    defaults={"mode": "udp8045"})
 
@@ -1167,7 +1227,7 @@ class Liss8045Tab(ttk.Frame):
         if not targets:
             self.log.log("没有目标", "err")
             return
-        want = bool(self.current.get("replies"))
+        want = bool(self.v_want.get()) and bool(self.current.get("replies"))
 
         workers = self._batch_workers()
         self._batch_t0 = time.time()
@@ -1230,8 +1290,10 @@ class Liss8045Tab(ttk.Frame):
         except Exception as exc:
             self.log.log(str(exc), "err")
             return
-        host = self.v_host.get().strip()
-        want = bool(self.current.get("replies"))
+        host = self._first_target("单发")
+        if host is None:
+            return
+        want = bool(self.v_want.get()) and bool(self.current.get("replies"))
         label = self.current["type"]
 
         def work():
@@ -1252,7 +1314,9 @@ class Liss8045Tab(ttk.Frame):
                            on_error=lambda exc: self.log.log("发送失败: %s" % exc, "err"))
 
     def probe(self):
-        host = self.v_host.get().strip()
+        host = self._first_target("探针")
+        if host is None:
+            return
 
         def work():
             return LS.probe(out_dir=os.path.abspath("probe8045_output"),
