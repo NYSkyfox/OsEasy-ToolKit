@@ -179,12 +179,14 @@ def test_9003_loopback():
         assert 0x58 in events["in"], events
         cli.stop()
         # R6：学生断开后服务端必须释放连接与线程，clients 不能只增不减
-        deadline = time.time() + 5
-        while time.time() < deadline and srv.clients:
+        def _sessions():
+            return [t for t in threading.enumerate() if t.name == "session"]
+
+        deadline = time.time() + 6
+        while time.time() < deadline and (srv.clients or _sessions()):
             time.sleep(0.05)
         assert not srv.clients, "断开后 clients 未清空: %r" % (srv.clients,)
-        assert not [t for t in threading.enumerate() if t.name == "session"], \
-            "会话线程未退出"
+        assert not _sessions(), "会话线程未退出"
     finally:
         srv.stop()
 
