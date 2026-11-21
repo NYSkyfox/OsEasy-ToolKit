@@ -165,26 +165,58 @@ def main():
         _e.delete(0, "end")
         _e.insert(0, "menu-probe")
         pump(app, 0.1)
-        _m = app.entry_menu
+        _m = app.ctx_menu
+
+        def _labels_of(menu):
+            return [menu.entrycget(_i, "label")
+                    for _i in range(menu.index("end") + 1)
+                    if menu.type(_i) == "command"]
+
+        def _idx_of(menu, label):
+            for _i in range(menu.index("end") + 1):
+                if menu.type(_i) == "command" and menu.entrycget(_i, "label") == label:
+                    return _i
+            return -1
+
+        # 单行输入框：Windows 顺序 剪切/复制/粘贴/删除 → 全选
         _m.post(_e, _e.winfo_rootx() + 8, _e.winfo_rooty() + 8)
         pump(app, 0.15)
         assert _m.menu.winfo_ismapped(), "右键菜单没有弹出"
-        _labels = [_m.menu.entrycget(_i, "label")
-                   for _i in range(_m.menu.index("end") + 1)
-                   if _m.menu.type(_i) == "command"]
-        assert _labels == ["剪切", "复制", "粘贴", "删除选中", "全选"], _labels
-        assert _m.menu.entrycget(0, "state") == "disabled", "无选区时“剪切”应置灰"
-        assert _m.menu.entrycget(2, "state") == "normal", "“粘贴”应可用"
+        assert _labels_of(_m.menu) == ["剪切", "复制", "粘贴", "删除", "全选"], _labels_of(_m.menu)
+        assert _m.menu.entrycget(_idx_of(_m.menu, "剪切"), "state") == "disabled", "无选区时“剪切”应置灰"
+        assert _m.menu.entrycget(_idx_of(_m.menu, "粘贴"), "state") == "normal", "“粘贴”应可用"
         _e.selection_range(0, "end")
         pump(app, 0.05)
         _m.post(_e, _e.winfo_rootx() + 8, _e.winfo_rooty() + 8)
         pump(app, 0.1)
-        assert _m.menu.entrycget(0, "state") == "normal", "有选区时“剪切”应可用"
+        assert _m.menu.entrycget(_idx_of(_m.menu, "剪切"), "state") == "normal", "有选区时“剪切”应可用"
         _m._fire("<<Copy>>")
         pump(app, 0.1)
         _m.menu.unpost()
         pump(app, 0.05)
         assert app.clipboard_get() == "menu-probe", app.clipboard_get()
+
+        # 多行文本区（可编辑：报文正文）
+        _txt = app.mmpc.v_preview
+        _m.post(_txt, _txt.winfo_rootx() + 8, _txt.winfo_rooty() + 8)
+        pump(app, 0.12)
+        assert _labels_of(_m.menu) == ["剪切", "复制", "粘贴", "删除", "全选"], _labels_of(_m.menu)
+        _m.menu.unpost()
+        pump(app, 0.05)
+
+        # 多行文本区（只读：日志）→ 复制/全选/清空，且可真正清空
+        _logw = app.mmpc.log.text
+        app.mmpc.log.log("右键菜单测试行", "info")
+        pump(app, 0.1)
+        assert "右键菜单测试行" in app.mmpc.log.dump()
+        _logw.tag_add("sel", "1.0", "1.5")
+        _m.post(_logw, _logw.winfo_rootx() + 8, _logw.winfo_rooty() + 8)
+        pump(app, 0.12)
+        assert _labels_of(_m.menu) == ["复制", "全选", "清空"], _labels_of(_m.menu)
+        _m.menu.unpost()
+        _m.menu.invoke(_idx_of(_m.menu, "清空"))
+        pump(app, 0.1)
+        assert app.mmpc.log.dump().strip() == "", repr(app.mmpc.log.dump()[:80])
         app.mmpc.v_target.set("127.0.0.1")
 
         # 9030 预设：按钮齐全，且“恢复守护”可执行并回日志

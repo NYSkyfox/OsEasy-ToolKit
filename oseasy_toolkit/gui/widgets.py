@@ -196,39 +196,94 @@ def labeled_entry(parent, label, var, width=26, row=None, col=0):
     return e
 
 
-class EntryContextMenu(object):
-    """给所有单行输入框加右键菜单：剪切 / 复制 / 粘贴 / 删除选中 / 全选。
+class ContextMenu(object):
+    """单行输入框 + 多行文本区的右键菜单。
 
-    ttk.Entry 本身没有右键绑定，只能靠快捷键；这里用 Tk 的标准虚拟事件
-    驱动（<<Cut>> <<Copy>> <<Paste>> <<Clear>> <<SelectAll>>），与
-    Ctrl+X/C/V/A 走的是同一套逻辑，行为完全一致。
+    条目顺序照 Windows 惯例：撤消／剪切／复制／粘贴／删除 → 全选，
+    自定义的「清空」单独排在最后；不适用的项直接不出现（如只读文本没有
+    剪切/粘贴），不可用的项置灰。
+
+    外观：菜单对象是 tk.Menu。**Windows 下 Tk 走的是系统原生弹出菜单**
+    （TrackPopupMenu），就是资源管理器里那种 vista/11 样式，不是 Tk 自绘的
+    老式菜单——这里不做任何自绘复刻。只有 X11/macOS 由 Tk 自己绘制，那种
+    情况下按当前 ttk 主题取色，尽量贴近主题。
     """
 
     def __init__(self, root):
         self.root = root
         self.widget = None
         self.menu = tk.Menu(root, tearoff=False)
-        self.menu.add_command(label="剪切", accelerator="Ctrl+X",
-                              command=lambda: self._fire("<<Cut>>"))
-        self.menu.add_command(label="复制", accelerator="Ctrl+C",
-                              command=lambda: self._fire("<<Copy>>"))
-        self.menu.add_command(label="粘贴", accelerator="Ctrl+V",
-                              command=lambda: self._fire("<<Paste>>"))
-        self.menu.add_separator()
-        self.menu.add_command(label="删除选中", accelerator="Del",
-                              command=lambda: self._fire("<<Clear>>"))
-        self.menu.add_command(label="全选", accelerator="Ctrl+A",
-                              command=lambda: self._fire("<<SelectAll>>"))
+        self._theme_menu()
         root.bind_all("<Button-3>", self._on_right_click, add="+")
         if sys.platform == "darwin":
             # macOS 的右键是 Button-2，另有 Control+左键
             root.bind_all("<Button-2>", self._on_right_click, add="+")
             root.bind_all("<Control-Button-1>", self._on_right_click, add="+")
 
-    # ---- 内部 ----
+    # ---- 外观 ----
+    def _theme_menu(self):
+        """X11 下让菜单配色跟随 ttk 主题；Windows 用原生菜单，这些项会被忽略。"""
+        if sys.platform == "win32":
+            return
+        try:
+            style = ttk.Style(self.root)
+            bg = style.lookup("TFrame", "background") or style.lookup("TLabel", "background")
+            fg = style.lookup("TLabel", "foreground") or "#000000"
+            sel = style.lookup("Treeview", "selectbackground") or "#4a6984"
+            opts = {"background": bg, "foreground": fg,
+                    "activebackground": sel, "activeforeground": "#ffffff",
+                    "borderwidth": 1, "relief": "flat"}
+            font = style.lookup("TLabel", "font")
+            if font:
+                opts["font"] = font
+            self.menu.configure(**opts)
+        except tk.TclError:
+            pass
+
+    # ---- 能力探测 ----
+    @staticmethod
+    def _text_state(widget):
+        try:
+            return str(widget.cget("state"))
+        except tk.TclError:
+            return "normal"
+
+    @staticmethod
+    def _has_selection(widget):
+        try:
+            if isinstance(widget, tk.Text):
+                return bool(widget.tag_ranges("sel"))
+            return bool(widget.selection_present())
+        except tk.TclError:
+            return False
+
+    @staticmethod
+    def _entry_state(widget):
+        try:
+            return set(widget.state())
+        except Exception:
+            return set()
+
+    def _clear_handler(self, widget):
+        """找到“清空”该调谁：LogPanel.clear、页签的 _clear_out，或控件自带 _ctx_clear。"""
+        fn = getattr(widget, "_ctx_clear", None)
+        if callable(fn):
+            return fn
+        node = getattr(widget, "master", None)
+        for _ in range(4):
+            if node is None:
+                break
+            for name in ("clear", "_clear_out"):
+                fn = getattr(node, name, None)
+                if callable(fn):
+                    return fn
+            node = getattr(node, "master", None)
+        return None
+
+    # ---- 事件 ----
     def _on_right_click(self, event):
         widget = event.widget
-        if not isinstance(widget, ttk.Entry):
+        if not isinstance(widget, (ttk.Entry, tk.Text)):
             return None
         try:
             widget.focus_set()
@@ -237,29 +292,55 @@ class EntryContextMenu(object):
         self.post(widget, event.x_root, event.y_root)
         return "break"
 
-    def _state_of(self, widget):
-        try:
-            return set(widget.state())
-        except Exception:
-            return set()
+    # ---- 菜单内容 ----
+    def _spec(self, widget):
+        """按控件类型与当前状态给出 (标签, 快捷键, 动作, 是否可用) 序列。"""
+        items = []
+        if isinstance(widget, ttk.Entry):
+            states = self._entry_state(widget)
+            locked = bool(states & {"readonly", "disabled"})
+            sel = self._has_selection(widget)
+            items.append(("剪切", "Ctrl+X", lambda: self._fire("<<Cut>>"), sel and not locked))
+            items.append(("复制", "Ctrl+C", lambda: self._fire("<<Copy>>"), sel))
+            items.append(("粘贴", "Ctrl+V", lambda: self._fire("<<Paste>>"), not locked))
+            items.append(("删除", "Del", lambda: self._fire("<<Clear>>"), sel and not locked))
+            items.append((None, None, None, None))
+            items.append(("全选", "Ctrl+A", lambda: self._fire("<<SelectAll>>"), not locked))
+            return items
 
-    def _sync_state(self, widget):
-        """没选中就没有可剪切/复制的；只读/禁用时不许改内容。"""
+        # 多行文本区
+        editable = self._text_state(widget) != "disabled"
+        sel = self._has_selection(widget)
         try:
-            has_sel = bool(widget.selection_present())
-        except tk.TclError:
-            has_sel = False
-        states = self._state_of(widget)
-        locked = bool(states & {"readonly", "disabled"})
-        self.menu.entryconfigure(0, state="normal" if (has_sel and not locked) else "disabled")
-        self.menu.entryconfigure(1, state="normal" if has_sel else "disabled")
-        self.menu.entryconfigure(2, state="disabled" if locked else "normal")
-        self.menu.entryconfigure(4, state="normal" if (has_sel and not locked) else "disabled")
-        self.menu.entryconfigure(5, state="normal" if not locked else "disabled")
+            can_undo = bool(int(widget.cget("undo")))
+        except (tk.TclError, ValueError):
+            can_undo = False
+        if editable and can_undo:
+            items.append(("撤消", "Ctrl+Z", lambda: self._fire("<<Undo>>"), True))
+        if editable:
+            items.append(("剪切", "Ctrl+X", lambda: self._fire("<<Cut>>"), sel))
+        items.append(("复制", "Ctrl+C", lambda: self._fire("<<Copy>>"), sel))
+        if editable:
+            items.append(("粘贴", "Ctrl+V", lambda: self._fire("<<Paste>>"), True))
+            items.append(("删除", "Del", lambda: self._fire("<<Clear>>"), sel))
+            items.append((None, None, None, None))
+        items.append(("全选", "Ctrl+A", lambda: self._fire("<<SelectAll>>"), True))
+        clear = self._clear_handler(widget)
+        if clear is not None:
+            items.append((None, None, None, None))
+            items.append(("清空", None, clear, True))
+        return items
 
     def post(self, widget, x_root, y_root):
         self.widget = widget
-        self._sync_state(widget)
+        self.menu.delete(0, "end")
+        for label, accel, action, enabled in self._spec(widget):
+            if label is None:
+                self.menu.add_separator()
+                continue
+            self.menu.add_command(label=label, accelerator=accel or "",
+                                  command=action,
+                                  state="normal" if enabled else "disabled")
         try:
             self.menu.tk_popup(x_root, y_root)
         finally:
@@ -279,9 +360,9 @@ class EntryContextMenu(object):
             pass
 
 
-def install_entry_context_menu(root):
-    """应用启动时装一次，覆盖此后创建的所有 ttk.Entry。"""
-    return EntryContextMenu(root)
+def install_context_menus(root):
+    """应用启动时装一次：覆盖所有 ttk.Entry / ttk.Combobox 与 tk.Text。"""
+    return ContextMenu(root)
 
 
 class EntryDragScroll(object):
