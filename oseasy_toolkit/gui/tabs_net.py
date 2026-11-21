@@ -402,10 +402,6 @@ class Mmpc9030Tab(ttk.Frame):
         ("sc oenetlimit · 网络管控服务", "sc query oenetlimit"),
         ("tasklist · 学生端进程", "tasklist | findstr /I \"Student MMPC MultiClient MultiCast\""),
     )
-    AGENT_CMDS = ("whoami", "hostname", "ipconfig /all", "systeminfo", "ver",
-                  "tasklist", "netstat -ano | findstr LISTENING", "query user",
-                  "sc query state= running", "sc query oenetlimit",
-                  "netsh advfirewall show allprofiles state")
 
     def _build_agent(self):
         root = self.agent_tab

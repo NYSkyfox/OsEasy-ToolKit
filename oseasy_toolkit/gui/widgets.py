@@ -2,7 +2,6 @@
 """GUI 公共组件：日志面板、动态表单、后台任务封装。"""
 from __future__ import annotations
 
-import json
 import queue
 import sys
 import threading
@@ -99,14 +98,6 @@ class FormBuilder(ttk.Frame):
         for name, var in self.vars.items():
             out[name] = var.get()
         return out
-
-    def set_values(self, values):
-        for name, var in self.vars.items():
-            if name in values:
-                try:
-                    var.set(values[name])
-                except Exception:
-                    pass
 
 
 class CommandTable(ttk.Frame):
@@ -488,9 +479,3 @@ def install_entry_drag_scroll(root):
     """在应用启动时装一次，覆盖此后创建的所有 ttk.Entry。"""
     return EntryDragScroll(root)
 
-
-def text_preview(obj):
-    try:
-        return json.dumps(obj, ensure_ascii=False)
-    except Exception:
-        return str(obj)

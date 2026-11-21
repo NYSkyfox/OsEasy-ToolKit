@@ -405,7 +405,13 @@ def main():
                     _d, _peer = _srv.recvfrom(4096)
                 except _socket.timeout:
                     continue
-                _srv.sendto(b"vdi", _peer)
+                except OSError:
+                    # 收尾时 socket 可能已被关闭，正常退出，不算失败
+                    break
+                try:
+                    _srv.sendto(b"vdi", _peer)
+                except OSError:
+                    break
 
         threading.Thread(target=_serve, daemon=True).start()
         _old_port = _M9030.UDP_PORT
