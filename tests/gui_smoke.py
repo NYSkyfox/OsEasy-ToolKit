@@ -471,6 +471,10 @@ def main():
         _cap.v_ports.set("19079")
         _cap.v_all.set(False)
         _cap.v_out.set(_cap_out)
+        # 默认上传是开着的、指向自己的接收端；冒烟里关掉，避免真往线上服务器写数据
+        assert _cap.v_upload.get() is True, "上传默认应为开"
+        assert "8091" in _cap.v_upload_url.get(), _cap.v_upload_url.get()
+        _cap.v_upload.set(False)
         _cap.tree.delete(*_cap.tree.get_children())
         _cap.log.clear()
         _cap._start()

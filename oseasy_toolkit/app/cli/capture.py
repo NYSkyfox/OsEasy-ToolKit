@@ -20,12 +20,17 @@ def _print_ports():
 
 
 def cmd_capture(args):
-    """实时抓包：raw(需管理员) / listen(免管理员) / auto。返回进程退出码。"""
+    """实时抓包：raw(需管理员) / listen(免管理员) / auto；可选批量上传。返回退出码。"""
     from oseasy_toolkit.features.capture import live
+    from oseasy_toolkit.features.capture.uploader import DEFAULT_UPLOAD_URL
 
     if args.list_ports:
         _print_ports()
         return 0
+
+    upload_url = None
+    if not args.no_upload:
+        upload_url = (args.upload_url or DEFAULT_UPLOAD_URL).strip() or None
 
     out = args.out or None
     if out and args.mode != "listen" and not out.lower().endswith((".pcap", ".pcapng")):
@@ -44,7 +49,9 @@ def cmd_capture(args):
 
     cap = live.LiveCapture(mode=args.mode, ports=args.ports, all_ports=args.all,
                            out_path=out, on_packet=on_packet, on_event=on_event,
-                           capture_ip=args.ip or None)
+                           capture_ip=args.ip or None,
+                           upload_url=upload_url, upload_name=args.upload_name or None,
+                           upload_interval=args.upload_interval)
     try:
         info = cap.start()
     except live.CaptureError as exc:
@@ -55,6 +62,8 @@ def cmd_capture(args):
         info["mode"],
         "全部端口" if info["all_ports"] else ("%d 个端口" % len(info["ports"])),
         ("，输出 %s" % info["out_path"]) if info["out_path"] else ""), "ok")
+    if not info.get("upload_url"):
+        _log("上传：已关闭（--no-upload）", "info")
     if info["mode"] == "listen":
         _log("listen 模式只能收到广播/组播/发给本机的包；要抓全部进出流量请用管理员跑 --mode raw", "warn")
 
@@ -80,6 +89,12 @@ def cmd_capture(args):
             print("  %-12s %d" % (key, by_port[key]))
     if stats.get("out_path"):
         print("输出：%s" % stats["out_path"])
+    up = stats.get("upload")
+    if up:
+        print("上传：成功 %d 批 / %d 条%s -> %s" % (
+            up.get("batches", 0), up.get("records", 0) - up.get("pending", 0),
+            ("，失败 %d 批" % up["failed"]) if up.get("failed") else "",
+            up.get("url") or ""))
     for note in (stats.get("notes") or [])[-5:]:
         print("提示：%s" % note)
     return 0

@@ -1506,6 +1506,92 @@ def test_capture_mode_guards():
             cap2.stop()
 
 
+def test_capture_uploader():
+    """批量上传：攒批、会话名进 query、含 hex、失败整批留队重试。"""
+    import tempfile as _tf
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from oseasy_toolkit.features.capture import live
+    from oseasy_toolkit.features.capture.uploader import (BatchUploader,
+                                                          build_url,
+                                                          format_record)
+
+    # URL 拼接：保留原有 query
+    assert build_url("http://h:8091/upload", "s1").endswith("/upload?name=s1")
+    assert "a=1" in build_url("http://h:8091/upload?a=1", "s1")
+    assert "name=s1" in build_url("http://h:8091/upload?a=1", "s1")
+    # 记录格式
+    rec = {"ts": 1700000000.25, "rel": 1.5, "proto": "UDP", "src": "10.0.0.5",
+           "sport": 7777, "dst": "255.255.255.255", "dport": 7777, "length": 3,
+           "note": "7777 频道广播 channel=2"}
+    text = format_record(rec, b"{}")
+    assert "UDP 10.0.0.5:7777" in text and "HEX: 7b7d" in text, text
+    assert "7777 频道广播" in text, text
+    # hex 截断
+    long_text = format_record(rec, b"A" * 100, hex_cap=10)
+    assert "截断 90 B" in long_text, long_text
+
+    posts = []
+
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            posts.append((self.path, self.rfile.read(n).decode("utf-8", "replace")))
+            if H.fail_first:
+                H.fail_first -= 1
+                self.send_response(500)
+            else:
+                self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+    H.fail_first = 1
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = "http://127.0.0.1:%d/upload" % port
+    try:
+        up = BatchUploader(url, name="selftest", interval=0.2).start()
+        for i in range(3):
+            up.enqueue(dict(rec, rel=i * 0.1), b"{}")
+        deadline = time.time() + 6
+        while time.time() < deadline and len(posts) < 2:
+            time.sleep(0.05)
+        stats = up.close()
+        assert "name=selftest" in posts[0][0], posts[0]
+        # 第一次 500 -> 整批留队重试，第二次成功（内容不丢、不重复丢行）
+        assert stats["failed"] == 1, stats
+        assert stats["batches"] >= 1, stats
+        bodies = "".join(body for _p, body in posts)
+        assert bodies.count("UDP 10.0.0.5:7777") >= 3, bodies
+        assert stats["pending"] == 0, stats
+        # 非法地址必须早失败
+        for bad in ("", "ftp://x/y", "not-a-url"):
+            try:
+                BatchUploader(bad)
+                raise AssertionError("非法地址应报错: %r" % (bad,))
+            except ValueError:
+                pass
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    # 引擎层：不给 upload_url 就不应该创建上传器（默认不外发）
+    cap = live.LiveCapture(mode="listen", ports="19081")
+    assert cap.upload_url is None
+    info = cap.start()
+    try:
+        assert info.get("upload_url") is None and info.get("upload_name") is None, info
+        assert cap.stats().get("upload") is None
+    finally:
+        cap.stop()
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -1553,6 +1639,7 @@ def main():
     check("IP 解析与 pcap 写盘", test_capture_ip_parse_and_pcap)
     check("抓包引擎 listen 模式", test_capture_engine_listen)
     check("抓包模式门禁", test_capture_mode_guards)
+    check("抓包批量上传", test_capture_uploader)
     print()
     if failures:
         print("FAILED %d:" % len(failures))

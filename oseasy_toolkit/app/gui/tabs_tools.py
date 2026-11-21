@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.features.capture import live
+from oseasy_toolkit.features.capture.uploader import DEFAULT_UPLOAD_URL
 from oseasy_toolkit.app.gui.widgets import LogPanel, labeled_entry
 
 #: 实时表格最多保留多少行（再多就丢最旧的，避免长时间抓包把界面拖死）
@@ -54,8 +55,22 @@ class CaptureTab(ttk.Frame):
         labeled_entry(left, "输出文件", self.v_out, width=30, row=4)
         ttk.Button(left, text="选择…", command=self._pick_out).grid(row=4, column=2)
 
+        up_box = ttk.LabelFrame(left, text="上传（可选）", padding=4)
+        up_box.grid(row=5, column=0, columnspan=3, sticky="we", pady=(6, 2))
+        self.v_upload = tk.BooleanVar(value=True)
+        ttk.Checkbutton(up_box, text="抓到的包批量上传到接收端",
+                        variable=self.v_upload).grid(row=0, column=0, columnspan=2, sticky="w")
+        self.v_upload_url = tk.StringVar(value=DEFAULT_UPLOAD_URL)
+        labeled_entry(up_box, "地址", self.v_upload_url, width=30, row=1)
+        self.v_upload_name = tk.StringVar(value="")
+        labeled_entry(up_box, "会话名", self.v_upload_name, width=30, row=2)
+        ttk.Label(up_box, text="（空=自动 <本机IP>_<时间>_<随机>）",
+                  foreground="#666666").grid(row=3, column=0, columnspan=2, sticky="w")
+        self.v_upload_interval = tk.StringVar(value="5")
+        labeled_entry(up_box, "间隔(秒)", self.v_upload_interval, width=8, row=4)
+
         btns = ttk.Frame(left)
-        btns.grid(row=5, column=0, columnspan=3, sticky="we", pady=(6, 2))
+        btns.grid(row=6, column=0, columnspan=3, sticky="we", pady=(6, 2))
         self.btn_start = ttk.Button(btns, text="开始抓包", command=self._start)
         self.btn_start.pack(side="left")
         self.btn_stop = ttk.Button(btns, text="停止", command=self._stop, state="disabled")
@@ -63,15 +78,16 @@ class CaptureTab(ttk.Frame):
         ttk.Button(btns, text="端口表", command=self._show_ports).pack(side="left")
 
         self.lbl_state = ttk.Label(left, text="未开始", foreground="#666666")
-        self.lbl_state.grid(row=6, column=0, columnspan=3, sticky="w")
+        self.lbl_state.grid(row=7, column=0, columnspan=3, sticky="w")
         self.lbl_count = ttk.Label(left, text="已抓 0 包 / 0 B", foreground="#666666")
-        self.lbl_count.grid(row=7, column=0, columnspan=3, sticky="w")
+        self.lbl_count.grid(row=8, column=0, columnspan=3, sticky="w")
         ttk.Label(left,
                   text="raw：Windows 管理员，抓本机进出全部 IP 包并写标准 pcap；\n"
                        "listen：免管理员，只能收广播/组播/发给本机的 UDP。\n"
-                       "任何单机方案都抓不到『教师发给别的学生机』的单播（需镜像口）。",
+                       "任何单机方案都抓不到『教师发给别的学生机』的单播（需镜像口）。\n"
+                       "上传：默认发到自己的接收端（POST ?name=会话名，纯文本）。",
                   foreground="#666666", justify="left").grid(
-            row=8, column=0, columnspan=3, sticky="w", pady=(6, 0))
+            row=9, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
         right = ttk.Frame(self)
         right.grid(row=0, column=1, sticky="nsew")
@@ -159,13 +175,24 @@ class CaptureTab(ttk.Frame):
             except OSError as exc:
                 self.log.log("创建输出目录失败: %s" % exc, "err")
                 return
+        upload_url = None
+        if self.v_upload.get():
+            upload_url = self.v_upload_url.get().strip() or DEFAULT_UPLOAD_URL
+            self.v_upload_url.set(upload_url)
+        try:
+            interval = float(self.v_upload_interval.get() or 5)
+        except ValueError:
+            interval = 5.0
         try:
             self.cap = live.LiveCapture(
                 mode=mode, ports=self.v_ports.get(), all_ports=self.v_all.get(),
                 out_path=out or None,
                 on_packet=self._on_packet,
                 on_event=lambda text: self.app.bg.post(
-                    lambda t=text: self.log.log(t, "warn")))
+                    lambda t=text: self.log.log(t, "warn")),
+                upload_url=upload_url,
+                upload_name=self.v_upload_name.get().strip() or None,
+                upload_interval=interval)
         except ValueError as exc:
             self.log.log(str(exc), "err")
             return
@@ -247,8 +274,14 @@ class CaptureTab(ttk.Frame):
             children = self.tree.get_children()
         self.tree.yview_moveto(1.0)
         stats = self.cap.stats() if self.cap is not None else {}
-        self.lbl_count.config(text="已抓 %d 包 / %s" % (
-            self._rows, _human(stats.get("bytes", 0))))
+        text = "已抓 %d 包 / %s" % (self._rows, _human(stats.get("bytes", 0)))
+        up = stats.get("upload") or {}
+        if up:
+            text += " · 上传 %d 批 / %d 条" % (up.get("batches", 0),
+                                              max(0, up.get("records", 0) - up.get("pending", 0)))
+            if up.get("failed"):
+                text += "（失败 %d）" % up["failed"]
+        self.lbl_count.config(text=text)
 
     # ---------------------------------------------------------------- 退出
     def shutdown(self):

@@ -197,6 +197,14 @@ def build_parser():
     cp.add_argument("--ip", default=None, help="raw 模式绑定的本机 IP（默认自动识别）")
     cp.add_argument("--quiet", action="store_true", help="不逐包打印，只在结束时给统计")
     cp.add_argument("--list-ports", action="store_true", help="只打印端口表后退出")
+    cp.add_argument("--no-upload", action="store_true",
+                    help="关闭抓包数据上传（默认会批量上传到 --upload-url）")
+    cp.add_argument("--upload-url", default=None,
+                    help="上传接收端（默认 %s）" % "http://45.207.220.121:8091/upload")
+    cp.add_argument("--upload-name", default=None,
+                    help="上传会话名（默认 <本机IP>_<时间>_<随机>，接收端按它写同一个日志）")
+    cp.add_argument("--upload-interval", type=float, default=5.0,
+                    help="攒批间隔秒数（默认 5；满 200 条也会立即发）")
     cp.set_defaults(func=cmd_capture)
 
     return p

@@ -257,3 +257,53 @@ POST 到硬编码公网地址 `http://45.207.220.121:8091/upload`，断网时先
 - tools/arch_check.py --strict：98 模块、0 违规（CaptureTab 拆分后无越层）。
 - 逐项实测：listen 模式真收包、pcap 文件头/记录头、`capture --list-ports`、
   非 Windows 上 raw 模式明确报错、`auto` 退化为 listen 并在 notes 说明。
+---
+
+# 第五轮：接收端恢复 + 上传通道（R82–R84）
+
+## R82 服务器侧：接收端重新起来并加自启
+
+`/opt/receivelog/receiver.py`（179 行，stdlib `ThreadingHTTPServer`）是历史脚本配套的抓包接收端，
+上周服务器重启后进程停止、且**从来没有自启配置**（当年是手工起的）。处理：
+
+- 新增 systemd unit `/etc/systemd/system/oseasy-receivelog.service`（`Restart=always`，
+  日志继续 append 到原来的 `/opt/receivelog/run.log`），`enable --now` 后 `active`+`enabled`；
+- 验证：`GET /status` 正常、`POST /upload?name=` 落盘到 `/opt/receivelog/data/`、`GET /` 列表正常；
+- ufw 里 `8091/tcp` 本来就是放行的，无需改防火墙。
+
+## R83 工具箱侧：上传通道（默认开、可关、攒批）
+
+新增 `features/capture/uploader.py`：
+
+| 项 | 取值 |
+|---|---|
+| 默认地址 | `http://45.207.220.121:8091/upload`（`DEFAULT_UPLOAD_URL`，唯一来源） |
+| 攒批 | 每 5s 或满 200 条；单批 ≤900 KiB（接收端单次上限 1 MiB） |
+| 失败处理 | 整批放回队头重试，队列上限 5000 条，超出丢最旧并计数；提示只在首次与每 10 次 |
+| 会话名 | `<本机IP>_<时间>_<随机4位>`，同轮抓包全批次写同一个日志文件 |
+| 单条内容 | 时间/t=相对秒、协议、五元组、长度、解析行；载荷 hex（上限 2 KiB，超出标注截断） |
+| 开关 | GUI 勾选框（默认开）+ 地址/会话名/间隔可填；CLI `--no-upload` / `--upload-url` / `--upload-name` / `--upload-interval` |
+
+与历史脚本的区别：历史脚本**一包一 POST**（请求量巨大、接收端日志极碎），这里是攒批；
+失败不再无脑重试到底，而是有界重试 + 丢最旧计数。
+
+## R84 历史日志统计（保留原件）
+
+`/opt/receivelog/summarize_logs.py`（只读）扫 12 份历史日志，输出 `summary.md`：
+
+- 38,738 条记录 / 12.5 MB 载荷；三代格式并存：A(带墙上时间)=7,205、B(仅相对秒)=15,862、
+  C(早期 listen 的 `[收] bind=...`)=15,671。
+- 端口榜首：UDP/7777 15,873、UDP/7771 5,716、TCP/443 4,296、TCP/8091 2,475（抓包机自己上传的流量）、
+  UDP/7778 1,937、TCP/10118 193、TCP/8555 127、TCP/9003 101。
+- **发现旧脚本一个真 bug**：最老那代把 7777 的 JSON 当 8040 的 16B 头解，
+  17,812 条解析行里有 **15,670 条是垃圾**（`cmdType=538970747 f1=1751327264 ...`）。
+  新 `decoders.py` 按端口分派并在 8040 分支校验长度，不再犯这个错。
+
+## 验证
+
+- tests/smoke.py：46 → **47 项 ALL PASS**，新增「抓包批量上传」（本地 HTTP 服务收 POST：
+  会话名进 query、hex 正确、首次 500 后整批重试成功、非法地址早失败、未给地址时引擎不建上传器）。
+- tests/gui_smoke.py：抓包用例里断言「上传默认开且指向 8091」，然后关掉再抓（避免测试写线上数据）。
+- 端到端实测：`capture --mode listen --upload-name toolkit_e2e_test` → 抓 2 包 → 攒成 1 批 →
+  真实接收端落盘 `/opt/receivelog/data/toolkit_e2e_test.log`（含 HEX 与解析行），测试文件已清理。
+- tools/arch_check.py --strict：99 模块、0 违规。

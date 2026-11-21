@@ -35,6 +35,7 @@ import time
 from oseasy_toolkit.core import ports as PORTS
 from oseasy_toolkit.features.capture.decoders import analyze as decode_payload
 from oseasy_toolkit.features.capture.decoders import code_9003_frames
+from oseasy_toolkit.features.capture.uploader import MAX_BATCH_RECORDS, BatchUploader
 
 #: pcap 全局头：微秒精度、linktype 101(RAW IP)
 PCAP_GLOBAL_HEADER = struct.pack("<IHHIIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 101)
@@ -179,7 +180,8 @@ class LiveCapture(object):
     """
 
     def __init__(self, mode="auto", ports=None, all_ports=False, out_path=None,
-                 on_packet=None, on_event=None, capture_ip=None, max_bytes_per_flow=None):
+                 on_packet=None, on_event=None, capture_ip=None, max_bytes_per_flow=None,
+                 upload_url=None, upload_name=None, upload_interval=5.0):
         if mode not in MODES:
             raise ValueError("未知抓包模式 %r（可选：%s）" % (mode, "、".join(MODES)))
         self.mode = mode
@@ -190,6 +192,11 @@ class LiveCapture(object):
         self.on_event = on_event
         self.capture_ip = capture_ip or None
         self.flow_max = int(max_bytes_per_flow or FLOW_BUFFER_MAX)
+        # 上传（可选）：给了地址才启用，地址由调用方（CLI/GUI）交给使用者决定
+        self.upload_url = upload_url or None
+        self.upload_name = upload_name or None
+        self.upload_interval = upload_interval
+        self._uploader = None
 
         self._thread = None
         self._stop = threading.Event()
@@ -251,9 +258,13 @@ class LiveCapture(object):
             self._open_listen()
             self._thread = threading.Thread(target=self._loop_listen, daemon=True,
                                             name="oseasy-capture-listen")
+        if self.upload_url:
+            self._start_uploader()
         self._thread.start()
         return {"mode": actual, "ports": sorted(self.ports), "all_ports": self.all_ports,
-                "out_path": self._stats.get("out_path"), "notes": list(self._notes)}
+                "out_path": self._stats.get("out_path"), "notes": list(self._notes),
+                "upload_url": self.upload_url,
+                "upload_name": self._uploader.name if self._uploader else None}
 
     def stop(self, timeout=3.0):
         """停止抓包并收尾（关 socket / 关文件）。返回最终统计 dict。"""
@@ -262,6 +273,10 @@ class LiveCapture(object):
         if thread is not None and thread.is_alive():
             thread.join(timeout)
         self._close_all()
+        uploader = self._uploader
+        if uploader is not None:
+            self._stats["upload"] = uploader.close()
+            self._uploader = None
         with self._lock:
             if self._stats.get("stopped") is None:
                 self._stats["stopped"] = time.time()
@@ -281,6 +296,8 @@ class LiveCapture(object):
         snapshot["elapsed"] = ((self._stats.get("stopped") or time.time())
                                - (self._stats.get("started") or time.time()))
         snapshot["notes"] = list(self._notes)
+        snapshot["upload"] = (self._uploader.stats() if self._uploader is not None
+                              else self._stats.get("upload"))
         return snapshot
 
     # ---------------------------------------------------------------- 内部：准备
@@ -292,6 +309,21 @@ class LiveCapture(object):
                 sink(text)
             except Exception:
                 pass
+
+    def _start_uploader(self):
+        """按需创建批量上传器（失败只记一条提示，不影响抓包本身）。"""
+        try:
+            self._uploader = BatchUploader(
+                self.upload_url, name=self.upload_name,
+                interval=self.upload_interval, on_event=self._note,
+                local_ip=self.capture_ip).start()
+        except Exception as exc:
+            self._uploader = None
+            self._note("上传未启用：%s" % exc)
+            return
+        self._note("上传已启用：%s（会话名 %s，每 %.0fs 或 %d 条一批）"
+                   % (self.upload_url, self._uploader.name, self.upload_interval,
+                      MAX_BATCH_RECORDS))
 
     def _open_raw(self):
         ip = self.capture_ip or primary_ip()
@@ -374,7 +406,13 @@ class LiveCapture(object):
     def _wanted(self, sport, dport):
         return self.all_ports or (sport in self.ports or dport in self.ports)
 
-    def _emit(self, rec):
+    def _emit(self, rec, payload=None):
+        uploader = self._uploader
+        if uploader is not None:
+            try:
+                uploader.enqueue(rec, payload)
+            except Exception as exc:                       # 上传不能影响抓包
+                self._note("上传入队失败：%s" % exc)
         with self._lock:
             self._stats["total"] += 1
             self._stats["bytes"] += rec["length"]
@@ -436,7 +474,7 @@ class LiveCapture(object):
                     writer.write(ts, buf)
                 except Exception as exc:
                     self._note("写 pcap 失败：%s" % exc)
-            self._emit(rec)
+            self._emit(rec, info["payload"])
 
     def _loop_listen(self):
         import select
@@ -473,7 +511,7 @@ class LiveCapture(object):
                         writer.write(rec)
                     except Exception as exc:
                         self._note("写日志失败：%s" % exc)
-                self._emit(rec)
+                self._emit(rec, data)
 
 
 __all__ = ["MODES", "CaptureError", "LiveCapture", "PcapWriter", "TextLogWriter",

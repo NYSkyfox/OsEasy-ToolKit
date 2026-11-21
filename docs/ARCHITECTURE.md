@@ -41,8 +41,9 @@
   - features/scan/：networks（平台网段识别）/ probe（icmp/tcp/9030/8045 探测与证据分级）/
     scan（模式矩阵、并发、聚合）；features/discovery.py 是兼容 facade。
   - features/capture/：live（实时抓包引擎：Windows raw socket / 免管理员 UDP 监听、
-    pcap 写盘、IP/UDP/TCP 解析、9003 流重组）与 decoders（载荷识别，纯函数）。
-    纯标准库实现，不依赖 Npcap/tshark；旧的离线 pcap 解析器已移除。
+    pcap 写盘、IP/UDP/TCP 解析、9003 流重组）、decoders（载荷识别，纯函数）、
+    uploader（攒批上传：默认 5s / 200 条一批，失败整批重试）。纯标准库实现，
+    不依赖 Npcap/tshark；旧的离线 pcap 解析器已移除。
   - features/patch/：tables（数据）/ engine（文件补丁）/ memory_patch（内存补丁业务）/
     fake_screen（假截图）/ crypto / pe / verify / runtime_unlock / broadcast；
     memory.py 与 shellcode.py 是兼容 facade。
@@ -70,6 +71,7 @@
 | 进程表/镜像路径枚举 | platform/win/process.py | 回归观测委托调用 |
 | Os-Easy 端口表（26 个） | core/ports.py | 抓包默认过滤、解码分派、CLI/GUI 共用 |
 | 抓包载荷识别 | features/capture/decoders.py | 抓包引擎逐包调用 |
+| 上传接收端默认地址 | features/capture/uploader.py | CLI/GUI 默认值（可覆盖） |
 | 分层与循环依赖规则 | tools/arch_check.py | smoke 里跑 --strict |
 
 ## 线程模型
