@@ -160,6 +160,31 @@ def main():
         _settled = _e.xview()[0]
         pump(app, 0.12)
         assert abs(_e.xview()[0] - _settled) < 1e-9, "松开鼠标后输入框仍在滚动"
+
+        # 单行输入框右键菜单：剪切/复制/粘贴/删除选中/全选，并按状态置灰
+        _e.delete(0, "end")
+        _e.insert(0, "menu-probe")
+        pump(app, 0.1)
+        _m = app.entry_menu
+        _m.post(_e, _e.winfo_rootx() + 8, _e.winfo_rooty() + 8)
+        pump(app, 0.15)
+        assert _m.menu.winfo_ismapped(), "右键菜单没有弹出"
+        _labels = [_m.menu.entrycget(_i, "label")
+                   for _i in range(_m.menu.index("end") + 1)
+                   if _m.menu.type(_i) == "command"]
+        assert _labels == ["剪切", "复制", "粘贴", "删除选中", "全选"], _labels
+        assert _m.menu.entrycget(0, "state") == "disabled", "无选区时“剪切”应置灰"
+        assert _m.menu.entrycget(2, "state") == "normal", "“粘贴”应可用"
+        _e.selection_range(0, "end")
+        pump(app, 0.05)
+        _m.post(_e, _e.winfo_rootx() + 8, _e.winfo_rooty() + 8)
+        pump(app, 0.1)
+        assert _m.menu.entrycget(0, "state") == "normal", "有选区时“剪切”应可用"
+        _m._fire("<<Copy>>")
+        pump(app, 0.1)
+        _m.menu.unpost()
+        pump(app, 0.05)
+        assert app.clipboard_get() == "menu-probe", app.clipboard_get()
         app.mmpc.v_target.set("127.0.0.1")
 
         # 9030 预设：按钮齐全，且“恢复守护”可执行并回日志

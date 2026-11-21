@@ -12,7 +12,7 @@ from .tabs_9003 import StudentTab, TeacherTab
 from .tabs_net import ArpTab, Liss8045Tab, Mmpc9030Tab
 from .tabs_patch import PatchTab
 from .tabs_tools import AnalysisTab, CaptureTab
-from .widgets import Background, install_entry_drag_scroll
+from .widgets import Background, install_entry_context_menu, install_entry_drag_scroll
 
 TITLE = "OsEasy-ToolKit %s — 授权测试专用" % __version__
 
@@ -30,6 +30,8 @@ class ToolKitApp(tk.Tk):
         self._build_status()
         # 单行输入框拖选到边界后的自动滚动（ttk 默认 300ms/100ms 才滚 2 字符，很顿）
         self.entry_scroll = install_entry_drag_scroll(self)
+        # 单行输入框右键菜单（剪切/复制/粘贴/删除/全选）
+        self.entry_menu = install_entry_context_menu(self)
 
     def _build_menu(self):
         menubar = tk.Menu(self)

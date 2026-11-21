@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import queue
+import sys
 import threading
 import time
 import tkinter as tk
@@ -193,6 +194,94 @@ def labeled_entry(parent, label, var, width=26, row=None, col=0):
     e = ttk.Entry(parent, textvariable=var, width=width)
     e.grid(row=row, column=col + 1, sticky="we", pady=2)
     return e
+
+
+class EntryContextMenu(object):
+    """给所有单行输入框加右键菜单：剪切 / 复制 / 粘贴 / 删除选中 / 全选。
+
+    ttk.Entry 本身没有右键绑定，只能靠快捷键；这里用 Tk 的标准虚拟事件
+    驱动（<<Cut>> <<Copy>> <<Paste>> <<Clear>> <<SelectAll>>），与
+    Ctrl+X/C/V/A 走的是同一套逻辑，行为完全一致。
+    """
+
+    def __init__(self, root):
+        self.root = root
+        self.widget = None
+        self.menu = tk.Menu(root, tearoff=False)
+        self.menu.add_command(label="剪切", accelerator="Ctrl+X",
+                              command=lambda: self._fire("<<Cut>>"))
+        self.menu.add_command(label="复制", accelerator="Ctrl+C",
+                              command=lambda: self._fire("<<Copy>>"))
+        self.menu.add_command(label="粘贴", accelerator="Ctrl+V",
+                              command=lambda: self._fire("<<Paste>>"))
+        self.menu.add_separator()
+        self.menu.add_command(label="删除选中", accelerator="Del",
+                              command=lambda: self._fire("<<Clear>>"))
+        self.menu.add_command(label="全选", accelerator="Ctrl+A",
+                              command=lambda: self._fire("<<SelectAll>>"))
+        root.bind_all("<Button-3>", self._on_right_click, add="+")
+        if sys.platform == "darwin":
+            # macOS 的右键是 Button-2，另有 Control+左键
+            root.bind_all("<Button-2>", self._on_right_click, add="+")
+            root.bind_all("<Control-Button-1>", self._on_right_click, add="+")
+
+    # ---- 内部 ----
+    def _on_right_click(self, event):
+        widget = event.widget
+        if not isinstance(widget, ttk.Entry):
+            return None
+        try:
+            widget.focus_set()
+        except tk.TclError:
+            pass
+        self.post(widget, event.x_root, event.y_root)
+        return "break"
+
+    def _state_of(self, widget):
+        try:
+            return set(widget.state())
+        except Exception:
+            return set()
+
+    def _sync_state(self, widget):
+        """没选中就没有可剪切/复制的；只读/禁用时不许改内容。"""
+        try:
+            has_sel = bool(widget.selection_present())
+        except tk.TclError:
+            has_sel = False
+        states = self._state_of(widget)
+        locked = bool(states & {"readonly", "disabled"})
+        self.menu.entryconfigure(0, state="normal" if (has_sel and not locked) else "disabled")
+        self.menu.entryconfigure(1, state="normal" if has_sel else "disabled")
+        self.menu.entryconfigure(2, state="disabled" if locked else "normal")
+        self.menu.entryconfigure(4, state="normal" if (has_sel and not locked) else "disabled")
+        self.menu.entryconfigure(5, state="normal" if not locked else "disabled")
+
+    def post(self, widget, x_root, y_root):
+        self.widget = widget
+        self._sync_state(widget)
+        try:
+            self.menu.tk_popup(x_root, y_root)
+        finally:
+            try:
+                self.menu.grab_release()
+            except tk.TclError:
+                pass
+
+    def _fire(self, virtual_event):
+        widget = self.widget
+        if widget is None:
+            return
+        try:
+            if widget.winfo_exists():
+                widget.event_generate(virtual_event)
+        except tk.TclError:
+            pass
+
+
+def install_entry_context_menu(root):
+    """应用启动时装一次，覆盖此后创建的所有 ttk.Entry。"""
+    return EntryContextMenu(root)
 
 
 class EntryDragScroll(object):
