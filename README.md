@@ -573,6 +573,24 @@ Python 模式的解释器可选 `auto / python / py -3 / python3`；`auto` 会�
     # GUI：目标端模式选 Python，解释器留 auto
     # CLI：
     python3 -m oseasy_toolkit agent --host 10.13.0.57 --mode python --yes --exec "hostname"
+
+### 命令终端
+
+「命令终端」是终端配色：深色背景 + 浅色文字，命令回显青色、错误行红色；Windows 侧输出的
+CRLF 会先归一化，不会出现小方块。
+
+**输入的必须是 cmd 命令，不是 PowerShell。** 两种目标端模式最终都交给 cmd.exe /c：
+PowerShell 模式脚本里是 `& cmd.exe /c $cmd`，Python 模式是 `subprocess.Popen(cmd, shell=True)`。
+
+| 可以 | 不可以 |
+|---|---|
+| `whoami`、`ipconfig /all`、`sc query oenetlimit`、`tasklist` | `Get-Process`、`Get-ChildItem` 等 PowerShell cmdlet |
+| 管道与重定向：`netstat -ano \| findstr LISTENING`、`dir > C:\\a.txt` | PowerShell 变量、`$_` 管道对象 |
+| `&&` 串联多条，例如 `ipconfig /all && whoami` | — |
+
+确实需要 PowerShell 时，把整条包一层：
+`powershell -NoProfile -Command "Get-Process | Select-Object -First 5"`。
+输出为追加模式，↑↓ 取历史，Enter 直接执行；Python 模式单条命令超时 120 s。
     python3 -m oseasy_toolkit agent --host 10.13.0.57 --mode python --interp "py -3" --yes --ls "C:/"
 
 两种模式的脚本分别在 [agent.py](oseasy_toolkit/services/agent.py)（AGENT_PS）与

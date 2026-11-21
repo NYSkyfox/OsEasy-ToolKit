@@ -548,12 +548,19 @@ class Mmpc9030Tab(ttk.Frame):
         ttk.Button(bar, text="保存会话", width=9,
                    command=self._save_out).grid(row=0, column=7, padx=2)
         bar.columnconfigure(3, weight=1)
-        ttk.Label(f, text="↑↓ 取历史，Enter 直接执行；输出为追加模式。",
+        ttk.Label(f, text="↑↓ 取历史，Enter 直接执行；命令按 cmd.exe 语法执行（不是 PowerShell），输出为追加模式。",
                   foreground="#666666").grid(row=1, column=0, sticky="w", pady=(2, 2))
         box = ttk.Frame(f)
         box.grid(row=2, column=0, sticky="nsew")
+        # 命令终端用黑底终端配色（浅色文字 + 深色选区），与右侧浅色日志区分开
         self.out_text = tk.Text(box, height=14, wrap="word", font=("Consolas", 9),
-                                background="#fbfbfb")
+                                background="#0c0c0c", foreground="#d4d4d4",
+                                insertbackground="#ffffff",
+                                selectbackground="#264f78", selectforeground="#ffffff",
+                                borderwidth=0, highlightthickness=1,
+                                highlightbackground="#3c3c3c", highlightcolor="#3c3c3c")
+        self.out_text.tag_configure("prompt", foreground="#4ec9b0")   # "$ 命令" 回显
+        self.out_text.tag_configure("err", foreground="#f48771")
         obar = ttk.Scrollbar(box, orient="vertical", command=self.out_text.yview)
         self.out_text.configure(yscrollcommand=obar.set)
         self.out_text.grid(row=0, column=0, sticky="nsew")
@@ -594,7 +601,7 @@ class Mmpc9030Tab(ttk.Frame):
             return
         self._hist.append(cmd)
         self._hist_pos = len(self._hist)
-        self._append_out("\n$ %s\n" % cmd)
+        self._append_out("\n$ %s\n" % cmd, tag="prompt")
         agent = self.agent
         self._run(lambda: agent.exec_cmd(cmd), on_done=self._append_out)
 
@@ -603,9 +610,13 @@ class Mmpc9030Tab(ttk.Frame):
             return
         if not isinstance(text, str):
             text = json.dumps(text, ensure_ascii=False, default=str)
-        self.out_text.insert("end", text)
+        # Windows 侧输出是 CRLF，Tk 的 Text 会把 \r 画成小方块，先归一化
+        if "\r" in text:
+            text = text.replace("\r\n", "\n").replace("\r", "\n")
+        tags = (tag,) if tag else ()
+        self.out_text.insert("end", text, tags)
         if not text.endswith("\n"):
-            self.out_text.insert("end", "\n")
+            self.out_text.insert("end", "\n", tags)
         self.out_text.see("end")
 
     def _clear_out(self):
