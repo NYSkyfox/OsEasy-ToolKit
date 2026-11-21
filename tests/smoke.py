@@ -45,12 +45,12 @@ def test_py38_syntax():
 
 
 def test_imports():
-    import oseasy_toolkit.capture
-    import oseasy_toolkit.catalog
-    import oseasy_toolkit.cli
+    import oseasy_toolkit.features.capture
+    import oseasy_toolkit.domain.commands
+    import oseasy_toolkit.app.cli
     import oseasy_toolkit.core
-    import oseasy_toolkit.patch
-    import oseasy_toolkit.services
+    import oseasy_toolkit.features.patch
+    import oseasy_toolkit.features
 
 
 def test_protocol():
@@ -73,10 +73,10 @@ def test_protocol():
 
 
 def test_catalogs():
-    from oseasy_toolkit.catalog import lisshelper8045 as L
-    from oseasy_toolkit.catalog import mmpc9030 as M
-    from oseasy_toolkit.services import lisshelper as LS
-    from oseasy_toolkit.services import mmpc9030 as S
+    from oseasy_toolkit.domain.commands import lisshelper8045 as L
+    from oseasy_toolkit.domain.commands import mmpc9030 as M
+    from oseasy_toolkit.features import lisshelper as LS
+    from oseasy_toolkit.features import mmpc9030 as S
     assert len(M.COMMANDS) == 19 and len(L.COMMANDS) == 6
     allowed = ("str", "int", "bool", "choice")
     for cmd in M.COMMANDS:
@@ -101,7 +101,7 @@ def test_catalogs():
 
 
 def test_patch_tables():
-    from oseasy_toolkit.patch import tables, verify
+    from oseasy_toolkit.features.patch import tables, verify
     assert len(tables.MEM_PATCHES) >= 9
     assert len(tables.EXTRA_TARGETS) >= 10
     if not os.path.isdir(SAMPLE):
@@ -117,7 +117,7 @@ def test_patch_tables():
 
 
 def test_crypto():
-    from oseasy_toolkit.patch.crypto import Des, decrypt, encrypt
+    from oseasy_toolkit.features.patch.crypto import Des, decrypt, encrypt
     ct = Des(bytes.fromhex("133457799BBCDFF1")).ecb(bytes.fromhex("0123456789ABCDEF"))
     assert ct.hex().upper() == "85E813540F0AB405"
     pp = "1e7b44beea882d13" * 4
@@ -126,7 +126,7 @@ def test_crypto():
 
 
 def test_broadcast_table():
-    from oseasy_toolkit.patch import broadcast
+    from oseasy_toolkit.features.patch import broadcast
     path = os.path.join(SAMPLE, "MultiClient.exe")
     if not os.path.isfile(path):
         print("  (MultiClient.exe 缺失，跳过)")
@@ -143,8 +143,8 @@ def test_broadcast_table():
 
 def test_9003_loopback():
     from oseasy_toolkit.core import protocol as P
-    from oseasy_toolkit.services import student as S
-    from oseasy_toolkit.services import teacher as T
+    from oseasy_toolkit.features import student as S
+    from oseasy_toolkit.features import teacher as T
     events = {"in": [], "out": []}
     srv = T.TeacherServer(
         T.TeacherOptions(listen="127.0.0.1:0", handshake=True, handshake_gap=0.0,
@@ -232,7 +232,7 @@ def _udp_echo(port, reply, host="127.0.0.1"):
 
 
 def test_9030_loopback():
-    from oseasy_toolkit.services import mmpc9030 as S
+    from oseasy_toolkit.features import mmpc9030 as S
     seen, th = _udp_echo(19030, b"non-vdi")
     res = S.send_one("127.0.0.1", 19030, {"type": "desktop-type"}, timeout=2, want_reply=True)
     th.join(6)
@@ -242,7 +242,7 @@ def test_9030_loopback():
 
 
 def test_8045_loopback():
-    from oseasy_toolkit.services import lisshelper as LS
+    from oseasy_toolkit.features import lisshelper as LS
     seen, th = _udp_echo(19045, b"success")
     res = LS.send_one("127.0.0.1", 19045, {"type": "check-liss-sdk"}, timeout=2, want_reply=True)
     th.join(6)
@@ -258,7 +258,7 @@ def test_batch_targets():
     assert parse_targets("pc-01 10.0.0.1") == ["pc-01", "10.0.0.1"]
     assert parse_targets("10.0.0.1,10.0.0.1") == ["10.0.0.1"]
 
-    from oseasy_toolkit.services import mmpc9030 as S
+    from oseasy_toolkit.features import mmpc9030 as S
     ok1, _t1 = _udp_echo(19031, b"ok", host="127.0.0.1")
     ok2, _t2 = _udp_echo(19031, b"ok", host="127.0.0.2")
     rows = S.send_targets(["127.0.0.1", "127.0.0.2"], {"type": "desktop-type"},
@@ -281,7 +281,7 @@ def test_batch_targets():
 
 
 def test_discovery():
-    from oseasy_toolkit.services import discovery as D
+    from oseasy_toolkit.features import discovery as D
     assert D.expand_cidr("192.168.9.0/30") == ["192.168.9.1", "192.168.9.2"]
     try:
         D.expand_cidr("10.0.0.0/16")
@@ -299,8 +299,8 @@ def test_discovery():
 
 
 def test_presets():
-    from oseasy_toolkit.catalog import mmpc9030 as M
-    from oseasy_toolkit.services import mmpc9030 as S
+    from oseasy_toolkit.domain.commands import mmpc9030 as M
+    from oseasy_toolkit.features import mmpc9030 as S
     assert len(M.PRESETS) == 5
     keys = [p["key"] for p in M.PRESETS]
     assert keys == ["probe", "exit-student", "restore", "verify-system", "stop-net-control"]
@@ -366,13 +366,17 @@ def _import_alias_map(scope, ast_mod, importlib_mod, pkg):
 def test_gui_cli_api_surface():
     """GUI/CLI 调用的模块属性必须真实存在（防止 mem_patch_full 这类缺失）。"""
     import importlib
-    from oseasy_toolkit.patch import memory
+    from oseasy_toolkit.features.patch import memory
 
     for name in ("mem_patch_full", "mem_patch_all", "_mem_patch"):
         assert hasattr(memory, name), "patch.memory 缺少 " + name
 
-    targets = ["cli.py"] + ["gui/" + f for f in sorted(os.listdir(os.path.join(ROOT, "oseasy_toolkit", "gui")))
-                           if f.startswith("tabs_") and f.endswith(".py")]
+    # 结构重排后：CLI 是 app/cli/ 包，页签在 app/gui/ 下
+    gui_dir = os.path.join(ROOT, "oseasy_toolkit", "app", "gui")
+    cli_dir = os.path.join(ROOT, "oseasy_toolkit", "app", "cli")
+    targets = ["app/cli/" + f for f in sorted(os.listdir(cli_dir)) if f.endswith(".py")]
+    targets += ["app/gui/" + f for f in sorted(os.listdir(gui_dir))
+                if f.startswith("tabs_") and f.endswith(".py")]
     missing = []
     for rel in targets:
         path = os.path.join(ROOT, "oseasy_toolkit", rel)
@@ -406,8 +410,8 @@ def test_agent_channel():
     import socket
     import tempfile
     sys.path.insert(0, os.path.join(ROOT, "tests"))
-    from fake_agent import FakeAgent
-    from oseasy_toolkit.services import agent as A
+    from fixtures.fake_agent import FakeAgent
+    from oseasy_toolkit.features import agent as A
 
     # 脚本与命令
     script = A.build_agent_script("10.0.0.1", 4444).decode("utf-8")
@@ -484,7 +488,7 @@ def test_agent_channel():
 def test_agent_session():
     """AgentSession：端口自动挑选、服务就绪、可重复停止且不泄漏端口。"""
     import socket
-    from oseasy_toolkit.services import agent as A
+    from oseasy_toolkit.features import agent as A
 
     logs = []
     sess = A.AgentSession(bind="127.0.0.1", accept_timeout=5,
@@ -524,8 +528,8 @@ def test_agent_python_mode():
     import json as _json
     import subprocess as _sp
     import tempfile as _tmp
-    from oseasy_toolkit.services import agent as A
-    from oseasy_toolkit.services import agent_py as AP
+    from oseasy_toolkit.features import agent as A
+    from oseasy_toolkit.features import agent_py as AP
 
     src = AP.build_py_script("127.0.0.1", 4444)
     ast.parse(src.decode("utf-8"), feature_version=(3, 8))
@@ -611,7 +615,7 @@ def _patch_copy(names):
 
 def test_patch_report_cache():
     """verify 报告缓存：重复调用命中缓存，文件变化后自动重算。"""
-    from oseasy_toolkit.patch import engine, tables, verify
+    from oseasy_toolkit.features.patch import engine, tables, verify
 
     verify.invalidate()
     hits0 = verify.STATS["hits"]
@@ -646,7 +650,7 @@ def test_patch_report_cache():
 
 def test_patch_backup_and_restore():
     """备份列举、从备份还原、回滚接口。"""
-    from oseasy_toolkit.patch import engine, tables, verify
+    from oseasy_toolkit.features.patch import engine, tables, verify
 
     tmp = _patch_copy(["MainLogic.dll"])
     sol = next(s for s in tables.SOLUTIONS if s["key"] == "max_connect")
@@ -672,7 +676,7 @@ def test_patch_backup_and_restore():
 def test_patch_cli_presets():
     """CLI 对等：--apply-safe --dry-run / --apply / --backups / --export / --rollback-all。"""
     import subprocess as _sp
-    from oseasy_toolkit.patch import tables, verify
+    from oseasy_toolkit.features.patch import tables, verify
 
     tmp = _patch_copy(["MainLogic.dll", "Student.exe"])
     base = [sys.executable, "-m", "oseasy_toolkit", "patch", "--dir", tmp]
@@ -708,7 +712,7 @@ def test_patch_cli_presets():
 
 def test_patch_multi_site():
     """多写入点：⑦/⑨ 各两个站点，锚点在样本中唯一，报告与接口一致。"""
-    from oseasy_toolkit.patch import memory, tables, verify
+    from oseasy_toolkit.features.patch import memory, tables, verify
 
     expect = {
         "maxconnect": [(0x9F520, "0f8da6000000", "909090909090"),
@@ -758,7 +762,7 @@ def test_patch_multi_site():
 
 def test_dongle_patch_sites():
     """加密狗补丁：回调指针与自杀点的锚点、字节、桩地址。"""
-    from oseasy_toolkit.patch import memory, tables, verify
+    from oseasy_toolkit.features.patch import memory, tables, verify
 
     teacher = open(os.path.join(SAMPLE, "Teacher.exe"), "rb").read()
 
@@ -821,7 +825,7 @@ def test_mem_site_rva_matches_anchor():
 
     这条测试专门防"锚点起点写成了锚点内部的地址"这类错误（曾导致 ⑨ 第 2 点锚点不匹配）。"""
     import struct
-    from oseasy_toolkit.patch import memory, tables
+    from oseasy_toolkit.features.patch import memory, tables
 
     def sections(data):
         e = struct.unpack_from("<I", data, 0x3C)[0]
@@ -865,7 +869,7 @@ def test_mem_site_rva_matches_anchor():
 
 def test_relocation_aware_patch():
     """含绝对地址的写入点：按 delta 调整后必须与真实进程观察值一致。"""
-    from oseasy_toolkit.patch import memory, tables
+    from oseasy_toolkit.features.patch import memory, tables
 
     # CI 实测：Teacher.exe 在 base=0xCA0000 加载时 imm 0x0055A900 -> 0x00DFA900
     delta = 0x8A0000
@@ -902,7 +906,7 @@ def test_relocation_aware_patch():
 def test_scan_cache():
     import shutil
     import tempfile
-    from oseasy_toolkit.services import scan_cache
+    from oseasy_toolkit.features import scan_cache
 
     old = os.environ.get("OSEASY_CACHE_DIR")
     tmp = tempfile.mkdtemp(prefix="oseasy_cache_")
@@ -940,7 +944,7 @@ def test_scan_cache():
 
 def test_scan_modes():
     """9030/8045 单探测模式：只靠协议应答判定在线，且详情可读。"""
-    from oseasy_toolkit.services import discovery as D
+    from oseasy_toolkit.features import discovery as D
 
     assert "udp9030" in D.MODES and "udp8045" in D.MODES
     assert D.explain_mmpc("vdi") == "9030 应答 vdi（VDI 虚拟桌面）"
@@ -972,7 +976,7 @@ def test_scan_modes():
 
 def test_batch_concurrency():
     """并发批量：结果顺序与输入一致，同一目标内步骤仍严格按序。"""
-    from oseasy_toolkit.services import mmpc9030 as S
+    from oseasy_toolkit.features import mmpc9030 as S
 
     hosts = ["127.0.0.1", "127.0.0.2", "127.0.0.3"]
     for h in hosts:
@@ -998,7 +1002,7 @@ def test_batch_concurrency():
 
 
 def test_preset_concurrency():
-    from oseasy_toolkit.services import mmpc9030 as S
+    from oseasy_toolkit.features import mmpc9030 as S
 
     preset = {"key": "t", "name": "t", "risk": "低", "gap": 0.0,
               "steps": [{"type": "desktop-type"}, {"type": "terminal-mac"}]}
@@ -1023,7 +1027,7 @@ def test_preset_concurrency():
 
 def test_reply_early_break():
     """收到回包后不应再空等满超时（旧实现要等满 timeout，GUI 会假死）。"""
-    from oseasy_toolkit.services import mmpc9030 as S
+    from oseasy_toolkit.features import mmpc9030 as S
 
     ok, _th = _udp_echo(19038, b"vdi", host="127.0.0.1")
     t0 = time.time()
@@ -1042,6 +1046,14 @@ def test_reply_early_break():
     assert res2["replies"], res2
     assert slow >= 0.5, "drain=True 应保持原来的行为（收满窗口），实测 %.2fs" % slow
     assert ok2["data"]
+
+def test_architecture():
+    """结构守卫：分层依赖、tkinter/print 越界、模块级循环依赖（tools/arch_check.py）。"""
+    script = os.path.join(ROOT, "tools", "arch_check.py")
+    proc = subprocess.run([sys.executable, script, "--strict"],
+                          cwd=ROOT, capture_output=True, text=True)
+    assert proc.returncode == 0, (proc.stdout[-1500:], proc.stderr[-800:])
+
 
 def test_protocol_library():
     """协议库：工具当前未调用、但抓包验证过的帧构造器（字节级覆盖，防止被当死代码删掉）。"""
@@ -1096,7 +1108,7 @@ def test_shellcode_payload():
 
     真实效果仍需 Windows 虚拟机验证（见 R71 记录），因此这里只守"已修的错不再回来"。
     """
-    from oseasy_toolkit.patch import shellcode as SC
+    from oseasy_toolkit.features.patch import shellcode as SC
 
     blob = SC.build_fake_screen_shellcode("C:/x.bmp", 0x160)
     assert b"\x5d\xc9\xc3" not in blob, "epilogue 又出现 pop ebp;leave;ret（栈会错位）"
@@ -1118,7 +1130,7 @@ def test_scan_cache_clear_semantics():
     import shutil
     import tempfile
 
-    from oseasy_toolkit.services import scan_cache
+    from oseasy_toolkit.features import scan_cache
 
     old = os.environ.get("OSEASY_CACHE_DIR")
     tmp = tempfile.mkdtemp(prefix="oseasy_cache_")
@@ -1140,8 +1152,8 @@ def test_scan_cache_clear_semantics():
 
 def test_8045_no_wait_when_no_reply():
     """R51：8045 不收回包时必须立即返回，不能再固定空等 0.35 秒。"""
-    from oseasy_toolkit.catalog import lisshelper8045 as L
-    from oseasy_toolkit.services import lisshelper as LS
+    from oseasy_toolkit.domain.commands import lisshelper8045 as L
+    from oseasy_toolkit.features import lisshelper as LS
 
     sink = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sink.bind(("127.0.0.1", 0))
@@ -1187,6 +1199,7 @@ def main():
     check("加密狗补丁站点", test_dongle_patch_sites)
     check("内存站点 rva/锚点一致", test_mem_site_rva_matches_anchor)
     check("ASLR 重定位感知", test_relocation_aware_patch)
+    check("分层结构/循环依赖(tools/arch_check.py)", test_architecture)
     check("协议库字节快照", test_protocol_library)
     check("帧解析重同步/缓冲上限", test_frame_resync)
     check("假截图 payload 字节与门禁", test_shellcode_payload)

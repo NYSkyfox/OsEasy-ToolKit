@@ -1,0 +1,303 @@
+# -*- coding: utf-8 -*-
+"""补丁页的文件方案区：体检行模型、勾选与详情、应用/还原/回滚。"""
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk
+
+from oseasy_toolkit.features.patch import engine, tables, verify
+
+FILTERS = ("全部", "未修改", "已修改", "文件缺失", "异常")
+ROW_TAGS = {"err": "err", "done": "done", "ok": "ok", "info": "info"}
+
+
+class FilesPage(ttk.Frame):
+    """左栏体检表（文件方案 / 扩展目标 / MMPC 文件）+ 详情渲染 + 批量应用。
+
+    依赖由 PatchTab 装配时注入，子页不反向依赖外壳：
+      app       后台任务泵与确认框
+      v_dir     安装目录变量（应用/还原/回滚的目标目录）
+      log       日志面板
+      detail    右侧「详情」文本控件（行详情写在它上面）
+      log_cb    工作线程写日志的回调（engine 的进度输出要回主线程）
+      run_batch 批量执行入口（进度条 + 汇总 + 完成后整体刷新）
+    """
+
+    def __init__(self, parent, app, v_dir, log, detail, log_cb, run_batch):
+        ttk.Frame.__init__(self, parent)
+        self.app = app
+        self.v_dir = v_dir
+        self.log = log
+        self.detail = detail
+        self._log_cb = log_cb
+        self._run_batch = run_batch
+        self.selected = set()
+        self.rows = []
+        self._row_by_key = {}
+        self.filter_var = tk.StringVar(value="全部")
+        self.search_var = tk.StringVar(value="")
+        self._build()
+
+    # ---- 构建 ----------------------------------------------------------
+    def _build(self):
+        cols = ("sel", "state", "name", "kind", "files", "note")
+        self.tree = ttk.Treeview(self, columns=cols, show="headings", height=12)
+        for col, title, width in (("sel", "☑", 30), ("state", "状态", 88),
+                                  ("name", "名称", 236), ("kind", "类型", 76),
+                                  ("files", "目标文件", 168), ("note", "备注", 150)):
+            self.tree.heading(col, text=title)
+            self.tree.column(col, width=width, anchor="w",
+                             stretch=(col in ("name", "files", "note")))
+        self.tree.tag_configure("err", foreground="#b00020")
+        self.tree.tag_configure("done", foreground="#1e7b34")
+        self.tree.tag_configure("ok", foreground="#1f4e79")
+        self.tree.tag_configure("info", foreground="#666666")
+        tbar = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=tbar.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        tbar.grid(row=0, column=1, sticky="ns")
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.tree.bind("<Button-1>", self._on_click)
+        self.tree.bind("<Double-1>", self._on_double)
+        self.tree.bind("<<TreeviewSelect>>", self._on_select)
+        self.tree.bind("<space>", lambda _e: self.toggle_current())
+        self.lbl_hint = ttk.Label(
+            self, text="点行任意位置切换勾选；双击查看详情；空格切换当前行。",
+            foreground="#666666")
+        self.lbl_hint.grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 0))
+
+    # ---- 行模型 --------------------------------------------------------
+    def build_rows(self, rep):
+        """把体检报告展开成表格行（文件方案 / 扩展目标 / MMPC 文件）。"""
+        rows = []
+        for r in rep["solutions"]:
+            rows.append({
+                "key": r["key"], "kind": "文件方案", "name": r["name"],
+                "files": r.get("files") or [r.get("target", "")],
+                "state": r.get("state", "-"), "tag": r.get("tag", "info"),
+                "desc": r.get("desc", ""), "tag_text": r.get("tag_text", ""),
+                "backup": r.get("backup", False), "needs_stop": False,
+                "md5": r.get("md5"), "md5_match": r.get("md5_match"),
+                "size": r.get("size"), "size_match": r.get("size_match"),
+                "note": "重启进程/系统后生效",
+            })
+        for r in rep["extra"]:
+            rows.append({
+                "key": r["key"], "kind": "扩展目标", "name": r["name"],
+                "files": r.get("files") or [],
+                "state": r.get("state", "-"), "tag": r.get("tag", "info"),
+                "desc": r.get("desc", ""), "tag_text": r.get("tag_text", ""),
+                "backup": r.get("backup", False), "needs_stop": False,
+                "note": "重启进程/系统后生效",
+            })
+        m = rep.get("mmpc") or {}
+        rows.append({
+            "key": "mmpc_file", "kind": "MMPC 文件", "name": "禁用行为管控（文件 patch）",
+            "files": m.get("files") or ["MMPC.exe"],
+            "state": m.get("state", "-"), "tag": m.get("tag", "info"),
+            "desc": "把 MMPC.exe 行为管控分发函数入口改成 return 0；对断网/USB/应用限制生效。",
+            "tag_text": "[文件·需停服务]", "backup": m.get("backup", False),
+            "needs_stop": True, "md5": m.get("md5"), "md5_match": m.get("md5_match"),
+            "size": m.get("size"), "size_match": m.get("size_match"),
+            "note": "需先停 MMPC 服务",
+        })
+        self.rows = rows
+        self._row_by_key = dict((r["key"], r) for r in rows)
+        return rows
+
+    def visible_rows(self):
+        """套用筛选/搜索后要显示的行。"""
+        flt = self.filter_var.get()
+        text = (self.search_var.get() or "").strip().lower()
+        out = []
+        for row in self.rows:
+            state = row["state"]
+            if flt == "未修改" and state != "未修改":
+                continue
+            if flt == "已修改" and not state.startswith("已修改"):
+                continue
+            if flt == "文件缺失" and state != "文件缺失":
+                continue
+            if flt == "异常" and row["tag"] != "err":
+                continue
+            if text:
+                hay = " ".join([row["name"], row["key"], row["kind"],
+                                " ".join(row["files"]), row["state"],
+                                row["tag_text"], row["desc"]]).lower()
+                if text not in hay:
+                    continue
+            out.append(row)
+        return out
+
+    def render(self):
+        self.tree.delete(*self.tree.get_children())
+        for row in self.visible_rows():
+            self._insert_row(row)
+        n = len(self.tree.get_children())
+        self.lbl_hint.config(
+            text="显示 %d 项 · 点行任意位置切换勾选，双击看详情" % n)
+
+    def _insert_row(self, row):
+        mark = "☑" if row["key"] in self.selected else "☐"
+        self.tree.insert("", "end", iid=row["key"],
+                         tags=(ROW_TAGS.get(row["tag"], "info"),),
+                         values=(mark, row["state"], row["name"], row["kind"],
+                                 ", ".join(row["files"]), row["note"]))
+
+    def mark_row(self, key, state=None, tag=None, ok=None):
+        if key not in self._row_by_key:
+            return
+        row = self._row_by_key[key]
+        if state:
+            row["state"] = state
+        if tag:
+            row["tag"] = tag
+        if self.tree.exists(key):
+            self.tree.item(key, tags=(ROW_TAGS.get(row["tag"], "info"),))
+            values = list(self.tree.item(key, "values"))
+            values[0] = "☑" if key in self.selected else "☐"
+            if state:
+                values[1] = state
+            self.tree.item(key, values=values)
+
+    # ---- 选择 ----------------------------------------------------------
+    def toggle_key(self, key):
+        if key in self.selected:
+            self.selected.discard(key)
+        else:
+            self.selected.add(key)
+        self.mark_row(key)
+        if key in self._row_by_key:
+            self.show_detail(self._row_by_key[key])
+
+    def toggle_current(self):
+        sel = self.tree.selection()
+        if sel:
+            self.toggle_key(sel[0])
+
+    def _on_click(self, event):
+        if self.tree.identify_region(event.x, event.y) != "cell":
+            return
+        row = self.tree.identify_row(event.y)
+        if row:
+            self.toggle_key(row)
+            return "break"
+
+    def _on_double(self, event):
+        row = self.tree.identify_row(event.y)
+        if row and row in self._row_by_key:
+            self.show_detail(self._row_by_key[row])
+
+    def _on_select(self, _event=None):
+        sel = self.tree.selection()
+        if sel and sel[0] in self._row_by_key:
+            self.show_detail(self._row_by_key[sel[0]])
+
+    def select_all(self, on):
+        self.selected = set(r["key"] for r in self.visible_rows()) if on else set()
+        self.render()
+
+    def select_applicable(self):
+        keys = set()
+        for row in self.visible_rows():
+            if row["state"] == "未修改" and row["tag"] != "err":
+                keys.add(row["key"])
+        self.selected = keys
+        self.render()
+        self.log.log("已选中 %d 项可应用目标（已修改/缺失项不选）" % len(keys), "info")
+
+    def show_detail(self, row):
+        lines = ["名称: %s" % row["name"],
+                 "类型: %s %s" % (row["kind"], row.get("tag_text") or ""),
+                 "状态: %s" % row["state"],
+                 "文件: %s" % ", ".join(row["files"]),
+                 "备份: %s" % ("有（.bak）" if row.get("backup") else "无"),
+                 "前置: %s" % ("需先停 MMPC 服务" if row.get("needs_stop") else "无"),
+                 ""]
+        if row.get("md5"):
+            lines.append("MD5: %s%s" % (
+                row["md5"],
+                "  [与样本不符]" if row.get("md5_match") is False else ""))
+        if row.get("size") is not None:
+            lines.append("大小: %s 字节%s" % (
+                row["size"],
+                "  [与样本不符]" if row.get("size_match") is False else ""))
+        lines.append("")
+        lines.append(row.get("desc") or "（数据表未提供说明）")
+        self.detail.configure(state="normal")
+        self.detail.delete("1.0", "end")
+        self.detail.insert("1.0", "\n".join(lines))
+        self.detail.configure(state="disabled")
+
+    # ---- 应用 / 还原 / 回滚 --------------------------------------------
+    def apply_items(self, keys):
+        """把勾选的 key 变成批量任务列表（文件方案 / 扩展目标 / MMPC 文件）。"""
+        d = self.v_dir.get()
+        items = []
+        for sol in tables.SOLUTIONS:
+            if sol["key"] in keys:
+                items.append((sol["key"], lambda s=sol: engine.apply_solution(d, s)))
+        for tgt in tables.EXTRA_TARGETS:
+            if tgt["key"] in keys:
+                items.append((tgt["key"],
+                              lambda t=tgt: (engine.apply_target(d, t, self._log_cb),
+                                             "完成")))
+        if "mmpc_file" in keys:
+            items.append(("mmpc_file",
+                          lambda: (engine.mmpc_file_patch(d, self._log_cb), "完成")))
+        return items
+
+    def apply_selected(self):
+        keys = [r["key"] for r in self.rows if r["key"] in self.selected]
+        if not keys:
+            self.log.log("未选中任何项", "warn")
+            return
+        preview = ["%s · %s" % (self._row_by_key[k]["name"],
+                                ", ".join(self._row_by_key[k]["files"]))
+                   for k in keys[:12]]
+        if len(keys) > 12:
+            preview.append("… 另外 %d 项" % (len(keys) - 12))
+        need_stop = [k for k in keys if self._row_by_key[k].get("needs_stop")]
+        msg = ("将修改 %d 个目标（自动备份 .bak）：\n\n%s\n\n%s继续？"
+               % (len(keys), "\n".join(preview),
+                  "警告：含需先停 MMPC 服务的项，请确认服务已停止。\n\n"
+                  if need_stop else ""))
+        if not self.app.confirm(msg):
+            return
+        self._run_batch(self.apply_items(keys), "应用补丁")
+
+    def restore_selected(self):
+        keys = [r["key"] for r in self.rows if r["key"] in self.selected]
+        if not keys:
+            self.log.log("未选中任何项", "warn")
+            return
+        no_bak = [k for k in keys if not self._row_by_key[k].get("backup")]
+        d = self.v_dir.get()
+        items = []
+        for sol in tables.SOLUTIONS:
+            if sol["key"] in keys:
+                items.append((sol["key"], lambda s=sol: engine.restore_solution(d, s)))
+        for tgt in tables.EXTRA_TARGETS:
+            if tgt["key"] in keys:
+                items.append((tgt["key"],
+                              lambda t=tgt: (engine.restore_target(d, t, self._log_cb),
+                                             "完成")))
+        if "mmpc_file" in keys:
+            items.append(("mmpc_file",
+                          lambda: (engine.mmpc_file_restore(d, self._log_cb), "完成")))
+        extra = ("\n\n其中 %d 项没有备份，会被跳过。" % len(no_bak)) if no_bak else ""
+        if not self.app.confirm("从 .bak 还原 %d 个目标？%s" % (len(items), extra)):
+            return
+        self._run_batch(items, "还原补丁")
+
+    def rollback_all(self):
+        files = verify.backup_files(self.v_dir.get())
+        if not files:
+            self.log.log("该目录没有备份文件（.bak）", "warn")
+            return
+        if not self.app.confirm("发现 %d 个备份文件，全部回滚到备份内容？" % len(files)):
+            return
+        items = [(f["name"], lambda p=f["path"], t=f["original"]:
+                  verify.restore_backup(p, t)) for f in files]
+        self._run_batch(items, "备份回滚")

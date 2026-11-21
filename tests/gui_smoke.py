@@ -11,8 +11,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from oseasy_toolkit.gui.app import ToolKitApp  # noqa: E402
-from oseasy_toolkit.services import student as S  # noqa: E402
+from oseasy_toolkit.app.gui.app import ToolKitApp
+from oseasy_toolkit.features import student as S
 
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
 
@@ -73,12 +73,14 @@ def main():
 
         # 补丁页：勾选/详情/筛选/内存表/备份页
         app.patch.v_dir.set(SAMPLE)
-        from oseasy_toolkit.patch import tables as _pt2
+        from oseasy_toolkit.features.patch import tables as _pt2
         expect_rows = len(_pt2.SOLUTIONS) + len(_pt2.EXTRA_TARGETS) + 1
         app.patch.refresh()
         # 等这次目录的体检真正落地（摘要文案带"可应用 N"），不能只看行数——
         # 启动时默认目录的那次检测也会渲染出同样行数，但内容是不同的目录
-        pump_until(app, lambda: "可应用 %d" % expect_rows in app.patch.lbl_summary.cget("text"))
+        assert pump_until(app, lambda: "可应用 %d" % expect_rows
+                          in app.patch.lbl_summary.cget("text")), \
+            app.patch.lbl_summary.cget("text")
         rows = app.patch.tree.get_children()
         assert len(rows) == expect_rows, (len(rows), expect_rows)
         first = rows[0]
@@ -121,7 +123,11 @@ def main():
         app.confirm = lambda *a, **k: True
         app.patch.v_dir.set(tmp_patch)
         app.patch.refresh()
-        pump_until(app, lambda: "文件缺失 0" in app.patch.lbl_summary.cget("text"))
+        # 临时副本本来就缺 MultiClient.exe / StudentLogic.dll，不能等"文件缺失 0"；
+        # 只等"这次检测落地"（摘要不再是"正在检测状态…"且表格已有行）
+        assert pump_until(app, lambda: "正在检测" not in app.patch.lbl_summary.cget("text")
+                          and len(app.patch.tree.get_children()) > 0), \
+            app.patch.lbl_summary.cget("text")
         app.patch.selected = {"max_connect"}
         app.patch._run_batch(app.patch._apply_items({"max_connect"}), "测试应用")
         for _ in range(80):
@@ -251,7 +257,7 @@ def main():
 
         # 内存 patch 页：勾选后批量启用（非 Windows 给出明确提示，不抛异常）
         mem_rows = app.patch.mem_tree.get_children()
-        from oseasy_toolkit.patch import tables as _pt
+        from oseasy_toolkit.features.patch import tables as _pt
         assert len(mem_rows) == len(_pt.MEM_PATCHES), (len(mem_rows), len(_pt.MEM_PATCHES))
         # 多点补丁在表里应显示 "可定位 ×2"
         for num in ("⑦", "⑨"):
@@ -261,21 +267,20 @@ def main():
         assert len(app.patch.mem_selected) == len(_pt.MEM_PATCHES)
         app.confirm = lambda *a, **k: True
         app.patch._mem_run(True)
-        for _ in range(80):
-            pump(app, 0.1)
-            if "内存 patch 启用" in app.patch.log.dump():
-                break
+        # 等"完成"那条（"内存 patch 启用：成功 N / M"），不是"开始"那条——
+        # 逐条结果在工作线程里打，早读 dump 会读不到平台提示
+        assert pump_until(app, lambda: "内存 patch 启用：" in app.patch.log.dump(), timeout=15), \
+            app.patch.log.dump()[-400:]
         dump = app.patch.log.dump()
-        assert "内存 patch 启用" in dump, dump[-400:]
         if sys.platform != "win32":
             assert "仅支持 Windows" in dump, dump[-400:]
         assert "Traceback" not in dump and "has no attribute" not in dump, dump[-600:]
         app.patch._mem_select_all(False)
 
         # ---- Agent 页：假 Agent 连入后走与真实投放相同的回调 ----
-        from fake_agent import FakeAgent
-        from oseasy_toolkit.services import agent as A
-        import oseasy_toolkit.gui.tabs_net as TN
+        from fixtures.fake_agent import FakeAgent
+        from oseasy_toolkit.features import agent as A
+        import oseasy_toolkit.app.gui.tabs_net as TN
 
         aroot = tempfile.mkdtemp()
         with open(os.path.join(aroot, "hello.txt"), "wb") as fh:
@@ -384,7 +389,7 @@ def main():
         fake.stop()
 
         # 扫描对话框：合成结果 + 仅 Os-Easy + 回填
-        from oseasy_toolkit.gui.scan_dialog import ScanDialog
+        from oseasy_toolkit.app.gui.scan_dialog import ScanDialog
         used = []
         dlg = ScanDialog(app, on_use=lambda hosts: used.extend(hosts),
                          title="selftest", defaults={"demo_rows": []})
@@ -407,7 +412,7 @@ def main():
         # 9030 页「安全探测」必须立刻返回：旧实现主线程连发 3 次、每次等满 1.5 s，
         # 界面会整段假死约 4.5 s（用户报告的"突然卡死几秒"）。
         import socket as _socket
-        from oseasy_toolkit.services import mmpc9030 as _M9030
+        from oseasy_toolkit.features import mmpc9030 as _M9030
         _srv = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
         _srv.bind(("127.0.0.1", 19044))
         _stop = threading.Event()
@@ -458,7 +463,7 @@ def main():
 
         # ---- 本轮审查修复项的回归断言 ----
         # R36：每个页签都必须实现 shutdown()，退出流程按表调用而不是 hasattr 探测
-        from oseasy_toolkit.gui import app as _appmod
+        from oseasy_toolkit.app.gui import app as _appmod
         for _name in _appmod.TAB_ATTRS:
             _tab = getattr(app, _name, None)
             assert _tab is not None, "页签缺失: %s" % _name
@@ -475,7 +480,7 @@ def main():
 
         # R35：日志/终端共用的裁剪函数可用，且超限后会裁到上限以内
         import tkinter as _tk
-        from oseasy_toolkit.gui import widgets as _w
+        from oseasy_toolkit.app.gui import widgets as _w
         _probe = _tk.Text(app)
         _probe.insert("1.0", "\n".join("line %d" % i for i in range(120)))
         _lines_before = int(_probe.index("end-1c").split(".")[0])

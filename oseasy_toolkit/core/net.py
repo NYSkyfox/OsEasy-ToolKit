@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """网络辅助：主机/目标列表解析（纯标准库，不做网络 IO）。
 
-UDP 收发统一走 services/udp_bus.py；TCP 帧读取已随 R24 的重同步需求移除
+UDP 收发统一走 core/transport.py；TCP 帧读取已随 R24 的重同步需求移除
 （原 udp_request / FrameReader / tcp_connect / format_hostport 全项目零调用）。
 """
 from __future__ import annotations

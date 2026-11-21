@@ -13,75 +13,90 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 ## 1. 架构
 
     OsEasy-ToolKit/
-    ├── run_gui.py                 # GUI 启动器
+    ├── main.py                    # 唯一入口：无参=GUI，子命令=CLI，--version/--selftest
+    ├── run_gui.py                 # 兼容壳（已弃用，转调 main.py）
     ├── pyproject.toml             # 打包/入口点（oseasy, oseasy-gui）
     ├── oseasy_toolkit/
-    │   ├── core/                  # 协议与网络原语（无 IO 状态）
-    │   │   ├── protocol.py        # 9003 帧编解码、命令名、payload、7777/8555/9100
-    │   │   └── net.py             # 目标解析、UDP/TCP 收发、帧读取器
-    │   ├── catalog/               # 纯数据：命令目录（无逻辑）
-    │   │   ├── commands9003.py    # 9003 快捷命令与载荷映射
-    │   │   ├── mmpc9030.py        # 9030 的 19 条命令 + 5 个预设组合
-    │   │   └── lisshelper8045.py  # 8045 的 6 条命令
-    │   ├── services/              # 网络服务与会话（回调式，不依赖 GUI）
-    │   │   ├── teacher.py         # 9003 伪教师：握手/策略/脚本/重放/广播
-    │   │   ├── student.py         # 9003 伪学生：身份/心跳/截屏/策略/9100 收文件
-    │   │   ├── zero_file.py       # 0x0D 零落地命令通道 + HTTP 回传
-    │   │   ├── mmpc9030.py        # 9030 发送/批量 + Agent 投放/回连/文件/命令
-    │   │   ├── mmpc_regress.py    # 19 条命令全回归（Windows）
-    │   │   ├── lisshelper.py      # 8045 发送/判定/探针（Windows 取证）
-    │   │   ├── arp.py             # ARP 投毒/恢复（原始套接字，不依赖 scapy）
-    │   │   ├── arp_lab.py         # 三 netns 复现 baseline→poison→restore
-    │   │   ├── discovery.py       # 局域网发现：网段/9030/8045/9003/ICMP/ARP + 中文判定
-    │   │   └── scan_cache.py      # 扫描结果缓存（下次打开直接显示上次结果）
-    │   ├── patch/                 # 二进制/内存补丁
-    │   │   ├── tables.py          # 3 方案 + 9 内存 + 10 扩展目标 + MMPC（数据）
-    │   │   ├── pe.py              # PE 解析、core.conf /MD5/ 签名
-    │   │   ├── crypto.py          # Mash + DES-EDE2-CBC + HMAC
-    │   │   ├── engine.py          # 锚点定位/状态/应用/回滚/多文件目标
-    │   │   ├── memory.py          # Windows 进程/模块枚举 + 内存写入
-    │   │   ├── shellcode.py       # 假截图 x86 shellcode + BMP 处理
-    │   │   ├── runtime_unlock.py  # USB / OeNetLimit 运行时解锁
-    │   │   ├── broadcast.py       # MultiClient 广播窗口化（B/C/E 方案）
-    │   │   └── verify.py          # 离线状态校验报告
-    │   ├── capture/pcap.py        # tshark 解析 9003/7777/8555/9100/ARP/TLS
-    │   ├── gui/                   # tkinter + ttk
-    │   │   ├── theme.py           # vista → clam 回退
-    │   │   ├── widgets.py         # 日志面板、动态表单、命令表、后台队列
-    │   │   ├── tabs_9003.py       # 教师 / 学生
-    │   │   ├── tabs_net.py        # 9030（命令 + Agent）/ 8045 / ARP
-    │   │   ├── tabs_patch.py      # 补丁总控 + 6 个工具子页
-    │   │   ├── tabs_tools.py      # 抓包
-    │   │   ├── scan_dialog.py     # 扫描对话框：结果缓存/排序/导出/中文详情
-    │   │   └── app.py             # 主窗口 / 菜单 / 状态栏
-    │   └── cli.py                 # oseasy 子命令
-    ├── tests/smoke.py             # 28 项端到端自检
-    └── docs/ARCHITECTURE.md
+    │   ├── app/                   # 装配层：唯一允许 print / tkinter 的层
+    │   │   ├── cli/               #   parser / net / teacher9003 / patch / agent / pcap / misc / shared
+    │   │   ├── gui/
+    │   │   │   ├── app.py         #   主窗口 / 菜单 / 状态栏
+    │   │   │   ├── theme.py       #   vista → clam 回退
+    │   │   │   ├── widgets.py     #   日志面板、动态表单、命令表、后台队列
+    │   │   │   ├── scan_dialog.py #   扫描对话框
+    │   │   │   ├── tabs_9003.py   #   教师/学生（facade）
+    │   │   │   ├── tabs_net.py    #   9030/8045/ARP（facade）
+    │   │   │   ├── tabs_patch.py  #   补丁总控（facade）
+    │   │   │   ├── tabs_tools.py  #   抓包
+    │   │   │   └── tabs/          #   base_udp / mmpc9030 / agent / liss8045 / arp
+    │   │   │       └── patch/     #     tab / files / memory / tools
+    │   │   └── selftest.py        #   CLI 与 GUI 共用的结构自检
+    │   ├── features/              # 功能域：会话对象与流程（回调日志，不碰 tkinter）
+    │   │   ├── teacher.py student.py zero_file.py
+    │   │   ├── mmpc9030.py        # 9030 发送/批量/预设/Agent 投放桥
+    │   │   ├── lisshelper.py      # 8045 发送/判定/探针
+    │   │   ├── agent.py agent_py.py   # Agent 通道 + 目标端 Python 模板
+    │   │   ├── discovery.py       # 局域网发现（facade）
+    │   │   ├── scan/              #   networks(网段识别) / probe(探测) / scan(编排)
+    │   │   ├── scan_cache.py      # 扫描结果缓存
+    │   │   ├── capture/           #   pcap_io / dissect9003 / dissect_tlv / report / pcap(facade)
+    │   │   ├── arp.py arp_lab.py
+    │   │   └── patch/             # tables(数据) pe crypto engine verify broadcast runtime_unlock
+    │   │                          # memory_patch(流程) fake_screen(假截图) + memory/shellcode(facade)
+    │   ├── domain/                # 业务模型：纯逻辑，无 IO
+    │   │   ├── commands/          #   mmpc9030(19 命令) / lisshelper8045(6 命令) / commands9003
+    │   │   └── payloads.py        #   字段转换/报文构造/校验（9030 与后续 8045 共用）
+    │   ├── core/                  # 纯函数与传输
+    │   │   ├── protocol.py        #   9003 帧/payload/TLV（含协议库构造器）
+    │   │   ├── net.py             #   目标与网段解析
+    │   │   ├── transport.py       #   UDP 总线（单发/并发/回包早退/广播）
+    │   │   └── x86/emitter.py     #   x86 机器码发射器
+    │   ├── platform/win/process.py  # Windows 原语：进程/模块枚举、内存读写包装
+    │   ├── reporting/             # 表现辅助：log(回调日志) / tables(表格渲染)
+    │   ├── regress/               # runner(编排) / observers(Win32 观测) / cases(步骤与判定)
+    │   └── version.py
+    ├── tests/
+    │   ├── smoke.py               # 35 项端到端自检（含分层守卫）
+    │   ├── gui_smoke.py           # GUI 交互冒烟（需 DISPLAY）
+    │   └── fixtures/fake_agent.py # 假 Agent 测试替身
+    ├── tools/
+    │   ├── arch_check.py          # 分层/循环依赖守卫（自检里跑 --strict）
+    │   ├── ci_mem_patch_check.py  # Windows CI 内存补丁校验
+    │   ├── export_ci_spec.py      # 导出 CI 规格
+    │   └── dev/shot_*.py          # 开发用截图脚本
+    └── docs/
 
-解耦规则：
+分层与解耦规则（由 tools/arch_check.py 强制，smoke 里跑 --strict）：
 
-1. core/catalog 不 import services/gui；services 不 import gui；GUI 只做编排。
-2. 所有长任务通过回调（on_log/on_frame/on_session）回报，GUI 用后台队列回主线程。
-3. 补丁数据与补丁逻辑分离：新增补丁改 patch/tables.py，执行器不变。
-4. 不写死主机路径；扫描缓存目录可用环境变量 OSEASY_CACHE_DIR 覆盖。
+1. 六层单向依赖：core(0) < domain(1) < platform/reporting(2) < features/regress(3) < app(4)。
+   只允许向下依赖，且 core/domain/platform/reporting 之间另有额外禁向约束。
+2. tkinter 只允许出现在 app/；print 只允许出现在 app/（其余层一律用 reporting/log.py 的回调日志）。
+3. 一个模块被拆分后，**原路径保留 facade**（re-export），调用点不感知内部结构；
+   因此重排/拆分不会外溢成大规模改动。
+4. 补丁三分：数据（features/patch/tables.py）、流程（memory_patch/fake_screen/engine）、
+   平台原语（platform/win/process.py、core/x86/emitter.py）。
+5. 协议事实集中在 core/protocol.py（唯一基表）；命令元数据在 domain/commands/，
+   字段转换在 domain/payloads.py，业务层只调用 domain。
+6. 唯一入口 main.py；python3 -m oseasy_toolkit 与 run_gui.py 保持兼容。
+7. 不写死主机路径；扫描缓存目录可用环境变量 OSEASY_CACHE_DIR 覆盖。
 
 ## 2. 功能与迁移对照
 
 | 原文件 | 现位置 | 说明 |
 |---|---|---|
 | oseasy_9003_proto.py | core/protocol.py | 帧/命令/payload/TLV 全量迁入 |
-| tools/fake_teacher_9003.py + fake_teacher_gui.py | services/teacher.py + gui/tabs_9003.py | 两套实现合一，保留抓包逐字节载荷 |
-| tools/fake_student_9003.py + fake_student_gui.py | services/student.py | 身份/心跳/0x57 应答/策略/截屏/9100 |
-| tools/zero_file_cmd_9003.py | services/zero_file.py | 0x0D + HTTP/SMB 回传 |
-| tools/mmpc9030_gui.py 与 .bak | catalog/mmpc9030.py + services/mmpc9030.py | 19 条命令、批量、回包 |
-| tools/mmpc9030_rce_demo.py 与 _rce_gui.py | services/mmpc9030.py（Agent 部分） | 投放、反连、截图/文件/命令 |
-| tools/mmpc_regress.py | services/mmpc_regress.py | 19 条全回归 |
-| lisshelper8045_probe.py + tools/lisshelper8045_gui.py | services/lisshelper.py | 6 条命令 + 探针 + 判定 |
-| tools/arp_teacher_poison.py | services/arp.py | 改为原始套接字，不再依赖 scapy |
-| tools/arp_lab_test.py | services/arp_lab.py | netns 实验原样保留 |
-| OsEasyPatchTool.py 与 outputs/patchtool/* | patch/* | 方案/内存/扩展目标/密码/假截图 |
-| tools/patch_broadcast_window.py | patch/broadcast.py | B/C/E 方案与逐点校验 |
-| tools/pcap_oseasy.py | capture/pcap.py | 原解析器迁入 |
+| tools/fake_teacher_9003.py + fake_teacher_gui.py | features/teacher.py + app/gui/tabs_9003.py | 两套实现合一，保留抓包逐字节载荷 |
+| tools/fake_student_9003.py + fake_student_gui.py | features/student.py | 身份/心跳/0x57 应答/策略/截屏/9100 |
+| tools/zero_file_cmd_9003.py | features/zero_file.py | 0x0D + HTTP/SMB 回传 |
+| tools/mmpc9030_gui.py 与 .bak | domain/commands/mmpc9030.py + features/mmpc9030.py | 19 条命令、批量、回包 |
+| tools/mmpc9030_rce_demo.py 与 _rce_gui.py | features/mmpc9030.py（Agent 部分） | 投放、反连、截图/文件/命令 |
+| tools/mmpc_regress.py | regress/mmpc_regress.py | 19 条全回归 |
+| lisshelper8045_probe.py + tools/lisshelper8045_gui.py | features/lisshelper.py | 6 条命令 + 探针 + 判定 |
+| tools/arp_teacher_poison.py | features/arp.py | 改为原始套接字，不再依赖 scapy |
+| tools/arp_lab_test.py | features/arp_lab.py | netns 实验原样保留 |
+| OsEasyPatchTool.py 与 outputs/patchtool/* | features/patch/* | 方案/内存/扩展目标/密码/假截图 |
+| tools/patch_broadcast_window.py | features/patch/broadcast.py | B/C/E 方案与逐点校验 |
+| tools/pcap_oseasy.py | features/capture/pcap.py | 原解析器迁入 |
 
 功能覆盖：
 
@@ -104,15 +119,19 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 
 ### GUI
 
-    python3 run_gui.py
-    # 或
-    python3 -m oseasy_toolkit gui
+    python3 main.py                 # 无参数即启动 GUI
+    python3 main.py gui             # 显式
+    python3 run_gui.py              # 兼容壳（已弃用，会提示改用 main.py）
+
+    python3 main.py --version       # 版本
+    python3 main.py --selftest      # 无显示环境下的结构自检
 
 页签：9003 教师、9003 学生、9030 命令/Agent、8045 LissHelper、ARP 二层、
 补丁、抓包。状态栏显示主题与 Python 版本；退出会停掉运行中的服务。
 
 ### CLI 示例
 
+    # 所有 CLI 子命令也可写成 python3 main.py <子命令>（同一份 argparse）
     # 9003：伪教师 + 握手 + 策略；伪学生
     python3 -m oseasy_toolkit teacher --listen 0.0.0.0:9003 --handshake --policy clear
     python3 -m oseasy_toolkit student --server 192.168.1.200:9003 --heartbeat 5

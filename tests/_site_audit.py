@@ -1,5 +1,5 @@
 import os, struct
-from oseasy_toolkit.patch import memory, tables
+from oseasy_toolkit.features.patch import memory, tables
 SAMPLE = "/opt/dockers/ghidra/ghidra/samples/os-easy"
 
 def sections(data):

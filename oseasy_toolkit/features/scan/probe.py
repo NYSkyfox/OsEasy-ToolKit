@@ -1,0 +1,225 @@
+# -*- coding: utf-8 -*-
+"""探测原语与证据分级：ICMP/TCP/9030/8045 单点探测、ARP 缓存读取、结果派生字段与中文说明。"""
+from __future__ import annotations
+
+import os
+import re
+import socket
+import subprocess
+import time
+
+from oseasy_toolkit.features import lisshelper as LISS
+from oseasy_toolkit.features import mmpc9030 as MMPC
+
+DEFAULT_TIMEOUT = 0.7
+DEFAULT_WORKERS = 64
+
+
+# --------------------------------------------------------------------------
+# 探测原语
+# --------------------------------------------------------------------------
+def ping(host, timeout=DEFAULT_TIMEOUT):
+    """系统 ping，返回 RTT 毫秒或 None。"""
+    if os.name == "nt":
+        cmd = ["ping", "-n", "1", "-w", str(max(200, int(timeout * 1000))), host]
+    else:
+        cmd = ["ping", "-c", "1", "-W", str(max(1, int(round(timeout)))), host]
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           timeout=timeout + 1.5)
+    except Exception:
+        return None
+    if p.returncode != 0:
+        return None
+    text = p.stdout.decode("utf-8", "replace")
+    m = re.search(r"time[=<]\s*([\d.]+)\s*ms", text, re.I)
+    if m:
+        try:
+            return float(m.group(1))
+        except ValueError:
+            pass
+    return 0.0 if re.search(r"TTL[=:]\s*\d+", text, re.I) else None
+
+
+def tcp_open(host, port, timeout=0.4):
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(timeout)
+    try:
+        s.connect((host, int(port)))
+        return True
+    except Exception:
+        return False
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+
+
+def probe_mmpc(host, port=9030, timeout=0.45, on_error=None):
+    """9030 探 desktop-type；有回包返回文本，否则 None。
+
+    on_error(str) 可选：发包失败（权限/网卡/广播未开等）时回调，
+    让调用方能区分「发包失败」与「目标不在网」。
+    """
+    res = MMPC.send_one(host, port, {"type": "desktop-type"},
+                        timeout=timeout, want_reply=True, drain=False)
+    if res["replies"]:
+        return res["replies"][0]["text"].strip()
+    if res.get("error") and on_error is not None:
+        try:
+            on_error(res["error"])
+        except Exception:                                     # noqa: BLE001
+            pass
+    return None
+
+
+def probe_liss(host, port=8045, timeout=0.45, on_error=None):
+    """8045 探 check-liss-sdk；语义同 probe_mmpc（含 on_error 回调）。"""
+    res = LISS.send_one(host, port, {"type": "check-liss-sdk"},
+                        timeout=timeout, want_reply=True, drain=False)
+    if res["replies"]:
+        return res["replies"][0]["text"].strip()
+    if res.get("error") and on_error is not None:
+        try:
+            on_error(res["error"])
+        except Exception:                                     # noqa: BLE001
+            pass
+    return None
+
+
+# --------------------------------------------------------------------------
+# ARP 缓存
+# --------------------------------------------------------------------------
+def arp_table():
+    table = {}
+    if os.name == "nt":
+        try:
+            txt = subprocess.check_output(["arp", "-a"], stderr=subprocess.DEVNULL).decode("gbk", "replace")
+        except Exception:
+            return table
+        for line in txt.splitlines():
+            m = re.search(r"(\d+\.\d+\.\d+\.\d+)\s+([0-9a-fA-F-]{11,17})\s+\w+", line)
+            if m:
+                table[m.group(1)] = m.group(2).upper().replace("-", ":")
+        return table
+    path = "/proc/net/arp"
+    if os.path.isfile(path):
+        with open(path, "r", errors="replace") as f:
+            next(f, None)
+            for line in f:
+                parts = line.split()
+                if len(parts) >= 6 and parts[3] != "00:00:00:00:00:00":
+                    table[parts[0]] = parts[3].upper()
+        return table
+    try:
+        txt = subprocess.check_output(["arp", "-an"], stderr=subprocess.DEVNULL).decode("utf-8", "replace")
+    except Exception:
+        return table
+    for line in txt.splitlines():
+        m = re.search(r"\((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-f:]{17})", line)
+        if m:
+            table[m.group(1)] = m.group(2).upper()
+    return table
+
+
+# --------------------------------------------------------------------------
+# 证据分级与中文说明
+# --------------------------------------------------------------------------
+MMPC_MEANING = {
+    "vdi": "VDI 虚拟桌面",
+    "non-vdi": "本地桌面（非 VDI）",
+}
+
+LISS_MEANING = {
+    "success": "LissHelper 在运行，且能加载 LISS SDK",
+    "failed": "LissHelper 在运行，但未加载 LISS SDK",
+}
+
+
+def explain_mmpc(text):
+    """把 9030 回包内容翻成一句人话。"""
+    text = (text or "").strip()
+    if not text:
+        return "9030 有应答"
+    meaning = MMPC_MEANING.get(text.lower())
+    if meaning:
+        return "9030 应答 %s（%s）" % (text, meaning)
+    return "9030 应答 %s（未收录的含义，原样保留）" % text
+
+
+def explain_liss(text):
+    """把 8045 回包内容翻成一句人话。"""
+    text = (text or "").strip()
+    if not text:
+        return "8045 有应答"
+    meaning = LISS_MEANING.get(text.lower())
+    if meaning:
+        return "8045 应答 %s（%s）" % (text, meaning)
+    return "8045 应答 %s（未收录的含义，原样保留）" % text
+
+
+def build_detail(rec):
+    """把一条结果翻成可直接展示的中文说明。"""
+    bits = []
+    ev = rec.get("evidence") or []
+    if "icmp" in ev:
+        rtt = rec.get("rtt_ms")
+        bits.append("ICMP 可达 %.1f ms" % rtt if rtt else "ICMP 可达")
+    if rec.get("mmpc"):
+        bits.append(explain_mmpc(rec["mmpc"]))
+    if rec.get("liss"):
+        bits.append(explain_liss(rec["liss"]))
+    if (rec.get("ports") or {}).get("9003"):
+        bits.append("9003 可连接（该端口有服务在监听：教师端主通道）")
+    if not bits and "arp" in ev:
+        bits.append("仅出现在本机 ARP 缓存里（目标可能屏蔽了 ICMP 与 UDP 探测）")
+    if rec.get("probe_error"):
+        # 部分探测发包失败：必须显式说明，别让人误判成「目标不在网」
+        bits.append(rec["probe_error"])
+    return " ｜ ".join(bits)
+
+
+def label_of(rec):
+    """人话类型标签。"""
+    if rec.get("mmpc") or rec.get("liss") or (rec.get("ports") or {}):
+        return "Os-Easy 终端"
+    if "arp" in (rec.get("evidence") or []) and not (
+            rec.get("mmpc") or rec.get("liss") or ("icmp" in (rec.get("evidence") or []))):
+        return "仅 ARP"
+    return "在线（未识别）"
+
+
+def confidence_of(rec):
+    if rec.get("mmpc") or rec.get("liss") or (rec.get("ports") or {}):
+        return "高"
+    if "icmp" in (rec.get("evidence") or []):
+        return "中"
+    return "低"
+
+
+def derive_evidence(rec):
+    """依据字段缺失时，从已有结果反推证据链（兼容旧缓存/外部构造的记录）。"""
+    ev = []
+    if rec.get("kind") == "arp":
+        return ["arp"]
+    if rec.get("mmpc"):
+        ev.append("mmpc")
+    if rec.get("liss"):
+        ev.append("liss")
+    if (rec.get("ports") or {}).get("9003"):
+        ev.append("9003")
+    if rec.get("rtt_ms") is not None:
+        ev.append("icmp")
+    if not ev and (rec.get("detail") or "").strip():
+        ev.append("icmp")
+    return ev
+
+
+def finalize(rec):
+    """补齐 label / confidence / evidence / detail 派生字段。"""
+    rec["evidence"] = list(rec.get("evidence") or derive_evidence(rec))
+    rec["label"] = label_of(rec)
+    rec["confidence"] = confidence_of(rec)
+    rec["detail"] = build_detail(rec)
+    return rec

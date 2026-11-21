@@ -7,7 +7,7 @@
     python3 scripts/package.py --list          # 只列出将被打包的文件
 
 打包规则：只收录源码/文档/测试，排除缓存、备份、虚拟环境与历史产物；
-包内统一放在 OsEasy-ToolKit/ 顶层目录下，解压即可直接 run_gui.py。
+包内统一放在 OsEasy-ToolKit/ 顶层目录下，解压后 python3 main.py 直接启动 GUI。
 """
 from __future__ import annotations
 
@@ -57,7 +57,8 @@ def build_info(ver, files):
              "打包时间: %s" % time.strftime("%Y-%m-%d %H:%M:%S"),
              "文件数: %d" % len(files),
              "运行要求: Python 3.8+，GUI 需 tkinter",
-             "入口: run_gui.py（GUI） / python3 -m oseasy_toolkit（CLI）",
+             "入口: python3 main.py（无参=GUI）/ python3 main.py <子命令>（CLI）",
+             "兼容: python3 run_gui.py、python3 -m oseasy_toolkit 仍可用",
              "自检: python3 tests/smoke.py",
              ""]
     return ("\n".join(lines)).encode("utf-8")
