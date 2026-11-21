@@ -137,6 +137,13 @@ def main():
         # 9030 预设：按钮齐全，且“恢复守护”可执行并回日志
         expected = {"probe", "exit-student", "restore", "verify-system", "stop-net-control"}
         assert set(app.mmpc.preset_buttons) == expected, set(app.mmpc.preset_buttons)
+        # 布局回归：预设组合在顶部、参数/报文正文在其下方；目标与批量合并为同一变量；
+        # 发送按钮已移入「发送报文」区块（不再是 9030 页里的独立重复按钮）
+        assert app.mmpc.v_batch is app.mmpc.v_target, "目标/批量未合并"
+        _mid = app.mmpc.form_holder.master
+        assert app.mmpc.preset_buttons["probe"].master.grid_info()["row"] == 0, "预设组合未置顶"
+        assert int(app.mmpc.form_holder.grid_info()["row"]) > 0, "参数应在预设下方"
+        assert not hasattr(app.mmpc, "safe_probe"), "重复的安全探测入口未移除"
         app.mmpc.v_batch.set("")
         app.mmpc.v_target.set("127.0.0.1")
         app.mmpc.run_preset("restore")
@@ -328,14 +335,17 @@ def main():
             net_tab.v_auth.set(True)
             net_tab.log.clear()
             pump(app, 0.1)
+            # 「安全探测」只保留预设组合里的那一个：点下去必须立刻返回（不阻塞主线程），
+            # 三条查询在后台依次发完并回日志。
             _t0 = time.time()
-            net_tab.safe_probe()
+            net_tab.run_preset("probe")
             _elapsed = time.time() - _t0
-            assert _elapsed < 0.5, "safe_probe 阻塞主线程 %.2f s" % _elapsed
-            pump(app, 1.2)
+            assert _elapsed < 0.5, "预设「安全探测」阻塞主线程 %.2f s" % _elapsed
+            pump(app, 1.8)
             _dump = net_tab.log.dump()
-            assert "probe desktop-type" in _dump, _dump[-400:]
+            assert "desktop-type" in _dump and "terminal-mac" in _dump, _dump[-500:]
             assert "vdi" in _dump, _dump[-400:]
+            assert "预设「安全探测组合」完成" in _dump, _dump[-500:]
         finally:
             _M9030.UDP_PORT = _old_port
             _stop.set()

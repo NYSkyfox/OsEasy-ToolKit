@@ -81,11 +81,17 @@ class FormBuilder(ttk.Frame):
                 w = ttk.Entry(self, textvariable=var, width=26)
             w.grid(row=row, column=1, sticky="we", pady=2)
             if f.get("hint"):
-                ttk.Label(self, text=f["hint"], foreground="#666666").grid(
+                # 提示文字过长时换行，否则会把输入框挤成一条竖线
+                ttk.Label(self, text=f["hint"], foreground="#666666",
+                          wraplength=210, justify="left").grid(
                     row=row, column=2, sticky="w", padx=(8, 0))
             self.widgets[name] = w
             row += 1
-        self.columnconfigure(1, weight=1)
+        if not fields:
+            # 无字段命令：给一句明确提示，而不是留一个空的表单容器（会渲染成一条空凹槽）
+            ttk.Label(self, text="该命令无参数，直接发送",
+                      foreground="#666666").grid(row=0, column=0, sticky="w")
+        self.columnconfigure(1, weight=1, minsize=150)
 
     def get(self):
         out = {}

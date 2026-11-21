@@ -40,47 +40,41 @@ class Mmpc9030Tab(ttk.Frame):
         root = self.cmd_tab
         left = ttk.Frame(root)
         left.grid(row=0, column=0, sticky="nsw", padx=(0, 6))
+
+        # 目标与批量合并成一个输入框：单发取第一个目标，批量发全部。
+        # v_batch 仍指向同一个变量，保持旧代码/测试里的引用可用。
         self.v_target = tk.StringVar(value="127.0.0.1")
-        labeled_entry(left, "目标", self.v_target, width=20, row=0)
-        self.v_batch = tk.StringVar(value="")
-        labeled_entry(left, "批量(可空)", self.v_batch, width=20, row=1)
+        self.v_batch = self.v_target
+        ttk.Label(left, text="目标/批量").grid(row=0, column=0, sticky="w", padx=(0, 6), pady=2)
+        self.e_target = ttk.Entry(left, textvariable=self.v_target, width=24)
+        self.e_target.grid(row=0, column=1, sticky="we", pady=2)
+        ttk.Button(left, text="扫描局域网…", command=self.scan_lan).grid(
+            row=0, column=2, sticky="w", padx=(4, 0))
+
         self.v_workers = tk.StringVar(value="16")
-        labeled_entry(left, "批量并发", self.v_workers, width=6, row=2)
-        self.lbl_batch = ttk.Label(left, text="", foreground="#666666")
-        self.lbl_batch.grid(row=3, column=0, columnspan=2, sticky="w")
+        ttk.Label(left, text="批量并发").grid(row=1, column=0, sticky="w", padx=(0, 6), pady=2)
+        self.e_workers = ttk.Entry(left, textvariable=self.v_workers, width=6)
+        self.e_workers.grid(row=1, column=1, sticky="w", pady=2)
         self.v_auth = tk.BooleanVar(value=False)
-        ttk.Checkbutton(left, text="已获授权", variable=self.v_auth).grid(row=4, column=0, columnspan=2, sticky="w")
+        ttk.Checkbutton(left, text="已获授权", variable=self.v_auth).grid(
+            row=1, column=2, sticky="w", padx=(4, 0))
+
+        self.lbl_batch = ttk.Label(left, text="", foreground="#666666")
+        self.lbl_batch.grid(row=2, column=0, columnspan=3, sticky="w")
         self.table = CommandTable(left, [(c["type"], c["desc"], c["risk"]) for c in M.COMMANDS],
                                   on_select=self._select_cmd)
-        self.table.grid(row=5, column=0, columnspan=2, sticky="nsew", pady=4)
-        left.rowconfigure(5, weight=1)
-        self.v_batch.trace_add("write", lambda *_a: self._update_batch_hint())
+        self.table.grid(row=3, column=0, columnspan=3, sticky="nsew", pady=4)
+        left.rowconfigure(3, weight=1)
+        left.columnconfigure(1, weight=1)
         self.v_target.trace_add("write", lambda *_a: self._update_batch_hint())
 
         mid = ttk.Frame(root)
         mid.grid(row=0, column=1, sticky="nsew", padx=(0, 6))
-        self.form_holder = ttk.LabelFrame(mid, text="参数", padding=6)
-        self.form_holder.pack(fill="x")
-        self.form = None
-        self.v_preview = tk.Text(mid, height=8, wrap="word", font=("Consolas", 9))
-        self.v_preview.pack(fill="both", expand=True, pady=4)
-        self.lbl_size = ttk.Label(mid, text="", foreground="#666666")
-        self.lbl_size.pack(anchor="w")
-        btns = ttk.Frame(mid)
-        btns.pack(fill="x", pady=4)
-        line1 = ttk.Frame(btns)
-        line1.pack(fill="x")
-        ttk.Button(line1, text="发送", command=self.send_current).pack(side="left")
-        ttk.Button(line1, text="发送到批量", command=self.send_batch).pack(side="left", padx=4)
-        self.v_want = tk.BooleanVar(value=True)
-        ttk.Checkbutton(line1, text="等待回包", variable=self.v_want).pack(side="left", padx=6)
-        line2 = ttk.Frame(btns)
-        line2.pack(fill="x", pady=(3, 0))
-        ttk.Button(line2, text="安全探测", command=self.safe_probe).pack(side="left")
-        ttk.Button(line2, text="扫描局域网…", command=self.scan_lan).pack(side="left", padx=4)
+        mid.columnconfigure(0, weight=1)
 
+        # 1) 预设组合置顶：一键组合优先于单条参数
         preset_box = ttk.LabelFrame(mid, text="预设组合", padding=4)
-        preset_box.pack(fill="x", pady=(0, 4))
+        preset_box.grid(row=0, column=0, sticky="we")
         self.preset_buttons = {}
         labels = [("probe", "安全探测"), ("exit-student", "学生端退出"),
                   ("restore", "恢复守护"), ("verify-system", "SYSTEM 验证"),
@@ -98,11 +92,44 @@ class Mmpc9030Tab(ttk.Frame):
         self._preset_busy = False
         self._preset_stop = threading.Event()
 
-        right = ttk.LabelFrame(root, text="日志", padding=4)
+        # 2) 参数：当前命令的字段
+        self.form_holder = ttk.LabelFrame(mid, text="参数", padding=6)
+        self.form_holder.grid(row=1, column=0, sticky="we", pady=(6, 0))
+        self.form = None
+
+        # 3) 报文正文：参数详情放下面
+        body_box = ttk.LabelFrame(mid, text="报文正文", padding=4)
+        body_box.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
+        body_box.rowconfigure(0, weight=1)
+        body_box.columnconfigure(0, weight=1)
+        mid.rowconfigure(2, weight=1)
+        self.v_preview = tk.Text(body_box, height=8, wrap="word", font=("Consolas", 9))
+        self.v_preview.grid(row=0, column=0, sticky="nsew")
+        self.lbl_size = ttk.Label(mid, text="", foreground="#666666")
+        self.lbl_size.grid(row=3, column=0, sticky="w", pady=(2, 0))
+
+        right = ttk.Frame(root)
         right.grid(row=0, column=2, sticky="nsew")
-        self.log = LogPanel(right, height=20)
-        self.log.pack(fill="both", expand=True)
-        ttk.Button(right, text="清空", command=self.log.clear).pack(anchor="e")
+        right.columnconfigure(0, weight=1)
+        right.rowconfigure(1, weight=1)
+
+        # 发送报文：发送动作紧贴日志上方，便于边发边看回包
+        send_box = ttk.LabelFrame(right, text="发送报文", padding=4)
+        send_box.grid(row=0, column=0, sticky="we")
+        ttk.Button(send_box, text="发送", command=self.send_current).pack(side="left")
+        ttk.Button(send_box, text="发送到批量", command=self.send_batch).pack(side="left", padx=4)
+        self.v_want = tk.BooleanVar(value=True)
+        ttk.Checkbutton(send_box, text="等待回包", variable=self.v_want).pack(side="left", padx=6)
+
+        log_box = ttk.LabelFrame(right, text="日志", padding=4)
+        log_box.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        log_box.rowconfigure(0, weight=1)
+        log_box.columnconfigure(0, weight=1)
+        self.log = LogPanel(log_box, height=20)
+        self.log.grid(row=0, column=0, sticky="nsew")
+        ttk.Button(log_box, text="清空", command=self.log.clear).grid(
+            row=1, column=0, sticky="e", pady=(2, 0))
+
         root.rowconfigure(0, weight=1)
         root.columnconfigure(1, weight=1)
         root.columnconfigure(2, weight=1)
@@ -117,9 +144,9 @@ class Mmpc9030Tab(ttk.Frame):
                   for f in cmd["fields"]]
         self.form = FormBuilder(self.form_holder, fields)
         self.form.pack(fill="x")
-        self.current = cmd
         for var in self.form.vars.values():
             var.trace_add("write", lambda *_a: self._refresh_preview())
+        self.current = cmd
         self._refresh_preview()
 
     def _current_obj(self):
@@ -172,13 +199,28 @@ class Mmpc9030Tab(ttk.Frame):
         self.app.bg.submit(work, on_done=done,
                            on_error=lambda exc: self.log.log("发送失败: %s" % exc, "err"))
 
+    def _targets(self):
+        """解析「目标/批量」输入框里的全部目标。"""
+        return NET.parse_targets(self.v_target.get().strip())
+
     def send_current(self):
         if not self._guard(self.current.get("risk")):
             return
-        self._do_send(self.v_target.get().strip())
+        try:
+            targets = self._targets()
+        except Exception as exc:
+            self.log.log("目标解析失败: %s" % exc, "err")
+            return
+        if not targets:
+            self.log.log("请先填写目标 IP", "err")
+            return
+        if len(targets) > 1:
+            self.log.log("已填 %d 个目标，单发只发第一个 %s（全部发送请用「发送到批量」）" % (
+                len(targets), targets[0]), "warn")
+        self._do_send(targets[0])
 
     def _batch_targets(self):
-        return NET.parse_targets(self.v_batch.get().strip() or self.v_target.get().strip())
+        return self._targets()
 
     def _batch_workers(self):
         try:
@@ -189,9 +231,13 @@ class Mmpc9030Tab(ttk.Frame):
     def _update_batch_hint(self):
         try:
             targets = self._batch_targets()
-            text = "按当前输入将发送到 %d 个目标，并发 %d" % (len(targets), self._batch_workers())
+            if len(targets) <= 1:
+                text = "将发送到 1 个目标（单发）"
+            else:
+                text = "共 %d 个目标：单发只发第一个，批量全发，并发 %d" % (
+                    len(targets), self._batch_workers())
             if any(":" in t for t in targets):
-                text += "（批量只填主机/IP，端口固定 9030）"
+                text += "（只填主机/IP，端口固定 9030）"
             self.lbl_batch.config(text=text)
         except Exception as exc:
             self.lbl_batch.config(text="目标解析失败: %s" % exc)
@@ -247,8 +293,8 @@ class Mmpc9030Tab(ttk.Frame):
         def use(hosts):
             if not hosts:
                 return
-            self.v_batch.set(", ".join(hosts))
-            self.log.log("扫描选中 %d 台，已填入批量目标" % len(hosts), "done")
+            self.v_target.set(", ".join(hosts))
+            self.log.log("扫描选中 %d 台，已填入「目标/批量」" % len(hosts), "done")
         ScanDialog(self.winfo_toplevel(), use, title="扫描局域网 → 9030 批量",
                    defaults={"mode": "udp9030"})
 
@@ -284,7 +330,7 @@ class Mmpc9030Tab(ttk.Frame):
 
         def work():
             return S.run_preset_many(
-                preset, targets, timeout=1.5, workers=workers,
+                preset, targets, port=S.UDP_PORT, timeout=1.5, workers=workers,
                 stop_event=self._preset_stop,
                 on_step=lambda host, idx, step, res:
                 self._preset_step(host, idx, nsteps, step, res),
@@ -341,32 +387,6 @@ class Mmpc9030Tab(ttk.Frame):
         self._preset_stop.set()
         self.log.log("已请求停止预设…", "warn")
 
-    def safe_probe(self):
-        host = self.v_target.get().strip()
-        names = ("desktop-type", "terminal-mac", "idv-terminal-mac")
-        self.log.log("安全探测 %s（依次发 %d 条查询，有回包才显示）" % (host, len(names)), "info")
-
-        # 后台执行：旧实现直接在主线程连发 3 次，每次都等满 1.5 s 超时，
-        # 界面会整段假死约 4.5 s。
-        def work():
-            rows = []
-            for name in names:
-                rows.append((name, S.send_one(host, S.UDP_PORT, {"type": name},
-                                              timeout=1.5, want_reply=True,
-                                              drain=False)))
-            return rows
-
-        def done(rows):
-            for name, res in rows:
-                self.log.log("→ probe %s" % name, "info")
-                for rep in res["replies"] or []:
-                    self.log.log("   ← %r" % rep["text"], "done")
-                if not res["replies"]:
-                    self.log.log("   ← (无回包) %s" % (res["error"] or "超时"), "warn")
-
-        self.app.bg.submit(work, on_done=done,
-                           on_error=lambda exc: self.log.log("安全探测失败: %s" % exc, "err"))
-
     # ================= Agent 页 =================
     AGENT_PRESETS = (
         ("whoami · 当前身份", "whoami"),
@@ -402,7 +422,12 @@ class Mmpc9030Tab(ttk.Frame):
         # ---- 投放与连接 ----
         top = ttk.LabelFrame(root, text="投放与连接", padding=6)
         top.grid(row=0, column=0, sticky="we")
-        self.v_ahost = tk.StringVar(value=self.v_target.get())
+        # 「目标/批量」可能是列表，Agent 页初值只取第一个
+        try:
+            _ahost0 = (self._targets() or [""])[0]
+        except Exception:
+            _ahost0 = ""
+        self.v_ahost = tk.StringVar(value=_ahost0)
         labeled_entry(top, "目标", self.v_ahost, width=16, row=0)
         self.btn_deploy = ttk.Button(top, text="投放 Agent", command=self.deploy)
         self.btn_deploy.grid(row=0, column=2, padx=(6, 2))
