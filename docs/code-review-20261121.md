@@ -209,3 +209,51 @@
 - tests/gui_smoke.py：通过。
 - 逐项实测：自定义教师端端口 19051 的扫描输出、8045 构造器 2485 例差分、pcap 缺文件退出码 2、
   --cidr/--targets 同时给出时 argparse 退出码 2。
+---
+
+# 第四轮：移除离线 pcap 解析、新增实时抓包（R79–R81）
+
+## R79 离线 pcap 解析整块移除
+
+原「抓包解析」只能事后分析已经抓好的 pcap/pcapng，现场没有任何产出，实际用不上。
+v1.5.0 删除整条链路：`features/capture/{pcap,pcap_io,dissect9003,dissect_tlv,report}.py`
+（797 行，全部依赖 tshark）、`app/cli/pcap.py`、GUI「解析本地 pcap」面板、CLI `pcap` 子命令。
+
+副作用（都是好事）：
+
+- 工具箱**不再依赖 tshark / capinfos / Wireshark**，机房机器装着就能跑；
+- 第 3 轮的 R78（`pcap.main` 恒返回 None）随模块一起消失，其修法不再需要；
+- smoke 里针对 pcap 的 3 条断言改为「`pcap` 子命令必须已移除」。
+
+## R80 新增实时抓包（纯标准库）
+
+融合 `oseasy_pure_capture.py` / `netctrl_capture.py` / `oseasy_capture.py` 三份历史脚本：
+
+| 新模块 | 职责 |
+|---|---|
+| `core/ports.py` | Os-Easy 端口表（26 个：11 UDP / 15 TCP）+ `normalize_ports()`，唯一来源 |
+| `features/capture/live.py` | `LiveCapture` 引擎：raw（Windows `SIO_RCVALL`，需管理员）/ listen（免管理员，UDP 绑定）/ auto；标准 pcap 写盘（linktype 101）；IP+UDP+TCP 解析；9003 TCP 流重组 |
+| `features/capture/decoders.py` | 载荷识别：7777 频道广播、7771 通告、8040 管控（16B 头 + JSON + cmdType 提示）、7778 屏幕帧（分片/分辨率/帧号/NAL）、8002/8003 HTTP、8555/9100 TLV、9003 帧级命令名 |
+| `app/cli/capture.py` | CLI `capture` 子命令（`--mode/--ports/--all/-o/-t/--quiet/--list-ports`） |
+| `app/gui/tabs_tools.py` | GUI「抓包」页：模式/端口/输出 → 开始/停止 → 实时表（时间/协议/源/目的/长度/识别）+ 统计 + 日志 |
+
+线程模型照旧：抓包在 daemon 线程里跑，回调只入队，界面每 200ms 批量刷新（一次 200 行上限），
+回调绝不直接碰 Tk 控件；退出时 `shutdown()` 停线程、取 after 定时器。
+
+## R81 历史脚本里的「自动上传」不采纳
+
+`oseasy_pure_capture.py` / `netctrl_capture.py` 里有一份**默认开启**的实时上传：每抓到一个包就
+POST 到硬编码公网地址 `http://45.207.220.121:8091/upload`，断网时先落盘 spool 再补传。
+这会把机房流量（含学生端/教师端通信内容）持续发到外部服务器，属于数据外发，
+**不进工具箱**：抓到的数据只写本机 pcap/日志，是否外发由使用者自己决定。
+
+## 验证
+
+- tests/smoke.py：41 → **46 项 ALL PASS**；新增「Os-Easy 端口表 / 抓包载荷识别 /
+  IP 解析与 pcap 写盘 / 抓包引擎 listen 模式 / 抓包模式门禁」。
+  其中 pcap 写盘用例逐字段校验全局头（magic/版本/linktype=101）与每包记录头，
+  listen 用例真实收发 2 个 UDP 包并校验统计与文本日志。
+- tests/gui_smoke.py：新增「抓包页真实开抓 → 发包 → 表格出现行 → 停止」全流程。
+- tools/arch_check.py --strict：98 模块、0 违规（CaptureTab 拆分后无越层）。
+- 逐项实测：listen 模式真收包、pcap 文件头/记录头、`capture --list-ports`、
+  非 Windows 上 raw 模式明确报错、`auto` 退化为 listen 并在 notes 说明。

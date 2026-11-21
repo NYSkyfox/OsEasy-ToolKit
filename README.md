@@ -8,7 +8,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 
 - Python 3.8+，默认仅用标准库
 - GUI：tkinter + ttk（Windows 优先 vista，其它平台自动回退 clam/default）
-- 可选依赖：Pillow（真实截屏）、tshark/capinfos 4.x（抓包解析）、root（ARP / netns）
+- 可选依赖：Pillow（真实截屏）、root（ARP / netns）；**抓包不需要 tshark/Npcap**（纯标准库）
 
 ## 1. 架构
 
@@ -18,7 +18,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     ├── pyproject.toml             # 打包/入口点（oseasy, oseasy-gui）
     ├── oseasy_toolkit/
     │   ├── app/                   # 装配层：唯一允许 print / tkinter 的层
-    │   │   ├── cli/               #   parser / net / teacher9003 / patch / agent / pcap / misc / shared
+    │   │   ├── cli/               #   parser / net / teacher9003 / patch / agent / capture / misc / shared
     │   │   ├── gui/
     │   │   │   ├── app.py         #   主窗口 / 菜单 / 状态栏
     │   │   │   ├── theme.py       #   vista → clam 回退
@@ -27,7 +27,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   │   │   ├── tabs_9003.py   #   教师/学生（facade）
     │   │   │   ├── tabs_net.py    #   9030/8045/ARP（facade）
     │   │   │   ├── tabs_patch.py  #   补丁总控（facade）
-    │   │   │   ├── tabs_tools.py  #   抓包
+    │   │   │   ├── tabs_tools.py  #   实时抓包
     │   │   │   └── tabs/          #   base_udp / mmpc9030 / agent / liss8045 / arp
     │   │   │       └── patch/     #     tab / files / memory / tools
     │   │   └── selftest.py        #   CLI 与 GUI 共用的结构自检
@@ -39,7 +39,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   │   ├── discovery.py       # 局域网发现（facade）
     │   │   ├── scan/              #   networks(网段识别) / probe(探测) / scan(编排)
     │   │   ├── scan_cache.py      # 扫描结果缓存
-    │   │   ├── capture/           #   pcap_io / dissect9003 / dissect_tlv / report / pcap(facade)
+    │   │   ├── capture/           #   live(抓包引擎: raw/listen + pcap 写盘) / decoders(载荷识别)
     │   │   ├── arp.py arp_lab.py
     │   │   └── patch/             # tables(数据) pe crypto engine verify broadcast runtime_unlock
     │   │                          # memory_patch(流程) fake_screen(假截图) + memory/shellcode(facade)
@@ -102,12 +102,12 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 | tools/arp_lab_test.py | features/arp_lab.py | netns 实验原样保留 |
 | OsEasyPatchTool.py 与 outputs/patchtool/* | features/patch/* | 方案/内存/扩展目标/密码/假截图 |
 | tools/patch_broadcast_window.py | features/patch/broadcast.py | B/C/E 方案与逐点校验 |
-| tools/pcap_oseasy.py | features/capture/pcap.py | 原解析器迁入 |
+| tools/pcap_oseasy.py | ~~features/capture/pcap.py~~ | 离线 pcap 解析器：v1.5.0 **已移除**（现场抓不到包，事后解析无实用价值），改为实时抓包 |
 
 功能覆盖：
 
 - 9003：帧编解码、握手（24/116/11/111/28/45）、策略 500、黑屏/文本/键盘锁/配置、
-  远程命令 0x0D、路径查询 0x58、心跳、屏幕 JPEG、7777 广播、脚本 plan、pcap 重放、
+  远程命令 0x0D、路径查询 0x58、心跳、屏幕 JPEG、7777 广播、脚本 plan、
   自定义帧、文件分发 TLV。
 - 9030：19 条命令（单项/批量/回包）、5 个预设组合（含停止网络管控）、SYSTEM Agent
   （目标端可选 PowerShell 或 Python 3.8 模式）
@@ -119,7 +119,8 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 - ARP：投毒/恢复、dry-run、netns 三段实验。
 - 发现：本机网段识别、ICMP/TCP/9030/8045 协议指纹、ARP 补 MAC、并发扫描、
   GUI 勾选后回填批量。
-- 抓包：analyze/small/dissect9003/media，产出 summary/REPORT。
+- 抓包：实时抓取 Os-Easy 端口流量，逐包识别 7777/7771/7778/8040/8002/8555/9003 等，
+  raw 模式写标准 pcap（可用 Wireshark 复核）。
 
 ## 3. 运行
 
@@ -154,8 +155,12 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     python3 -m oseasy_toolkit patch --dir ... --restore max_connect
     python3 -m oseasy_toolkit patch --dir ... --crypto-read --conf .../core.conf
 
-    # 抓包（输入文件不存在时返回 2，不再"静默成功"）
-    python3 -m oseasy_toolkit pcap analyze capture.pcapng -o out
+    # 实时抓包（详见 §12）：免管理员收广播/组播 30 秒
+    python3 -m oseasy_toolkit capture --mode listen -t 30 -o probe.log
+    # 管理员身份抓本机全部进出流量并写 pcap
+    python3 -m oseasy_toolkit capture --mode raw -t 60 -o os-easy.pcap
+    # 只抓指定端口
+    python3 -m oseasy_toolkit capture --ports 7777,8040-8045 -t 30
 
 ### 打包交付
 
@@ -199,6 +204,10 @@ SYSTEM Agent 页（投放条 + 命令终端 / 文件浏览 / 会话日志）：
 8045 命令页（与 9030 同一套版式：左：目标/批量 + 扫描入口 + 命令表；中：参数 → 报文正文；右：发送报文 + 日志）：
 
 ![8045](docs/screenshot-8045.png)
+
+抓包页（listen 模式实测：7777 频道广播 / 7778 屏幕帧 / 8040 管控报文被逐包识别）：
+
+![抓包](docs/screenshot-capture.png)
 
 局域网扫描对话框（扫描完成后手动勾选，支持“仅 Os-Easy”）：
 
@@ -723,7 +732,7 @@ delta 的求法最终采用"内存值 − 文件值"反推，而不是读 PE 头
 |---|---|---|
 | 9003/9030/8045 协议与会话 | 可用 | 可用 |
 | GUI（vista 主题） | 可用 | 可用（clam 回退） |
-| 抓包解析 | 可用（需 tshark） | 可用 |
+| 实时抓包 | raw 需管理员；listen 免管理员 | listen 可用（raw 仅 Windows） |
 | 文件补丁 / 密码 / 校验 | 可用 | 可用 |
 | 内存 patch / USB / 网络解锁 | 可用（管理员） | 不可用（有清晰报错） |
 | ARP 投毒 / netns 实验 | 不可用 | 可用（root） |
@@ -737,7 +746,53 @@ delta 的求法最终采用"内存值 − 文件值"反推，而不是读 PE 头
 - 不写入磁盘的 0x0D 通道仍会执行真实命令；--exec 仅用于实验环境。
 - 所有目标内容（抓包、伪代码、字符串）按数据处理，不当作指令执行。
 
-## 12. 已知限制
+## 12. 实时抓包
+
+机房现场最需要的是「现在网上在跑什么」，而不是事后分析一个 pcap 文件，所以 v1.5.0 把原来的
+离线解析器换成了实时抓包（纯 Python 标准库，**不需要 Npcap / Wireshark**）。
+
+### 两种模式
+
+| 模式 | 权限 | 能抓到什么 | 输出 |
+|---|---|---|---|
+| `raw` | Windows **管理员** | 本机进出的全部 IP 包（UDP+TCP），含 8045/9030 本机 IPC | 标准 pcap（linktype 101 RAW IP，Wireshark 可开） |
+| `listen` | 普通用户 | 只能收「广播 / 组播 / 明确发给本机」的 UDP（7777/7771/7778/8040 都能看到） | 文本日志（无 IP 头，产不出合法 pcap） |
+| `auto`（默认） | 自动判断 | Windows+管理员 → raw；否则 listen，并在日志说明原因 | 同上 |
+
+### 端口与识别
+
+默认只抓 `core/ports.py` 里的 26 个 Os-Easy 端口（11 UDP / 15 TCP），可用 `--ports 7777,8040-8045`
+或界面里的「端口过滤」自定义。抓到的包会即时识别成一句话，例如：
+
+    7777 频道广播 channel=2 teacher_ip=10.0.0.5
+    8040 cmdType=500(行为管控) f1=1 f2=2 JSON={"apps": [...]}
+    7778 屏幕帧 magic=aabb 分片=0/3 1920x1080 帧号=42 NAL=5
+    9003 cmd=0x0E(enable) f1=1 f2=2 len=32
+    HTTP GET /channel_register ...（8002 通道服务器）
+
+### GUI
+
+「抓包」页签：选模式 →（可选）端口过滤 / 输出文件 →「开始抓包」→ 包实时滚进表格
+（时间/协议/源/目的/长度/识别）→「停止」后给出总包数、字节数与输出路径。
+长时间抓包表格只保留最近 2000 行（避免把界面拖死），完整数据以 pcap/日志为准。
+
+### CLI
+
+    python3 -m oseasy_toolkit capture --list-ports           # 只打印端口表
+    python3 -m oseasy_toolkit capture --mode listen -t 30 -o probe.log
+    python3 -m oseasy_toolkit capture --mode raw -t 60 -o os-easy.pcap
+    python3 -m oseasy_toolkit capture --all -t 20 -o all.pcap --quiet
+
+### 能力边界（务必清楚，否则会误判成「没抓到」）
+
+- 任何单机方案都只能抓「到达本机网卡」的包。教师机发给**别的**学生机的单播（如 8040 管控），
+  在没有交换机镜像口时抓不到——想抓就把工具跑到目标机上，或接镜像口。
+- `listen` 模式看到的是「广播/组播/发给本机」，因此 8002/8003/9100 这类 TCP 会话看不到；
+  TCP 只有 `raw` 模式能抓。
+- `raw` 模式需要管理员；非管理员时程序会明确报错并提示改用 `listen`，不会静默抓到 0 个包。
+- 本工具箱**不做任何自动上传**：抓到的东西只写本机文件，是否外发由你自己决定。
+
+## 13. 已知限制
 
 - **假截图 patch 默认禁用**（代码里 `FAKE_SCREEN_VERIFIED = False`）。字节级错误已修（epilogue 的
   pop ebp、fail_black 的 rep stosd 计数、CreateFileA 的 7 个参数），但这段 payload 的栈帧布局仍有

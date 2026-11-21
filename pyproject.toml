@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "oseasy-toolkit"
-version = "1.4.1"
-description = "Os-Easy classroom protocol research / self-audit toolkit (9003, 9030, 8045, patching, pcap)"
+version = "1.5.0"
+description = "Os-Easy classroom protocol research / self-audit toolkit (9003, 9030, 8045, live capture, patching)"
 requires-python = ">=3.8"
 readme = "README.md"
 license = { text = "For authorized testing only" }

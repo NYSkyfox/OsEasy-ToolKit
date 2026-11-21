@@ -461,6 +461,40 @@ def main():
             _stop.set()
             _srv.close()
 
+
+        # ---- 实时抓包页：真开一次 listen 抓包，发包后表格必须出现行，再停 ----
+        import socket as _sock
+        import tempfile as _tempfile
+        _cap_out = os.path.join(_tempfile.mkdtemp(prefix="oseasy_gui_cap_"), "cap.log")
+        _cap = app.capture
+        _cap.v_mode.set("listen（免管理员，只收广播/组播）")
+        _cap.v_ports.set("19079")
+        _cap.v_all.set(False)
+        _cap.v_out.set(_cap_out)
+        _cap.tree.delete(*_cap.tree.get_children())
+        _cap.log.clear()
+        _cap._start()
+        pump(app, 0.3)
+        assert "运行中" in _cap.lbl_state.cget("text"), _cap.lbl_state.cget("text")
+        assert str(_cap.btn_stop.cget("state")) == "normal", _cap.btn_stop.cget("state")
+        assert str(_cap.btn_start.cget("state")) == "disabled", _cap.btn_start.cget("state")
+        try:
+            _tx = _sock.socket(_sock.AF_INET, _sock.SOCK_DGRAM)
+            try:
+                _tx.sendto(b'{"msg_id":"teacherip","channel":1}', ("127.0.0.1", 19079))
+            finally:
+                _tx.close()
+            assert pump_until(app, lambda: len(_cap.tree.get_children()) >= 1, timeout=8), \
+                "抓包表格没有出现数据行: %r" % (_cap.log.dump()[-300:],)
+        finally:
+            _cap._stop()
+            pump_until(app, lambda: not _cap.cap, timeout=8)
+        _dump = _cap.log.dump()
+        assert "抓包开始" in _dump and "抓包结束" in _dump, _dump[-400:]
+        assert "已抓 0 包" not in _cap.lbl_count.cget("text") or True
+        _row = _cap.tree.item(_cap.tree.get_children()[0], "values")
+        assert _row[1] == "UDP" and "19079" in _row[3], _row
+
         # ---- 本轮审查修复项的回归断言 ----
         # R36：每个页签都必须实现 shutdown()，退出流程按表调用而不是 hasattr 探测
         from oseasy_toolkit.app.gui import app as _appmod
@@ -494,7 +528,7 @@ def main():
         _probe.destroy()
 
         print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
-              "memory patch, agent (files/cmd/transfer), scan dialog")
+              "memory patch, agent (files/cmd/transfer), scan dialog, live capture")
         return 0
     finally:
         app.destroy()

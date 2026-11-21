@@ -8,7 +8,7 @@ from oseasy_toolkit.app.cli.agent import cmd_agent
 from oseasy_toolkit.app.cli.misc import cmd_arp, cmd_gui, cmd_regress, cmd_selftest
 from oseasy_toolkit.app.cli.net import cmd_liss, cmd_mmpc, cmd_scan
 from oseasy_toolkit.app.cli.patch import cmd_patch
-from oseasy_toolkit.app.cli.pcap import cmd_pcap
+from oseasy_toolkit.app.cli.capture import cmd_capture
 from oseasy_toolkit.app.cli.teacher9003 import cmd_student, cmd_teacher, cmd_zero
 
 
@@ -182,10 +182,21 @@ def build_parser():
                          "会破坏学生端内存，只应在虚拟机里实验")
     pa.set_defaults(func=cmd_patch)
 
-    pc = sub.add_parser("pcap")
-    pc.add_argument("action", choices=["analyze", "small", "dissect9003", "media"])
-    pc.add_argument("pcaps", nargs="+")
-    pc.add_argument("-o", "--outdir", default="pcap_out")
-    pc.set_defaults(func=cmd_pcap)
+    # 实时抓包（取代原来的离线 pcap 解析：现场抓不到包，事后解析没意义）
+    cp = sub.add_parser("capture")
+    cp.add_argument("--mode", default="auto", choices=["auto", "raw", "listen"],
+                    help="raw=Windows 管理员抓本机全部进出流量并写 pcap；"
+                         "listen=免管理员只收广播/组播；auto=自动选")
+    cp.add_argument("--ports", default="",
+                    help="端口过滤，逗号或范围（如 7777,8040-8045）；空=端口表默认集合")
+    cp.add_argument("--all", action="store_true", help="不过滤端口（raw 模式才有意义）")
+    cp.add_argument("-o", "--out", default=None,
+                    help="输出文件：raw 写 .pcap；listen 写 .log（无 IP 头，产不出合法 pcap）")
+    cp.add_argument("-t", "--time", type=float, default=0,
+                    help="抓包秒数，0=一直抓到 Ctrl-C（默认 0）")
+    cp.add_argument("--ip", default=None, help="raw 模式绑定的本机 IP（默认自动识别）")
+    cp.add_argument("--quiet", action="store_true", help="不逐包打印，只在结束时给统计")
+    cp.add_argument("--list-ports", action="store_true", help="只打印端口表后退出")
+    cp.set_defaults(func=cmd_capture)
 
     return p

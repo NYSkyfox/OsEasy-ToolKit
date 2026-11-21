@@ -1321,9 +1321,8 @@ def test_winapi_shim_delegates():
 
 
 def test_cli_guards_and_exit_codes():
-    """--cidr/--targets 真正互斥；pcap 对不存在的输入返回非零退出码。"""
+    """--cidr/--targets 真正互斥；capture 子命令存在且能列端口表。"""
     from oseasy_toolkit.app.cli import build_parser, main
-    from oseasy_toolkit.features.capture import pcap
 
     # 互斥：argparse 直接拒绝（SystemExit 2）
     try:
@@ -1335,10 +1334,176 @@ def test_cli_guards_and_exit_codes():
     assert build_parser().parse_args(["scan", "--cidr", "10.0.0.0/24"]).cidr
     assert build_parser().parse_args(["scan"]).cidr == ""
 
-    from oseasy_toolkit.reporting.log import null_log
-    assert pcap.main(["analyze", "/nonexistent-input.pcapng"], log=null_log) == 2
-    assert pcap.main(["dissect9003", "/nonexistent-input.pcapng"], log=null_log) == 2
-    assert pcap.main(["small", "/nonexistent-input.pcapng"], log=null_log) == 2
+    # 抓包子命令：--list-ports 只打印端口表并返回 0
+    assert main(["capture", "--list-ports"]) == 0
+    # 旧 pcap 子命令已移除（离线解析整块删掉）
+    try:
+        build_parser().parse_args(["pcap", "analyze", "x.pcapng"])
+        raise AssertionError("pcap 子命令应已移除")
+    except SystemExit as exc:
+        assert exc.code == 2, exc.code
+
+
+def test_port_table():
+    """端口表是唯一来源：数量、协议、范围解析、说明齐全。"""
+    from oseasy_toolkit.core import ports as P
+
+    assert len(P.PORTS) == 26, len(P.PORTS)
+    assert len(P.udp_ports()) + len(P.tcp_ports()) == 26
+    assert P.PORTS == [(p, proto, d) for p, proto, d in P.PORTS]
+    for port, proto, desc in P.PORTS:
+        assert proto in ("udp", "tcp"), (port, proto)
+        assert 0 < port <= 65535 and desc, (port, desc)
+        assert P.describe(port) == desc and P.proto_of(port) == proto
+    assert P.describe(999999) == "" and P.proto_of(999999) == ""
+    # 关键端口都在表里
+    for port in (7777, 7771, 7778, 8040, 8045, 9003, 9030, 8002, 8555, 9100):
+        assert port in P.PORT_SET, port
+    # 解析：逗号 + 范围 + 容错 + 空值回退
+    assert P.normalize_ports("7777,8040-8042") == {7777, 8040, 8041, 8042}
+    assert P.normalize_ports("7777 8040") == {7777, 8040}
+    assert P.normalize_ports("abc,,") == set(P.PORT_SET)
+    assert P.normalize_ports("") == set(P.PORT_SET)
+    assert P.normalize_ports(None) == set(P.PORT_SET)
+    assert P.normalize_ports("", default=[1234]) == {1234}
+    assert P.normalize_ports([7777]) == {7777}
+
+
+def test_capture_decoders():
+    """载荷识别：7777/8040/7778/8555-9100/9003 都要认得出关键字段。"""
+    import struct
+    from oseasy_toolkit.features.capture import decoders as D
+
+    note = D.decode_7777(b'{"msg_id":"teacherip","channel":2,"teacher_ip":"10.0.0.5"}')
+    assert "channel=2" in note and "teacher_ip=10.0.0.5" in note, note
+    assert D.decode_7771(b"teacher 229.9.1.1") .startswith("7771")
+    body = b'{"cmd":1}'
+    note = D.decode_8040(struct.pack("<IIII", 500, 7, 8, len(body)) + body)
+    assert "cmdType=500" in note and '{"cmd": 1}' in note, note
+    # 7778 屏幕帧：16B 头 + Annex-B 起始码 + NAL 类型
+    hdr = (b"\xAA\xBB" + struct.pack(">H", 0)
+           + struct.pack("<HHHH", 3, 1920, 1080, 42)
+           + struct.pack("<HH", 1920, 1080))
+    assert len(hdr) == 16
+    frame = hdr + b"\x00\x00\x00\x01\x65PAYLOAD"
+    note = D.decode_7778(frame)
+    assert "1920x1080" in note and "帧号=42" in note and "NAL=5" in note, note
+    note = D.decode_8555_9100(struct.pack("<II", 12, 2) + b"abcd")
+    assert "type=2" in note and "file-data" in note, note
+    assert D.decode_http(b"GET /channel_register HTTP/1.1\r\n") == "HTTP GET /channel_register HTTP/1.1"
+    # 9003 帧在流里解出命令名
+    from oseasy_toolkit.core import protocol as PROTO
+    frame = PROTO.build_frame(0x0E, 1, 2, None, b"hello")
+    notes, rest = D.code_9003_frames(frame)
+    assert notes and "cmd=0x0E" in notes[0] and rest == b"", (notes, rest)
+    # 端口分派
+    assert D.analyze("UDP", 1234, 7777, b'{"msg_id":"teacherip"}').startswith("7777")
+    assert D.analyze("TCP", 1234, 8002, b"POST /match HTTP/1.1\r\n").startswith("HTTP")
+
+
+def test_capture_ip_parse_and_pcap():
+    """IP/UDP 解析 + pcap 写盘（含全局头与每包记录头）。"""
+    import struct
+    from oseasy_toolkit.features.capture import live
+
+    # 手工拼一个 IPv4/UDP 包
+    payload = b'{"msg_id":"teacherip"}'
+    udp = struct.pack("!HHHH", 5555, 7777, 8 + len(payload), 0) + payload
+    ip = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + len(udp), 0, 0, 64, 17, 0,
+                     socket.inet_aton("10.0.0.5"), socket.inet_aton("255.255.255.255")) + udp
+    info = live.parse_ip_packet(ip)
+    assert info["proto"] == "UDP" and info["src"] == "10.0.0.5"
+    assert info["sport"] == 5555 and info["dport"] == 7777
+    assert info["payload"] == payload, info["payload"]
+    assert live.parse_ip_packet(b"\x00" * 10) is None
+    assert live.parse_ip_packet(b"\x65" + b"\x00" * 30) is None       # 非 IPv4
+
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="oseasy_pcap_")
+    path = os.path.join(tmp, "out.pcap")
+    writer = live.PcapWriter(path)
+    writer.write(1700000000.5, ip)
+    writer.write(1700000001.25, ip)
+    writer.close()
+    raw = open(path, "rb").read()
+    magic, vmaj, vmin, _tz, _sig, snap, link = struct.unpack("<IHHIIII", raw[:24])
+    assert magic == 0xA1B2C3D4 and (vmaj, vmin) == (2, 4) and link == 101, (magic, link)
+    assert snap == 65535
+    off = 24
+    recs = []
+    while off < len(raw):
+        sec, usec, incl, orig = struct.unpack("<IIII", raw[off:off + 16])
+        recs.append((sec, usec, incl, orig))
+        off += 16 + incl
+    assert recs == [(1700000000, 500000, len(ip), len(ip)),
+                    (1700000001, 250000, len(ip), len(ip))], recs
+    assert off == len(raw)
+    import shutil
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_capture_engine_listen():
+    """listen 模式真实收包：逐包回调、端口统计、文本日志落盘。"""
+    import shutil
+    import tempfile
+    from oseasy_toolkit.features.capture import live
+
+    got, events = [], []
+    tmp = tempfile.mkdtemp(prefix="oseasy_cap_")
+    path = os.path.join(tmp, "cap.log")
+    cap = live.LiveCapture(mode="listen", ports="19077", out_path=path,
+                           on_packet=got.append, on_event=events.append)
+    info = cap.start()
+    try:
+        assert info["mode"] == "listen" and info["ports"] == [19077], info
+        tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            tx.sendto(b'{"msg_id":"teacherip"}', ("127.0.0.1", 19077))
+            tx.sendto(b"hello", ("127.0.0.1", 19077))
+        finally:
+            tx.close()
+        deadline = time.time() + 3
+        while len(got) < 2 and time.time() < deadline:
+            time.sleep(0.05)
+    finally:
+        stats = cap.stop()
+    assert len(got) == 2, got
+    assert got[0]["proto"] == "UDP" and got[0]["dport"] == 19077
+    assert stats["total"] == 2 and stats["bytes"] == len(b'{"msg_id":"teacherip"}') + 5, stats
+    assert stats["by_port"] == {"UDP/19077": 2}, stats["by_port"]
+    assert stats["out_path"] == path and os.path.isfile(path)
+    text = open(path, encoding="utf-8").read()
+    assert "UDP" in text and "HEX:" in text and "19077" in text, text[:200]
+    assert any("19077" in e for e in events), events
+    assert not cap.running
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_capture_mode_guards():
+    """raw 模式在非 Windows 上必须明确报错（而不是静默抓到 0 个包）。"""
+    from oseasy_toolkit.features.capture import live
+
+    assert "auto" in live.MODES and "raw" in live.MODES and "listen" in live.MODES
+    try:
+        live.LiveCapture(mode="nope")
+        raise AssertionError("未知模式应报错")
+    except ValueError:
+        pass
+    if not live.is_windows():
+        cap = live.LiveCapture(mode="raw")
+        try:
+            cap.start()
+            raise AssertionError("非 Windows 上 raw 模式应报错")
+        except live.CaptureError as exc:
+            assert "Windows" in str(exc), exc
+        # auto 在非 Windows 上应退化为 listen，并在 notes 里说明
+        cap2 = live.LiveCapture(mode="auto", ports="19078")
+        info = cap2.start()
+        try:
+            assert info["mode"] == "listen", info
+            assert any("listen" in n for n in info["notes"]), info["notes"]
+        finally:
+            cap2.stop()
 
 
 def main():
@@ -1383,6 +1548,11 @@ def main():
     check("进程枚举单一来源", test_platform_primitives_single_source)
     check("Win32 兼容层委托平台层", test_winapi_shim_delegates)
     check("CLI 互斥与退出码", test_cli_guards_and_exit_codes)
+    check("Os-Easy 端口表", test_port_table)
+    check("抓包载荷识别", test_capture_decoders)
+    check("IP 解析与 pcap 写盘", test_capture_ip_parse_and_pcap)
+    check("抓包引擎 listen 模式", test_capture_engine_listen)
+    check("抓包模式门禁", test_capture_mode_guards)
     print()
     if failures:
         print("FAILED %d:" % len(failures))
