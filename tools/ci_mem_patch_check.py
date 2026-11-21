@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
 """独立补丁校验器（可脱离 OsEasy-ToolKit 运行，供 CI 使用）。
 
+为什么这里自带一份 PE 解析（pe_sections/rva2off）而**不** import oseasy_toolkit：
+本文件是"验证器"，验证对象正是包里的补丁实现。若它复用被测代码的定位逻辑，
+两边同时错就查不出来；它只从 tools/ci_patch_spec.json（由 export_ci_spec.py 导出）
+读取补丁规格——规格来自包，定位算法独立实现。这是刻意保留的重复，不要合并。
+
 三种检查：
   static  内存补丁站点：rva 处必须正好是 anchor，rva+anchor_off 处必须是 orig
   file    文件补丁：在临时副本上应用 → 校验字节 → 用 .bak 还原 → 校验还原

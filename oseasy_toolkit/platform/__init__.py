@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""平台层：操作系统相关的原语（只向下依赖 core）。
+"""平台能力层：Windows 原语（win 子包）与将来的其它平台实现（只依赖 core/domain）。
 
-当前仅提供 Windows 子包；本层不得 import features/regress/app。
+保持按需导入：platform.win 在非 Windows 上也能 import（只是调用时才失败），
+但不希望默认就把 ctypes 结构体全定义一遍。
 """
+
+__all__ = ["win"]
