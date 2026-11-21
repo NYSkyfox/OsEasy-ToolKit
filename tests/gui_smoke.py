@@ -134,6 +134,34 @@ def main():
         pump(app, 0.1)
         assert "desktop-type" in app.mmpc.v_preview.get("1.0", "end")
 
+        # 单行输入框拖选越界：自动滚动必须是连续的
+        # （ttk 原生是拖出边界先僵 300ms、之后每 100ms 才滚 2 个字符）
+        app.nb.select(app.mmpc)          # 控件必须已映射，合成事件才会送达
+        pump(app, 0.2)
+        _e = app.mmpc.e_target
+        _e.delete(0, "end")
+        _e.insert(0, "abcdefghij" * 12)
+        pump(app, 0.1)
+        _e.focus_force()
+        pump(app, 0.05)
+        _e.event_generate("<Button-1>", x=4, y=4)
+        pump(app, 0.05)
+        _x_start = _e.xview()[0]
+        _e.event_generate("<B1-Motion>", x=_e.winfo_width() + 60, y=4)
+        _samples = []
+        for _ in range(6):
+            pump(app, 0.03)
+            _samples.append(round(_e.xview()[0], 4))
+        _steps = sum(1 for _i in range(1, len(_samples)) if _samples[_i] > _samples[_i - 1])
+        assert _samples[-1] > _x_start, "拖出边界后输入框没有自动滚动: %r" % (_samples,)
+        assert _steps >= 3, "自动滚动不连续（%d/5 档有推进）: %r" % (_steps, _samples)
+        _e.event_generate("<ButtonRelease-1>", x=_e.winfo_width() + 60, y=4)
+        pump(app, 0.12)
+        _settled = _e.xview()[0]
+        pump(app, 0.12)
+        assert abs(_e.xview()[0] - _settled) < 1e-9, "松开鼠标后输入框仍在滚动"
+        app.mmpc.v_target.set("127.0.0.1")
+
         # 9030 预设：按钮齐全，且“恢复守护”可执行并回日志
         expected = {"probe", "exit-student", "restore", "verify-system", "stop-net-control"}
         assert set(app.mmpc.preset_buttons) == expected, set(app.mmpc.preset_buttons)

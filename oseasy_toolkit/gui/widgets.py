@@ -195,6 +195,130 @@ def labeled_entry(parent, label, var, width=26, row=None, col=0):
     return e
 
 
+class EntryDragScroll(object):
+    """让单行输入框「拖选到边界后自动滚动」变顺。
+
+    根因（Tk 侧，不是本工具的代码）：ttk 的 *TEntry* 类绑定在指针拖出控件后
+    走 ttk::Repeatedly + ttk::entry::AutoScroll，而 ttk/utils.tcl 里
+    Repeat(delay)=300ms、Repeat(interval)=100ms，AutoScroll 每次只滚 2 个
+    字符。也就是说：拖出边界先僵住 300ms，之后每 100ms 猛跳 2 个字符——手感
+    就是「一卡一卡」。
+
+    这里取消它那只慢速定时器（ttk::CancelRepeat），改用 15ms 一档、按指针
+    离边界多远滚 1~4 个字符，再用 ttk::entry::DragTo 续上选区，滚动即连续。
+    """
+
+    TICK_MS = 15      # 每档间隔，越小越顺
+    MAX_STEP = 4      # 单档最多滚几个字符（指针离得越远越快）
+    STEP_DIST = 24    # 每超出 24 像素多滚一个字符
+
+    def __init__(self, root):
+        self.root = root
+        self._widget = None
+        self._timer = None
+        self._x = 0        # 最近一次拖拽事件的 x（ttk 也是用事件坐标判断边界）
+        # 依赖 ttk 的 DragTo（Tk 8.6 / 9.0 都有）；没有就保持原生行为，不报错
+        try:
+            self.enabled = bool(root.tk.call("info", "procs", "ttk::entry::DragTo"))
+        except Exception:
+            self.enabled = False
+        if not self.enabled:
+            return
+        root.bind_all("<B1-Motion>", self._on_motion, add="+")
+        root.bind_all("<B1-Leave>", self._on_leave, add="+")
+        root.bind_all("<B1-Enter>", self._on_stop, add="+")
+        root.bind_all("<ButtonRelease-1>", self._on_stop, add="+")
+
+    # ---- 边界 ----
+    @staticmethod
+    def _outside(widget, x):
+        return x < 0 or x > widget.winfo_width()
+
+    def _cancel_stock(self):
+        """停掉 ttk 自带那只 300ms/100ms 的定时器——它不停就会继续一跳一跳。"""
+        try:
+            self.root.tk.call("ttk::CancelRepeat")
+        except Exception:
+            pass
+
+    # ---- 事件 ----
+    def _on_motion(self, event):
+        widget = event.widget
+        if not isinstance(widget, ttk.Entry):
+            return
+        try:
+            if self._outside(widget, event.x):
+                self._x = event.x
+                self._begin(widget)
+            elif widget is self._widget:
+                self._finish()
+        except tk.TclError:
+            self._finish()
+
+    def _on_leave(self, event):
+        widget = event.widget
+        if not isinstance(widget, ttk.Entry):
+            return
+        try:
+            self._x = event.x
+            if self._outside(widget, event.x):
+                self._begin(widget)
+        except tk.TclError:
+            self._finish()
+
+    def _on_stop(self, _event):
+        self._finish()
+
+    # ---- 滚动循环 ----
+    def _begin(self, widget):
+        self._cancel_stock()
+        if widget is not self._widget:
+            self._finish()
+            self._widget = widget
+        if self._timer is None:
+            self._timer = self.root.after(self.TICK_MS, self._tick)
+
+    def _finish(self):
+        if self._timer is not None:
+            try:
+                self.root.after_cancel(self._timer)
+            except Exception:
+                pass
+            self._timer = None
+        self._widget = None
+
+    def _tick(self):
+        self._timer = None
+        widget = self._widget
+        if widget is None:
+            return
+        try:
+            if not widget.winfo_exists():
+                self._finish()
+                return
+            width = widget.winfo_width()
+            x = self._x
+            if x < 0:
+                step = min(self.MAX_STEP, 1 + (-x) // self.STEP_DIST)
+                widget.xview_scroll(-step, "units")
+            elif x > width:
+                step = min(self.MAX_STEP, 1 + (x - width) // self.STEP_DIST)
+                widget.xview_scroll(step, "units")
+            else:
+                # 指针回到框内：交回 ttk 的常规拖选
+                self._finish()
+                return
+            widget.tk.call("ttk::entry::DragTo", widget._w, x)
+            self._timer = self.root.after(self.TICK_MS, self._tick)
+        except tk.TclError:
+            self._finish()
+
+
+def install_entry_drag_scroll(root):
+    """在应用启动时装一次，覆盖此后创建的所有 ttk.Entry。"""
+    return EntryDragScroll(root)
+
+
 def text_preview(obj):
     try:
         return json.dumps(obj, ensure_ascii=False)
