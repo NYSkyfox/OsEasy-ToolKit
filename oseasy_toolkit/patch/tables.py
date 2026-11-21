@@ -35,36 +35,13 @@ NOSHUTDOWN_SITES = [
     {"label": "ExitWindowsEx 包装入口(原站点)", "rva": 0xA9660,
      "anchor": bytes.fromhex("558bec81ec2c010000"), "anchor_off": 0,
      "orig": bytes.fromhex("558bec"), "new": bytes.fromhex("31c0c3")},
-    {"label": "shutdown.exe 调用点 call→NOP", "rva": 0xA977F,
-     "anchor": bytes.fromhex("68c87c5800e847ddffff"), "anchor_off": 5,
+    # 第二站点用 call rel32（相对位移，不随 ASLR 变化），锚点即 call 指令本身；
+    # rva 0xA9784 是 call 指令起点（原 0xA977F 是文件偏移/错位地址，运行时锚点不匹配）。
+    {"label": "shutdown.exe 调用点 call→NOP", "rva": 0xA9784,
+     "anchor": bytes.fromhex("e847ddffff"), "anchor_off": 0,
      "orig": bytes.fromhex("e847ddffff"), "new": bytes.fromhex("9090909090")},
 ]
 
-_SITES_BY_KEY = {"maxconnect": MAXCONNECT_SITES, "noshutdown": NOSHUTDOWN_SITES}
-for _spec in MEM_PATCHES:
-    if _spec["key"] in _SITES_BY_KEY:
-        _spec["sites"] = _SITES_BY_KEY[_spec["key"]]
-
-# 文件 patch：⑨ 追加 shutdown.exe 调用点（原有 ExitWindowsEx 点保留）
-_NOSHUTDOWN_FS = [t for t in EXTRA_TARGETS if t["key"] == "noshutdown"][0]["files"][0]
-if not any(p.get("label", "").startswith("shutdown.exe") for p in _NOSHUTDOWN_FS["points"]):
-    _NOSHUTDOWN_FS["points"].append({
-        "label": "shutdown.exe 调用点(call→NOP)",
-        "anchor": bytes.fromhex("68c87c5800e847ddffff"),
-        "anchor_off": 5,
-        "orig": bytes.fromhex("e847ddffff"),
-        "new": bytes.fromhex("9090909090"),
-    })
-
-# 多写入点的使用说明（界面/CLI 直接展示 note 字段）
-for _spec in MEM_PATCHES:
-    if _spec["key"] == "maxconnect":
-        _spec["effect"] = ("解除连接数上限：接受链不再走拒绝分支，且已陷入拒绝泵的进程改回接受泵；"
-                           "两个写入点必须同时生效")
-        _spec["note"] = "状态型限制：应用后新连接立即生效；教师端重启后需重新应用"
-    elif _spec["key"] == "noshutdown":
-        _spec["effect"] = ("拦截远程关机/重启：ExitWindowsEx 包装与 shutdown.exe 命令链同时封锁")
-        _spec["note"] = "学生端/系统重启后 patch 丢失；文件 patch 已同步覆盖两条链"
 
 # ---------------------------------------------------------------------------
 # 加密狗（Feitian ET99）相关补丁
@@ -141,15 +118,6 @@ MEM_PATCHES.append({
 # jnz 地址），导致运行时"锚点不匹配"，这些内存补丁从未真正生效过。
 # 修正依据：MultiClient.exe 的节映射 + 锚点唯一性（各锚点在文件内均只出现 1 次）。
 # ---------------------------------------------------------------------------
-_MEM_RVA_FIX = {
-    "mc_screen": 0x2C87F,             # 原 0x2C886 —— 那是锚点内 jnz 的位置，锚点起于 0x2C87F
-    "mouse_lock": 0x1AE10,            # 原 0x1A210 —— 文件偏移，非 RVA
-    "broadcast_as_window": 0x19FD7,   # 原 0x193D7 —— 文件偏移，非 RVA
-    "fullscreen_desktop": 0xFB5A,     # 原 0xEF5A  —— 文件偏移，非 RVA
-}
-for _spec in MEM_PATCHES:
-    if "sites" not in _spec and _spec["key"] in _MEM_RVA_FIX:
-        _spec["rva"] = _MEM_RVA_FIX[_spec["key"]]
 
 # ---------------------------------------------------------------------------
 # ASLR 修正：锚点里不能含"绝对地址立即数"
@@ -161,35 +129,93 @@ for _spec in MEM_PATCHES:
 # 这些站点在真机上必然"锚点不匹配"。修法：内存补丁改用**不含绝对地址**的锚点
 # （函数头 / call rel32 / 寄存器寻址指令），文件补丁的锚点保持原样（磁盘字节不受重定位影响）。
 # ---------------------------------------------------------------------------
-_MEM_ANCHOR_FIX = {
-    # key: (rva, anchor_hex, anchor_off, orig_hex, new_hex)
-    "stupwd": (0xB5460, "558bec6aff68", 0, "558bec6aff68", "b801000000c3"),
-    "dog_callback_stub": (0x18437B, "c785e4f7ffff", 6, "00a95500", "40da5c00"),
-}
-for _spec in MEM_PATCHES:
-    if "sites" in _spec or _spec["key"] not in _MEM_ANCHOR_FIX:
-        continue
-    _rva, _anchor, _off, _orig, _new = _MEM_ANCHOR_FIX[_spec["key"]]
-    _spec["rva"] = _rva
-    _spec["anchor"] = bytes.fromhex(_anchor)
-    _spec["anchor_off"] = _off
-    _spec["orig"] = bytes.fromhex(_orig)
-    _spec["new"] = bytes.fromhex(_new)
+# ---------------------------------------------------------------------------
+# 导入期一次性定型（R62）
+#
+# 旧实现用 7 轮 `for _spec in MEM_PATCHES` 就地改写（sites 注入、第二站点、
+# maxconnect 文案、RVA 修正、锚点修正、relocs），正确性依赖各轮的执行顺序，
+# 新增补丁极易漏改；另有一处 `[t for t in EXTRA_TARGETS ...][0]` 键改名即 IndexError。
+# 现在统一成：先建 key → 条目 的索引，再按 key 一次性赋值/update，
+# 不再依赖书写顺序，键写错会立刻抛出明确错误。最终数据与改造前逐字段一致。
+# ---------------------------------------------------------------------------
+def _index_by_key(items, table):
+    """把数据表建成 key → 条目 的索引；key 缺失/重复都直接报错。"""
+    out = {}
+    for item in items:
+        key = item.get("key")
+        if not key:
+            raise ValueError("%s 中存在缺少 key 的条目: %r" % (table, item))
+        if key in out:
+            raise ValueError("%s 中存在重复 key: %s" % (table, key))
+        out[key] = item
+    return out
 
-# noshutdown 的第二站点同理：改用 call rel32（相对位移，不随 ASLR 变化）
-for _spec in MEM_PATCHES:
-    if _spec["key"] != "noshutdown":
-        continue
-    for _site in _spec["sites"]:
-        if _site["rva"] == 0xA977F:
-            _site["rva"] = 0xA9784
-            _site["anchor"] = bytes.fromhex("e847ddffff")
-            _site["anchor_off"] = 0
-            _site["orig"] = bytes.fromhex("e847ddffff")
-            _site["new"] = bytes.fromhex("9090909090")
 
-# dog_callback_stub 的立即数是绝对地址（回调指针），需要重定位感知：
-# 运行时按 base - preferred_imagebase 调整 orig/anchor/new，否则写入的指针是错的。
-for _spec in MEM_PATCHES:
-    if _spec["key"] == "dog_callback_stub":
-        _spec["relocs"] = [[0, 4]]
+def _need(index, key, table):
+    """按键取条目；缺失时给出明确错误。"""
+    item = index.get(key)
+    if item is None:
+        raise ValueError("%s 中不存在 key=%s（数据表被改名了？）" % (table, key))
+    return item
+
+
+_MEM_BY_KEY = _index_by_key(MEM_PATCHES, "MEM_PATCHES")
+_SOLUTION_BY_KEY = _index_by_key(SOLUTIONS, "SOLUTIONS")
+_EXTRA_BY_KEY = _index_by_key(EXTRA_TARGETS, "EXTRA_TARGETS")
+
+# ① 多写入点：⑦ 接受链 + 拒绝泵、⑨ ExitWindowsEx + shutdown 命令链，必须成对修改
+_MEM_BY_KEY["maxconnect"]["sites"] = MAXCONNECT_SITES
+_MEM_BY_KEY["noshutdown"]["sites"] = NOSHUTDOWN_SITES
+
+# ② 多写入点的使用说明（界面/CLI 直接展示 note 字段）
+_MEM_BY_KEY["maxconnect"]["effect"] = (
+    "解除连接数上限：接受链不再走拒绝分支，且已陷入拒绝泵的进程改回接受泵；"
+    "两个写入点必须同时生效")
+_MEM_BY_KEY["maxconnect"]["note"] = "状态型限制：应用后新连接立即生效；教师端重启后需重新应用"
+_MEM_BY_KEY["noshutdown"]["effect"] = (
+    "拦截远程关机/重启：ExitWindowsEx 包装与 shutdown.exe 命令链同时封锁")
+_MEM_BY_KEY["noshutdown"]["note"] = "学生端/系统重启后 patch 丢失；文件 patch 已同步覆盖两条链"
+
+# ③ 文件 patch：⑨ 追加 shutdown.exe 调用点（原有 ExitWindowsEx 点保留）
+_NOSHUTDOWN_FS = _need(_EXTRA_BY_KEY, "noshutdown", "EXTRA_TARGETS")["files"][0]
+if not any(p.get("label", "").startswith("shutdown.exe")
+           for p in _NOSHUTDOWN_FS["points"]):
+    _NOSHUTDOWN_FS["points"].append({
+        "label": "shutdown.exe 调用点(call→NOP)",
+        "anchor": bytes.fromhex("68c87c5800e847ddffff"),
+        "anchor_off": 5,
+        "orig": bytes.fromhex("e847ddffff"),
+        "new": bytes.fromhex("9090909090"),
+    })
+
+# ④ RVA 修正：以下 4 条内存补丁的单点 rva 原本写错（把文件偏移当 RVA，或取成了锚点
+#    内部的 jnz 地址），导致运行时「锚点不匹配」，从未真正生效过。
+#    修正依据：MultiClient.exe 的节映射 + 锚点唯一性（各锚点在文件内均只出现 1 次）。
+_MEM_BY_KEY["mc_screen"]["rva"] = 0x2C87F             # 原 0x2C886 —— 锚点内 jnz 位置
+_MEM_BY_KEY["mouse_lock"]["rva"] = 0x1AE10            # 原 0x1A210 —— 文件偏移，非 RVA
+_MEM_BY_KEY["broadcast_as_window"]["rva"] = 0x19FD7   # 原 0x193D7 —— 文件偏移，非 RVA
+_MEM_BY_KEY["fullscreen_desktop"]["rva"] = 0xFB5A     # 原 0xEF5A  —— 文件偏移，非 RVA
+
+# ⑤ ASLR 修正：内存补丁的锚点里不能含「绝对地址立即数」
+#
+# CI（Windows runner，真实进程读取）证明：
+#   stupwd    : 文件 68 1c af 56 00 → 运行时 68 52 af 56 00（push 字符串地址被重定位）
+#   noshutdown: 文件 68 c8 7c 58 00 → 运行时 68 c8 7c 54 00（同上，差 imagebase 偏移）
+#   dog_callback_stub: 文件 00 a9 55 00 → 运行时 00 a9 df 00（mov imm32 回调地址被重定位）
+# 这些站点在真机上必然「锚点不匹配」。修法：内存补丁改用**不含绝对地址**的锚点
+# （函数头 / call rel32 / 寄存器寻址指令），文件补丁的锚点保持原样（磁盘字节不受重定位影响）。
+_MEM_BY_KEY["stupwd"].update({
+    "rva": 0xB5460,
+    "anchor": bytes.fromhex("558bec6aff68"),      # 函数头，不含绝对地址
+    "anchor_off": 0,
+    "orig": bytes.fromhex("558bec6aff68"),
+    "new": bytes.fromhex("b801000000c3"),         # mov eax,1; ret（恒返回「密码正确」）
+})
+
+# ⑥ 加密狗回调：立即数是绝对地址（回调指针），必须重定位感知 —— 运行时按
+#    base - preferred_imagebase 调整 anchor/orig/new，否则写入的指针是错的。
+#    anchor_off=6 处的 imm32 就是回调地址；锚点保持完整 10 字节
+#    （c785e4f7ffff00a95500），这样「启用」比对的 anchor 与「还原」比对的
+#    patched 长度一致（R41：旧表把锚点截成 6 字节，anchor_off=6 + orig 4 字节
+#    已越界，真正要写的 4 字节从未与原文比对）。
+_MEM_BY_KEY["dog_callback_stub"]["relocs"] = [[0, 4]]

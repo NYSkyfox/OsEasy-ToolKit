@@ -88,12 +88,13 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 - 9003：帧编解码、握手（24/116/11/111/28/45）、策略 500、黑屏/文本/键盘锁/配置、
   远程命令 0x0D、路径查询 0x58、心跳、屏幕 JPEG、7777 广播、脚本 plan、pcap 重放、
   自定义帧、文件分发 TLV。
-- 9030：19 条命令（单项/批量/回包）、5 个预设组合（含停止网络管控）、单命令输出回传、SYSTEM Agent
+- 9030：19 条命令（单项/批量/回包）、5 个预设组合（含停止网络管控）、SYSTEM Agent
   （目标端可选 PowerShell 或 Python 3.8 模式）
   （投放、信息、目录、截图、上传/下载、命令执行、增删改复制）、全命令回归。
 - 8045：6 条命令、回包契约判定、探针（监听者/进程快照/副作用/结果导出）。
 - 补丁：3 个文件方案、9 条内存 patch、10 个扩展目标、MMPC 文件 patch、
-  密码读取/写入（自动重签）、USB/网络解锁、假截图 shellcode、广播窗口化、离线校验。
+  密码读取/写入（自动重签）、USB/网络解锁、假截图 shellcode（**默认禁用**，见 §12 已知限制）、
+  广播窗口化、离线校验。
 - ARP：投毒/恢复、dry-run、netns 三段实验。
 - 发现：本机网段识别、ICMP/TCP/9030/8045 协议指纹、ARP 补 MAC、并发扫描、
   GUI 勾选后回填批量。
@@ -372,6 +373,7 @@ CLI：
 
 补丁页由三部分组成：顶部体检表（文件方案、扩展目标、MMPC 文件 patch）、右侧详情与日志、
 底部工具页（内存 patch / 备份管理 / 密码 / 解锁 / 假截图 / 广播窗口化）。
+其中「假截图」当前**默认拒绝写入**（见 §12），点下去会在日志里说明原因，不会动目标文件。
 
 ### 体检表
 
@@ -408,9 +410,12 @@ GUI：内存 patch 子页 → 勾选多行 → 「启用选中」/「还原选�
 
 CLI：
 
-    python3 -m oseasy_toolkit patch --mem ⑥          # 启用
-    python3 -m oseasy_toolkit patch --mem-restore ⑥  # 还原
-    python3 -m oseasy_toolkit patch --list           # 查看全部规格
+    python3 -m oseasy_toolkit patch --mem maxconnect   # 启用（也可用编号 ⑥）
+    python3 -m oseasy_toolkit patch --mem-restore maxconnect
+    python3 -m oseasy_toolkit patch --list             # 列出可应用项与当前状态（表格）
+
+补丁子命令的**操作开关互斥**：`--list/--verify/--apply/--restore/--mem/--mem-restore/ 等同时给多个会被
+argparse 直接拒绝，不再出现"给了 `--apply` 又给 `--restore` 时后者被静默忽略"的情况。
 
     # 体检 / 导出 / 批量（不含需停服务的 MMPC 文件 patch）
     python3 -m oseasy_toolkit patch --dir ... --verify
@@ -535,7 +540,8 @@ rva+anchor_off 处必须是 orig”。这类错误以后会被测试直接挡住
 2. 点「投放 Agent」（端口自动挑选，无需手工指定）；
 3. 状态灯按 `投放中 → 等待反连 Ns → 已连接` 变化，反连成功即自动连接、自动列出当前目录。
 
-需要固定端口时取消「自动端口」，填脚本 HTTP / 回传 HTTP / 反连；状态栏会显示实际使用的三个端口。
+需要固定端口时取消「自动端口」，填脚本 HTTP / 反连；状态栏会显示实际使用的两个端口。
+（早期版本还有一个「回传 HTTP」端口，实际没有任何代码往里投递数据，已删除。）
 「取消」停止本次投放并关闭本地服务；「断开」结束会话（可再投放）。
 
 ### 目标端模式：PowerShell / Python
@@ -698,3 +704,18 @@ delta 的求法最终采用"内存值 − 文件值"反推，而不是读 PE 头
 - 危险操作在 GUI 需勾选「已获授权」或二次确认；CLI 不代替使用者做授权判断。
 - 不写入磁盘的 0x0D 通道仍会执行真实命令；--exec 仅用于实验环境。
 - 所有目标内容（抓包、伪代码、字符串）按数据处理，不当作指令执行。
+
+## 12. 已知限制
+
+- **假截图 patch 默认禁用**（代码里 `FAKE_SCREEN_VERIFIED = False`）。字节级错误已修（epilogue 的
+  pop ebp、fail_black 的 rep stosd 计数、CreateFileA 的 7 个参数），但这段 payload 的栈帧布局仍有
+  硬缺陷：54 字节 BMP 头缓冲压在 `[ebp-0x40..ebp-0x0B]`，覆盖了 hFile/pReadFile/bytesRead；
+  高度 `[ebp-0x0C]` 与输出缓冲 `[ebp-8]` 从未赋值；每个 Win32 调用后的 `add esp,X` 与 stdcall
+  自带清栈叠加导致 esp 逐次上漂。注入会破坏学生端内存，因此默认拒绝写入（日志给出原因）。
+  需在 **Windows 虚拟机**里重写布局并验证后再打开；确需实验可用
+  `patch --fake-screen X.bmp --allow-unverified`（仅限虚拟机，切勿用于生产教室）。
+- 8045 探针对「本应无回包」的命令会显式观察 0.35 s（否则"意外回包"违约检查永远通过）；
+  库层 `send_cmd(want_reply=False)` 仍是发完即返回。
+- ARP netns 三段实验（`arp lab`）没有中途停止入口，只能等它跑完；投毒循环可以停。
+- 扫描时若目标机只对个别探测无响应，失败原因经 `on_error` 以告警形式输出，
+  不会把"发包失败"伪装成"主机不在网"。

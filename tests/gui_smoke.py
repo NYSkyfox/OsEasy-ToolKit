@@ -27,6 +27,18 @@ def pump(app, seconds):
         time.sleep(0.02)
 
 
+def pump_until(app, pred, timeout=6.0, step=0.05):
+    """轮询等后台任务回主线程：补丁体检已改成后台线程，固定 sleep 在慢盘上会抖。"""
+    end = time.time() + timeout
+    while time.time() < end:
+        app.update()
+        if pred():
+            return True
+        time.sleep(step)
+    app.update()
+    return pred()
+
+
 def main():
     app = ToolKitApp()
     try:
@@ -61,10 +73,12 @@ def main():
 
         # 补丁页：勾选/详情/筛选/内存表/备份页
         app.patch.v_dir.set(SAMPLE)
-        app.patch.refresh()
-        pump(app, 0.3)
         from oseasy_toolkit.patch import tables as _pt2
         expect_rows = len(_pt2.SOLUTIONS) + len(_pt2.EXTRA_TARGETS) + 1
+        app.patch.refresh()
+        # 等这次目录的体检真正落地（摘要文案带"可应用 N"），不能只看行数——
+        # 启动时默认目录的那次检测也会渲染出同样行数，但内容是不同的目录
+        pump_until(app, lambda: "可应用 %d" % expect_rows in app.patch.lbl_summary.cget("text"))
         rows = app.patch.tree.get_children()
         assert len(rows) == expect_rows, (len(rows), expect_rows)
         first = rows[0]
@@ -107,7 +121,7 @@ def main():
         app.confirm = lambda *a, **k: True
         app.patch.v_dir.set(tmp_patch)
         app.patch.refresh()
-        pump(app, 0.3)
+        pump_until(app, lambda: "文件缺失 0" in app.patch.lbl_summary.cget("text"))
         app.patch.selected = {"max_connect"}
         app.patch._run_batch(app.patch._apply_items({"max_connect"}), "测试应用")
         for _ in range(80):
@@ -127,7 +141,7 @@ def main():
         assert "备份回滚 完成" in app.patch.log.dump()
         app.patch.v_dir.set(SAMPLE)
         app.patch.refresh()
-        pump(app, 0.2)
+        pump_until(app, lambda: "可应用 %d" % expect_rows in app.patch.lbl_summary.cget("text"))
 
         # 9030 页：选择命令后预览可用
         app.mmpc._select_cmd("desktop-type")
@@ -441,6 +455,38 @@ def main():
             _M9030.UDP_PORT = _old_port
             _stop.set()
             _srv.close()
+
+        # ---- 本轮审查修复项的回归断言 ----
+        # R36：每个页签都必须实现 shutdown()，退出流程按表调用而不是 hasattr 探测
+        from oseasy_toolkit.gui import app as _appmod
+        for _name in _appmod.TAB_ATTRS:
+            _tab = getattr(app, _name, None)
+            assert _tab is not None, "页签缺失: %s" % _name
+            assert callable(getattr(_tab, "shutdown", None)), "页签缺少 shutdown(): %s" % _name
+
+        # R70：Agent 黑色终端的右键菜单必须有「清空」（靠显式注入 _ctx_clear）
+        if net_tab is not None:
+            _out = getattr(getattr(net_tab, "agent_tab", net_tab), "out_text", None)
+            if _out is not None:
+                _m2 = app.ctx_menu
+                _m2._on_right_click(type("E", (), {"widget": _out})())
+                assert "清空" in _labels_of(_m2.menu), _labels_of(_m2.menu)
+                _m2.menu.unpost()
+
+        # R35：日志/终端共用的裁剪函数可用，且超限后会裁到上限以内
+        import tkinter as _tk
+        from oseasy_toolkit.gui import widgets as _w
+        _probe = _tk.Text(app)
+        _probe.insert("1.0", "\n".join("line %d" % i for i in range(120)))
+        _lines_before = int(_probe.index("end-1c").split(".")[0])
+        _w.trim_text(_probe, max_lines=50, cut=10)
+        _lines_after = int(_probe.index("end-1c").split(".")[0])
+        assert _lines_after < _lines_before, (_lines_before, _lines_after)
+        # 软上限：每次超限裁掉 cut 行，连续写入下最终稳定在上限附近而不是无限增长
+        for _ in range(20):
+            _w.trim_text(_probe, max_lines=50, cut=10)
+        assert int(_probe.index("end-1c").split(".")[0]) <= 60, _probe.index("end-1c")
+        _probe.destroy()
 
         print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
               "memory patch, agent (files/cmd/transfer), scan dialog")

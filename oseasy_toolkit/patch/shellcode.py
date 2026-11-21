@@ -1,21 +1,24 @@
 # -*- coding: utf-8 -*-
 """假截图 shellcode 构建与 BMP 处理（x86 机器码）。
 
-本文件由既有实现机械迁移而来，保持行为一致；仅补充依赖导入。
+本文件由既有实现机械迁移而来；R2/R3 修正了 epilogue 的栈还原与
+fail_black 路径的 rep stos 计数（原实现会弹两次 ebp / 越界清零 4 倍字节）。
 """
 from __future__ import annotations
 
 import ctypes
-import hashlib
 import os
-import re
 import shutil
 import struct
-import subprocess
-import sys
-import time
 
+from .memory import (_PAGE_EXECUTE_READWRITE, _PROCESS_ALL_ACCESS,
+                     _find_pid_by_name, _get_module_base, _k32, _last_err)
 from .winapi import wintypes
+
+# 假截图内存 patch 的入口特征：未 patch 时函数头是 push ebp; mov ebp,esp；
+# 入口若已是 3 字节 NOP，则视为「已处理」，不再重复写入。
+_NOP3 = b"\x90\x90\x90"
+_PROLOGUE3 = b"\x55\x8b\xec"
 
 # ── 假截图 shellcode 生成（移植自 ManagerHelper va_patch） ──
 
@@ -151,11 +154,12 @@ def build_fake_screen_shellcode(filepath, func_size=0x160, iat_delta=0):
     cb.push_imm32(0)                               # hTemplate=NULL
     cb.push_imm32(0)                               # attributes=NULL
     cb.push_imm8(3)                                # OPEN_EXISTING
+    cb.push_imm32(0)                               # lpSecurityAttributes=NULL
     cb.push_imm32(0)                               # share=FILE_SHARE_READ
     cb.push_imm32(0x80000000)                      # GENERIC_READ
     cb.push_imm32(va_fp)                           # push fp
     cb.call_iat(_FAKE_IAT["CreateFileA"] + iat_delta)
-    cb.emit(0x83, 0xC4, 0x1C)                      # add esp,0x1C
+    cb.emit(0x83, 0xC4, 0x1C)                      # add esp,0x1C  (CreateFileA 7 参数 = 0x1C)
     cb.emit(0x3D, 0xFF, 0xFF, 0xFF, 0xFF)          # cmp eax,INVALID_HANDLE_VALUE
     cb.je_rel32("fail_black")
     cb.emit(0x89, 0x45, 0xE8)                      # mov [ebp-0x18],eax ; hFile
@@ -218,11 +222,11 @@ def build_fake_screen_shellcode(filepath, func_size=0x160, iat_delta=0):
     cb.label("fail_black")                          # 打开失败 → 全黑（安全）
     cb.emit(0x8B, 0x45, 0xF0)                      # mov eax,[ebp-0x10]  ; 宽
     cb.emit(0x0F, 0xAF, 0x45, 0xF4)                # imul eax,[ebp-0x0C] ; *高
-    cb.emit(0xC1, 0xE0, 0x02)                      # shl eax,2           ; dword 数
-    cb.emit(0x89, 0xC1)                            # mov ecx,eax         ; count
+    cb.emit(0xC1, 0xE0, 0x02)                      # shl eax,2           ; 字节数
+    cb.emit(0x89, 0xC1)                            # mov ecx,eax         ; 字节计数
     cb.emit(0x8B, 0x7D, 0xF8)                      # mov edi,[ebp-8]     ; p[2]
     cb.emit(0x31, 0xC0)                            # xor eax,eax         ; 存 0
-    cb.emit(0xF3, 0xAB)                            # rep stosd           ; 清零
+    cb.emit(0xF3, 0xAA)                            # rep stosb           ; 按字节清零
     cb.jmp_rel32("epilogue")                       # 未成功打开句柄，直接收尾
 
     cb.label("close_handle")
@@ -232,7 +236,8 @@ def build_fake_screen_shellcode(filepath, func_size=0x160, iat_delta=0):
     cb.jmp_rel32("epilogue")
 
     cb.label("epilogue")
-    cb.emit(0x5D)                                  # pop ebp
+    # leave = mov esp,ebp; pop ebp，已经同时还原 ebp 与调用者的 esp。
+    # 这里再 pop ebp 会弹两次：ebp 变成调用者的 ebp，ret 取到错误的返回地址。
     cb.emit(0xC9)                                  # leave
     cb.emit(0xC3)                                  # ret
 
@@ -301,15 +306,49 @@ def convert_bmp_topdown(path, log_func):
     struct.pack_into("<i", data, 22, -h)
     base, ext = os.path.splitext(path)
     out = base + "_topdown" + ext
-    open(out, "wb").write(bytes(data))
+    with open(out, "wb") as fp:
+        fp.write(bytes(data))
     log_func("  已转换 bottom-up → top-down：%s" % os.path.basename(out), "info")
     return out
 
 
-def apply_fake_screen(dirpath, tgt, bmp_path, log_func):
-    """假截图专用流程：准备 BMP → 生成 shellcode → 替换 352B 函数体。"""
+# 假截图 payload 的"是否已被真机验证"开关。
+#
+# 现状（2026-11 代码审查发现，见 docs/code-review-20261121.md 的 R71）：
+# 本 shellcode 的栈帧布局仍有硬缺陷，即使 R1-R3 的字节级错误已修，注入后仍会
+# 破坏学生端内存，因此**默认禁用**，必须在 Windows 虚拟机里重写并验证后才可打开：
+#   1. 54 字节 BMP 头写在 [ebp-0x40..ebp-0x0B]，把 hFile(-0x18)、pReadFile(-0x14)、
+#      bytesRead(-0x1C) 全部覆盖；ReadFile 还会把"已读字节数"写进它刚填好的头缓冲区中部。
+#   2. [ebp-0x0C]（高）与 [ebp-8]（调用方输出缓冲 p[2]）从未被赋值，读到的是栈垃圾。
+#   3. 每个 Win32 调用后的 add esp,X 与 stdcall 自带的清栈叠加，esp 逐次上漂，
+#      几次调用后会压到局部区。
+# 重写方向：把 BMP 头缓冲挪到局部区之外（或干脆不缓存头、用 SetFilePointer 跳读），
+# 参数改用 [ebp+8]/[ebp+0xC]/[ebp+0x10] 直接取，并按 stdcall 去掉多余的 add esp。
+FAKE_SCREEN_VERIFIED = False
+
+
+def _fake_screen_gate(log_func, allow_unverified):
+    """未通过真机验证时拒绝写入；返回 True 表示可以继续。"""
+    if FAKE_SCREEN_VERIFIED or allow_unverified:
+        return True
+    log_func("  [已禁用] 假截图 payload 的栈帧布局存在已知缺陷（R71），注入会破坏学生端内存。", "err")
+    log_func("  当前仅建议在 Windows 虚拟机里重写验证后再使用；确需实验可加 allow_unverified=True。", "err")
+    return False
+
+
+def apply_fake_screen(dirpath, tgt, bmp_path, log_func, allow_unverified=False):
+    """假截图专用流程：准备 BMP → 生成 shellcode → 替换 352B 函数体。
+
+    注意：payload 尚未通过真机验证（见 FAKE_SCREEN_VERIFIED 注释），默认拒绝执行。
+    """
+    # 局部导入：engine 目前只 import tables/pe，不会与 shellcode 成环；
+    # 放在函数内是为了将来 engine 反向引用 shellcode 时不会把包导入变成循环导入。
+    from .engine import _atomic_write, _bak_path, _point_offset
     log_func("=" * 60, "head")
     log_func("目标：%s" % tgt["name"], "head")
+    if not _fake_screen_gate(log_func, allow_unverified):
+        log_func("=" * 60, "head")
+        return False
     fs = tgt["files"][0]
     pt = fs["points"][0]
     fp = os.path.join(dirpath, fs["name"].replace('/', os.sep))
@@ -355,7 +394,8 @@ def apply_fake_screen(dirpath, tgt, bmp_path, log_func):
         log_func("  备份 → %s" % os.path.basename(bak), "info")
     buf = bytearray(data)
     buf[off:off + pt["func_size"]] = blob
-    open(fp, "wb").write(bytes(buf))
+    # 与 engine 的 4 处文件 patch 一致：原子替换，避免写一半留下半截 DLL
+    _atomic_write(fp, bytes(buf))
     back = open(fp, "rb").read()
     if back[off:off + pt["func_size"]] != blob:
         log_func("  [失败] 回读验证不一致！", "err")
@@ -368,11 +408,17 @@ def apply_fake_screen(dirpath, tgt, bmp_path, log_func):
     return True
 
 
-def apply_fake_screen_mem(log_func, bmp_path):
+def apply_fake_screen_mem(log_func, bmp_path, allow_unverified=False):
     """假截图 · 内存版：把 shellcode 直接写进运行中的 StudentLogic.dll。
-    无需重启学生端；按实际模块基址修正全部绝对地址（抗 ASLR）。"""
+    无需重启学生端；按实际模块基址修正全部绝对地址（抗 ASLR）。
+
+    注意：payload 尚未通过真机验证（见 FAKE_SCREEN_VERIFIED 注释），默认拒绝执行。
+    """
     log_func("=" * 60, "head")
     log_func("目标：假截图（内存版，立即生效）", "head")
+    if not _fake_screen_gate(log_func, allow_unverified):
+        log_func("=" * 60, "head")
+        return False
     pid = _find_pid_by_name("Student.exe")
     if pid is None:
         log_func("  [失败] 未找到 Student.exe（学生端未运行？）", "err")

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-import random
 import socket
 import struct
 import threading
@@ -42,6 +40,8 @@ class TeacherOptions(object):
         self.duration = float(duration)
         self.once = once
         self.broadcast_channel = int(broadcast_channel)
+        # broadcast_ip 只写进广播报文里的 teacher_ip 字段；目的地址恒为 255.255.255.255
+        #（历史命名如此，改名会波及 cli/zero_file，保守保留）
         self.broadcast_ip = broadcast_ip
         self.broadcast_port = int(broadcast_port)
         self.broadcast_interval = float(broadcast_interval)
@@ -96,6 +96,24 @@ def build_payload(kind, **kw):
     raise ValueError("unknown payload kind %r" % kind)
 
 
+def _read_file(path):
+    """整读一个文件（用 with，避免 Windows 上句柄泄漏/文件被锁）。"""
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
+def _iter_lines(path):
+    """逐行流式读（文件用完即关，不整读进内存）。"""
+    with open(path, "rb") as fh:
+        for line in fh:
+            yield line
+
+
+def _policy_frame(payload):
+    """cmd 500 策略帧：f3 恒为 payload 长度减 1，且不得为负。"""
+    return P.build_frame(0x1F4, 0, 0, max(0, len(payload) - 1), payload)
+
+
 def handshake_frames(opts):
     """抓包观察到的教师启动序列（24/116/11/111/28/45 [+500]）。"""
     name = opts.student_name
@@ -118,7 +136,7 @@ def handshake_frames(opts):
             pol = P.policy_payload(ctrlcode=0xBC000000, server_ip=opts.teacher_ip)
         else:
             pol = P.policy_payload(server_ip=opts.teacher_ip)
-        frames.append(P.build_frame(0x1F4, 0, 0, len(pol) - 1, pol))
+        frames.append(_policy_frame(pol))
     return frames
 
 
@@ -138,7 +156,7 @@ def load_script(path):
             payload = json.dumps(item["payload_json"], indent=3,
                                  ensure_ascii=False).encode("utf-8")
         elif "payload_file" in item:
-            payload = open(item["payload_file"], "rb").read()
+            payload = _read_file(item["payload_file"])
         else:
             payload = b""
         out.append((float(item.get("delay", 0.0)), int(item["cmd"]),
@@ -151,7 +169,7 @@ def parse_replay(path):
     """解析 tshark follow,tcp,raw 导出；制表符起始行属于 node1（教师侧）。"""
     bufs = {0: b"", 1: b""}
     frames = {0: [], 1: []}
-    for line in open(path, "rb"):
+    for line in _iter_lines(path):
         line = line.rstrip(b"\r\n")
         if not line:
             continue
@@ -225,19 +243,22 @@ class TeacherServer(object):
         self.stop_evt.set()
         self._bcast_stop.set()
         for conn in list(self.clients):
-            try:
-                conn.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-            try:
-                conn.close()
-            except OSError:
-                pass
+            # 统一走 _drop_client：关连接 + 从 clients 移除（幂等）
+            self._drop_client(conn)
         if self._srv is not None:
+            # shutdown 先唤醒阻塞在 accept() 的线程，再 close 释放监听端口
+            try:
+                self._srv.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
             try:
                 self._srv.close()
             except OSError:
                 pass
+            self._srv = None
+        if self._thread is not None:
+            # 等 accept 线程真正退出，stop() 返回后端口/资源才确实释放
+            self._thread.join(1.0)
         self.on_log("stopped", "info")
 
     @property
@@ -254,12 +275,39 @@ class TeacherServer(object):
         self.on_frame("out", cmd, f1, f2, f3, payload, note)
         return wire
 
+    def _drop_client(self, conn):
+        """关闭连接并从 clients 移除；返回是否是本次真正移除。
+
+        幂等：reader 线程与 _handle/stop() 都可能来收尾，重复调用不会出错。
+        返回值用于调用方「同一连接只记一次日志」。
+        """
+        with self.lock:
+            if conn in self.clients:
+                self.clients.remove(conn)
+                first = True
+            else:
+                first = False
+        try:
+            conn.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        try:
+            conn.close()
+        except OSError:
+            pass
+        return first
+
     def send(self, cmd, f1=0, f2=0, f3=None, payload=b""):
         if not self.clients:
             raise RuntimeError("没有已连接的学生")
         wire = P.build_frame(cmd, f1, f2, f3, payload)
         for conn in list(self.clients):
-            self.send_raw(conn, wire)
+            try:
+                self.send_raw(conn, wire)
+            except OSError as exc:
+                # 单个死连接不能中断整轮发送：移除它，后面的学生继续收
+                if self._drop_client(conn):
+                    self.on_log("发送失败，已移除连接: %s" % exc, "warn")
         return wire
 
     def send_remote_command(self, para, tag=0, path="cmd.exe", f3_mode="len"):
@@ -278,18 +326,20 @@ class TeacherServer(object):
             except OSError:
                 break
             self.on_session(peer, True)
-            self.clients.append(conn)
+            with self.lock:
+                self.clients.append(conn)
             threading.Thread(target=self._handle, args=(conn, peer),
                              name="session", daemon=True).start()
             if self.opts.once:
-                # 等待该会话结束
-                while self.clients and not self.stop_evt.is_set():
-                    time.sleep(0.1)
+                # 等待该会话结束（reader 收到 EOF 会把自己从 clients 移除）
+                while self.clients and not self.stop_evt.wait(0.1):
+                    pass
                 break
 
     def _handle(self, conn, peer):
         self.on_log("student connected from %s:%d" % (peer[0], peer[1]), "done")
-        reader = threading.Thread(target=self._reader, args=(conn,), daemon=True)
+        reader = threading.Thread(target=self._reader, args=(conn,), name="session-rx",
+                                  daemon=True)
         reader.start()
         try:
             if self.opts.handshake:
@@ -298,8 +348,7 @@ class TeacherServer(object):
                     time.sleep(self.opts.handshake_gap)
                 self.on_log("handshake sent", "info")
             if self.opts.policy_file:
-                payload = open(self.opts.policy_file, "rb").read()
-                self.send_raw(conn, P.build_frame(0x1F4, 0, 0, max(0, len(payload) - 1), payload),
+                self.send_raw(conn, _policy_frame(_read_file(self.opts.policy_file)),
                               "policy-file")
             if self.script:
                 threading.Thread(target=self._script_loop, args=(conn,), daemon=True).start()
@@ -307,41 +356,43 @@ class TeacherServer(object):
                 threading.Thread(target=self._replay_loop, args=(conn,), daemon=True).start()
             if self.opts.heartbeat > 0:
                 threading.Thread(target=self._heartbeat_loop, args=(conn,), daemon=True).start()
-            while not self.stop_evt.is_set():
-                if not self.clients or conn.fileno() == -1:
-                    break
-                time.sleep(0.2)
+            # 会话何时结束由 reader 决定（收到 EOF / 对端关闭 / stop()），这里只等它
+            reader.join()
         except OSError:
             pass
         finally:
-            try:
-                conn.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-            conn.close()
-            if conn in self.clients:
-                self.clients.remove(conn)
+            # 幂等收尾：reader 正常退出时这里已经移除并关闭过，不会重复关
+            self._drop_client(conn)
+            reader.join(1.0)      # 异常路径下确保 reader 已经退出
             self.on_session(peer, False)
             self.on_log("student disconnected (out=%d in=%d)"
                         % (self.frames_out, self.frames_in), "info")
 
     def _reader(self, conn):
         buf = b""
-        conn.settimeout(0.5)
-        while not self.stop_evt.is_set():
-            try:
-                chunk = conn.recv(65536)
-            except socket.timeout:
-                continue
-            except OSError:
-                break
-            if not chunk:
-                break
-            buf += chunk
-            frames, buf = P.parse_frames(buf)
-            for cmd, f1, f2, f3, payload in frames:
-                self.frames_in += 1
-                self.on_frame("in", cmd, f1, f2, f3, payload)
+        try:
+            conn.settimeout(0.5)
+            while not self.stop_evt.is_set():
+                try:
+                    chunk = conn.recv(65536)
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                buf += chunk
+                frames, buf = P.parse_frames(buf)
+                if len(buf) > P.MAX_BUFFER:
+                    # 兜底：parse_frames 已保证 rest 不超上限，这里防御其它来源的堆积
+                    self.on_log("接收缓冲超过 %d 字节，截断保留尾部" % P.MAX_BUFFER, "warn")
+                    buf = buf[-P.MAX_BUFFER:]
+                for cmd, f1, f2, f3, payload in frames:
+                    self.frames_in += 1
+                    self.on_frame("in", cmd, f1, f2, f3, payload)
+        finally:
+            # EOF / 对端关闭 / stop() 都从这条路径收尾：关连接 + 从 clients 移除
+            self._drop_client(conn)
 
     def _heartbeat_loop(self, conn):
         while not self.stop_evt.wait(self.opts.heartbeat):
@@ -369,27 +420,28 @@ class TeacherServer(object):
                 return
 
     # ---- 7777 广播 -------------------------------------------------------
-    @staticmethod
-    def channel_checksum():
-        val = 0
-        for i in range(6):
-            r = random.randint(0, 3)
-            val = val * 10 + (2 * r if (i & 1) == 0 else 1 + 2 * r)
-        return val
-
     def _broadcast_loop(self):
+        # 校验码统一用 core.protocol 的实现（6 位奇偶交替，与抓包一致）
+        # broadcast_ip 只是报文里的 teacher_ip 内容；目的地址恒为 255.255.255.255
         ip = self.opts.broadcast_ip or "127.0.0.1"
         port = self.opts.broadcast_port
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        while not self._bcast_stop.wait(self.opts.broadcast_interval):
-            msg = ('{\n "channel" : %d,\n "checksum" : %d,\n "msg_id" : "teacherip",\n'
-                   ' "teacher_ip" : "%s"\n}' % (self.opts.broadcast_channel,
-                                                 self.channel_checksum(), ip))
-            try:
-                s.sendto(msg.encode("utf-8"), ("255.255.255.255", port))
-                self.on_log("7777 broadcast channel=%d" % self.opts.broadcast_channel, "info")
-            except OSError as exc:
-                self.on_log("broadcast failed: %s" % exc, "err")
-                break
-        s.close()
+        try:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            sent = 0
+            while not self._bcast_stop.wait(self.opts.broadcast_interval):
+                sent += 1
+                msg = ('{\n "channel" : %d,\n "checksum" : %d,\n "msg_id" : "teacherip",\n'
+                       ' "teacher_ip" : "%s"\n}' % (self.opts.broadcast_channel,
+                                                     P.channel_checksum(), ip))
+                try:
+                    s.sendto(msg.encode("utf-8"), ("255.255.255.255", port))
+                except OSError as exc:
+                    self.on_log("broadcast failed: %s" % exc, "err")
+                    break
+                # 每 3 秒一条太吵：只在第 1 次与每 100 次输出 info，其余静默
+                if sent == 1 or sent % 100 == 0:
+                    self.on_log("7777 broadcast channel=%d (#%d)"
+                                % (self.opts.broadcast_channel, sent), "info")
+        finally:
+            s.close()

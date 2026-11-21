@@ -24,7 +24,7 @@ app = ToolKitApp()
 try:
     app.nb.select(app.patch)
     app.patch.v_dir.set(SAMPLE)
-    app.patch.refresh()
+    app.patch.refresh(sync=True)
     pump(app, 1.0)
     rows = app.patch.tree.get_children()
     if rows:

@@ -23,13 +23,9 @@ except Exception:  # 非 Windows / 精简 Python
         LPCVOID = ctypes.c_void_p
         LPCWSTR = ctypes.c_wchar_p
         LPWSTR = ctypes.c_wchar_p
-        ULONG_PTR = ctypes.c_ulonglong if ctypes.sizeof(ctypes.c_void_p) == 8 else ctypes.c_ulong
 
     wintypes = _WinTypes()
 
-kernel32 = None
-if IS_WINDOWS:  # pragma: no cover - 仅在 Windows 执行
-    try:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    except Exception:
-        kernel32 = ctypes.windll.kernel32
+# 说明：本模块只提供 ctypes 类型兼容层。不在这里缓存 kernel32：memory.py 自行
+# 按需 WinDLL(..., use_last_error=True) 并声明原型（_k32()），重复持有一份
+# kernel32 句柄既无用又会让人误以为可以直接调用。

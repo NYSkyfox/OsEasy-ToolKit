@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-"""网络辅助：目标解析、UDP 请求/回包、TCP 帧读取。"""
+"""网络辅助：主机/目标列表解析（纯标准库，不做网络 IO）。
+
+UDP 收发统一走 services/udp_bus.py；TCP 帧读取已随 R24 的重同步需求移除
+（原 udp_request / FrameReader / tcp_connect / format_hostport 全项目零调用）。
+"""
 from __future__ import annotations
 
 import re
-import socket
-import time
 
 
 def parse_hostport(text, default_port=0):
@@ -16,10 +18,6 @@ def parse_hostport(text, default_port=0):
         host, port = text.rsplit(":", 1)
         return host, int(port)
     return text, int(default_port)
-
-
-def format_hostport(host, port):
-    return "%s:%d" % (host, int(port))
 
 
 def _valid_ipv4(text):
@@ -76,68 +74,3 @@ def parse_targets(text):
                 seen.add(host)
                 out.append(host)
     return out
-
-
-def udp_request(host, port, data, timeout=1.5, expect_reply=True, bind=None):
-    """发送一个 UDP 数据报，可选等待回包。
-
-    返回 dict: sent / reply(bytes or None) / peer / error / seconds。
-    """
-    result = {"sent": len(data), "reply": None, "peer": None,
-              "error": None, "seconds": 0.0}
-    t0 = time.time()
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        if bind:
-            sock.bind(bind)
-        sock.settimeout(timeout)
-        if isinstance(port, str) and ":" in str(host):
-            host, port = parse_hostport(host)
-        sock.sendto(data, (host, int(port)))
-        if expect_reply:
-            try:
-                reply, peer = sock.recvfrom(65535)
-                result["reply"] = reply
-                result["peer"] = peer
-            except socket.timeout:
-                result["error"] = "timeout"
-            except OSError as exc:
-                result["error"] = str(exc)
-    except OSError as exc:
-        result["error"] = str(exc)
-    finally:
-        sock.close()
-        result["seconds"] = round(time.time() - t0, 3)
-    return result
-
-
-class FrameReader(object):
-    """TCP 流式帧读取器：累积字节，按 9003 帧长切分。"""
-
-    def __init__(self, sock, stop_event=None, timeout=0.5):
-        self.sock = sock
-        self.sock.settimeout(timeout)
-        self.buf = b""
-        self.stop_event = stop_event
-
-    def poll(self):
-        """读取一次，返回本次解出的帧列表（可能为空）。"""
-        from .protocol import parse_frames
-        try:
-            chunk = self.sock.recv(65536)
-        except socket.timeout:
-            return []
-        except OSError:
-            return []
-        if not chunk:
-            raise EOFError("peer closed")
-        self.buf += chunk
-        frames, self.buf = parse_frames(self.buf)
-        return frames
-
-    def send_frame(self, wire):
-        self.sock.sendall(wire)
-
-
-def tcp_connect(host, port, timeout=5.0):
-    return socket.create_connection((host, int(port)), timeout=timeout)

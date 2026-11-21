@@ -6,13 +6,6 @@
 from __future__ import annotations
 
 import ctypes
-import hashlib
-import os
-import re
-import shutil
-import struct
-import subprocess
-import sys
 import time
 
 from .winapi import wintypes
@@ -112,12 +105,18 @@ def _usb_reenumerate_storage():
             ]
 
         # 解析 USBSTOR GUID 为 16 字节（Windows 内部小端序）
+        # 规范 GUID 文本只有 5 段：4+2+2+2+6 = 16 字节。旧实现多取了一个
+        # parts[5]，每次都 IndexError 被 except 吞掉，重枚举从未真正执行过（R4）。
         g = _USBSTOR_GUID.strip('{}')
         parts = g.split('-')
+        if len(parts) != 5:
+            return 0, "USBSTOR GUID 格式错误（应为 5 段）：%r" % _USBSTOR_GUID
         # 前 3 段（4+2+2 字节）按字节序反序，后 2 段（2+6 字节）保持原序
         raw = (bytes.fromhex(parts[0])[::-1] + bytes.fromhex(parts[1])[::-1]
                + bytes.fromhex(parts[2])[::-1] + bytes.fromhex(parts[3])
-               + bytes.fromhex(parts[4]) + bytes.fromhex(parts[5]))
+               + bytes.fromhex(parts[4]))
+        if len(raw) != 16:
+            return 0, "USBSTOR GUID 解析后不是 16 字节：%d" % len(raw)
         guid_arr = (ctypes.c_ubyte * 16).from_buffer_copy(raw)
 
         hDevInfo = SetupDi.GetClassDevsW(
@@ -137,25 +136,24 @@ def _usb_reenumerate_storage():
         SetupDi.SetupDiDestroyDeviceInfoList(hDevInfo)
         return count, ""
     except Exception as e:
-        return 0, str(e)
+        # 异常文本必须回传：旧实现把它吞掉，上层只能显示「未检测到 USBSTOR 设备」
+        return 0, "%s: %s" % (type(e).__name__, e)
 
 
 def usb_unlock_full(log_func):
     """完整 USB 解锁流程：Stop → 验证 → 若设备已死则重枚举。"""
-    import time
-
     log_func("===== USB 解锁开始 =====", "head")
 
     if not _is_admin():
         log_func("  [错误] 当前非管理员权限，无法打开内核设备。", "err")
         log_func("  请右键本工具 → 以管理员身份运行。", "err")
-        return
+        return False
 
     # Step 1: StopWorking
     ok, msg = _usb_stop_working()
     if not ok:
         log_func("  [失败] %s" % msg, "err")
-        return
+        return False
     log_func("  [OK] %s" % msg, "done")
 
     # Step 2: 验证
@@ -182,10 +180,14 @@ def usb_unlock_full(log_func):
     n, msg4 = _usb_reenumerate_storage()
     if n > 0:
         log_func("  [OK] 已重新枚举 %d 个 USB 存储设备节点" % n, "done")
+    elif msg4:
+        # 失败原因必须打出来：旧实现把异常吞成「U 盘未插入」，把用户引向查硬件
+        log_func("  [失败] USB 存储设备重枚举失败：%s" % msg4, "err")
     else:
-        log_func("  [信息] 未检测到 USBSTOR 设备（U 盘未插入？）" , "info")
+        log_func("  [信息] 未检测到 USBSTOR 设备（U 盘未插入？）", "info")
 
     log_func("===== USB 解锁完成，请尝试使用 U 盘 =====", "head")
+    return True
 
 
 def _net_open():
@@ -222,21 +224,19 @@ def _net_set_speed(h, data):
 
 def net_enable_full(log_func):
     """完整网络解锁：GET → 清零 disableInternet/disableNet → SET 回写。"""
-    import time
-
     log_func("===== 网络解锁开始 =====", "head")
 
     if not _is_admin():
         log_func("  [错误] 当前非管理员权限，无法打开内核设备。", "err")
         log_func("  请右键本工具 → 以管理员身份运行。", "err")
-        return
+        return False
 
     h = _net_open()
     if h is None:
         err = ctypes.windll.kernel32.GetLastError()
         log_func("  [失败] CreateFile 失败 (error=%d)：%s" % (
             err, "驱动未加载/设备不存在" if err == 2 else "权限不足（需管理员）" if err == 5 else "未知错误"), "err")
-        return
+        return False
 
     # Step 1: GET 当前设置
     cur = _net_get_speed(h)
@@ -244,7 +244,7 @@ def net_enable_full(log_func):
         err = ctypes.windll.kernel32.GetLastError()
         log_func("  [失败] GET SpeedControl 失败 (error=0x%08X)" % err, "err")
         ctypes.windll.kernel32.CloseHandle(h)
-        return
+        return False
     log_func("  [OK] 读取当前设置：disableInternet=%d, disableNet=%d" % (
         cur[_OFF_DISABLE_INTERNET], cur[_OFF_DISABLE_NET]), "done")
 
@@ -259,7 +259,7 @@ def net_enable_full(log_func):
     if not ok:
         err = ctypes.windll.kernel32.GetLastError()
         log_func("  [失败] SET SpeedControl 失败 (error=0x%08X)" % err, "err")
-        return
+        return False
     log_func("  [OK] 已清除 disableInternet / disableNet 并回写", "done")
 
     # Step 4: 回读验证
@@ -274,4 +274,5 @@ def net_enable_full(log_func):
             log_func("  [警告] 回读验证未通过，请重试", "err")
 
     log_func("===== 网络解锁完成，请测试上网 =====", "head")
+    return True
 

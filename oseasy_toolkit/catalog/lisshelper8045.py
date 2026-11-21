@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""LissHelper UDP 8045 命令目录（6 条，定长精确匹配，无认证）。"""
+"""LissHelper UDP 8045 命令目录（6 条，定长精确匹配，无认证）。
+
+字段: type/desc/risk/fields/replies；fields 为 dict 列表
+{"name", "type", "default", "hint", "required"}，
+type ∈ str/int/bool/choice（choice 另带 "choices"）。
+"""
 from __future__ import annotations
 
 COMMANDS = [
@@ -25,26 +30,30 @@ COMMANDS = [
         "fields": [
             {
                 "name": "networktraffic",
-                "kind": "bool",
+                "type": "bool",
                 "default": True,
+                "required": False,
                 "hint": "网络流量管控维度"
             },
             {
                 "name": "network",
-                "kind": "bool",
+                "type": "bool",
                 "default": True,
+                "required": False,
                 "hint": "网络管控维度"
             },
             {
                 "name": "device",
-                "kind": "bool",
+                "type": "bool",
                 "default": True,
+                "required": False,
                 "hint": "设备（USB 等）维度"
             },
             {
                 "name": "process",
-                "kind": "bool",
+                "type": "bool",
                 "default": True,
+                "required": False,
                 "hint": "进程/应用维度"
             }
         ]
@@ -57,26 +66,30 @@ COMMANDS = [
         "fields": [
             {
                 "name": "stopnetworktraffic",
-                "kind": "bool",
+                "type": "bool",
                 "default": True,
+                "required": False,
                 "hint": "停止网络流量管控"
             },
             {
                 "name": "stopnetwork",
-                "kind": "bool",
+                "type": "bool",
                 "default": True,
+                "required": False,
                 "hint": "停止网络管控"
             },
             {
                 "name": "stopdevice",
-                "kind": "bool",
+                "type": "bool",
                 "default": True,
+                "required": False,
                 "hint": "停止设备管控"
             },
             {
                 "name": "stopprocess",
-                "kind": "bool",
+                "type": "bool",
                 "default": True,
+                "required": False,
                 "hint": "停止进程/应用管控"
             }
         ]
@@ -89,8 +102,9 @@ COMMANDS = [
         "fields": [
             {
                 "name": "broadcasttype",
-                "kind": "choice",
+                "type": "choice",
                 "default": "closeall",
+                "required": False,
                 "hint": "广播类型（未知类型会复用上一次的码）",
                 "choices": [
                     "closeall",
@@ -104,8 +118,9 @@ COMMANDS = [
             },
             {
                 "name": "start",
-                "kind": "bool",
+                "type": "bool",
                 "default": False,
+                "required": False,
                 "hint": "true=开始 / false=结束"
             }
         ]
@@ -118,20 +133,23 @@ COMMANDS = [
         "fields": [
             {
                 "name": "ip",
-                "kind": "str",
+                "type": "str",
                 "default": "127.0.0.1",
+                "required": True,
                 "hint": "传给 SDK / 嗅探器命令行的 IP"
             },
             {
                 "name": "mac",
-                "kind": "str",
+                "type": "str",
                 "default": "",
+                "required": False,
                 "hint": "MAC（可空）"
             },
             {
                 "name": "filepath",
-                "kind": "str",
+                "type": "str",
                 "default": "",
+                "required": False,
                 "hint": "关键词库/输出路径（可空）"
             }
         ]

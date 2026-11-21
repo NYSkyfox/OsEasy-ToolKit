@@ -13,6 +13,29 @@ from . import tables
 from .pe import pe_va_to_offset
 
 
+def _atomic_write(path, data):
+    """原子写盘：同目录 .tmp → flush + fsync → os.replace 覆盖目标。
+
+    R43：直接 open(path, "wb").write() 会先把目标截断，写一半断电/磁盘满/进程被杀
+    时目标 exe 就变成半截文件（用户看到的是「学生端起不来」而不是「patch 失败」）。
+    os.replace 在同一分区上是原子的：结果要么是旧内容，要么是新内容。
+    写失败时清掉 .tmp 并把异常抛给调用方（PermissionError 由各入口转成提示）。"""
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "wb") as fp:
+            fp.write(data)
+            fp.flush()
+            os.fsync(fp.fileno())
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 # --------------------------------------------------------------------------
 # 单方案
 # --------------------------------------------------------------------------
@@ -108,7 +131,7 @@ def apply_solution(dirpath, sol):
             msgs.append("%s 已修改 (0x%X: %s→%s)" % (
                 p["label"], off, p["orig"].hex(" "), p["new"].hex(" ")))
         try:
-            open(fp, "wb").write(bytes(buf))
+            _atomic_write(fp, bytes(buf))
         except PermissionError:
             return False, "写入失败：文件被占用，请先关闭 Os-Easy"
         return True, "；".join(msgs)
@@ -128,7 +151,7 @@ def apply_solution(dirpath, sol):
     buf = bytearray(data)
     buf[off:off + len(sol["new"])] = sol["new"]
     try:
-        open(fp, "wb").write(bytes(buf))
+        _atomic_write(fp, bytes(buf))
     except PermissionError:
         return False, "写入失败：文件可能被教师端进程占用，请先关闭 Os-Easy 再试"
     return True, "已修改（文件偏移 0x%X：%s -> %s）" % (
@@ -253,7 +276,7 @@ def apply_target(dirpath, tgt, log_func, skips=None):
             log_func("  ✓ %-16s off=0x%06X  %s → %s" % (
                 pt["label"], off, pt["orig"].hex(" "), pt["new"].hex(" ")), "done")
         try:
-            open(fp, "wb").write(bytes(buf))
+            _atomic_write(fp, bytes(buf))
         except PermissionError:
             log_func("  [失败] 写入被拒绝（文件被占用？请先退出 Os-Easy）", "err")
             ok_all = False
@@ -276,19 +299,28 @@ def restore_target(dirpath, tgt, log_func):
     log_func("=" * 60, "head")
     log_func("还原：%s" % tgt["name"], "head")
     done = 0
+    failed = []
     for fs in tgt["files"]:
         fp = os.path.join(dirpath, fs["name"].replace("/", os.sep))
         bak = _bak_path(fp, fs)
         if not os.path.exists(bak):
             log_func("  ○ %s：无备份，跳过" % fs["name"], "info")
             continue
-        shutil.copy2(bak, fp)
+        try:
+            shutil.copy2(bak, fp)
+        except (PermissionError, OSError) as exc:
+            log_func("  [失败] %s 还原失败：%s（文件被占用？请先退出 Os-Easy）"
+                     % (fs["name"], exc), "err")
+            failed.append(fs["name"])
+            continue
         log_func("  ✓ %s 已还原（%s）" % (fs["name"], os.path.basename(bak)), "done")
         done += 1
-    if not done:
+    if not done and not failed:
         log_func("  没有可还原的文件", "info")
     log_func("=" * 60, "head")
-    return done > 0
+    # 只有「至少还原了一个文件、且没有任何失败」才算成功；
+    # 旧实现 return done > 0 会把「部分失败」当成功，GUI/CLI 看不到问题。
+    return done > 0 and not failed
 
 
 def target_state(dirpath, tgt, skips=None):
@@ -381,7 +413,7 @@ def mmpc_file_patch(dirpath, log_func):
     buf = bytearray(data)
     buf[pos:pos + len(orig)] = new
     try:
-        open(fp, "wb").write(bytes(buf))
+        _atomic_write(fp, bytes(buf))
     except PermissionError:
         log_func("  [失败] 无写入权限！请先停 MMPC 服务: sc stop MMPC", "err")
         return False
@@ -399,6 +431,11 @@ def mmpc_file_restore(dirpath, log_func):
     if not os.path.exists(bak):
         log_func("  无备份，无法还原", "err")
         return False
-    shutil.copy2(bak, fp)
+    try:
+        shutil.copy2(bak, fp)
+    except (PermissionError, OSError) as exc:
+        log_func("  [失败] %s 还原失败：%s（请先停 MMPC 服务: sc stop MMPC）"
+                 % (os.path.basename(fp), exc), "err")
+        return False
     log_func("  已还原 %s" % os.path.basename(fp), "done")
     return True

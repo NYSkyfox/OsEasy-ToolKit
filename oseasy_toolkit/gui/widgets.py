@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import queue
+import re
 import sys
 import threading
 import time
+import traceback
 import tkinter as tk
 from tkinter import ttk
 
@@ -14,9 +16,34 @@ LOG_TAGS = {
     "done": {"foreground": "#1e7b34"},
     "warn": {"foreground": "#b26a00"},
     "err": {"foreground": "#b00020"},
-    "head": {"foreground": "#333333", "font": ("TkDefaultFont", 9, "bold")},
+    # 具体字体在 LogPanel 里按运行时真实族名补上：TkDefaultFont 是"命名字体"，
+    # 不是族名，直接放进 font=("TkDefaultFont", 9) 在非 Windows 下会静默失效（R68）。
+    "head": {"foreground": "#333333"},
     "dim": {"foreground": "#666666"},
 }
+
+
+def font_family(widget, name="TkDefaultFont"):
+    """取命名字体的真实族名；取不到时返回 None（调用方回退默认字体）。"""
+    try:
+        from tkinter import font as tkfont
+        return tkfont.nametofont(name, widget).actual("family")
+    except Exception:
+        return None
+
+
+def trim_text(widget, max_lines=5000, cut=500):
+    """Text 控件超过 max_lines 行时从顶部裁掉 cut 行。
+
+    LogPanel 与 Agent 命令终端共用（R35）：两者都是"只追加"的输出区，长时间运行
+    后 Tk Text 里堆几十万行会明显拖慢滚动与重绘。
+    """
+    try:
+        lines = int(widget.index("end-1c").split(".")[0])
+        if lines > max_lines:
+            widget.delete("1.0", "%d.0" % (cut + 1))
+    except (tk.TclError, ValueError):
+        pass
 
 
 class LogPanel(ttk.Frame):
@@ -32,15 +59,17 @@ class LogPanel(ttk.Frame):
         self.columnconfigure(0, weight=1)
         for tag, cfg in LOG_TAGS.items():
             self.text.tag_configure(tag, **cfg)
+        family = font_family(self)
+        if family:
+            self.text.tag_configure("head", font=(family, 9, "bold"))
         self._count = 0
 
     def log(self, text, tag="info"):
         self.text.configure(state="normal")
         self.text.insert("end", time.strftime("[%H:%M:%S] ") + str(text) + "\n", tag)
         self._count += 1
-        if self._count > 5000:
-            self.text.delete("1.0", "500.0")
-            self._count = 4900
+        # 超过 5000 行裁掉前 500 行（与 Agent 终端共用同一个裁剪函数）
+        trim_text(self.text)
         self.text.see("end")
         self.text.configure(state="disabled")
 
@@ -55,43 +84,76 @@ class LogPanel(ttk.Frame):
 
 
 class FormBuilder(ttk.Frame):
-    """按字段描述生成表单。
+    """按字段描述生成表单（C2：fields 为 dict 列表，过渡期兼容旧四元组）。
 
-    fields: [{"name","kind","default","hint","choices"}]；kind in bool/choice/str/int
+    dict 字段：{"name", "type", "default", "hint", "required", "choices"}
+      * type: str / int / bool / choice；旧键名 kind 作为 type 的别名读取
+      * required 为真时标签加星号
+    旧格式：[name, default, hint, required]，按 str 渲染（过渡期兼容）
+    渲染：int → 带数字校验的输入框；bool → 复选框；choice → 只读下拉；其它 → 文本框。
     """
+
+    TYPES = ("str", "int", "bool", "choice")
+    # 整数输入框允许的写法：十进制或 0x 十六进制（9030 的 broadcast 支持 0x10）
+    INT_RE = re.compile(r"^[+-]?(?:0[xX][0-9a-fA-F]+|[0-9]+)?$")
 
     def __init__(self, parent, fields, columns=2, **kw):
         ttk.Frame.__init__(self, parent, **kw)
         self.vars = {}
         self.widgets = {}
-        row = 0
-        for f in fields:
+        self.fields = [self.normalize_field(f) for f in (fields or [])]
+        for row, f in enumerate(self.fields):
             name = f["name"]
-            kind = f.get("kind", "str")
-            var = tk.BooleanVar(value=bool(f.get("default"))) if kind == "bool" else tk.StringVar(value="" if f.get("default") is None else str(f.get("default")))
+            kind = f["type"]
+            if kind == "bool":
+                var = tk.BooleanVar(value=bool(f["default"]))
+            else:
+                var = tk.StringVar(value="" if f["default"] is None else str(f["default"]))
             self.vars[name] = var
-            label = ttk.Label(self, text=name)
+            label = ttk.Label(self, text=name + ("*" if f["required"] else ""))
             label.grid(row=row, column=0, sticky="w", padx=(0, 6), pady=2)
             if kind == "bool":
                 w = ttk.Checkbutton(self, variable=var)
             elif kind == "choice":
-                w = ttk.Combobox(self, textvariable=var, values=list(f.get("choices") or []),
+                w = ttk.Combobox(self, textvariable=var, values=list(f["choices"]),
                                  state="readonly", width=22)
+            elif kind == "int":
+                # 只允许数字/0x 十六进制：输错立刻拒输入，不必等点发送才报错
+                w = ttk.Entry(self, textvariable=var, width=26, validate="key",
+                              validatecommand=(self.register(self._validate_int), "%P"))
             else:
                 w = ttk.Entry(self, textvariable=var, width=26)
             w.grid(row=row, column=1, sticky="we", pady=2)
-            if f.get("hint"):
+            if f["hint"]:
                 # 提示文字过长时换行，否则会把输入框挤成一条竖线
                 ttk.Label(self, text=f["hint"], foreground="#666666",
                           wraplength=210, justify="left").grid(
                     row=row, column=2, sticky="w", padx=(8, 0))
             self.widgets[name] = w
-            row += 1
-        if not fields:
+        if not self.fields:
             # 无字段命令：给一句明确提示，而不是留一个空的表单容器（会渲染成一条空凹槽）
             ttk.Label(self, text="该命令无参数，直接发送",
                       foreground="#666666").grid(row=0, column=0, sticky="w")
         self.columnconfigure(1, weight=1, minsize=150)
+
+    @staticmethod
+    def normalize_field(f):
+        """把 C2 dict 或旧四元组统一成内部 dict（未知 type 回退 str）。"""
+        if isinstance(f, dict):
+            kind = str(f.get("type") or f.get("kind") or "str")
+            if kind not in FormBuilder.TYPES:
+                kind = "str"
+            return {"name": f.get("name") or "", "type": kind,
+                    "default": f.get("default"), "hint": f.get("hint") or "",
+                    "required": bool(f.get("required")),
+                    "choices": list(f.get("choices") or [])}
+        seq = list(f) if isinstance(f, (list, tuple)) else [f]
+        seq = seq + [None] * max(0, 4 - len(seq))
+        return {"name": seq[0] or "", "type": "str", "default": seq[1],
+                "hint": seq[2] or "", "required": bool(seq[3]), "choices": []}
+
+    def _validate_int(self, proposed):
+        return bool(self.INT_RE.match(proposed or ""))
 
     def get(self):
         out = {}
@@ -143,27 +205,76 @@ class CommandTable(ttk.Frame):
 
 
 class Background(object):
-    """后台线程执行 + 队列回主线程（线程安全地更新 Tk）。"""
+    """后台线程执行 + 队列回主线程（线程安全地更新 Tk）。
 
-    def __init__(self, root):
+    on_internal_error: 回调自身抛异常时的出口（app 接到状态栏/日志）。此前这里
+    是 except Exception: pass，任何 on_done 的 bug 都表现成"界面没反应"（R30）。
+    """
+
+    def __init__(self, root, on_internal_error=None):
         self.root = root
         self.q = queue.Queue()
-        self.root.after(120, self._pump)
+        self.on_internal_error = on_internal_error
+        self._stopped = False
+        self._pump_id = self.root.after(120, self._pump)
 
     def post(self, fn):
         """从任意线程把一个无参回调排到主线程执行。"""
+        if self._stopped:
+            return
         self.q.put((lambda _r: fn(), None, None))
 
     def submit(self, fn, on_done=None, on_error=None):
+        """在后台线程执行 fn；结果经队列回主线程交给 on_done/on_error。
+
+        SystemExit（例如 pcap.main 的正常退出）也必须回报，否则该次任务既不成功
+        也不失败；KeyboardInterrupt 照常向上抛，交给主线程处理（R31）。
+        """
         def worker():
             try:
                 res = fn()
-                self.q.put((on_done, res, None))
-            except Exception as exc:
+            except KeyboardInterrupt:
+                raise
+            except SystemExit as exc:
+                code = getattr(exc, "code", None)
+                self.q.put((on_error, None,
+                            RuntimeError("任务提前退出（SystemExit: %s）" % (code,))))
+                return
+            except BaseException as exc:  # noqa: BLE001 - 后台线程不能静默死掉
                 self.q.put((on_error, None, exc))
+                return
+            self.q.put((on_done, res, None))
         threading.Thread(target=worker, daemon=True).start()
 
+    def stop(self):
+        """窗口销毁前停泵：取消挂起的 after，之后 post 直接丢弃。"""
+        self._stopped = True
+        if self._pump_id is not None:
+            try:
+                self.root.after_cancel(self._pump_id)
+            except Exception:
+                pass
+            self._pump_id = None
+
+    @staticmethod
+    def _destroyed_tcl_error(exc):
+        """窗口已销毁时的 TclError（invalid command name ...）不值得刷屏。"""
+        return isinstance(exc, tk.TclError) and "invalid command name" in str(exc)
+
+    def _report_internal(self, exc):
+        if self._destroyed_tcl_error(exc):
+            return
+        traceback.print_exc()
+        if self.on_internal_error is not None:
+            try:
+                self.on_internal_error(exc)
+            except Exception:
+                traceback.print_exc()
+
     def _pump(self):
+        self._pump_id = None
+        if self._stopped:
+            return
         while True:
             try:
                 cb, res, err = self.q.get_nowait()
@@ -175,9 +286,13 @@ class Background(object):
                         cb(err)
                 elif cb:
                     cb(res)
-            except Exception:
-                pass
-        self.root.after(120, self._pump)
+            except Exception as exc:  # 回调里的 bug 必须可见，不能吞
+                self._report_internal(exc)
+        if not self._stopped:
+            try:
+                self._pump_id = self.root.after(120, self._pump)
+            except tk.TclError:
+                self._stopped = True
 
 
 def labeled_entry(parent, label, var, width=26, row=None, col=0):
@@ -256,10 +371,20 @@ class ContextMenu(object):
             return set()
 
     def _clear_handler(self, widget):
-        """找到“清空”该调谁：LogPanel.clear、页签的 _clear_out，或控件自带 _ctx_clear。"""
+        """找到「清空」该调谁。
+
+        优先级：① 控件显式注入的 _ctx_clear（Agent 黑色终端这类深层嵌套控件靠它）；
+        ② 只读 Text 沿祖先链最多 4 层找 clear()/_clear_out()（日志面板就是这形态）。
+        普通输入框与可编辑文本一律不给「清空」：向上猜会命中无关页签的 clear()，
+        表现为随便一个输入框右键都多出「清空」——放宽层数时踩到过这个坑（R70）。
+        """
         fn = getattr(widget, "_ctx_clear", None)
         if callable(fn):
             return fn
+        if not isinstance(widget, tk.Text):
+            return None
+        if self._text_state(widget) not in ("disabled", "readonly"):
+            return None
         node = getattr(widget, "master", None)
         for _ in range(4):
             if node is None:

@@ -13,6 +13,22 @@ from ..services import teacher as T
 from .widgets import LogPanel, labeled_entry
 
 
+def _num(var, cast, default, name):
+    """安全解析数字输入：空串取默认值，非法输入抛 ValueError（带中文说明）。
+
+    R16：原来 float()/int() 裸解析，输错一个字符就抛 ValueError，Tk 只在控制台留
+    traceback，用户点「启动 / 连接」毫无反应。现在统一报错到日志。
+    """
+    raw = (var.get() or "").strip()
+    if not raw:
+        return default
+    try:
+        return cast(raw)
+    except (TypeError, ValueError):
+        raise ValueError("%s 需要%s，当前是 %r" % (
+            name, "整数" if cast is int else "数字", raw))
+
+
 class TeacherTab(ttk.Frame):
     def __init__(self, parent, app):
         ttk.Frame.__init__(self, parent, padding=6)
@@ -101,21 +117,25 @@ class TeacherTab(ttk.Frame):
         if self.server and self.server.running:
             self.log.log("已在运行", "warn")
             return
-        opts = T.TeacherOptions(
-            listen=self.v_listen.get().strip(),
-            handshake=bool(self.v_hs.get()),
-            handshake_gap=float(self.v_gap.get() or 0.05),
-            teacher_ip=self.v_tip.get().strip() or None,
-            student_ip=self.v_sip.get().strip() or None,
-            student_name=self.v_sname.get().strip() or None,
-            controller_port=int(self.v_port.get() or 8040),
-            policy=self.v_pol.get(),
-            heartbeat=float(self.v_hb.get() or 0),
-            duration=float(self.v_dur.get() or 0),
-            once=bool(self.v_once.get()),
-            broadcast_channel=int(self.v_bch.get() or 0),
-            broadcast_interval=float(self.v_bint.get() or 3),
-        )
+        try:
+            opts = T.TeacherOptions(
+                listen=self.v_listen.get().strip(),
+                handshake=bool(self.v_hs.get()),
+                handshake_gap=_num(self.v_gap, float, 0.05, "握手间隔"),
+                teacher_ip=self.v_tip.get().strip() or None,
+                student_ip=self.v_sip.get().strip() or None,
+                student_name=self.v_sname.get().strip() or None,
+                controller_port=_num(self.v_port, int, 8040, "控制端口"),
+                policy=self.v_pol.get(),
+                heartbeat=_num(self.v_hb, float, 0, "心跳秒"),
+                duration=_num(self.v_dur, float, 0, "持续秒"),
+                once=bool(self.v_once.get()),
+                broadcast_channel=_num(self.v_bch, int, 0, "广播频道"),
+                broadcast_interval=_num(self.v_bint, float, 3, "广播间隔"),
+            )
+        except ValueError as exc:
+            self.log.log("参数错误: %s" % exc, "err")
+            return
         self.server = T.TeacherServer(
             opts,
             on_log=lambda text, tag="info": self.app.bg.post(lambda: self.log.log(text, tag)),
@@ -139,6 +159,10 @@ class TeacherTab(ttk.Frame):
         self.lbl_state.config(text="已停止", foreground="#666666")
         self.log.log("已停止", "info")
 
+    def shutdown(self):
+        """退出钩子（R36）：停掉教师端服务端与广播/会话线程。"""
+        self.stop()
+
     def _on_frame(self, direction, cmd, f1, f2, f3, payload, note=""):
         line = P.frame_line(">>" if direction == "out" else "<<", cmd, f1, f2, f3, payload)
         if note:
@@ -158,7 +182,7 @@ class TeacherTab(ttk.Frame):
             payload = T.build_payload(builder, text=self.v_text.get(), path=self.v_path.get(),
                                       para=self.v_para.get(), teacher_ip=self.v_tip.get(),
                                       ip=self.v_sip.get(), name=self.v_sname.get(),
-                                      controller_port=int(self.v_port.get() or 8040))
+                                      controller_port=_num(self.v_port, int, 8040, "控制端口"))
             self.server.send(cmd, f1, f2, None, payload)
             self.log.log("发送 %s (%d B)" % (label, len(payload)), "done")
         except Exception as exc:
@@ -198,6 +222,8 @@ class StudentTab(ttk.Frame):
         self.app = app
         self.client = None
         self.receiver = None
+        self._connecting = False
+        self._refresh_pending = False
         self._build()
 
     def _build(self):
@@ -222,15 +248,24 @@ class StudentTab(ttk.Frame):
             row=8, column=0, columnspan=3, sticky="w", pady=2)
         btns = ttk.Frame(left)
         btns.grid(row=9, column=0, columnspan=3, sticky="we", pady=4)
-        ttk.Button(btns, text="连接", command=self.connect).pack(side="left")
-        ttk.Button(btns, text="断开", command=self.disconnect).pack(side="left", padx=4)
+        self.btn_connect = ttk.Button(btns, text="连接", command=self.connect)
+        self.btn_connect.pack(side="left")
+        self.btn_disconnect = ttk.Button(btns, text="断开", command=self.disconnect,
+                                         state="disabled")
+        self.btn_disconnect.pack(side="left", padx=4)
         self.lbl_state = ttk.Label(left, text="未连接", foreground="#666666")
         self.lbl_state.grid(row=10, column=0, columnspan=3, sticky="w")
         self.v_rxdir = tk.StringVar(value=os.path.abspath("received"))
         ttk.Label(left, text="9100 接收目录").grid(row=11, column=0, sticky="w")
         ttk.Entry(left, textvariable=self.v_rxdir, width=22).grid(row=11, column=1, columnspan=2, sticky="we")
-        ttk.Button(left, text="启动文件接收", command=self.start_receiver).grid(
-            row=12, column=0, columnspan=3, sticky="we", pady=2)
+        # R17：启动/停止成对出现，否则 9100 被占住后只能重启程序
+        rx_bar = ttk.Frame(left)
+        rx_bar.grid(row=12, column=0, columnspan=3, sticky="we", pady=2)
+        self.btn_rx_start = ttk.Button(rx_bar, text="启动文件接收", command=self.start_receiver)
+        self.btn_rx_start.pack(side="left")
+        self.btn_rx_stop = ttk.Button(rx_bar, text="停止接收", command=self.stop_receiver,
+                                      state="disabled")
+        self.btn_rx_stop.pack(side="left", padx=4)
 
         mid = ttk.LabelFrame(self, text="状态", padding=6)
         mid.grid(row=0, column=1, sticky="nsew", padx=(0, 6))
@@ -257,47 +292,99 @@ class StudentTab(ttk.Frame):
         if path:
             self.v_jpeg.set(path)
 
+    # ---- 连接 ----------------------------------------------------------
     def connect(self):
-        if self.client:
-            self.log.log("已连接", "warn")
+        if self.client or self._connecting:
+            self.log.log("已连接" if self.client else "正在连接中…", "warn")
             return
-        opts = S.StudentOptions(
-            server=self.v_server.get().strip(),
-            ip=self.v_ip.get().strip(), user=self.v_user.get().strip(),
-            pc=self.v_pc.get().strip(), mac=self.v_mac.get().strip(),
-            seat=int(self.v_seat.get() or 10),
-            heartbeat=float(self.v_hb.get() or 0),
-            jpeg_path=self.v_jpeg.get().strip() or None,
-            allow_exec=bool(self.v_exec.get()),
-        )
-        self.client = S.StudentClient(
+        try:
+            opts = S.StudentOptions(
+                server=self.v_server.get().strip(),
+                ip=self.v_ip.get().strip(), user=self.v_user.get().strip(),
+                pc=self.v_pc.get().strip(), mac=self.v_mac.get().strip(),
+                seat=_num(self.v_seat, int, 10, "座位"),
+                heartbeat=_num(self.v_hb, float, 0, "心跳秒"),
+                jpeg_path=self.v_jpeg.get().strip() or None,
+                allow_exec=bool(self.v_exec.get()),
+            )
+        except ValueError as exc:
+            self.log.log("参数错误: %s" % exc, "err")
+            return
+        client = S.StudentClient(
             opts,
             on_log=lambda text, tag="info": self.app.bg.post(lambda: self.log.log(text, tag)),
             on_frame=self._on_frame,
             on_state=lambda **kw: self.app.bg.post(lambda: self._set_state(**kw)),
         )
-        try:
-            self.client.start()
-        except Exception as exc:
-            self.log.log("连接失败: %s" % exc, "err")
-            self.client = None
-            return
-        self.lbl_state.config(text="已连接 " + opts.server, foreground="#1e7b34")
+        self.client = client
+        self._connecting = True
+        # R15：StudentClient.start() 内部 create_connection(timeout=5)，目标不可达时
+        # 主线程会假死 5 秒（Windows 标「未响应」）。改后台线程 + 回主线程切状态。
+        self.lbl_state.config(text="连接中… %s" % opts.server, foreground="#b26a00")
+        self.btn_connect.config(state="disabled")
+        self.btn_disconnect.config(state="normal")
+        self.log.log("正在连接 %s …" % opts.server, "info")
+        self.app.bg.submit(client.start,
+                           on_done=lambda _c: self._connected(client, opts),
+                           on_error=lambda exc: self._connect_failed(client, exc))
 
-    def _set_state(self, connected=False):
-        self.lbl_state.config(text="已连接" if connected else "已断开",
+    def _connected(self, client, opts):
+        self._connecting = False
+        if self.client is not client:
+            # 连接期间用户点了「断开」：立刻回收这个连接，不再改界面状态
+            self.app.bg.submit(client.stop, on_done=lambda _r: None,
+                               on_error=lambda e: self.log.log("回收连接失败: %s" % e, "err"))
+            return
+        self._set_state(True, opts.server)
+        self.log.log("已连接 %s" % opts.server, "done")
+
+    def _connect_failed(self, client, exc):
+        self._connecting = False
+        if self.client is client:
+            self.client = None
+        self.btn_connect.config(state="normal")
+        self.btn_disconnect.config(state="disabled")
+        self._set_state(False)
+        self.log.log("连接失败: %s" % exc, "err")
+
+    def _set_state(self, connected=False, server=None):
+        text = "已连接"
+        if connected and server:
+            text = "已连接 %s" % server
+        self.lbl_state.config(text=text if connected else "已断开",
                               foreground="#1e7b34" if connected else "#666666")
 
     def disconnect(self):
-        if self.client:
-            self.client.stop()
-            self.client = None
+        self._connecting = False
+        client, self.client = self.client, None
+        if client is not None:
+            try:
+                client.stop()          # 只置事件 + 关 socket，不等待，可在主线程调用
+            except Exception as exc:
+                self.log.log("断开失败: %s" % exc, "err")
+        self.stop_receiver()
+        self.btn_connect.config(state="normal")
+        self.btn_disconnect.config(state="disabled")
         self._set_state(False)
 
+    def shutdown(self):
+        """退出钩子（R36）：断开学生端连接并停掉 9100 文件接收端。"""
+        self.disconnect()
+
+    # ---- 帧与刷新 ------------------------------------------------------
     def _on_frame(self, direction, cmd, f1, f2, f3, payload, note=""):
         line = P.frame_line("<<" if direction == "in" else ">>", cmd, f1, f2, f3, payload)
         self.app.bg.post(lambda: self.log.log(line, "info"))
-        self.app.bg.post(lambda: self._refresh_seen())
+        # R18：脏标记合并。每帧都排一次全表 delete+insert 会把自己拖慢，仅在
+        # 没有挂起刷新时排一次。
+        if self._refresh_pending:
+            return
+        self._refresh_pending = True
+        self.app.bg.post(self._flush_seen)
+
+    def _flush_seen(self):
+        self._refresh_pending = False
+        self._refresh_seen()
 
     def _refresh_seen(self):
         if not self.client:
@@ -309,15 +396,39 @@ class StudentTab(ttk.Frame):
         self.seen.set("策略 %d 帧 / 命令执行 %d 次" % (
             len(self.client.policies), len(self.client.exec_results)))
 
-    def start_receiver(self):
+    # ---- 9100 文件接收 -------------------------------------------------
+    def start_receiver(self, retry=True):
         if self.receiver:
             self.log.log("接收端已启动", "warn")
             return
-        self.receiver = S.FileReceiver(
+        rx = S.FileReceiver(
             port=9100, out_dir=self.v_rxdir.get().strip() or "received",
             on_log=lambda text, tag="info": self.app.bg.post(lambda: self.log.log(text, tag)))
         try:
-            self.receiver.start()
+            rx.start()
+        except OSError as exc:
+            # 服务层 stop() 之后，accept 线程最多还要 0.5s 才退出监听（它有 0.5s 超时），
+            # 这段时间端口仍被占。自动重试一次，用户「停止→立刻启动」不会直接报错。
+            if retry:
+                self.log.log("9100 尚未释放（%s），0.6s 后自动重试一次" % exc, "warn")
+                self.after(600, lambda: self.start_receiver(retry=False))
+                return
+            self.log.log("9100 启动失败: %s" % exc, "err")
+            return
         except Exception as exc:
             self.log.log("9100 启动失败: %s" % exc, "err")
-            self.receiver = None
+            return
+        self.receiver = rx
+        self.btn_rx_start.config(state="disabled")
+        self.btn_rx_stop.config(state="normal")
+
+    def stop_receiver(self):
+        rx, self.receiver = self.receiver, None
+        if rx is not None:
+            try:
+                rx.stop()
+            except Exception as exc:
+                self.log.log("停止接收失败: %s" % exc, "err")
+            self.log.log("9100 接收端已停止", "info")
+        self.btn_rx_start.config(state="normal")
+        self.btn_rx_stop.config(state="disabled")

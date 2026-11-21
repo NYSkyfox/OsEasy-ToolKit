@@ -10,9 +10,9 @@
 """
 from __future__ import annotations
 
-import binascii
 import json
 import os
+import re
 import socket
 import struct
 import time
@@ -20,6 +20,11 @@ import uuid
 
 FRAME_STRUCT = struct.Struct("<IIIII")
 HEADER_LEN = FRAME_STRUCT.size  # 20
+
+# 单帧上限：frameLen 字段本身超过它就判定为畸形（防止离谱长度撑爆判断）
+MAX_FRAME_BYTES = 0x4000000
+# 调用方缓冲区上限：未成帧的残余数据最多保留这么多（尾部优先）
+MAX_BUFFER = 1 << 20
 
 # 命令名：合并协议库与 StudentLogic 分派表两套命名（67 项）
 CMD_NAMES = {
@@ -105,29 +110,94 @@ def build_frame(cmd, f1=0, f2=0, f3=None, payload=b""):
     return FRAME_STRUCT.pack(16 + len(payload), cmd, f1, f2, f3) + payload
 
 
-def parse_frames(buf):
-    """从字节流解出完整帧，返回 ([(cmd, f1, f2, f3, payload)], rest)。"""
+def parse_frames(buf, resync=True):
+    """从字节流解出完整帧，返回 ([(cmd, f1, f2, f3, payload)], rest)。
+
+    resync=True（默认）时遇到畸形 frameLen 不再直接放弃：跳过 1 字节继续找下一个
+    帧头，连续失配超过 MAX_BUFFER 才判定这段数据不是 9003 流并整段丢弃。
+    rest 保证不超过 MAX_BUFFER 字节（超出时保留尾部），调用方缓冲区不会无界增长。
+    """
     frames = []
     off = 0
     n = len(buf)
+    skipped = 0
     while off + 4 <= n:
         frame_len = struct.unpack_from("<I", buf, off)[0]
         total = 4 + frame_len
-        if frame_len < 16 or frame_len > 0x4000000 or off + total > n:
-            break
+        # 超过 MAX_BUFFER 的帧在调用方缓冲区内无法重组（缓冲上限就是 MAX_BUFFER），
+        # 重同步模式下同样按失配处理，避免反复等待一个永远收不全的长度。
+        if frame_len < 16 or frame_len > MAX_FRAME_BYTES or                 (resync and total > MAX_BUFFER):
+            if not resync:
+                break
+            off += 1
+            skipped += 1
+            if skipped > MAX_BUFFER:
+                # 连续 1 MiB 找不到帧头：已扫描部分全是垃圾，丢弃（不再逐字节空转）
+                off = n
+                break
+            continue
+        if off + total > n:
+            if not resync:
+                break
+            # 长度看似合法但还没收全：可能是大帧未到齐（等），也可能是错位后凑出的
+            # 假长度（必须跳过）。用一次小窗口前瞻 + 命令号合理性来区分。
+            nxt = _find_frame_start(buf, off + 1, n)
+            if nxt < 0:
+                break
+            off = nxt
+            skipped = 0
+            continue
         cmd, f1, f2, f3 = struct.unpack_from("<IIII", buf, off + 4)
         frames.append((cmd, f1, f2, f3, bytes(buf[off + 20:off + total])))
         off += total
-    return frames, bytes(buf[off:])
+        skipped = 0
+    rest = bytes(buf[off:])
+    if len(rest) > MAX_BUFFER:
+        rest = rest[-MAX_BUFFER:]
+    return frames, rest
+
+
+def _find_frame_start(buf, start, n, lookahead=512):
+    """从 start 起向后找一帧能完整放下的帧头偏移；找不到返回 -1（等更多数据）。
+
+    只在前瞻窗口里做，且要求命令号合理（1..0xFFFF）：大帧 payload 里全是
+    0/UTF-16 字节，不加这层会把 payload 中间凑出的"短帧长"当成帧头。
+    """
+    pos = start
+    limit = min(start + lookahead, n - 20)
+    while pos <= limit:
+        frame_len = struct.unpack_from("<I", buf, pos)[0]
+        if 16 <= frame_len <= MAX_FRAME_BYTES and pos + 4 + frame_len <= n:
+            cmd = struct.unpack_from("<I", buf, pos + 4)[0]
+            if 0 < cmd <= 0xFFFF:
+                return pos
+        pos += 1
+    return -1
 
 
 def utf16(text):
     return text.encode("utf-16-le")
 
 
+# 行首键段：<缩进>"key": —— 只在这里补空格，字符串值内部不动
+_KEY_LINE_RE = re.compile(r'^(\s*)"((?:[^"\\]|\\.)*)": ')
+
+
 def pretty_json(obj):
-    """jsoncpp StyledWriter 风格：3 空格缩进、冒号两侧各一个空格。"""
-    return json.dumps(obj, indent=3, ensure_ascii=False).replace('": ', '" : ')
+    """jsoncpp StyledWriter 风格：3 空格缩进、冒号两侧各一个空格。
+
+    逐行只处理行首的 "key" 段：字符串值内部即便含 '": ' 也不会被改动
+    （旧实现用全局 replace 会把值里的内容一起改坏，产出非法 JSON）。
+    """
+    lines = json.dumps(obj, indent=3, ensure_ascii=False).split("\n")
+    out = []
+    for line in lines:
+        m = _KEY_LINE_RE.match(line)
+        if m:
+            out.append('%s"%s" : %s' % (m.group(1), m.group(2), line[m.end():]))
+        else:
+            out.append(line)
+    return "\n".join(out)
 
 
 def json_text(obj, trailing_newline=True):
@@ -179,11 +249,6 @@ def local_hostname():
 # --------------------------------------------------------------------------
 def enable_payload():
     return utf16('{\n   "enable" : 1\n}\n')
-
-
-def student_info_payload(student_ip="0.0.0.0", name="student"):
-    obj = {"curflowernum": 0, "ip": student_ip, "name": name, "totalflowernum": 0}
-    return json_text(obj).encode("utf-8")
 
 
 def config_payload(assist_ip=None, controller_port=8040,
@@ -266,10 +331,6 @@ def path_response_payload(path, head=8):
     return body[:PATH_RESPONSE_SIZE]
 
 
-def heartbeat_frame(f1=64):
-    return build_frame(0x59, f1, 0, 0, b"")
-
-
 def student_identity_payload(pc=None, user=None, ip=None, mac=None, seat=10):
     pc = pc or local_hostname()
     user = user or local_user()
@@ -286,20 +347,14 @@ def channel_checksum():
     """6 位十进制，从最高位起奇偶交替（偶位 {0,2,4,6}，奇位 {1,3,5,7}）。"""
     digits = []
     for index in range(6):
+        stamp = int(time.time() * 1000 + index)   # 毫秒时基（逐位取一次，保持与抓包一致）
+        slot = stamp % 4                          # 每位的基准值 0..3
         if index % 2 == 0:
-            digits.append(str(int(time.time() * 1000 + index) % 4 * 2))
+            digit = slot * 2                      # 偶位：0/2/4/6
         else:
-            digits.append(str(int(time.time() * 1000 + index) % 4 * 2 + 1))
+            digit = slot * 2 + 1                  # 奇位：1/3/5/7
+        digits.append(str(digit))
     return int("".join(digits))
-
-
-def broadcast_payload(channel=2, teacher_ip=None, checksum=None):
-    if teacher_ip is None:
-        teacher_ip = local_ip()
-    if checksum is None:
-        checksum = channel_checksum()
-    return ('{\n "channel" : %d,\n "checksum" : %d,\n "msg_id" : "teacherip",\n'
-            ' "teacher_ip" : "%s"\n}' % (channel, checksum, teacher_ip)).encode("utf-8")
 
 
 # --------------------------------------------------------------------------
@@ -311,35 +366,6 @@ FILE_TYPES = {0: "file-offer", 2: "file-data", 3: "file-offer", 4: "file-end",
 
 def tlv_record(record_type, payload=b""):
     return struct.pack("<II", 4 + len(payload), record_type) + payload
-
-
-def file_offer_payload(name="OsEasyPatchTool.py",
-                       path=r"C:\Users\Administrator\Desktop"):
-    name16 = utf16(name)
-    fields = bytes.fromhex("000000000f00000000000000020000000000000006000000"
-                           "0000000030ffffff010300000000000000000000000100cbd3"
-                           "5b0000c0003001b0933201ffffffffffffff7f010000002061"
-                           "63630100000000300000")
-    return name16 + b"\x00\x00" + fields + utf16(path) + b"\x00\x00"
-
-
-def file_data_header_record(filesize, name="OsEasyPatchTool.py"):
-    name_raw = name.encode("latin1", "replace")
-    return tlv_record(0, struct.pack("<III", filesize, 0, len(name_raw)) + name_raw)
-
-
-def file_data_record(data):
-    return tlv_record(2, struct.pack("<I", len(data)) + data)
-
-
-def file_end_record():
-    return tlv_record(4, b"")
-
-
-def file_response_payload(size=1320):
-    body = bytearray(size)
-    struct.pack_into("<I", body, 0, 3)
-    return bytes(body)
 
 
 # --------------------------------------------------------------------------
@@ -391,3 +417,53 @@ def jpeg_size(payload):
     except Exception:
         pass
     return 0, 0
+
+# --------------------------------------------------------------------------
+# 协议库——工具当前未调用，保留抓包验证值，由 tests/smoke.py 的字节快照用例覆盖，
+# 删除前请先确认无需再构造这些帧。
+# --------------------------------------------------------------------------
+def student_info_payload(student_ip="0.0.0.0", name="student"):
+    obj = {"curflowernum": 0, "ip": student_ip, "name": name, "totalflowernum": 0}
+    return json_text(obj).encode("utf-8")
+
+
+def heartbeat_frame(f1=64):
+    return build_frame(0x59, f1, 0, 0, b"")
+
+
+def broadcast_payload(channel=2, teacher_ip=None, checksum=None):
+    if teacher_ip is None:
+        teacher_ip = local_ip()
+    if checksum is None:
+        checksum = channel_checksum()
+    return ('{\n "channel" : %d,\n "checksum" : %d,\n "msg_id" : "teacherip",\n'
+            ' "teacher_ip" : "%s"\n}' % (channel, checksum, teacher_ip)).encode("utf-8")
+
+
+def file_offer_payload(name="OsEasyPatchTool.py",
+                       path=r"C:\Users\Administrator\Desktop"):
+    name16 = utf16(name)
+    fields = bytes.fromhex("000000000f00000000000000020000000000000006000000"
+                           "0000000030ffffff010300000000000000000000000100cbd3"
+                           "5b0000c0003001b0933201ffffffffffffff7f010000002061"
+                           "63630100000000300000")
+    return name16 + b"\x00\x00" + fields + utf16(path) + b"\x00\x00"
+
+
+def file_data_header_record(filesize, name="OsEasyPatchTool.py"):
+    name_raw = name.encode("latin1", "replace")
+    return tlv_record(0, struct.pack("<III", filesize, 0, len(name_raw)) + name_raw)
+
+
+def file_data_record(data):
+    return tlv_record(2, struct.pack("<I", len(data)) + data)
+
+
+def file_end_record():
+    return tlv_record(4, b"")
+
+
+def file_response_payload(size=1320):
+    body = bytearray(size)
+    struct.pack_into("<I", body, 0, 3)
+    return bytes(body)

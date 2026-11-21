@@ -170,7 +170,8 @@ def decrypt(blob, pp):
     if len(content) < 20:
         raise ValueError("内容过短，缺少 HMAC")
     msg, mac = content[:-20], content[-20:]
-    if hmac.new(mackey(pp), msg, hashlib.sha1).digest() != mac:
+    # 常数时间比较：避免按字节短路泄露 HMAC 前缀（R43）
+    if not hmac.compare_digest(hmac.new(mackey(pp), msg, hashlib.sha1).digest(), mac):
         raise ValueError("HMAC 校验失败（密文被篡改）")
     return msg
 
@@ -180,7 +181,9 @@ def encrypt(pt, pp):
     k, iv = keys(pp, salt)
     ekc = cbc(k, iv, keycheck(pp, salt), False)
     body = pt + hmac.new(mackey(pp), pt, hashlib.sha1).digest()
-    pad = 8 - len(body) % 8 or 8
+    # PKCS#7：len(body) % 8 == 0 时补 8 字节，其余补 1..7 字节；
+    # 8 - len % 8 的取值恒在 1..8，旧写的 "or 8" 是死代码（R43），密文格式不变。
+    pad = 8 - len(body) % 8
     body = cbc(k, ekc, body + bytes([pad]) * pad, False)
     return (salt + ekc + body).hex().upper()
 
@@ -239,9 +242,35 @@ def conf_field(raw):
     return m.group(1).decode("ascii")
 
 
+def _atomic_write(path, data):
+    """原子写盘：同目录 .tmp → flush + fsync → os.replace（R43）。
+
+    与 engine._atomic_write 同构；crypto 不反向依赖 engine，保持自身自足。"""
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "wb") as fp:
+            fp.write(data)
+            fp.flush()
+            os.fsync(fp.fileno())
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def conf_write(conf_path, new_hex, resign=True):
-    raw = open(conf_path, "rb").read()
-    text = raw.decode("gbk", "replace")
+    """改写 core.conf 的 /Password/ 字段（可选重签 /MD5/）。返回新签名或 None。
+
+    R43：① 用 gbk + surrogateescape 往返编解码，非 GBK 字节原样保留
+    （旧的 "replace" 会把它们静默洗成 "?"）；② 落盘走 .tmp + fsync + os.replace
+    原子替换，绝不出现半截 core.conf；③ 写后回读校验，失败用 .bak 备份回滚。"""
+    with open(conf_path, "rb") as fp:
+        raw = fp.read()
+    text = raw.decode("gbk", "surrogateescape")
     if not re.search(r"/Password/[^/]*/", text):
         raise ValueError("core.conf 中未找到 /Password/ 行")
     text = re.sub(r"/Password/[^/]*/", "/Password/%s/" % new_hex, text, count=1)
@@ -249,8 +278,25 @@ def conf_write(conf_path, new_hex, resign=True):
     if resign and re.search(r"/MD5/[^/]*/", text):
         sig = recompute_conf_sig(text)
         text = re.sub(r"/MD5/[^/]*/", "/MD5/%s/" % sig, text, count=1)
+    out = text.encode("gbk", "surrogateescape")
     bak = conf_path + ".bak"
     if not os.path.exists(bak):
         shutil.copy2(conf_path, bak)
-    open(conf_path, "wb").write(text.encode("gbk", "replace"))
+    err = None
+    back = None
+    try:
+        _atomic_write(conf_path, out)
+        with open(conf_path, "rb") as fp:
+            back = fp.read()
+    except (OSError, IOError) as exc:
+        err = exc
+    if back != out:
+        # 写盘失败或回读不一致：立刻用备份回滚，别把坏文件留给现场
+        try:
+            shutil.copy2(bak, conf_path)
+            rolled = "已用备份 %s 回滚" % os.path.basename(bak)
+        except (OSError, IOError):
+            rolled = "备份回滚也失败，请手工用 %s 恢复" % bak
+        raise ValueError("写入 core.conf 失败（%s）；%s"
+                         % (err or "回读校验不一致", rolled))
     return sig

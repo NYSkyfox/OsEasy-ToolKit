@@ -116,8 +116,11 @@ def rate(ts):
             "interval_ms_min": diffs[0], "interval_ms_max": diffs[-1]}
 
 
-# 9003 命令语义表(来自两份抓包 + 静态报告交叉)
-CMD_NAMES = {
+# 9003 命令语义表：以 core.protocol.CMD_NAMES 为唯一基表（原先 pcap 里另存一份，
+# 两份会各自漂移）。这里只保留"抓包观测比协议表更精确"的条目做覆盖。
+from ..core.protocol import CMD_NAMES as _PROTOCOL_CMD_NAMES
+
+_CMD_NAME_OVERRIDES = {
     0x06: "student-register",        # C->S  UTF-16 "机器名/用户名/时间//.../MAC/IP/"
     0x0c: "black-screen",            # S->C  NetTeachingBlackDesktop
     0x0d: "remote-command",          # S->C  {"Para":"echo test","Path":"cmd.exe","Tag":0}
@@ -134,6 +137,14 @@ CMD_NAMES = {
     0x5c: "accept",                  # S->C  空
     0x74: "student-info",            # S->C  {curflowernum,ip,name,totalflowernum}
 }
+
+# 0x10 命名存在歧义：协议表记为 text-message，抓包实测是 20/30 B 随机二进制
+# （更像 challenge/握手）。暂按抓包观测命名，待补一次带业务上下文的抓包定论后统一。
+_CMD_NAME_OVERRIDES.setdefault(0x10, "challenge")
+
+CMD_NAMES = dict(_PROTOCOL_CMD_NAMES)
+CMD_NAMES.update(_CMD_NAME_OVERRIDES)
+
 
 def cmd_name(c):
     return CMD_NAMES.get(c, "cmd_%d" % c)
@@ -307,7 +318,16 @@ def dissect_local(pcap, out_jsonl):
         kind, text, extra = classify_payload(b)
         rec = {"t": round(t,4), "src": r[1], "dst": r[2], "sport": int(r[3]), "dport": int(r[4]),
                "kind": kind, "len": len(b)}
-        if text: rec["text"] = text[:2000]
+        if text:
+            rec["text"] = text[:2000]
+            if kind == "json":
+                # 文本已截断，后续不能再 json.loads；这里一次解析留下总线 type
+                try:
+                    parsed = json.loads(text)
+                except ValueError:
+                    parsed = None
+                if isinstance(parsed, dict):
+                    rec["bus_type"] = parsed.get("type") or ""
         rec.update(extra)
         recs.append(rec)
     with open(out_jsonl, "w", encoding="utf-8") as fh:
@@ -317,7 +337,7 @@ def dissect_local(pcap, out_jsonl):
 # ---------------------------------------------------------------- 文件分发 (8555 控制 + 9100 数据)
 # core.conf: /FileNodeManagerPort/8555/  /FileTransferPort/9100/
 # 两端口共用同一记录分帧: [u32 len][u32 type][len-4 字节 payload]
-FILE_TYPES = {0:"file-offer", 2:"file-data", 3:"file-offer", 4:"file-end", 5:"response", 6:"ready", 7:"ack"}
+from ..core.protocol import FILE_TYPES  # noqa: E402  (与 core.protocol 共用同一张表)
 
 def _tlv_records(b):
     recs, o = [], 0
@@ -445,16 +465,15 @@ def analyze(pcap, outdir):
 
     # ---- 7777
     ch = dissect_7777(small)
-    json.dump(ch, open(os.path.join(od, "7777_channels.json"), "w", encoding="utf-8"),
-              ensure_ascii=False, indent=2)
+    with open(os.path.join(od, "7777_channels.json"), "w", encoding="utf-8") as fh:
+        json.dump(ch, fh, ensure_ascii=False, indent=2)
     summary["channelscan"] = ch
 
     # ---- 本地控制总线
     loc = dissect_local(small, os.path.join(od, "local_commands.jsonl"))
     summary["local_bus"] = {"packets": len(loc),
                             "types": dict(collections.Counter(
-                                (json.loads(x["text"]).get("type") if x["kind"]=="json" and x.get("text") else x["kind"])
-                                for x in loc)),
+                                (x.get("bus_type") or x["kind"]) for x in loc)),
                             "ports": dict(collections.Counter(f'{x["sport"]}->{x["dport"]}' for x in loc))}
 
     # ---- 文件分发: 8555 控制 + 9100 数据

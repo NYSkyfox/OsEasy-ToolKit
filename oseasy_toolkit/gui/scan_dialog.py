@@ -75,6 +75,8 @@ class ScanDialog(tk.Toplevel):
         self._poll_id = None
         self._help_win = None
         self._t0 = None
+        # 「停止」请求标志：原来靠 len(rows) < 1 猜，恒为假（R22）
+        self._stop_req = False
         self._sort = ["rank", True]
         self._demo = (defaults or {}).get("demo_rows")
 
@@ -251,6 +253,7 @@ class ScanDialog(tk.Toplevel):
         self.btn_start.configure(state="disabled")
         self.btn_stop.configure(state="normal")
         self.stop_event = threading.Event()
+        self._stop_req = False
 
         def worker():
             try:
@@ -264,6 +267,7 @@ class ScanDialog(tk.Toplevel):
         threading.Thread(target=worker, daemon=True).start()
 
     def _stop(self):
+        self._stop_req = True
         if self.stop_event:
             self.stop_event.set()
         self.v_status.set("停止中…")
@@ -298,9 +302,11 @@ class ScanDialog(tk.Toplevel):
                 elif kind == "p":
                     self._on_progress(msg[1], msg[2])
                 elif kind == "done":
-                    self._finish(*msg[1])
+                    self._finish(*msg[1], stopped=self._stop_req)
                 elif kind == "err":
-                    self._finish([], self.v_cidr.get().strip(), self._mode(), 0, 0)
+                    # 异常分支不写缓存：否则空结果会覆盖上次的好数据（R23）
+                    self._finish([], self.v_cidr.get().strip(), self._mode(), 0, 0,
+                                 ok=False)
                     messagebox.showerror("扫描失败", str(msg[1]), parent=self)
         except queue.Empty:
             pass
@@ -383,23 +389,33 @@ class ScanDialog(tk.Toplevel):
                 self.tree.insert("", "end", iid=ip, values=self._values(rec))
         self._update_status()
 
-    def _finish(self, rows, cidr, mode, timeout, workers):
+    def _finish(self, rows, cidr, mode, timeout, workers, ok=True, stopped=False):
+        """收尾。
+
+        ok=False 表示扫描抛异常：只复位按钮与状态，不写缓存（R23）；
+        stopped 由 _stop() 置位后传进来，用于在状态栏标「已停止」（R22）。
+        """
         self.btn_start.configure(state="normal")
         self.btn_stop.configure(state="disabled")
         self.stop_event = None
         self._sort_rows()
         self._rebuild_tree()
-        summary = D.summarize(list(self.rows.values()))
-        stopped = "（已停止）" if self._t0 and rows and len(rows) < 1 else ""
-        self.v_status.set("扫描完成：%d 台（Os-Easy %d，未识别 %d，仅 ARP %d）%s ｜ 结果已缓存" % (
-            summary["total"], summary["os-easy"], summary["online"], summary["arp"], stopped))
         self._refresh_use()
+        self._t0 = None
+        stop_req = self._stop_req
+        self._stop_req = False
+        if not ok:
+            self.v_status.set("扫描失败：未更新缓存（保留上次结果）")
+            return
+        summary = D.summarize(list(self.rows.values()))
+        tail = "（已停止）" if (stopped or stop_req) else ""
+        self.v_status.set("扫描完成：%d 台（Os-Easy %d，未识别 %d，仅 ARP %d）%s ｜ 结果已缓存" % (
+            summary["total"], summary["os-easy"], summary["online"], summary["arp"], tail))
         try:
             scan_cache.save(list(self.rows.values()), cidr=cidr, mode=mode,
                             timeout=timeout, workers=workers)
         except Exception:
             self.v_status.set(self.v_status.get().replace("｜ 结果已缓存", "｜ 缓存写入失败"))
-        self._t0 = None
 
     # ---- 勾选 ----------------------------------------------------------
     def _maybe_toggle(self, event):

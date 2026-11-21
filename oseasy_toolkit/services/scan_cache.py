@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import errno
 import json
 import os
 import tempfile
@@ -107,11 +108,15 @@ def save(rows, cidr="", mode="", timeout=0.7, workers=64, extra=None):
 
 
 def clear():
+    """删除缓存文件；返回是否「已保证没有缓存」。
+
+    文件本来就不存在时也算成功（目标状态已达成），其它 OSError（权限/占用）返回 False。
+    """
     try:
         os.unlink(cache_path())
-        return True
-    except OSError:
-        return False
+    except OSError as exc:
+        return exc.errno == errno.ENOENT
+    return True
 
 
 def settings():

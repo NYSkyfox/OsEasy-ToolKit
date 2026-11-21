@@ -16,6 +16,16 @@ FILTERS = ("全部", "未修改", "已修改", "文件缺失", "异常")
 ROW_TAGS = {"err": "err", "done": "done", "ok": "ok", "info": "info"}
 
 
+def _read_bytes(path):
+    """读整份文件并立即关句柄（R33）。
+
+    Windows 上 open(...).read() 不关句柄，随后写回同一文件会撞
+    PermissionError: 另一个程序正在使用。
+    """
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
 class PatchTab(ttk.Frame):
     def __init__(self, parent, app):
         ttk.Frame.__init__(self, parent, padding=4)
@@ -26,6 +36,12 @@ class PatchTab(ttk.Frame):
         self._report = None
         self._filter = tk.StringVar(value="全部")
         self._search = tk.StringVar(value="")
+        # 体检是后台任务（R32）：记录在跑/待办状态，避免重复排队
+        self._refreshing = False
+        self._refresh_pending = False
+        self._refreshing_dir = None
+        self._closing = False
+        self._action_buttons = []
         self._build()
 
     def _build(self):
@@ -44,7 +60,8 @@ class PatchTab(ttk.Frame):
         labeled_entry(top, "目录", self.v_dir, width=58, row=0)
         ttk.Button(top, text="浏览…", command=self._browse).grid(row=0, column=2, padx=4)
         ttk.Button(top, text="打开", command=self._open_dir).grid(row=0, column=3)
-        ttk.Button(top, text="检测状态", command=self.refresh).grid(row=0, column=4, padx=4)
+        self.btn_check = ttk.Button(top, text="检测状态", command=self.refresh)
+        self.btn_check.grid(row=0, column=4, padx=4)
         self.lbl_summary = ttk.Label(top, text="", foreground="#666666")
         self.lbl_summary.grid(row=1, column=0, columnspan=5, sticky="w", pady=(4, 0))
         self.v_dir.trace_add("write", self._sync_paths)
@@ -61,12 +78,15 @@ class PatchTab(ttk.Frame):
         ent = ttk.Entry(bar, textvariable=self._search, width=16)
         ent.pack(side="left", padx=(2, 8))
         self._search.trace_add("write", lambda *_a: self._render())
-        ttk.Button(bar, text="全选可应用", command=self._select_applicable).pack(side="left")
-        ttk.Button(bar, text="全不选", command=lambda: self._select_all(False)).pack(side="left", padx=3)
-        ttk.Button(bar, text="应用选中", command=self.apply_selected).pack(side="left", padx=(8, 2))
-        ttk.Button(bar, text="还原选中", command=self.restore_selected).pack(side="left", padx=2)
-        ttk.Button(bar, text="备份全部回滚", command=self.rollback_all).pack(side="left", padx=2)
-        ttk.Button(bar, text="导出报告", command=self.export_report).pack(side="left", padx=2)
+        for text, cmd in (("全选可应用", self._select_applicable),
+                          ("全不选", lambda: self._select_all(False)),
+                          ("应用选中", self.apply_selected),
+                          ("还原选中", self.restore_selected),
+                          ("备份全部回滚", self.rollback_all),
+                          ("导出报告", self.export_report)):
+            btn = ttk.Button(bar, text=text, command=cmd)
+            btn.pack(side="left", padx=(8, 2) if text == "应用选中" else 2)
+            self._action_buttons.append(btn)
         self.prog = ttk.Progressbar(bar, mode="determinate", maximum=100, length=120)
         self.prog.pack(side="right", padx=(6, 0))
         self.lbl_prog = ttk.Label(bar, text="", foreground="#666666")
@@ -174,14 +194,67 @@ class PatchTab(ttk.Frame):
         self.log.log("日志已保存 %s" % path, "done")
 
     # ---- 报告与渲染 ----------------------------------------------------
-    def refresh(self):
-        """重新检测状态（verify 带缓存，文件未变时几乎不耗磁盘）。"""
+    def refresh(self, sync=False):
+        """重新检测状态（verify 带缓存，文件未变时几乎不耗磁盘）。
+
+        R32：未命中缓存时要逐个目标读几十 MB 算 MD5，放主线程会让界面白屏一下，
+        所以默认丢到后台线程；sync=True 保留同步语义，供 --dir 启动分支与
+        自动化测试使用（那种场景没有人盯着界面）。
+        """
+        if self._closing:
+            return
         d = self.v_dir.get()
         if not os.path.isdir(d):
             self.log.log("目录不存在: %s" % d, "err")
             self.lbl_summary.config(text="目录不存在", foreground="#b00020")
             return
-        rep = verify.report(d)
+        if sync:
+            try:
+                self._apply_report(verify.report(d))
+            except Exception as exc:
+                self._refresh_error(exc)
+            return
+        if self._refreshing:
+            # 已有一次检测在跑：只记一个待办，等它结束再补一次，不排队几十次
+            self._refresh_pending = True
+            return
+        self._refreshing = True
+        self._refreshing_dir = d
+        self._set_refbusy(True)
+        self.lbl_summary.config(text="正在检测状态…", foreground="#666666")
+        self.app.bg.submit(lambda: verify.report(d),
+                           on_done=self._refresh_done,
+                           on_error=self._refresh_error)
+
+    def _set_refbusy(self, busy):
+        """检测期间禁用相关按钮，避免重复点（按钮本身也是防重入的一层）。"""
+        state = "disabled" if busy else "normal"
+        for btn in [self.btn_check] + list(self._action_buttons):
+            try:
+                btn.configure(state=state)
+            except tk.TclError:
+                pass
+
+    def _refresh_done(self, rep):
+        self._refreshing = False
+        self._set_refbusy(False)
+        _pending, self._refresh_pending = self._refresh_pending, False
+        # 期间换过目录：这份结果已经过期，直接丢掉重跑。
+        # 若照旧渲染，会先闪一屏"文件缺失"再纠正（启动时默认目录的那次检测最常撞上）。
+        if not self._closing and self.v_dir.get() != self._refreshing_dir:
+            self.refresh()
+            return
+        self._apply_report(rep)
+
+    def _refresh_error(self, exc):
+        self._refreshing = False
+        self._refresh_pending = False
+        self._set_refbusy(False)
+        self.lbl_summary.config(text="状态检测失败", foreground="#b00020")
+        self.log.log("状态检测失败: %s" % exc, "err")
+
+    def _apply_report(self, rep):
+        """把一份体检报告渲染到界面（主线程调用）。"""
         self._report = rep
         self.rows = self._collect_rows(rep)
         self._row_by_key = dict((r["key"], r) for r in self.rows)
@@ -194,8 +267,7 @@ class PatchTab(ttk.Frame):
             foreground="#666666")
         self.log.log("状态检测完成：%d 项（可应用 %d）"
                      % (stat["total"], stat["apply"]), "info")
-        if hasattr(self, "mem_tree"):
-            self._mem_fill()
+        self._mem_fill()
         self._backup_refresh(silent=True)
 
     def _collect_rows(self, rep):
@@ -400,7 +472,6 @@ class PatchTab(ttk.Frame):
                 results.append((key, ok, msg))
                 self.app.bg.post(lambda k=key, o=ok, m=msg, i=idx:
                                  self._batch_step(k, o, m, i, total))
-                time.sleep(0.01)
             return results
         self.app.bg.submit(work, on_done=lambda res: self._batch_done(res, title),
                            on_error=self._batch_error)
@@ -477,7 +548,11 @@ class PatchTab(ttk.Frame):
         self._run_batch(items, "备份回滚")
 
     def export_report(self):
-        rep = self._report or verify.report(self.v_dir.get())
+        rep = self._report
+        if rep is None:
+            # 体检已改后台线程：无报告时不要在导出按钮里同步跑一遍（R32）
+            self.log.log("状态检测尚未完成，请稍候再导出", "warn")
+            return
         path = filedialog.asksaveasfilename(
             defaultextension=".json", initialfile="patch_report.json",
             filetypes=[("JSON", "*.json"), ("Markdown", "*.md")])
@@ -506,6 +581,13 @@ class PatchTab(ttk.Frame):
             self.log.log("报告已导出 %s" % path, "done")
         except Exception as exc:
             self.log.log("导出失败: %s" % exc, "err")
+
+    def shutdown(self):
+        """退出钩子（R36）：本页不持有长驻服务，只阻止后台结果再回写界面。"""
+        self._closing = True
+        self._refresh_pending = False
+        if self._refreshing:
+            self.log.log("退出时仍有状态检测在后台运行，结果将被丢弃", "warn")
 
     # ---- 内存 patch ----------------------------------------------------
     def _tab_memory(self, nb):
@@ -679,8 +761,7 @@ class PatchTab(ttk.Frame):
         f.columnconfigure(0, weight=1)
 
     def _backup_refresh(self, silent=False):
-        if not hasattr(self, "bak_tree"):
-            return
+        # bak_tree 在 _build_tools 里建好之后才会有人调到这里（R49 的恒真守卫已删）
         files = verify.backup_files(self.v_dir.get())
         self.bak_tree.delete(*self.bak_tree.get_children())
         self._bak_items = {}
@@ -781,7 +862,7 @@ class PatchTab(ttk.Frame):
         if not pp:
             return
         try:
-            raw = open(self.v_conf.get(), "rb").read()
+            raw = _read_bytes(self.v_conf.get())
             blob = bytes.fromhex(crypto.conf_field(raw))
             text = crypto.decrypt(blob, pp).decode("utf-8", "replace")
             self.log.log("passphrase 来源: %s" % src, "info")
@@ -790,7 +871,8 @@ class PatchTab(ttk.Frame):
             self.log.log("读取失败: %s" % exc, "err")
 
     def set_pw(self):
-        new = simpledialog.askstring("设置密码", "新的退出密码（≤8 字节）", show="*")
+        new = simpledialog.askstring("设置密码", "新的退出密码（≤8 字节）", show="*",
+                                     parent=self.winfo_toplevel())
         if not new:
             return
         pp, _src = self._pp()
@@ -841,7 +923,10 @@ class PatchTab(ttk.Frame):
             self.v_bmp.set(p)
 
     def _fake_file(self):
-        if not self.v_bmp.get() or not os.path.isfile(self.v_bmp.get()):
+        # R7：Tk 变量只能在主线程读；worker 里只接收普通字符串
+        bmp = self.v_bmp.get().strip()
+        d = self.v_dir.get().strip()
+        if not bmp or not os.path.isfile(bmp):
             self.log.log("请先选择 BMP 文件", "warn")
             return
         tgt = engine.target_for("screencap_fake")
@@ -849,17 +934,18 @@ class PatchTab(ttk.Frame):
             self.log.log("数据表缺少 screencap_fake 目标", "err")
             return
         self.app.bg.submit(
-            lambda: shellcode.apply_fake_screen(self.v_dir.get(), tgt,
-                                                self.v_bmp.get(), self._log_cb),
+            lambda: shellcode.apply_fake_screen(d, tgt, bmp, self._log_cb),
             on_done=lambda _r: self.log.log("假截图 patch 完成", "done"),
             on_error=lambda e: self.log.log(str(e), "err"))
 
     def _fake_mem(self):
-        if not self.v_bmp.get() or not os.path.isfile(self.v_bmp.get()):
+        # R7：同上，后台线程不碰 Tk
+        bmp = self.v_bmp.get().strip()
+        if not bmp or not os.path.isfile(bmp):
             self.log.log("请先选择 BMP 文件", "warn")
             return
         self.app.bg.submit(
-            lambda: shellcode.apply_fake_screen_mem(self._log_cb, self.v_bmp.get()),
+            lambda: shellcode.apply_fake_screen_mem(self._log_cb, bmp),
             on_done=lambda r: self.log.log("完成: %s" % (r,), "done"),
             on_error=lambda e: self.log.log(str(e), "err"))
 
@@ -904,7 +990,7 @@ class PatchTab(ttk.Frame):
             ok, digest, size = broadcast.check_identity(src)
             if not ok:
                 return False, "非预期样本 SHA256=%s size=%d" % (digest, size)
-            data = bytearray(open(src, "rb").read())
+            data = bytearray(_read_bytes(src))
             points = broadcast.SCHEMES[scheme]
             errs = broadcast.verify_points(data, points)
             if errs:
@@ -925,8 +1011,14 @@ class PatchTab(ttk.Frame):
         if not os.path.isfile(src):
             self.log.log("输入不存在", "err")
             return
-        data = bytearray(open(src, "rb").read())
-        errs = broadcast.verify_points(data, broadcast.SCHEMES[self.v_scheme.get()])
+        points = broadcast.SCHEMES[self.v_scheme.get()]
+
+        def work():
+            return broadcast.verify_points(bytearray(_read_bytes(src)), points)
+        self.app.bg.submit(work, on_done=self._bc_dry_done,
+                           on_error=lambda e: self.log.log(str(e), "err"))
+
+    def _bc_dry_done(self, errs):
         self.log.log("校验通过" if not errs else "校验失败: %s" % errs,
                      "done" if not errs else "err")
 
@@ -935,9 +1027,13 @@ class PatchTab(ttk.Frame):
         orig = filedialog.askopenfilename(title="选择原始 MultiClient.exe")
         if not orig:
             return
-        data = open(src, "rb").read()
-        original = open(orig, "rb").read()
-        rows = broadcast.revert_report(broadcast.SCHEMES[self.v_scheme.get()],
-                                       data, original)
+        points = broadcast.SCHEMES[self.v_scheme.get()]
+
+        def work():
+            return broadcast.revert_report(points, _read_bytes(src), _read_bytes(orig))
+        self.app.bg.submit(work, on_done=self._bc_revert_done,
+                           on_error=lambda e: self.log.log(str(e), "err"))
+
+    def _bc_revert_done(self, rows):
         for name, status in rows:
             self.log.log("%s: %s" % (name, status), "info")

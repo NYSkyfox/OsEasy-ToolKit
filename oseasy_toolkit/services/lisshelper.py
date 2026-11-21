@@ -10,14 +10,14 @@
 
 协议依据：reports/behaviorcontrol/03_8045_PROTOCOL_SPEC.md
 
-退出码：0 = 完成（含 BLOCKED）；1 = 监听存在但出现协议违约。
+退出码（只在 __main__ 里由 summary["status"] 计算）：
+    0 = 完成（PASS / BLOCKED）；1 = 监听存在但出现协议违约。
 
 用法：
     python lisshelper8045_probe.py <输出目录> [--host 127.0.0.1] [--port 8045]
                                    [--timeout 1.0] [--no-start-lissnet]
 """
 
-import concurrent.futures
 import csv
 import io
 import json
@@ -25,11 +25,14 @@ import os
 import re
 import socket
 import subprocess
-import threading
 import sys
 import time
 
+from ..core.net import parse_hostport
+from . import udp_bus as BUS
+
 MAX_PAYLOAD = 1024
+BATCH_WORKERS = BUS.BATCH_WORKERS
 
 # Windows 控制台默认 cp1252，输出中文 verdict 会 UnicodeEncodeError
 try:
@@ -61,11 +64,6 @@ PROC_FILTER = re.compile(
 # --------------------------------------------------------------------------- #
 # 基础工具
 # --------------------------------------------------------------------------- #
-def log(msg):
-    print(msg)
-    sys.stdout.flush()
-
-
 def write(path, text):
     with io.open(path, "w", encoding="utf-8", errors="replace") as fh:
         fh.write(text)
@@ -97,10 +95,6 @@ def ps_map():
 def ps_filtered(mapping):
     return sorted("%s:%d" % (name, pid) for pid, name in mapping.items()
                   if PROC_FILTER.search(name))
-
-
-def proc_names(mapping):
-    return set(name.lower() for name in mapping.values())
 
 
 def proc_set(mapping=None):
@@ -150,57 +144,55 @@ def mac_text():
     return ":".join(h[i:i + 2] for i in range(0, 12, 2)).upper()
 
 
+def _from_port(text):
+    """'1.2.3.4:8045' -> 8045；解析失败返回 0（复用 core.net.parse_hostport）。"""
+    try:
+        return int(parse_hostport(str(text))[1])
+    except (TypeError, ValueError):
+        return 0
+
+
 def send_cmd(host, port, obj, timeout, want_reply, drain=True, grace=0.05):
+    """发一条 8045 命令（统一走 udp_bus）。
+
+    返回 dict 键与历史版本完全一致：request / bytes / sent / replies /
+    latency_ms / error；replies 每项含 from / from_port / text / hex / port_ok。
+    want_reply=False 时发完立即返回（不再像旧实现那样固定空等 0.35s）。
+    """
     data = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     res = {"request": obj, "bytes": len(data), "sent": False,
            "replies": [], "latency_ms": None, "error": ""}
     if len(data) > MAX_PAYLOAD:
         res["error"] = "payload %d > %d" % (len(data), MAX_PAYLOAD)
         return res
-    sock = None
-    try:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.settimeout(timeout)
-        t0 = time.time()
-        sock.sendto(data, (host, port))
-        res["sent"] = True
-        wait = timeout if want_reply else min(0.35, timeout)
-        deadline = time.time() + wait
-        while True:
-            remain = deadline - time.time()
-            if remain <= 0:
-                break
-            if res["replies"] and not drain:
-                remain = min(remain, grace)
-                if remain <= 0.001:
-                    break
-            sock.settimeout(max(0.01, remain))
-            try:
-                blob, src = sock.recvfrom(4096)
-            except socket.timeout:
-                break
-            except OSError as exc:
-                res["error"] = "recv: %s" % exc
-                break
-            if res["latency_ms"] is None:
-                res["latency_ms"] = round((time.time() - t0) * 1000.0, 3)
-            res["replies"].append({
-                "from": "%s:%d" % (src[0], src[1]),
-                "from_port": src[1],
-                "text": blob.decode("utf-8", "replace"),
-                "hex": blob[:64].hex(),
-                "port_ok": (src[1] == port),
-            })
-            if len(res["replies"]) >= 4:
-                break
-    except OSError as exc:
-        res["error"] = "send: %s" % exc
-    finally:
-        if sock is not None:
-            try:
-                sock.close()
-            except OSError:
-                pass
+
+    def on_reply(entry, elapsed_ms):
+        if res["latency_ms"] is None:
+            res["latency_ms"] = round(elapsed_ms, 3)
+        src_port = _from_port(entry.get("from"))
+        entry["from_port"] = src_port
+        entry["port_ok"] = src_port == int(port)
+
+    raw = BUS.send_datagram(host, int(port), data, timeout=timeout,
+                            want_reply=want_reply, drain=drain, grace=grace,
+                            max_replies=4,
+                            allow_broadcast=BUS.is_broadcast_target(host),
+                            on_reply=on_reply)
+    res["sent"] = raw["sent"]
+    res["error"] = raw["error"]
+    res["replies"] = raw["replies"]
+    return res
+
+
+def _res_from_bus(req, size, port, raw):
+    """批量结果：把总线结果转回 8045 的 result 结构（延迟在批量里不统计）。"""
+    res = {"request": req, "bytes": size, "sent": raw["sent"],
+           "replies": [], "latency_ms": None, "error": raw["error"]}
+    for rep in raw["replies"]:
+        src_port = _from_port(rep.get("from"))
+        res["replies"].append({"from": rep["from"], "from_port": src_port,
+                               "text": rep["text"], "hex": rep["hex"],
+                               "port_ok": src_port == int(port)})
     return res
 
 
@@ -235,7 +227,21 @@ def judge(cmd, result):
 # --------------------------------------------------------------------------- #
 # 主流程
 # --------------------------------------------------------------------------- #
-def main(argv):
+def main(argv, on_log=None):
+    """探针主流程；返回 summary dict（status/out_dir/violations/results…）。
+
+    on_log(msg) 存在时只回调不打印（GUI 日志面板用），否则照常 print。
+    """
+    def log(msg):
+        if on_log is not None:
+            try:
+                on_log(msg)
+            except Exception:                             # noqa: BLE001
+                pass
+            return
+        print(msg)
+        sys.stdout.flush()
+
     out_dir = argv[0] if argv else "probe8045_output"
     host = "127.0.0.1"
     port = 8045
@@ -266,9 +272,11 @@ def main(argv):
 
     summary = {
         "host": host, "port": port,
+        "out_dir": out_dir,
         "listeners": listeners,
         "procs_before": procs0,
         "status": "UNKNOWN",
+        "violations": 0,
         "results": [],
         "start_lissnet": None,
     }
@@ -281,7 +289,7 @@ def main(argv):
               "# 8045 probe: BLOCKED\n\n无进程监听 UDP %d（LissHelper 未启动）。\n"
               % port)
         log("RESULT: BLOCKED (no listener)")
-        return 0
+        return summary
 
     summary["status"] = "RUNNING"
 
@@ -316,7 +324,10 @@ def main(argv):
         want = EXPECT[cmd]["replies"] is not None
         log("")
         log(">>> %s %s" % (cmd, json.dumps(req, ensure_ascii=False)))
-        res = send_cmd(host, port, req, timeout, want)
+        # 「本应无回包」的命令也必须真的听一小会儿，否则判不出「意外回包」这个违约。
+        # 这里由探针显式要求观察 0.35s（旧实现是 send_cmd 内部偷偷空等）。
+        probe_timeout = timeout if want else min(timeout, 0.35)
+        res = send_cmd(host, port, req, probe_timeout, True)
         verdict, ok = judge(cmd, res)
         if not ok:
             violations += 1
@@ -373,6 +384,7 @@ def main(argv):
     log("sniffer after: %s" % (summary["start_lissnet"]["sniffer_after"] or "none"))
 
     summary["status"] = "PASS" if violations == 0 else "CONTRACT_VIOLATION"
+    summary["violations"] = violations
     write(os.path.join(out_dir, "results.json"),
           json.dumps(summary, indent=2, ensure_ascii=False))
 
@@ -408,23 +420,57 @@ def main(argv):
 
     log("")
     log("RESULT: %s (violations=%d)" % (summary["status"], violations))
-    return 0 if violations == 0 else 1
+    return summary
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    _summary = main(sys.argv[1:])
+    sys.exit(0 if _summary.get("status") in ("PASS", "BLOCKED") else 1)
+
 
 # --------------------------------------------------------------------------
 # 目录驱动的报文构造（GUI/CLI 共用）
 # --------------------------------------------------------------------------
+def _as_bool(raw, name):
+    """把字段值转成 bool（接受 True/False/1/0 与常见字符串写法）。"""
+    if raw is None:
+        return False
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, (int, float)):
+        return bool(raw)
+    text = str(raw).strip().lower()
+    if text in ("1", "true", "yes", "on"):
+        return True
+    if text in ("", "0", "false", "no", "off"):
+        return False
+    raise ValueError("字段 %s 需要布尔值，得到 %r" % (name, raw))
+
+
 def build_payload(cmd, values):
+    """按目录定义生成请求 dict（type 在首位）。
+
+    字段类型取 f["type"]；旧数据里的 kind 作为兼容别名继续认。
+    """
     obj = {"type": cmd["type"]}
     for f in cmd["fields"]:
         name = f["name"]
-        kind = f.get("kind", "str")
+        kind = f.get("type") or f.get("kind") or "str"
         raw = values.get(name, f.get("default"))
         if kind == "bool":
-            obj[name] = bool(raw)
+            obj[name] = _as_bool(raw, name)
+        elif kind == "int":
+            try:
+                obj[name] = int(str(raw).strip(), 0)
+            except (TypeError, ValueError):
+                raise ValueError("字段 %s 需要整数，得到 %r" % (name, raw))
+        elif kind == "choice":
+            text = "" if raw is None else str(raw)
+            choices = list(f.get("choices") or [])
+            if choices and text not in choices:
+                raise ValueError("字段 %s 必须是 %s 之一，得到 %r"
+                                 % (name, "/".join(choices), text))
+            obj[name] = text
         else:
             obj[name] = "" if raw is None else str(raw)
     return obj
@@ -447,17 +493,17 @@ def check_payload(obj):
     return True, len(data), "ok"
 
 
-def send_request(host, port, obj, timeout=1.0, want_reply=False):
-    return send_cmd(host, port, obj, timeout, want_reply)
-
-
 def probe(out_dir="probe8045_output", host="127.0.0.1", port=8045,
           timeout=1.0, do_lissnet=True, on_log=None):
-    """库入口：等价于 probe 脚本主流程，返回退出码。"""
+    """库入口：等价于探针脚本主流程，返回 summary dict。
+
+    返回 {"status", "out_dir", "violations", "results", ...}；
+    退出码只在 __main__ 里由 status 计算，库调用方不再拿它的返回值当 int。
+    """
     argv = [out_dir, "--host", host, "--port", str(port), "--timeout", str(timeout)]
     if not do_lissnet:
         argv.append("--no-start-lissnet")
-    return main(argv)
+    return main(argv, on_log=on_log)
 
 
 # 兼容别名：GUI/CLI 统一用 send_one
@@ -467,9 +513,6 @@ send_one = send_cmd
 # ---------------------------------------------------------------------------
 # 并发批量（只并发"主机之间"）
 # ---------------------------------------------------------------------------
-BATCH_WORKERS = 16
-
-
 def send_many(targets, port, obj, timeout=1.0, want_reply=False,
               workers=BATCH_WORKERS, stop_event=None, on_result=None,
               on_progress=None, drain=True):
@@ -478,36 +521,35 @@ def send_many(targets, port, obj, timeout=1.0, want_reply=False,
     total = len(hosts)
     if not total:
         return []
-    want_workers = max(1, int(workers or 1))
-    results = [None] * total
-    done = {"n": 0}
-    lock = threading.Lock()
+    data = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    if len(data) > MAX_PAYLOAD:
+        err = "payload %d > %d" % (len(data), MAX_PAYLOAD)
+        out = []
+        for index, host in enumerate(hosts):
+            if stop_event is not None and stop_event.is_set():
+                break
+            res = {"request": obj, "bytes": len(data), "sent": False,
+                   "replies": [], "latency_ms": None, "error": err}
+            out.append((host, res))
+            if on_result is not None:
+                try:
+                    on_result(host, res, index)
+                except Exception:                             # noqa: BLE001
+                    pass
+            if on_progress is not None:
+                try:
+                    on_progress(index + 1, total)
+                except Exception:                             # noqa: BLE001
+                    pass
+        return out
 
-    def work(index):
-        if stop_event is not None and stop_event.is_set():
-            return
-        host = hosts[index]
-        res = send_cmd(host, port, obj, timeout, want_reply, drain=drain)
-        results[index] = (host, res)
-        with lock:
-            done["n"] += 1
-            n = done["n"]
+    def on_bus_result(host, raw, index):
         if on_result is not None:
-            try:
-                on_result(host, res, index)
-            except Exception:                                     # noqa: BLE001
-                pass
-        if on_progress is not None:
-            try:
-                on_progress(n, total)
-            except Exception:                                     # noqa: BLE001
-                pass
+            on_result(host, _res_from_bus(obj, len(data), port, raw), index)
 
-    if want_workers == 1 or total == 1:
-        for i in range(total):
-            work(i)
-    else:
-        with concurrent.futures.ThreadPoolExecutor(
-                max_workers=min(want_workers, total)) as pool:
-            list(pool.map(work, range(total)))
-    return [r for r in results if r is not None]
+    rows = BUS.send_to_many(
+        hosts, data, port, timeout=timeout, want_reply=want_reply, drain=drain,
+        workers=workers, stop_event=stop_event, on_result=on_bus_result,
+        on_progress=on_progress,
+        allow_broadcast=any(BUS.is_broadcast_target(h) for h in hosts))
+    return [(host, _res_from_bus(obj, len(data), port, raw)) for host, raw in rows]

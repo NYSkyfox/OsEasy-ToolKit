@@ -62,6 +62,11 @@ def _linux_networks():
 
 
 def _windows_networks():
+    """按适配器块解析 ipconfig（块内取 IPv4 及其后的子网掩码）。
+
+    旧实现用两个全局正则各自收集再 zip：多网卡、某块缺掩码时会整体错位配对。
+    这里按空行切块逐块解析，并过滤 127.* 与 169.254.*（链路本地）。
+    """
     out = []
     try:
         txt = subprocess.check_output(["ipconfig"], stderr=subprocess.DEVNULL).decode("gbk", "replace")
@@ -70,20 +75,36 @@ def _windows_networks():
             txt = subprocess.check_output(["ipconfig"], stderr=subprocess.DEVNULL).decode("utf-8", "replace")
         except Exception:
             return out
-    ips = [m.group(1) for m in re.finditer(r"(?:IPv4|IP Address)[^\d]*(\d+\.\d+\.\d+\.\d+)", txt, re.I)]
-    masks = [m.group(1) for m in re.finditer(r"(?:Subnet Mask|子网掩码)[^\d]*(\d+\.\d+\.\d+\.\d+)", txt, re.I)]
-    for ip, mask in zip(ips, masks):
+    for block in re.split(r"\r?\n\s*\r?\n", txt):
+        m_ip = re.search(r"(?:IPv4|IP Address)[^\d]*(\d+\.\d+\.\d+\.\d+)", block, re.I)
+        if not m_ip:
+            continue
+        ip = m_ip.group(1)
+        if ip.startswith("127.") or ip.startswith("169.254."):
+            continue
+        # 掩码只在本 IPv4 之后找，避免取到上一行的残留
+        m_mask = re.search(r"(?:Subnet Mask|子网掩码)[^\d]*(\d+\.\d+\.\d+\.\d+)",
+                           block[m_ip.end():], re.I)
+        mask = m_mask.group(1) if m_mask else "255.255.255.0"
         try:
             prefix = ipaddress.IPv4Network("0.0.0.0/" + mask).prefixlen
         except Exception:
             prefix = 24
-        if not ip.startswith("127."):
-            out.append({"ip": ip, "prefix": prefix})
+        out.append({"ip": ip, "prefix": prefix})
     return out
 
 
+# 网段探测结果短缓存：Windows 上 ipconfig 要几十到几百毫秒，scan 内会连续调两次
+_NET_CACHE_TTL = 5.0
+_net_cache = {"at": 0.0, "rows": None}
+
+
 def local_networks():
-    """返回本机非回环 IPv4 网段 [{'ip','prefix','cidr'}]。"""
+    """返回本机非回环 IPv4 网段 [{'ip','prefix','cidr'}]（几秒内复用同一份结果）。"""
+    now = time.time()
+    cached = _net_cache["rows"]
+    if cached is not None and now - _net_cache["at"] < _NET_CACHE_TTL:
+        return [dict(item) for item in cached]
     found = _linux_networks() if os.name != "nt" else _windows_networks()
     if not found:
         ip = local_ipv4()
@@ -91,15 +112,29 @@ def local_networks():
             found = [{"ip": ip, "prefix": 24}]
     for item in found:
         item["cidr"] = str(ipaddress.ip_network("%s/%d" % (item["ip"], item["prefix"]), strict=False))
+    _net_cache["rows"] = [dict(item) for item in found]
+    _net_cache["at"] = now
     return found
 
 
 def auto_cidr():
-    """选一个可直接扫描的网段；前缀小于 /24 时收敛为包含本机 IP 的 /24。"""
+    """选一个可直接扫描的网段；优先与本机 IPv4 同 /24 的条目。
+
+    前缀小于 /24 时收敛为包含本机 IP 的 /24（与旧行为一致）。
+    """
     nets = local_networks()
     if not nets:
         return None
-    item = nets[0]
+    local = local_ipv4()
+    item = None
+    if local and not local.startswith("127."):
+        want_prefix = local.rsplit(".", 1)[0]
+        for candidate in nets:
+            if candidate["ip"].rsplit(".", 1)[0] == want_prefix:
+                item = candidate
+                break
+    if item is None:
+        item = nets[0]
     if item["prefix"] < 24:
         base = ipaddress.ip_network(item["ip"] + "/24", strict=False)
         return str(base)
@@ -195,19 +230,35 @@ def tcp_open(host, port, timeout=0.4):
             pass
 
 
-def probe_mmpc(host, port=9030, timeout=0.45):
+def probe_mmpc(host, port=9030, timeout=0.45, on_error=None):
+    """9030 探 desktop-type；有回包返回文本，否则 None。
+
+    on_error(str) 可选：发包失败（权限/网卡/广播未开等）时回调，
+    让调用方能区分「发包失败」与「目标不在网」。
+    """
     res = MMPC.send_one(host, port, {"type": "desktop-type"},
                         timeout=timeout, want_reply=True, drain=False)
     if res["replies"]:
         return res["replies"][0]["text"].strip()
+    if res.get("error") and on_error is not None:
+        try:
+            on_error(res["error"])
+        except Exception:                                     # noqa: BLE001
+            pass
     return None
 
 
-def probe_liss(host, port=8045, timeout=0.45):
+def probe_liss(host, port=8045, timeout=0.45, on_error=None):
+    """8045 探 check-liss-sdk；语义同 probe_mmpc（含 on_error 回调）。"""
     res = LISS.send_one(host, port, {"type": "check-liss-sdk"},
                         timeout=timeout, want_reply=True, drain=False)
     if res["replies"]:
         return res["replies"][0]["text"].strip()
+    if res.get("error") and on_error is not None:
+        try:
+            on_error(res["error"])
+        except Exception:                                     # noqa: BLE001
+            pass
     return None
 
 
@@ -244,10 +295,6 @@ def arp_table():
         if m:
             table[m.group(1)] = m.group(2).upper()
     return table
-
-
-def mac_for(host, table=None):
-    return (table or arp_table()).get(host)
 
 
 # --------------------------------------------------------------------------
@@ -342,6 +389,9 @@ def build_detail(rec):
         bits.append("9003 可连接（该端口有服务在监听：教师端主通道）")
     if not bits and "arp" in ev:
         bits.append("仅出现在本机 ARP 缓存里（目标可能屏蔽了 ICMP 与 UDP 探测）")
+    if rec.get("probe_error"):
+        # 部分探测发包失败：必须显式说明，别让人误判成「目标不在网」
+        bits.append(rec["probe_error"])
     return " ｜ ".join(bits)
 
 
@@ -416,8 +466,12 @@ def _new_rec(host):
 def scan(cidr=None, targets=None, mode="auto", timeout=DEFAULT_TIMEOUT,
          workers=DEFAULT_WORKERS, mmpc_port=9030, liss_port=8045,
          teacher_port=9003, stop_event=None, on_progress=None, on_host=None,
-         max_hosts=MAX_HOSTS):
+         max_hosts=MAX_HOSTS, on_error=None):
     """并发扫描并返回在线主机列表（Os-Easy 优先、IP 升序）。
+
+    on_error(host, message) 可选：某次探测「发包失败」（权限/网卡/广播未开等）
+    时回调，用来区分发包失败与目标不在网；有其它证据的主机会把首个错误写进
+    detail。
 
     mode:
       udp9030  只发 9030 查询，收到应答即在网（默认推荐，最快）
@@ -455,18 +509,30 @@ def scan(cidr=None, targets=None, mode="auto", timeout=DEFAULT_TIMEOUT,
             return None
         rec = _new_rec(host)
         evidence = rec["evidence"]
+        errors = []
+
+        def note_error(message, _host=host):
+            """记录首个发包错误，并回调给上层（不打断其它探测）。"""
+            if not errors:
+                errors.append(message)
+            if on_error is not None:
+                try:
+                    on_error(_host, message)
+                except Exception:                             # noqa: BLE001
+                    pass
+
         if probe_icmp:
             rtt = ping(host, timeout)
             if rtt is not None:
                 rec["rtt_ms"] = rtt
                 evidence.append("icmp")
         if probe_9030:
-            reply = probe_mmpc(host, mmpc_port, udp_timeout)
+            reply = probe_mmpc(host, mmpc_port, udp_timeout, on_error=note_error)
             if reply is not None:
                 rec["mmpc"] = reply
                 evidence.append("mmpc")
         if probe_8045:
-            reply = probe_liss(host, liss_port, udp_timeout)
+            reply = probe_liss(host, liss_port, udp_timeout, on_error=note_error)
             if reply is not None:
                 rec["liss"] = reply
                 evidence.append("liss")
@@ -475,6 +541,8 @@ def scan(cidr=None, targets=None, mode="auto", timeout=DEFAULT_TIMEOUT,
             evidence.append("9003")
         if not evidence:
             return None
+        if errors:
+            rec["probe_error"] = "部分探测发包失败：%s" % errors[0]
         rec["kind"] = "os-easy" if (rec["mmpc"] or rec["liss"] or rec["ports"]) else "online"
         return finalize(rec)
 
@@ -496,10 +564,9 @@ def scan(cidr=None, targets=None, mode="auto", timeout=DEFAULT_TIMEOUT,
 
     table = arp_table()
     if table:
+        # MAC 只作补充，不参与"在线"判定；ARP 回填按模式在下面单独处理
         for rec in found:
             rec["mac"] = table.get(rec["ip"])
-            if "arp" not in rec["evidence"] and rec["mac"]:
-                pass        # MAC 只作补充，不参与"在线"判定
         if want_arp_backfill:
             known = set(r["ip"] for r in found)
             target_set = set(hosts)

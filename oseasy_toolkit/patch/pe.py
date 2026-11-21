@@ -82,12 +82,6 @@ def off2sec(data, off):
     return None, None
 
 
-def sec2off(data, va):
-    """绝对 VA → (文件偏移, 节名)；会先减去 image base。"""
-    base = image_base(data) if is_pe(data) else 0
-    return rva2off(data, va - base)
-
-
 def rva2off(data, rva):
     """RVA（相对镜像基址）→ (文件偏移, 节名)。
 

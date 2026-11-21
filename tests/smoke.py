@@ -78,11 +78,24 @@ def test_catalogs():
     from oseasy_toolkit.services import lisshelper as LS
     from oseasy_toolkit.services import mmpc9030 as S
     assert len(M.COMMANDS) == 19 and len(L.COMMANDS) == 6
+    allowed = ("str", "int", "bool", "choice")
     for cmd in M.COMMANDS:
-        obj = S.build_payload(cmd, {f[0]: f[1] for f in cmd["fields"] if f[1] is not None})
+        for f in cmd["fields"]:
+            # 字段 schema 已统一为 dict（R65）；这里同时守住结构约束
+            assert isinstance(f, dict), (cmd["type"], f)
+            assert f["name"] and f["type"] in allowed, (cmd["type"], f)
+            assert "default" in f and "hint" in f and "required" in f, (cmd["type"], f)
+            if f["type"] == "choice":
+                assert f.get("choices") and f["default"] in f["choices"], (cmd["type"], f)
+            if f["type"] == "int":
+                assert isinstance(f["default"], int) or f["default"] is None, (cmd["type"], f)
+        obj = S.build_payload(cmd, {f["name"]: f["default"] for f in cmd["fields"]
+                                    if f.get("default") is not None})
         ok, size, _msg = S.check_payload(obj)
         assert ok and size <= S.MAX_PAYLOAD
     for cmd in L.COMMANDS:
+        for f in cmd["fields"]:
+            assert isinstance(f, dict) and f["type"] in allowed, (cmd["type"], f)
         obj = LS.build_payload(cmd, {})
         assert obj["type"] == cmd["type"]
 
@@ -129,6 +142,7 @@ def test_broadcast_table():
 
 
 def test_9003_loopback():
+    from oseasy_toolkit.core import protocol as P
     from oseasy_toolkit.services import student as S
     from oseasy_toolkit.services import teacher as T
     events = {"in": [], "out": []}
@@ -158,12 +172,19 @@ def test_9003_loopback():
         time.sleep(0.8)
         assert 0x18 in cli.seen and 0x74 in cli.seen, cli.seen
         assert 0x1F4 in cli.seen, cli.seen
-        srv.send(0x57, 0, 1, None, __import__("oseasy_toolkit.core.protocol", fromlist=["x"]).path_request_payload("C:\\Windows"))
+        srv.send(0x57, 0, 1, None, P.path_request_payload(r"C:\Windows"))
         deadline = time.time() + 4
         while time.time() < deadline and 0x58 not in events["in"]:
             time.sleep(0.05)
         assert 0x58 in events["in"], events
         cli.stop()
+        # R6：学生断开后服务端必须释放连接与线程，clients 不能只增不减
+        deadline = time.time() + 5
+        while time.time() < deadline and srv.clients:
+            time.sleep(0.05)
+        assert not srv.clients, "断开后 clients 未清空: %r" % (srv.clients,)
+        assert not [t for t in threading.enumerate() if t.name == "session"], \
+            "会话线程未退出"
     finally:
         srv.stop()
 
@@ -470,8 +491,9 @@ def test_agent_session():
     try:
         assert sess.http_port == ports["http"] > 0, ports
         assert sess.rev_port == ports["rev"] > 0, ports
-        assert sess.exfil_port == ports["exfil"] > 0, ports
-        assert len({ports["http"], ports["exfil"], ports["rev"]}) == 3, ports
+        # 回传端口是幽灵端口（无生产者），已从 AgentSession 删除；键位保留为 0
+        assert ports["exfil"] == 0, ports
+        assert len({ports["http"], ports["rev"]}) == 2, ports
         assert logs and "服务就绪" in logs[-1], logs
         # 脚本服务真的可访问
         import urllib.request
@@ -481,7 +503,7 @@ def test_agent_session():
         sess.stop()
         sess.stop()          # 幂等
         # 端口已释放：再连应被拒绝
-        for port in (ports["http"], ports["exfil"], ports["rev"]):
+        for port in (ports["http"], ports["rev"]):
             s = socket.socket()
             s.settimeout(1.0)
             try:
@@ -594,7 +616,8 @@ def test_patch_report_cache():
     rep1 = verify.report(SAMPLE)
     rep2 = verify.report(SAMPLE)
     assert verify.STATS["hits"] > hits0, verify.STATS
-    assert rep1 is rep2
+    # 命中缓存时返回深拷贝：调用方改写返回值不得污染缓存（R63）
+    assert rep1 == rep2 and rep1 is not rep2
     stat = verify.summary(rep1)
     assert len(rep1["solutions"]) == len(tables.SOLUTIONS)
     assert len(rep1["extra"]) == len(tables.EXTRA_TARGETS)
@@ -1018,6 +1041,120 @@ def test_reply_early_break():
     assert slow >= 0.5, "drain=True 应保持原来的行为（收满窗口），实测 %.2fs" % slow
     assert ok2["data"]
 
+def test_protocol_library():
+    """协议库：工具当前未调用、但抓包验证过的帧构造器（字节级覆盖，防止被当死代码删掉）。"""
+    import json as _json
+    import struct as _struct
+
+    from oseasy_toolkit.core import protocol as P
+
+    hb = P.heartbeat_frame()
+    assert len(hb) == 20 and _struct.unpack_from("<II", hb, 0) == (16, 0x59), hb
+
+    bc = P.broadcast_payload(channel=2, teacher_ip="10.0.0.1", checksum=123456)
+    assert bc.startswith(b'{\n "channel" : 2,') and b'"msg_id" : "teacherip"' in bc, bc[:48]
+    assert b'"teacher_ip" : "10.0.0.1"' in bc, bc
+
+    si = _json.loads(P.student_info_payload("10.0.0.9", "张三").decode("utf-8"))
+    assert set(si) == {"curflowernum", "ip", "name", "totalflowernum"}, si
+    assert si["ip"] == "10.0.0.9" and si["name"] == "张三", si
+
+    assert P.file_data_record(b"AB") == (_struct.pack("<II", 10, 2)
+                                         + _struct.pack("<I", 2) + b"AB")
+    assert P.file_end_record() == _struct.pack("<II", 4, 4)
+    resp = P.file_response_payload(1320)
+    assert len(resp) == 1320 and _struct.unpack_from("<I", resp, 0)[0] == 3
+    assert P.file_data_header_record(1234, name="a.py")[:8] == _struct.pack("<II", 20, 0)
+    offer = P.file_offer_payload(name="a.py", path=r"C:\x")
+    assert offer.startswith(P.utf16("a.py")) and P.utf16(r"C:\x") in offer
+
+
+def test_frame_resync():
+    """R24：畸形帧必须重同步，且 rest 不能无界增长（否则流里混一个坏字节就永久解不出帧）。"""
+    import struct as _struct
+
+    from oseasy_toolkit.core import protocol as P
+
+    good = P.build_frame(0x59, 64, 0, 0)
+    frames, rest = P.parse_frames(b"\xde\xad\xbe\xef" + good)
+    assert [f[0] for f in frames] == [0x59], (frames, rest)
+
+    garbage = _struct.pack("<I", 0x7FFFFFFF) + b"\x00" * 64
+    frames2, rest2 = P.parse_frames(garbage)
+    assert frames2 == [] and len(rest2) <= P.MAX_BUFFER, (len(frames2), len(rest2))
+
+    two = good + P.build_frame(0x06, 0, 0, 0, b"x" * 10) + b"\x10\x00\x00"
+    frames3, rest3 = P.parse_frames(two)
+    assert [f[0] for f in frames3] == [0x59, 0x06], frames3
+    assert rest3 == b"\x10\x00\x00", rest3
+
+
+def test_shellcode_payload():
+    """R1/R2/R3：假截图 payload 可验证的字节性质。
+
+    真实效果仍需 Windows 虚拟机验证（见 R71 记录），因此这里只守"已修的错不再回来"。
+    """
+    from oseasy_toolkit.patch import shellcode as SC
+
+    blob = SC.build_fake_screen_shellcode("C:/x.bmp", 0x160)
+    assert b"\x5d\xc9\xc3" not in blob, "epilogue 又出现 pop ebp;leave;ret（栈会错位）"
+    assert b"\xc9\xc3" in blob, "epilogue 应保留 leave;ret"
+    assert b"\xf3\xab" not in blob, "fail_black 仍用 rep stosd（会写 4 倍字节越界）"
+    assert b"\xf3\xaa" in blob, "fail_black 应改成 rep stosb"
+
+    # 未通过真机验证时默认拒绝写入（避免把未验证的代码注入学生端）
+    logs = []
+    tgt = {"name": "假截图", "files": [{"name": "StudentLogic.dll", "points": [{}]}]}
+    ok = SC.apply_fake_screen("/nonexistent-dir", tgt, "x.bmp",
+                              lambda text, tag="info": logs.append(text))
+    assert ok is False, logs
+    assert any("已禁用" in line for line in logs), logs
+
+
+def test_scan_cache_clear_semantics():
+    """R21：没有缓存文件时 clear() 也应返回 True（语义是"保证没有缓存"）。"""
+    import shutil
+    import tempfile
+
+    from oseasy_toolkit.services import scan_cache
+
+    old = os.environ.get("OSEASY_CACHE_DIR")
+    tmp = tempfile.mkdtemp(prefix="oseasy_cache_")
+    try:
+        os.environ["OSEASY_CACHE_DIR"] = tmp
+        assert scan_cache.load() is None
+        assert scan_cache.clear() is True, "无缓存时 clear() 应返回 True"
+        scan_cache.save([{"ip": "10.0.0.1"}])
+        assert scan_cache.load() is not None
+        assert scan_cache.clear() is True
+        assert scan_cache.load() is None
+    finally:
+        if old is None:
+            os.environ.pop("OSEASY_CACHE_DIR", None)
+        else:
+            os.environ["OSEASY_CACHE_DIR"] = old
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_8045_no_wait_when_no_reply():
+    """R51：8045 不收回包时必须立即返回，不能再固定空等 0.35 秒。"""
+    from oseasy_toolkit.catalog import lisshelper8045 as L
+    from oseasy_toolkit.services import lisshelper as LS
+
+    sink = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sink.bind(("127.0.0.1", 0))
+    port = sink.getsockname()[1]
+    try:
+        obj = LS.build_payload(L.get("check-liss-sdk"), {})
+        started = time.time()
+        res = LS.send_one("127.0.0.1", port, obj, timeout=1.0, want_reply=False)
+        cost = time.time() - started
+        assert res["sent"] and not res["error"], res
+        assert cost < 0.25, "want_reply=False 仍等了 %.2fs" % cost
+    finally:
+        sink.close()
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -1048,6 +1185,11 @@ def main():
     check("加密狗补丁站点", test_dongle_patch_sites)
     check("内存站点 rva/锚点一致", test_mem_site_rva_matches_anchor)
     check("ASLR 重定位感知", test_relocation_aware_patch)
+    check("协议库字节快照", test_protocol_library)
+    check("帧解析重同步/缓冲上限", test_frame_resync)
+    check("假截图 payload 字节与门禁", test_shellcode_payload)
+    check("扫描缓存清除语义", test_scan_cache_clear_semantics)
+    check("8045 无回包即时返回", test_8045_no_wait_when_no_reply)
     print()
     if failures:
         print("FAILED %d:" % len(failures))

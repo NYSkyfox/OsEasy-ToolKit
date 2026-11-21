@@ -6,11 +6,12 @@
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import os
 
 from . import engine, tables
-from .pe import off2sec, rva2off
+from .pe import rva2off
 
 _CACHE = {}
 STATS = {"hits": 0, "misses": 0}
@@ -43,7 +44,8 @@ def _signature(dirpath):
         path = os.path.join(dirpath, name.replace("/", os.sep))
         try:
             st = os.stat(path)
-            sig.append((name, int(st.st_mtime), st.st_size))
+            # 用 st_mtime_ns：int(st_mtime) 精度只到秒，同一秒内的改动会命中过期缓存
+            sig.append((name, st.st_mtime_ns, st.st_size))
         except OSError:
             sig.append((name, None, None))
     return tuple(sig)
@@ -72,16 +74,20 @@ def invalidate(dirpath=None):
 
 
 def report(dirpath, use_cache=True):
-    """返回 {solutions, mem, extra, mmpc}，带缓存与展示用附加字段。"""
+    """返回 {solutions, mem, extra, mmpc}，带缓存与展示用附加字段。
+
+    缓存里存的是私有副本，命中时返回 copy.deepcopy：调用方改写返回值不会
+    污染缓存（R63：旧实现直接返回缓存里的同一个 dict）。"""
     key = os.path.abspath(dirpath)
     sig = _signature(dirpath)
-    if use_cache and key in _CACHE and _CACHE[key][0] == sig:
+    cached = _CACHE.get(key) if use_cache else None
+    if cached and cached[0] == sig:
         STATS["hits"] += 1
-        return _CACHE[key][1]
+        return copy.deepcopy(cached[1])
     STATS["misses"] += 1
     rep = _build(dirpath)
     rep["dir"] = dirpath
-    _CACHE[key] = (sig, rep)
+    _CACHE[key] = (sig, copy.deepcopy(rep))
     return rep
 
 
@@ -205,12 +211,18 @@ def backup_files(dirpath):
     except OSError:
         return out
     for name in names:
-        if not (name.endswith(".bak") or name.endswith(".orig.bak")):
+        # .orig.bak 同样以 ".bak" 结尾，所以必须先判它：旧写法先判 ".bak" 会把
+        # 原文件推成 "X.orig"，original_exists 恒为 False（影响备份页与 --rollback-all）。
+        # 后缀长度用 len() 取，别手写数字（".orig.bak" 是 9 个字符，不是 8）。
+        if name.endswith(".orig.bak"):
+            base = name[:-len(".orig.bak")]
+        elif name.endswith(".bak"):
+            base = name[:-len(".bak")]
+        else:
             continue
         path = os.path.join(dirpath, name)
         if not os.path.isfile(path):
             continue
-        base = name[:-4] if name.endswith(".bak") else name
         original = os.path.join(dirpath, base)
         try:
             size = os.path.getsize(path)
@@ -226,7 +238,13 @@ def restore_backup(backup_path, target_path=None):
     """用备份覆盖回原文件（保留备份本身）。"""
     import shutil
     if target_path is None:
-        target_path = backup_path[:-4] if backup_path.endswith(".bak") else backup_path
+        # 与 backup_files 同一口径：先判更长的 .orig.bak（9 字符），再判 .bak
+        if backup_path.endswith(".orig.bak"):
+            target_path = backup_path[:-len(".orig.bak")]
+        elif backup_path.endswith(".bak"):
+            target_path = backup_path[:-len(".bak")]
+        else:
+            target_path = backup_path
     if not os.path.isfile(backup_path):
         return False, "备份不存在: %s" % backup_path
     try:
