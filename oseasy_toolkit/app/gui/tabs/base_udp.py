@@ -219,10 +219,12 @@ class UdpBatchTab(ttk.Frame):
             self.preview.delete("1.0", "end")
             self.preview.insert("1.0", json.dumps(obj, ensure_ascii=False, indent=2))
             ok, size, msg = self.api.check_payload(obj)
-            limit = getattr(self.api, "MAX_PAYLOAD", 0)
-            self.lbl_size.config(
-                text="%d / %d 字节 %s" % (size, limit, "" if ok else msg),
-                foreground="#1e7b34" if ok else "#b00020")
+            # 上限来自 core/limits.py（api 模块用别名转出）；取不到时只显示字节数，
+            # 不再像旧代码那样退化成 "N / 0 字节" 这种自相矛盾的提示。
+            limit = getattr(self.api, "MAX_PAYLOAD", None)
+            head = ("%d / %d 字节" % (size, limit)) if limit else ("%d 字节" % size)
+            self.lbl_size.config(text="%s %s" % (head, "" if ok else msg),
+                                 foreground="#1e7b34" if ok else "#b00020")
         except Exception as exc:
             self.lbl_size.config(text=str(exc), foreground="#b00020")
 

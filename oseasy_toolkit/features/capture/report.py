@@ -146,13 +146,26 @@ def make_report(outdir, log=None):
 
 
 def main(argv=None, log=None):
-    """命令行入口：log 缺省打到 stdout（CLI 文案与拆分前逐字一致）。"""
+    """命令行入口：返回进程退出码（0=成功，2=输入不合法）。
+
+    log 缺省打到 stdout（CLI 文案与拆分前逐字一致）。输入文件不存在时以前会
+    一路跑到底最终返回 None（被上层当成 0，脚本以为分析成功），现在先校验。
+    """
     log = log if log is not None else CallbackLog()
     ap = argparse.ArgumentParser(prog="oseasy pcap")
     ap.add_argument("cmd", choices=["analyze", "small", "dissect9003", "media"])
     ap.add_argument("pcaps", nargs="+")
     ap.add_argument("-o", "--outdir", default="outputs/pcap_analysis")
     a = ap.parse_args(argv)
+
+    missing = [p for p in a.pcaps if not os.path.exists(p)]
+    if missing:
+        log("[!] 输入文件不存在: %s" % "、".join(missing))
+        return 2
+    if a.cmd == "small" and len(a.pcaps) != 2:
+        log("[!] small 需要两个文件: <输入.pcapng> <输出.pcapng>")
+        return 2
+
     os.makedirs(a.outdir, exist_ok=True)
     if a.cmd == "analyze":
         for p in a.pcaps:
@@ -170,6 +183,7 @@ def main(argv=None, log=None):
         rows = tshark(a.pcaps[0], "ip.proto==17 && (udp.dstport==7771||udp.dstport==7778||udp.dstport==7777)",
                       ["frame.time_relative", "ip.src", "ip.dst", "frame.len"])
         log(json.dumps(dissect_multicast(a.pcaps[0], rows), ensure_ascii=False, indent=2))
+    return 0
 
 
 def run(argv=None, log=None):

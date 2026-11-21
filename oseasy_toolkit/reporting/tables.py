@@ -2,14 +2,28 @@
 """表格渲染：扫描结果 → 等宽文本表格与短依据串（纯展示，不含探测与判定逻辑）。"""
 from __future__ import annotations
 
-# 证据键 → 展示标签（顺序即表格"依据"列的显示顺序）
+# 证据键 → 展示标签（顺序即表格"依据"列的显示顺序）。
+# 标签为 None 表示"动态标签"：由 rec["ports"] 里的实际端口号生成，
+# 这样 --teacher-port 换成别的端口时，"依据"列显示的仍是真实端口。
 EVIDENCE_LABEL = [
     ("icmp", "ICMP"),
     ("mmpc", "9030"),
     ("liss", "8045"),
-    ("9003", "9003"),
+    ("teacher", None),
+    ("9003", "9003"),   # 兼容旧版本缓存里的固定证据键
     ("arp", "ARP"),
 ]
+
+
+def _dynamic_label(rec):
+    """teacher 证据的标签：已开放的端口号，如 "9003" 或 "9001/9003"。"""
+    ports = []
+    for key in (rec.get("ports") or {}):
+        try:
+            ports.append(int(key))
+        except (TypeError, ValueError):
+            continue
+    return "/".join(str(p) for p in sorted(ports)) or "TCP"
 
 
 def evidence_text(rec):
@@ -18,7 +32,7 @@ def evidence_text(rec):
     labels = []
     for key, label in EVIDENCE_LABEL:
         if key in ev:
-            labels.append(label)
+            labels.append(label if label is not None else _dynamic_label(rec))
     return "、".join(labels)
 
 

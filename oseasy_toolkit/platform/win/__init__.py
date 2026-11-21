@@ -23,3 +23,5 @@ except Exception:  # 非 Windows / 精简 Python：给出一组等价类型，�
         LPWSTR = ctypes.c_wchar_p
 
     wintypes = _WinTypes()
+
+__all__ = ["IS_WINDOWS", "wintypes"]

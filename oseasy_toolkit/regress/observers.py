@@ -11,6 +11,8 @@ import time
 
 from ctypes import wintypes
 
+from oseasy_toolkit.platform.win import process as WINP
+
 # 观测窗口（秒）：集中命名，避免散落的魔法数字
 POLL_INTERVAL = 0.2            # wait_until 的轮询间隔
 PROC_WATCH_SECONDS = 3.0       # 杀进程后等它消失 / 出现
@@ -64,78 +66,9 @@ def wait_until(pred, timeout, interval=POLL_INTERVAL):
 # --------------------------------------------------------------------------- #
 # 进程 / 文件 / 注册表 / 时间 观察器
 # --------------------------------------------------------------------------- #
-class _PE32(ctypes.Structure):
-    _fields_ = [
-        ("dwSize", wintypes.DWORD),
-        ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD),
-        ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
-        ("th32ModuleID", wintypes.DWORD),
-        ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD),
-        ("pcPriClassBase", ctypes.c_long),
-        ("dwFlags", wintypes.DWORD),
-        ("szExeFile", ctypes.c_wchar * 260),
-    ]
-
-
-_WIN32 = {}           # Win32 DLL 与 argtypes 只初始化一次（watch_proc 8 秒要调 40 次）
-
-
-def _kernel32():
-    k32 = _WIN32.get("kernel32")
-    if k32 is not None:
-        return k32
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-    k32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
-    k32.Process32FirstW.restype = wintypes.BOOL
-    k32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PE32)]
-    k32.Process32NextW.restype = wintypes.BOOL
-    k32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PE32)]
-    k32.CloseHandle.argtypes = [wintypes.HANDLE]
-    k32.OpenProcess.restype = wintypes.HANDLE
-    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-    k32.QueryFullProcessImageNameW.restype = wintypes.BOOL
-    k32.QueryFullProcessImageNameW.argtypes = [
-        wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
-        ctypes.POINTER(wintypes.DWORD)]
-    _WIN32["kernel32"] = k32
-    return k32
-
-
-def _psapi():
-    psapi = _WIN32.get("psapi")
-    if psapi is not None:
-        return psapi
-    psapi = ctypes.WinDLL("psapi", use_last_error=True)
-    psapi.EnumProcesses.restype = wintypes.BOOL
-    psapi.EnumProcesses.argtypes = [
-        ctypes.POINTER(wintypes.DWORD), wintypes.DWORD,
-        ctypes.POINTER(wintypes.DWORD)]
-    _WIN32["psapi"] = psapi
-    return psapi
-
-
 def procs():
-    """name(lower) -> [pid, ...]"""
-    k32 = _kernel32()
-    snap = k32.CreateToolhelp32Snapshot(0x2, 0)
-    out = {}
-    if not snap or snap == wintypes.HANDLE(-1).value:
-        return out
-    try:
-        e = _PE32()
-        e.dwSize = ctypes.sizeof(_PE32)
-        ok = k32.Process32FirstW(snap, ctypes.byref(e))
-        while ok:
-            name = (e.szExeFile or "").lower()
-            if name:
-                out.setdefault(name, []).append(int(e.th32ProcessID))
-            ok = k32.Process32NextW(snap, ctypes.byref(e))
-    finally:
-        k32.CloseHandle(snap)
-    return out
+    """name(lower) -> [pid, ...]（Toolhelp32 绑定与结构体在 platform/win/process.py）。"""
+    return WINP.list_processes()
 
 
 def diff_procs(before, after):
@@ -170,28 +103,8 @@ def notepad_alive():
 
 
 def image_paths():
-    k32 = _kernel32()
-    psapi = _psapi()
-    buf = (wintypes.DWORD * 4096)()
-    need = wintypes.DWORD(0)
-    if not psapi.EnumProcesses(buf, ctypes.sizeof(buf), ctypes.byref(need)):
-        return {}
-    out = {}
-    for i in range(need.value // ctypes.sizeof(wintypes.DWORD)):
-        pid = int(buf[i])
-        if not pid:
-            continue
-        h = k32.OpenProcess(0x1000, False, pid)
-        if not h:
-            continue
-        try:
-            b = ctypes.create_unicode_buffer(1024)
-            n = wintypes.DWORD(1024)
-            if k32.QueryFullProcessImageNameW(h, 0, b, ctypes.byref(n)):
-                out[pid] = b.value
-        finally:
-            k32.CloseHandle(h)
-    return out
+    """pid -> 完整镜像路径（psapi+QueryFullProcessImageNameW 在平台层实现）。"""
+    return WINP.process_image_paths()
 
 
 _INSTALL_DIR = ""     # MMPC 安装目录（run_regress 探测成功后设置）

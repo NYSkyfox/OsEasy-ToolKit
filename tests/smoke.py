@@ -1169,6 +1169,178 @@ def test_8045_no_wait_when_no_reply():
         sink.close()
 
 
+def test_payload_limits_single_source():
+    """报文上限只有一份定义（core/limits.py），且 9030/8045 仍是各自的协议值。"""
+    from oseasy_toolkit.core import limits
+    from oseasy_toolkit.features import lisshelper as LS, mmpc9030 as M
+    from oseasy_toolkit.regress import runner
+
+    assert limits.MMPC9030_MAX_PAYLOAD == 1023
+    assert limits.LISSHELPER8045_MAX_PAYLOAD == 1024
+    assert M.MAX_PAYLOAD is limits.MMPC9030_MAX_PAYLOAD
+    assert runner.MAX_PAYLOAD is limits.MMPC9030_MAX_PAYLOAD
+    assert LS.MAX_PAYLOAD is limits.LISSHELPER8045_MAX_PAYLOAD
+    # 消息文案保持原样（9030 带"服务端会丢弃"，8045 不带）
+    big = {"type": "x", "pad": "A" * 1100}
+    ok, size, msg = M.check_payload(big)
+    assert not ok and size > 1023 and "服务端会丢弃" in msg, msg
+    ok, size, msg = LS.check_payload(big)
+    assert not ok and size > 1024 and msg == "报文 %d 字节，超过上限 1024" % size, msg
+    # 9030 与 8045 共用同一份序列化
+    assert M.serialize is LS.serialize and M.payload_bytes is LS.payload_bytes
+
+
+def test_liss_build_payload_matches_legacy():
+    """8045 构造器统一到 domain.payloads 后，除"纯空白 str 视为未填"外与旧实现等价。"""
+    import itertools
+    from oseasy_toolkit.domain.commands import lisshelper8045 as L
+    from oseasy_toolkit.features import lisshelper as LS
+
+    def legacy(cmd, values):
+        def as_bool(raw, name):
+            if raw is None:
+                return False
+            if isinstance(raw, bool):
+                return raw
+            if isinstance(raw, (int, float)):
+                return bool(raw)
+            text = str(raw).strip().lower()
+            if text in ("1", "true", "yes", "on"):
+                return True
+            if text in ("", "0", "false", "no", "off"):
+                return False
+            raise ValueError("字段 %s 需要布尔值，得到 %r" % (name, raw))
+        obj = {"type": cmd["type"]}
+        for f in cmd["fields"]:
+            name = f["name"]
+            kind = f.get("type") or f.get("kind") or "str"
+            raw = values.get(name, f.get("default"))
+            if kind == "bool":
+                obj[name] = as_bool(raw, name)
+            elif kind == "int":
+                try:
+                    obj[name] = int(str(raw).strip(), 0)
+                except (TypeError, ValueError):
+                    raise ValueError("字段 %s 需要整数，得到 %r" % (name, raw))
+            elif kind == "choice":
+                text = "" if raw is None else str(raw)
+                choices = list(f.get("choices") or [])
+                if choices and text not in choices:
+                    raise ValueError("字段 %s 必须是 %s 之一，得到 %r"
+                                     % (name, "/".join(choices), text))
+                obj[name] = text
+            else:
+                obj[name] = "" if raw is None else str(raw)
+        return obj
+
+    def outcome(fn, cmd, values):
+        try:
+            got = fn(cmd, values)
+            # 唯一刻意统一的规则：纯空白字符串按"未填"处理（旧实现会把空格发出去）
+            return ("ok", tuple(sorted((k, "" if isinstance(v, str) and not v.strip() else v)
+                                       for k, v in got.items())))
+        except Exception as exc:                                  # noqa: BLE001
+            return ("err", str(exc))
+
+    grid = [None, "", "  ", 0, 1, True, False, "5", "0x10", "TRUE", "off", "abc"]
+    cases = 0
+    for cmd in L.COMMANDS:
+        names = [f["name"] for f in cmd["fields"]]
+        combos = (itertools.product(grid, repeat=len(names)) if len(names) <= 2
+                  else [tuple([v] * len(names)) for v in grid])
+        for combo in combos:
+            values = dict(zip(names, combo))
+            cases += 1
+            a, b = outcome(legacy, cmd, values), outcome(LS.build_payload, cmd, values)
+            assert a == b, (cmd["type"], values, a, b)
+    assert cases > 100, cases
+    # 未填的 choice 仍然要报错（不能静默发出空枚举值）
+    bad = {"type": "send-broadcast-type", "fields": [
+        {"name": "broadcasttype", "type": "choice", "choices": ["a"], "default": None}]}
+    try:
+        LS.build_payload(bad, {})
+        raise AssertionError("blank choice should raise")
+    except ValueError as exc:
+        assert "必须是" in str(exc), exc
+
+
+def test_scan_custom_teacher_port():
+    """教师端端口可配置：证据链与说明里的端口号必须跟着参数走，不能写死 9003。"""
+    from oseasy_toolkit.features import discovery as D
+
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.2", 19051))
+    srv.listen(8)
+    try:
+        rows = D.scan(targets=["127.0.0.2"], mode="os-easy", timeout=1.0, workers=2,
+                      teacher_port=19051)
+        assert rows, "自定义教师端端口未识别"
+        rec = rows[0]
+        assert rec["evidence"] == ["teacher"], rec
+        assert rec["ports"] == {"19051": "open"}, rec
+        assert "19051 可连接" in rec["detail"], rec
+        assert D.evidence_text(rec) == "19051", D.evidence_text(rec)
+        assert "19051" in D.format_table(rows)
+        # 旧缓存里固定键 "9003" 的记录仍要能显示
+        legacy = {"ip": "10.0.0.9", "evidence": ["9003"], "ports": {"9003": "open"}}
+        assert D.evidence_text(legacy) == "9003"
+        # 默认端口下标签仍显示 9003
+        default = {"ip": "10.0.0.9", "evidence": ["teacher"], "ports": {"9003": "open"}}
+        assert D.evidence_text(default) == "9003"
+    finally:
+        srv.close()
+
+
+def test_platform_primitives_single_source():
+    """进程枚举只有平台层一份实现：regress/observers 只做委托，不再自带绑定。"""
+    import oseasy_toolkit.regress.observers as O
+    from oseasy_toolkit.platform.win import process as P
+
+    src = open(os.path.join(ROOT, "oseasy_toolkit", "regress", "observers.py"),
+               encoding="utf-8").read()
+    # 只查"绑定/结构体是否还自带"；注释里提到函数名是允许的
+    for token in ("CreateToolhelp32Snapshot", "EnumProcesses", "_PE32"):
+        assert token not in src, "observers.py 仍自带 Win32 绑定: %s" % token
+    assert callable(P.list_processes) and callable(P.process_image_paths)
+    assert callable(O.procs) and callable(O.image_paths)
+    # 平台层公开原语存在且形状正确（非 Windows 上只检查可调用，不实际枚举）
+    import inspect
+    assert list(inspect.signature(P.list_processes).parameters) == []
+    assert list(inspect.signature(P.process_image_paths).parameters) == []
+
+
+def test_winapi_shim_delegates():
+    """features/patch/winapi.py 只是一层 re-export，类型对象必须与平台层同一个。"""
+    from oseasy_toolkit.features.patch import winapi
+    from oseasy_toolkit.platform import win
+
+    assert winapi.wintypes is win.wintypes
+    assert winapi.IS_WINDOWS == win.IS_WINDOWS
+    assert win.wintypes.DWORD is not None
+
+
+def test_cli_guards_and_exit_codes():
+    """--cidr/--targets 真正互斥；pcap 对不存在的输入返回非零退出码。"""
+    from oseasy_toolkit.app.cli import build_parser, main
+    from oseasy_toolkit.features.capture import pcap
+
+    # 互斥：argparse 直接拒绝（SystemExit 2）
+    try:
+        build_parser().parse_args(["scan", "--cidr", "10.0.0.0/24", "--targets", "1.2.3.4"])
+        raise AssertionError("--cidr 与 --targets 应互斥")
+    except SystemExit as exc:
+        assert exc.code == 2, exc.code
+    # 单独给出时仍可用
+    assert build_parser().parse_args(["scan", "--cidr", "10.0.0.0/24"]).cidr
+    assert build_parser().parse_args(["scan"]).cidr == ""
+
+    from oseasy_toolkit.reporting.log import null_log
+    assert pcap.main(["analyze", "/nonexistent-input.pcapng"], log=null_log) == 2
+    assert pcap.main(["dissect9003", "/nonexistent-input.pcapng"], log=null_log) == 2
+    assert pcap.main(["small", "/nonexistent-input.pcapng"], log=null_log) == 2
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -1205,6 +1377,12 @@ def main():
     check("假截图 payload 字节与门禁", test_shellcode_payload)
     check("扫描缓存清除语义", test_scan_cache_clear_semantics)
     check("8045 无回包即时返回", test_8045_no_wait_when_no_reply)
+    check("报文上限单一来源", test_payload_limits_single_source)
+    check("8045 构造器与旧实现等价", test_liss_build_payload_matches_legacy)
+    check("扫描证据跟随教师端端口", test_scan_custom_teacher_port)
+    check("进程枚举单一来源", test_platform_primitives_single_source)
+    check("Win32 兼容层委托平台层", test_winapi_shim_delegates)
+    check("CLI 互斥与退出码", test_cli_guards_and_exit_codes)
     print()
     if failures:
         print("FAILED %d:" % len(failures))

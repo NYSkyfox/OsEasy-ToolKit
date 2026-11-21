@@ -84,7 +84,12 @@ class CaptureTab(ttk.Frame):
             buf = io.StringIO()
             # with 保证异常/SystemExit 时也一定还原 sys.stdout
             with contextlib.redirect_stdout(buf):
-                pcap.main(args)
+                rc = pcap.main(args)
+            if rc:
+                # main 现在会校验输入并返回退出码（2=输入不合法）；旧代码把非零
+                # 退出码照样当成功，日志里只剩"完成"，用户以为解析跑过了。
+                raise RuntimeError((buf.getvalue().strip()
+                                    or "pcap 分析失败（退出码 %d）" % rc))
             return buf.getvalue()
 
         self._set_busy(True)

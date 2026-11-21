@@ -15,9 +15,11 @@ from oseasy_toolkit.features.scan.probe import (DEFAULT_TIMEOUT, DEFAULT_WORKERS
                                                 LISS_MEANING, MMPC_MEANING,
                                                 arp_table, build_detail,
                                                 confidence_of, derive_evidence,
+                                                TEACHER_EVIDENCE,
                                                 explain_liss, explain_mmpc,
                                                 finalize, label_of, ping,
-                                                probe_liss, probe_mmpc, tcp_open)
+                                                probe_liss, probe_mmpc,
+                                                teacher_ports, tcp_open)
 # —— 编排、模式矩阵与统计（scan.py）——
 from oseasy_toolkit.features.scan.scan import (MODE_HINTS, MODE_LABELS, MODES,
                                                _new_rec, scan, summarize)
@@ -36,7 +38,7 @@ __all__ = [
     "DEFAULT_TIMEOUT", "DEFAULT_WORKERS", "ping", "tcp_open", "probe_mmpc",
     "probe_liss", "arp_table", "MMPC_MEANING", "LISS_MEANING", "explain_mmpc",
     "explain_liss", "build_detail", "label_of", "confidence_of",
-    "derive_evidence", "finalize",
+    "derive_evidence", "finalize", "TEACHER_EVIDENCE", "teacher_ports",
     # 编排
     "MODES", "MODE_LABELS", "MODE_HINTS", "summarize", "scan",
     # 表现

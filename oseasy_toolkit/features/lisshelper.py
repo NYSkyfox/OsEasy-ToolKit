@@ -30,9 +30,12 @@ import time
 
 from oseasy_toolkit.core.net import parse_hostport
 from oseasy_toolkit.core import transport as BUS
+from oseasy_toolkit.core.limits import LISSHELPER8045_MAX_PAYLOAD
+from oseasy_toolkit.domain import payloads as PAYLOADS
 from oseasy_toolkit.reporting.log import CallbackLog
 
-MAX_PAYLOAD = 1024
+#: 单包 payload 上限（唯一来源 core/limits.py；本名保留给 GUI/CLI 的历史引用）
+MAX_PAYLOAD = LISSHELPER8045_MAX_PAYLOAD
 BATCH_WORKERS = BUS.BATCH_WORKERS
 
 # Windows 控制台默认 cp1252，输出中文 verdict 会 UnicodeEncodeError
@@ -160,7 +163,7 @@ def send_cmd(host, port, obj, timeout, want_reply, drain=True, grace=0.05):
     latency_ms / error；replies 每项含 from / from_port / text / hex / port_ok。
     want_reply=False 时发完立即返回（不再像旧实现那样固定空等 0.35s）。
     """
-    data = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    data = payload_bytes(obj)
     res = {"request": obj, "bytes": len(data), "sent": False,
            "replies": [], "latency_ms": None, "error": ""}
     if len(data) > MAX_PAYLOAD:
@@ -433,65 +436,28 @@ if __name__ == "__main__":
 # 目录驱动的报文构造（GUI/CLI 共用）
 # --------------------------------------------------------------------------
 def _as_bool(raw, name):
-    """把字段值转成 bool（接受 True/False/1/0 与常见字符串写法）。"""
-    if raw is None:
-        return False
-    if isinstance(raw, bool):
-        return raw
-    if isinstance(raw, (int, float)):
-        return bool(raw)
-    text = str(raw).strip().lower()
-    if text in ("1", "true", "yes", "on"):
-        return True
-    if text in ("", "0", "false", "no", "off"):
-        return False
-    raise ValueError("字段 %s 需要布尔值，得到 %r" % (name, raw))
+    """兼容别名：宽松转 bool（空值/空串按 False，实现见 domain.payloads.as_bool）。"""
+    return PAYLOADS.as_bool(raw, name, blank_is_false=True)
 
 
 def build_payload(cmd, values):
     """按目录定义生成请求 dict（type 在首位）。
 
-    字段类型取 f["type"]；旧数据里的 kind 作为兼容别名继续认。
+    与 9030 共用 domain.payloads 的同一套转换，只是走宽松模式（不校验必填、
+    未填补零值、str 统一转文本），因此不会再因为"未填"抛错。字段类型取
+    f["type"]；旧数据里的 kind 作为兼容别名继续认（payloads.field_type）。
     """
-    obj = {"type": cmd["type"]}
-    for f in cmd["fields"]:
-        name = f["name"]
-        kind = f.get("type") or f.get("kind") or "str"
-        raw = values.get(name, f.get("default"))
-        if kind == "bool":
-            obj[name] = _as_bool(raw, name)
-        elif kind == "int":
-            try:
-                obj[name] = int(str(raw).strip(), 0)
-            except (TypeError, ValueError):
-                raise ValueError("字段 %s 需要整数，得到 %r" % (name, raw))
-        elif kind == "choice":
-            text = "" if raw is None else str(raw)
-            choices = list(f.get("choices") or [])
-            if choices and text not in choices:
-                raise ValueError("字段 %s 必须是 %s 之一，得到 %r"
-                                 % (name, "/".join(choices), text))
-            obj[name] = text
-        else:
-            obj[name] = "" if raw is None else str(raw)
-    return obj
+    return PAYLOADS.build_object_lenient(cmd, values)
 
 
-def serialize(obj):
-    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
-
-
-def payload_bytes(obj):
-    return serialize(obj).encode("utf-8")
+# 序列化与长度校验统一走 domain.payloads（9030 也用同一份实现）
+serialize = PAYLOADS.serialize
+payload_bytes = PAYLOADS.payload_bytes
 
 
 def check_payload(obj):
-    data = payload_bytes(obj)
-    if not data:
-        return False, 0, "空报文"
-    if len(data) > MAX_PAYLOAD:
-        return False, len(data), "报文 %d 字节，超过上限 %d" % (len(data), MAX_PAYLOAD)
-    return True, len(data), "ok"
+    """(ok, size, msg)：8045 单包上限 1024 字节。"""
+    return PAYLOADS.check_payload(obj, MAX_PAYLOAD)
 
 
 def probe(out_dir="probe8045_output", host="127.0.0.1", port=8045,
@@ -522,7 +488,7 @@ def send_many(targets, port, obj, timeout=1.0, want_reply=False,
     total = len(hosts)
     if not total:
         return []
-    data = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    data = payload_bytes(obj)
     if len(data) > MAX_PAYLOAD:
         err = "payload %d > %d" % (len(data), MAX_PAYLOAD)
         out = []

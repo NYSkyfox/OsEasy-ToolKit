@@ -50,13 +50,14 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   │   ├── protocol.py        #   9003 帧/payload/TLV（含协议库构造器）
     │   │   ├── net.py             #   目标与网段解析
     │   │   ├── transport.py       #   UDP 总线（单发/并发/回包早退/广播）
+    │   │   ├── limits.py          #   单包上限（9030=1023 / 8045=1024，唯一来源）
     │   │   └── x86/emitter.py     #   x86 机器码发射器
-    │   ├── platform/win/process.py  # Windows 原语：进程/模块枚举、内存读写包装
+    │   ├── platform/win/process.py  # Windows 原语：进程/镜像枚举、内存读写包装
     │   ├── reporting/             # 表现辅助：log(回调日志) / tables(表格渲染)
     │   ├── regress/               # runner(编排) / observers(Win32 观测) / cases(步骤与判定)
     │   └── version.py
     ├── tests/
-    │   ├── smoke.py               # 35 项端到端自检（含分层守卫）
+    │   ├── smoke.py               # 41 项端到端自检（含分层守卫）
     │   ├── gui_smoke.py           # GUI 交互冒烟（需 DISPLAY）
     │   └── fixtures/fake_agent.py # 假 Agent 测试替身
     ├── tools/
@@ -76,9 +77,14 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 4. 补丁三分：数据（features/patch/tables.py）、流程（memory_patch/fake_screen/engine）、
    平台原语（platform/win/process.py、core/x86/emitter.py）。
 5. 协议事实集中在 core/protocol.py（唯一基表）；命令元数据在 domain/commands/，
-   字段转换在 domain/payloads.py，业务层只调用 domain。
+   字段转换/报文构造/序列化/长度校验在 domain/payloads.py，单包字节上限在 core/limits.py。
+   业务层只调用 domain/core，不再各自写数字或自己拼 JSON。
 6. 唯一入口 main.py；python3 -m oseasy_toolkit 与 run_gui.py 保持兼容。
 7. 不写死主机路径；扫描缓存目录可用环境变量 OSEASY_CACHE_DIR 覆盖。
+8. Win32 进程表/镜像路径枚举只有 platform/win/process.py 一份实现；
+   regress/observers.py 的 procs()/image_paths() 只是委托，回归与补丁共用同一份绑定。
+9. 探测参数（端口等）不得写进证据键：端口号从结果里的 ports 取，
+   避免换个端口就让证据链/说明文字失效。
 
 ## 2. 功能与迁移对照
 
@@ -148,7 +154,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     python3 -m oseasy_toolkit patch --dir ... --restore max_connect
     python3 -m oseasy_toolkit patch --dir ... --crypto-read --conf .../core.conf
 
-    # 抓包
+    # 抓包（输入文件不存在时返回 2，不再"静默成功"）
     python3 -m oseasy_toolkit pcap analyze capture.pcapng -o out
 
 ### 打包交付
@@ -265,18 +271,20 @@ ARP 针对单个受害机，都不使用批量字段。
 
 ### 语义与限制
 
-- 同一份 payload 广播到全部目标；9003 的 1023 字节上限、8045 的 1024 字节上限不变
+- 同一份 payload 广播到全部目标；9030 的 1023 字节上限、8045 的 1024 字节上限不变
+  （两个值不是笔误，分别对应服务端 recv 缓冲与规范长度字段；定义在 core/limits.py，
+  9030/8045/回归/GUI 预览全部引用它，不要再在各处写字面量）
 - 回包类命令采用“收到首个回包后再留 50 ms”的策略，不再空等到整段超时；
   因此有应答的主机几乎瞬时返回，超时只发生在真正不回包的主机上
 - 回包按来源地址归因，日志里显示 from；若网络存在 NAT/多宿主，来源可能与目标不一致
 - 批量不支持“每目标不同端口/不同参数”；需要逐目标差异化时请写脚本调用
-  core.net.parse_targets 与 services.mmpc9030.send_targets
+  core.net.parse_targets 与 features.mmpc9030.send_targets
 - CLI 的 --targets 会覆盖 --host；--probe（8045）仍按单个 --host 运行
 
 编程接口：
 
     from oseasy_toolkit.core.net import parse_targets
-    from oseasy_toolkit.services.mmpc9030 import send_targets
+    from oseasy_toolkit.features.mmpc9030 import send_targets
     hosts = parse_targets("10.0.0.5-7")
     rows = send_targets(hosts, {"type": "desktop-type"}, want_reply=True)
     for host, res in rows:
@@ -378,8 +386,13 @@ CLI：
     python3 -m oseasy_toolkit scan --cidr 192.168.1.0/24 --json scan.json --yes
 
 参数：`--mode` 取 `udp9030|udp8045|os-easy|auto|icmp|arp`（默认 `udp9030`）；
-`--targets` 可代替 `--cidr`（支持逗号与范围）；`--timeout` 默认 0.7s；
-`--workers` 默认 64；`--mmpc-port/--liss-port/--teacher-port` 便于实验环境。
+`--targets` 可代替 `--cidr`（支持逗号与范围），**两者互斥**，同时给出会被 argparse 直接拒绝
+（都不给=自动识别本机所在网段）；`--timeout` 默认 0.7s；`--workers` 默认 64；
+`--mmpc-port/--liss-port/--teacher-port` 便于实验环境。
+
+教师端端口是探测参数、不是协议常量：结果里只记"有教师端通道在监听"这一事实，
+具体端口号从 `ports` 字典取，所以改 `--teacher-port 9001` 后表格"依据"列与详情里
+显示的就是 9001，不会仍旧写 9003（旧版缓存里的 `9003` 证据键仍然能显示）。
 
 ### 限制
 

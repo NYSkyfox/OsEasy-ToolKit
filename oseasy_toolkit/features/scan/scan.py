@@ -134,7 +134,7 @@ def scan(cidr=None, targets=None, mode="auto", timeout=DEFAULT_TIMEOUT,
                 evidence.append("liss")
         if probe_9003 and host not in self_ips and tcp_open(host, teacher_port, min(0.4, timeout)):
             rec["ports"][str(teacher_port)] = "open"
-            evidence.append("9003")
+            evidence.append("teacher")   # 端口号在 rec["ports"] 里，键与端口解耦
         if not evidence:
             return None
         if errors:

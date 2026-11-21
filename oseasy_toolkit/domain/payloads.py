@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
-"""报文构造与校验的纯逻辑：按命令目录把表单值转成报文 dict（无 IO、不依赖 features）。"""
+"""报文构造、序列化与校验的纯逻辑：目录 + 表单值 -> 报文 dict / 字节（无 IO）。"""
 from __future__ import annotations
+
+import json
 
 # 目录里允许的字段类型；不在其中的类型按 str 处理（与历史实现一致）。
 FIELD_TYPES = ("str", "int", "bool", "choice")
@@ -86,13 +88,14 @@ def blank_value(field):
     return ""
 
 
-def build_object(cmd, values, *, strict_defaults=True):
+def build_object(cmd, values, *, strict_defaults=True, textify_str=False):
     """按目录定义生成报文 dict（type 在首位，字段按 type 转成 int/bool/choice/str）。
 
     strict_defaults=True（默认，MMPC 9030 语义）：未填且必填则抛 ValueError，
     未填且非必填则省略该键。
-    strict_defaults=False（宽松，供 lisshelper 类目录后续统一）：从不因未填抛错，
-    按 blank_value 补齐零值。
+    strict_defaults=False（宽松）：从不因未填抛错，按 blank_value 补齐零值。
+    textify_str=True：str 类字段一律用 str() 转文本（None 变 ""），与 8045 的历史
+    实现一致（该实现把任何非 None 值都 str() 进报文）。默认 False 保持 9030 原样。
     values 允许为 None（按空表单处理）。
     """
     if values is None:
@@ -106,10 +109,58 @@ def build_object(cmd, values, *, strict_defaults=True):
                 if field.get("required"):
                     raise ValueError("字段 %s 为必填" % name)
                 continue
+            if field_type(field) == "choice":
+                # choice 即使未填也必须落在允许集合内：静默补 "" 会让探测误发一条
+                # 服务端必然拒绝的报文。这条与 8045 的历史实现逐字一致。
+                obj[name] = coerce_or_raise(field, "" if raw is None else raw)
+                continue
+            if field_type(field) == "int" and field.get("default") is None:
+                # int 且没有默认值时不猜 0：直接按"需要整数"报错（旧实现同样报错，
+                # 文案一致），避免把漏填变成一个看起来合法的 0 发出去。
+                obj[name] = coerce_or_raise(field, raw)
+                continue
             obj[name] = blank_value(field)
             continue
-        obj[name] = coerce_or_raise(field, raw)
+        value = coerce_or_raise(field, raw)
+        if textify_str and field_type(field) == "str":
+            value = "" if value is None else str(value)
+        obj[name] = value
     return obj
+
+
+def build_object_lenient(cmd, values):
+    """宽松构造（LissHelper 8045 语义）：不校验必填、未填补零值、str 统一转文本。
+
+    与严格版的差异只有三点，都已由 8045 的历史实现证明是它需要的：
+      1) 缺必填字段不抛错（8045 目录里 required 全为 False，属预防性）；
+      2) int/choice/str 未填补 0/""，bool 未填补 False（协议侧吃默认值）；
+      3) str 字段的值统一 str()（8045 报文里这些字段必须是 JSON 字符串）。
+    """
+    return build_object(cmd, values, strict_defaults=False, textify_str=True)
+
+
+def serialize(obj):
+    """报文 dict -> JSON 文本（紧凑分隔符、不转义中文）。"""
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+
+
+def payload_bytes(obj):
+    """报文 dict -> 待发送字节（UTF-8）。"""
+    return serialize(obj).encode("utf-8")
+
+
+def check_payload(obj, limit, detail=""):
+    """按字节上限检查报文，返回 (ok, size, msg)；msg 在 ok 时为 "ok"。
+
+    detail 追加在超限提示末尾（9030 用它补"服务端会丢弃"，8045 不补）。
+    """
+    data = payload_bytes(obj)
+    if not data:
+        return False, 0, "空报文"
+    if len(data) > limit:
+        return False, len(data), "报文 %d 字节，超过上限 %d%s" % (
+            len(data), limit, detail)
+    return True, len(data), "ok"
 
 
 def validate_object(cmd, obj):

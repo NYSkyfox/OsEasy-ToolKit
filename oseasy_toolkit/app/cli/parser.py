@@ -111,8 +111,12 @@ def build_parser():
     a.set_defaults(func=cmd_arp)
 
     sc = sub.add_parser("scan")
-    sc.add_argument("--cidr", default="", help="网段，如 192.168.1.0/24；空=自动识别")
-    sc.add_argument("--targets", default="", help="显式目标（逗号/范围），与 --cidr 互斥")
+    # 两者都省略 = 自动识别本机所在网段；同时给出会被 argparse 直接拒绝
+    # （以前只是 help 里写着"互斥"，实际两个都传时按 cidr 生效并静默忽略 targets）。
+    scope = sc.add_mutually_exclusive_group()
+    scope.add_argument("--cidr", default="", help="网段，如 192.168.1.0/24；空=自动识别")
+    scope.add_argument("--targets", default="",
+                       help="显式目标（逗号/范围），与 --cidr 互斥")
     sc.add_argument("--mode", default="udp9030",
                     choices=["udp9030", "udp8045", "os-easy", "auto", "icmp", "arp"])
     sc.add_argument("--timeout", type=float, default=0.7)

@@ -159,6 +159,25 @@ def explain_liss(text):
     return "8045 应答 %s（未收录的含义，原样保留）" % text
 
 
+TEACHER_EVIDENCE = "teacher"     # 证据键固定，端口号由 rec["ports"] 决定
+
+
+def teacher_ports(rec):
+    """返回已探测到开放的教师端端口号列表（升序）。
+
+    历史上这里直接判断 ports 里有没有 "9003"，教师端端口一改（--teacher-port）
+    证据链和说明文字就全部失效；端口号是探测参数、不是协议常量，所以按键判断
+    改成按 ports 字典里的实际端口取值。
+    """
+    out = []
+    for key in (rec.get("ports") or {}):
+        try:
+            out.append(int(key))
+        except (TypeError, ValueError):
+            continue
+    return sorted(out)
+
+
 def build_detail(rec):
     """把一条结果翻成可直接展示的中文说明。"""
     bits = []
@@ -170,8 +189,8 @@ def build_detail(rec):
         bits.append(explain_mmpc(rec["mmpc"]))
     if rec.get("liss"):
         bits.append(explain_liss(rec["liss"]))
-    if (rec.get("ports") or {}).get("9003"):
-        bits.append("9003 可连接（该端口有服务在监听：教师端主通道）")
+    for port in teacher_ports(rec):
+        bits.append("%d 可连接（该端口有服务在监听：教师端主通道）" % port)
     if not bits and "arp" in ev:
         bits.append("仅出现在本机 ARP 缓存里（目标可能屏蔽了 ICMP 与 UDP 探测）")
     if rec.get("probe_error"):
@@ -207,8 +226,8 @@ def derive_evidence(rec):
         ev.append("mmpc")
     if rec.get("liss"):
         ev.append("liss")
-    if (rec.get("ports") or {}).get("9003"):
-        ev.append("9003")
+    if rec.get("ports"):
+        ev.append(TEACHER_EVIDENCE)
     if rec.get("rtt_ms") is not None:
         ev.append("icmp")
     if not ev and (rec.get("detail") or "").strip():

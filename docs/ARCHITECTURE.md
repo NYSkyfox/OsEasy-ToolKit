@@ -22,11 +22,14 @@
 
 - **core**：对字节的纯函数。9003 帧/payload/7777/8555-9100 TLV（protocol.py）、
   目标与网段解析（net.py）、UDP 总线（transport.py：单发/并发、回包早退、广播 socket）、
+  单包字节上限（limits.py：9030=1023、8045=1024，两个值对应不同协议约束，**不要合并**）、
   x86 机器码发射器（x86/emitter.py）。不依赖任何上层模块。
 - **domain**：命令元数据（commands/mmpc9030、lisshelper8045、commands9003）与字段转换
   （payloads.py）。GUI 表单、CLI 校验、服务层发送都从这一份数据生成，避免三处漂移。
-- **platform**：平台原语。platform/win/process.py 提供 Win32 绑定、进程/模块枚举、
-  OpenProcess/读写内存包装；不含任何补丁业务逻辑。非 Windows 平台可 import，调用时才失败。
+- **platform**：平台原语。platform/win/process.py 提供 Win32 绑定、进程/模块枚举
+  （list_processes / process_image_paths，回归观测与补丁定位共用）、OpenProcess/读写内存包装；
+  不含任何补丁业务逻辑。非 Windows 平台可 import，调用时才失败。
+  platform/win/__init__.py 是唯一的 Win32 类型兼容层，features/patch/winapi.py 只做 re-export。
 - **reporting**：表现辅助。logging 适配（log.py：CallbackLog / to_stdout / null_log）
   与表格渲染（tables.py）。只允许依赖 core/domain。
 - **features**：有状态、可启停的会话对象与业务流程。构造函数接收 Options，运行期通过
@@ -42,7 +45,8 @@
   - features/patch/：tables（数据）/ engine（文件补丁）/ memory_patch（内存补丁业务）/
     fake_screen（假截图）/ crypto / pe / verify / runtime_unlock / broadcast；
     memory.py 与 shellcode.py 是兼容 facade。
-- **regress**：runner（编排与报告写盘）/ observers（Win32 观测原语）/ cases（步骤与判定）；
+- **regress**：runner（编排与报告写盘）/ observers（Win32 观测原语，进程表与镜像路径
+  委托 platform 层）/ cases（步骤与判定）；
   mmpc_regress.py 是兼容 facade，也保留直跑入口。
 - **app**：装配层。app/cli/ 是 argparse 声明 + 各命令族薄壳；app/gui/ 只做编排，
   耗时操作走 Background.submit，回调经队列回主线程；app/selftest.py 是 CLI/GUI 共用的结构自检。
@@ -52,6 +56,18 @@
 任何模块被拆成子包后，**原模块路径保留为 facade**（逐名 re-export）。
 好处：调用点不感知内部结构，拆分可以增量进行、随时回退；代价是每个分包多一个
 10~80 行的门面文件，它只做 import，不放逻辑。
+
+## 单一来源清单（同一事实只允许有一处定义）
+
+| 事实 | 唯一定义处 | 复用方式 |
+|---|---|---|
+| 9003 帧结构/命令码/TLV | core/protocol.py | 直接 import |
+| 命令元数据（字段/必填/枚举） | domain/commands/* | 直接 import |
+| 字段转换/报文构造/序列化/长度校验 | domain/payloads.py | 直接调用（8045 走宽松模式） |
+| 单包字节上限 | core/limits.py | 各模块 import 为本地 MAX_PAYLOAD |
+| Win32 类型兼容层 | platform/win/__init__.py | 其余路径 re-export |
+| 进程表/镜像路径枚举 | platform/win/process.py | 回归观测委托调用 |
+| 分层与循环依赖规则 | tools/arch_check.py | smoke 里跑 --strict |
 
 ## 线程模型
 

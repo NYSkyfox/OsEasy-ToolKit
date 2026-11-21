@@ -84,6 +84,14 @@ def _k32():
     k.VirtualProtectEx.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t,
                                    wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
     k.VirtualProtectEx.restype = wintypes.BOOL
+    try:                       # 观测用：取进程完整镜像路径（XP 之后才有）
+        k.QueryFullProcessImageNameW.argtypes = [
+            ctypes.c_void_p, wintypes.DWORD, wintypes.LPWSTR,
+            ctypes.POINTER(wintypes.DWORD)]
+        k.QueryFullProcessImageNameW.restype = wintypes.BOOL
+        k._oe_qfpi = k.QueryFullProcessImageNameW
+    except Exception:
+        k._oe_qfpi = None
 
     fn_first, name_first = _bind_win_fn(
         k, ("Process32FirstW", "Process32First"),
@@ -438,6 +446,94 @@ def write_process_memory(handle, address, data):
 def close_handle(handle):
     """关闭进程/快照句柄（失败无副作用，返回值按 Win32 惯例忽略）。"""
     return _k32().CloseHandle(handle)
+
+
+# ---------------- 进程表 / 镜像路径（回归观测与补丁定位共用） ----------------
+# 这两个函数原来是 regress/observers.py 里自己写的一份 Toolhelp32 + psapi 绑定，
+# 与这里的 _k32() 完全重复；统一到平台层后只保留一份绑定与一份结构体。
+def list_processes():
+    """枚举进程表：返回 {进程名小写: [pid, ...]}；快照失败返回空 dict。
+
+    返回结构沿用历史观测器的形状（name -> [pid]），多实例同名进程会有多个 pid。
+    """
+    k = _k32()
+    snap = k.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
+    out = {}
+    if not snap or snap == _HANDLE_INVALID:
+        return out
+    try:
+        cls = k._oe_p32_cls
+        pe = cls()
+        pe.dwSize = ctypes.sizeof(cls)
+        if not k._oe_p32_first(snap, ctypes.byref(pe)):
+            return out
+        wide = k._oe_p32_wide
+        while True:
+            if wide:
+                name = pe.szExeFile.split("\x00", 1)[0].lower()
+            else:
+                raw = pe.szExeFile.split(b"\x00", 1)[0]
+                name = raw.decode("mbcs", "replace").lower()
+            if name:
+                out.setdefault(name, []).append(int(pe.th32ProcessID))
+            if not k._oe_p32_next(snap, ctypes.byref(pe)):
+                break
+        return out
+    finally:
+        k.CloseHandle(snap)
+
+
+def process_image_paths():
+    """枚举所有进程的完整镜像路径：返回 {pid: path}；无权访问的进程被跳过。"""
+    k = _k32()
+    qfpi = getattr(k, "_oe_qfpi", None)
+    if qfpi is None:
+        return {}
+    ps = _psapi()
+    if ps is None:
+        return {}
+    n_max = 4096
+    buf = (wintypes.DWORD * n_max)()
+    need = wintypes.DWORD(0)
+    if not ps.EnumProcesses(buf, ctypes.sizeof(buf), ctypes.byref(need)):
+        return {}
+    out = {}
+    unit = ctypes.sizeof(wintypes.DWORD)
+    for i in range(min(n_max, need.value // unit)):
+        pid = int(buf[i])
+        if not pid:
+            continue
+        h = k.OpenProcess(0x1000, False, pid)    # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h or h == _HANDLE_INVALID:
+            continue
+        try:
+            path_buf = ctypes.create_unicode_buffer(1024)
+            size = wintypes.DWORD(1024)
+            if qfpi(h, 0, path_buf, ctypes.byref(size)):
+                out[pid] = path_buf.value
+        finally:
+            k.CloseHandle(h)
+    return out
+
+
+_PSAPI_DLL = None
+
+
+def _psapi():
+    """psapi 绑定（失败返回 None）：只在本机枚举进程时用，非 Windows 下不可用。"""
+    global _PSAPI_DLL
+    if _PSAPI_DLL is not None:
+        return _PSAPI_DLL if _PSAPI_DLL is not False else None
+    try:
+        ps = ctypes.WinDLL("psapi", use_last_error=True)
+        ps.EnumProcesses.argtypes = [ctypes.POINTER(wintypes.DWORD), wintypes.DWORD,
+                                     ctypes.POINTER(wintypes.DWORD)]
+        ps.EnumProcesses.restype = wintypes.BOOL
+    except Exception:
+        _PSAPI_DLL = False
+        return None
+    _PSAPI_DLL = ps
+    return ps
 
 
 def virtual_protect_ex(handle, address, size, new_protect):

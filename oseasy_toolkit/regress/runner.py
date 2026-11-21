@@ -11,6 +11,7 @@ import socket
 import sys
 import time
 
+from oseasy_toolkit.core.limits import MMPC9030_MAX_PAYLOAD
 from oseasy_toolkit.regress import cases
 from oseasy_toolkit.regress.observers import (
     PROC_WATCH_SECONDS, _in_install, _set_install_dir, _set_log_sink,
@@ -21,7 +22,8 @@ from oseasy_toolkit.regress.observers import (
     set_local_time, student_alive, wait_until, watch_proc)
 
 PORT = 9030
-MAX_PAYLOAD = 1023
+#: 单包上限（唯一来源 core/limits.py；本名被 mmpc_regress 门面转出）
+MAX_PAYLOAD = MMPC9030_MAX_PAYLOAD
 
 # 各阶段等待时间（秒）：集中命名，避免散落的魔法数字
 SEND_TIMEOUT = 2.0             # 单个 UDP 包的发送/回包超时下限

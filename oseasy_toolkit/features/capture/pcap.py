@@ -23,6 +23,8 @@
 """
 from __future__ import annotations
 
+import sys
+
 from oseasy_toolkit.features.capture.pcap_io import (        # noqa: F401
     TSHARK,
     capinfos,
@@ -74,4 +76,4 @@ __all__ = [
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

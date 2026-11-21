@@ -173,3 +173,39 @@
 - `tests/gui_smoke.py`：通过，新增「七个页签都有 shutdown()」「Agent 终端右键含清空」「trim_text 有效」。
 - `app.selftest()`：结构性断言通过（不再依赖目录条数）。
 - 假截图门禁、帧重同步、shellcode 字节、缓存语义、8045 计时均在本机实测复核后才写成断言。
+---
+
+# 第三轮：结构优化中新发现的 7 处行为问题（R72–R78）
+
+第一轮（R1–R70）只看代码质量，第二轮做结构重组（S1–S20）时又暴露出 7 处**跨模块不一致**。
+它们都不是语法错误，靠读单文件看不出来，全部已修，并各配一条 smoke 用例防回退。
+
+| 编号 | 问题 | 修法 | 防回退用例 |
+|---|---|---|---|
+| R72 | 单包上限散落 4 处裸字面量：features/mmpc9030.py=1023、features/lisshelper.py=1024、regress/runner.py=1023、GUI 预览用 getattr(api, "MAX_PAYLOAD", 0)；且两个值本来就不同，易被“统一”成错的数 | 新增 core/limits.py（MMPC9030_MAX_PAYLOAD=1023 / LISSHELPER8045_MAX_PAYLOAD=1024，注释写明两值各自的协议依据），四处改为 import 别名；GUI 取不到上限时只显示字节数，不再显示 “N / 0 字节” | 报文上限单一来源 |
+| R73 | lisshelper.build_payload 与 domain.payloads.build_object 两套规则：前者宽松（不查必填、None→False/空串、str 不 strip 且 str() 强转），后者严格（必填报错、未填省略、str strip） | build_object 增加 textify_str 参数；新增 build_object_lenient()（宽松 + str 统一转文本）供 8045 使用。差分测试 2485 例，与旧实现**零差异**（唯一刻意统一的规则见下）；序列化/长度校验一并收敛到 domain.payloads | 8045 构造器与旧实现等价（含 182 例网格 + 空白 choice 必须报错） |
+| R74 | regress/observers.py 自带一份 Toolhelp32 结构体 + kernel32/psapi 绑定，与 platform/win/process.py 完全重复，两边一旦漂移就是“回归看到 A、补丁改到 B” | 平台层新增公开原语 list_processes() / process_image_paths()；observers 的 procs()/image_paths() 变成一行委托，删掉自带绑定与 _PE32 | 进程枚举单一来源（源码级检查 + 形状断言） |
+| R75 | features/patch/winapi.py 与 platform/win/__init__.py 是两份等价的 ctypes 类型兼容层 | winapi.py 改为 5 行 re-export（IS_WINDOWS/wintypes），保留旧导入路径 | Win32 兼容层委托平台层（断言 is 同一对象） |
+| R76 | 扫描证据键写死 “9003”：--teacher-port 一换，build_detail/derive_evidence/表格“依据”列全部失效（结果里明明有 ports[9001]，却判断 ports["9003"]） | 证据键改为与端口解耦的 “teacher”，端口号从 rec["ports"] 取；reporting/tables.py 用动态标签；旧缓存里的 “9003” 键继续兼容显示 | 扫描证据跟随教师端端口（19051 端口实测 + 旧键兼容） |
+| R77 | CLI scan 的 --cidr / --targets 只在 help 里写“互斥”，实际同时给出时静默按 cidr 生效 | 改成 argparse add_mutually_exclusive_group()；都不给仍=自动识别网段 | CLI 互斥与退出码 |
+| R78 | pcap.main() 恒返回 None：输入文件不存在时一路跑到 analyze() 才炸或空跑到底，脚本拿到 0 以为成功；if __name__ 直跑也不回传退出码 | main() 返回退出码（0 成功 / 2 输入不合法），先校验文件存在与 small 参数个数；facade __main__ 用 sys.exit()；GUI 把非零退出码转成失败日志 | CLI 互斥与退出码 |
+
+## R73 唯一被“统一掉”的行为差异（刻意，已知）
+
+旧 8045 实现把**纯空白字符串**原样发出去（例如 filepath 传两个空格），新实现按 is_blank 规则
+视作未填、发空串。理由：空白路径/MAC 不可能是合法值，按未填处理与 9030 的既有语义一致。
+除这一类（真实目录 469 个组合）外，2485 例与旧实现逐字节相同。
+
+**同时保住的旧语义**（差分测试反证过，不要改回去）：
+
+- 空白 choice 字段仍然报错（“字段 X 必须是 ... 之一，得到 ‘’”）——宽松模式不补空枚举值，
+  否则会静默发出一条服务端必然拒绝的报文；
+- int 且**没有默认值**时仍未填就报错，不猜 0。
+
+## 验证
+
+- tests/smoke.py：34 → **41 项 ALL PASS**（新增 R72–R78 六条用例，其中两条是差分/源码级断言）。
+- tools/arch_check.py --strict：100 模块、0 违规、0 循环依赖。
+- tests/gui_smoke.py：通过。
+- 逐项实测：自定义教师端端口 19051 的扫描输出、8045 构造器 2485 例差分、pcap 缺文件退出码 2、
+  --cidr/--targets 同时给出时 argparse 退出码 2。

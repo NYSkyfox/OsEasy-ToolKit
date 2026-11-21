@@ -8,9 +8,11 @@ import threading
 import time
 
 from oseasy_toolkit.core import transport as BUS
+from oseasy_toolkit.core.limits import MMPC9030_MAX_PAYLOAD
 from oseasy_toolkit.domain import payloads as PAYLOADS
 
-MAX_PAYLOAD = 1023
+#: 单包 payload 上限（唯一来源 core/limits.py；本名保留给 GUI/CLI/回归的历史引用）
+MAX_PAYLOAD = MMPC9030_MAX_PAYLOAD
 UDP_PORT = 9030
 
 # --------------------------------------------------------------------------
@@ -36,21 +38,14 @@ def build_payload(cmd, values):
     return PAYLOADS.build_object(cmd, values)
 
 
-def serialize(obj):
-    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
-
-
-def payload_bytes(obj):
-    return serialize(obj).encode("utf-8")
+# 序列化与长度校验统一走 domain.payloads（8045 也用同一份实现）
+serialize = PAYLOADS.serialize
+payload_bytes = PAYLOADS.payload_bytes
 
 
 def check_payload(obj):
-    data = payload_bytes(obj)
-    if not data:
-        return False, 0, "空报文"
-    if len(data) > MAX_PAYLOAD:
-        return False, len(data), "报文 %d 字节，超过上限 %d（服务端会丢弃）" % (len(data), MAX_PAYLOAD)
-    return True, len(data), "ok"
+    """(ok, size, msg)：超过 MMPC 单包上限时提示服务端会丢弃。"""
+    return PAYLOADS.check_payload(obj, MAX_PAYLOAD, "（服务端会丢弃）")
 
 
 # --------------------------------------------------------------------------
