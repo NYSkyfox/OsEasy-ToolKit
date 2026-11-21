@@ -8,8 +8,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 
 - Python 3.8+，默认仅用标准库
 - GUI：tkinter + ttk（Windows 优先 vista，其它平台自动回退 clam/default）
-- 可选依赖：Pillow（真实截屏）、tshark/capinfos 4.x（抓包解析）、root（ARP / netns）、
-  REA + Ghidra（逆向会话）
+- 可选依赖：Pillow（真实截屏）、tshark/capinfos 4.x（抓包解析）、root（ARP / netns）
 
 ## 1. 架构
 
@@ -46,20 +45,13 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   │   ├── broadcast.py       # MultiClient 广播窗口化（B/C/E 方案）
     │   │   └── verify.py          # 离线状态校验报告
     │   ├── capture/pcap.py        # tshark 解析 9003/7777/8555/9100/ARP/TLS
-    │   ├── analysis/              # 逆向产物查询
-    │   │   ├── rea.py             # REA MCP 客户端 + 文件队列 daemon
-    │   │   ├── pc2.py / q.py      # JSONL 查询（show/grep/calls/stats）
-    │   │   ├── index_decompiled.py# 调用图/字符串 xref/API 使用索引
-    │   │   ├── make_catalog.py    # 逐函数 Markdown 目录
-    │   │   ├── reach.py           # 调用图可达性
-    │   │   └── peinfo.py          # 导出/导入/延迟导入/PDB
     │   ├── gui/                   # tkinter + ttk
     │   │   ├── theme.py           # vista → clam 回退
     │   │   ├── widgets.py         # 日志面板、动态表单、命令表、后台队列
     │   │   ├── tabs_9003.py       # 教师 / 学生
     │   │   ├── tabs_net.py        # 9030（命令 + Agent）/ 8045 / ARP
     │   │   ├── tabs_patch.py      # 补丁总控 + 6 个工具子页
-    │   │   ├── tabs_tools.py      # 抓包 / 分析 & REA
+    │   │   ├── tabs_tools.py      # 抓包
     │   │   ├── scan_dialog.py     # 扫描对话框：结果缓存/排序/导出/中文详情
     │   │   └── app.py             # 主窗口 / 菜单 / 状态栏
     │   └── cli.py                 # oseasy 子命令
@@ -71,7 +63,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 1. core/catalog 不 import services/gui；services 不 import gui；GUI 只做编排。
 2. 所有长任务通过回调（on_log/on_frame/on_session）回报，GUI 用后台队列回主线程。
 3. 补丁数据与补丁逻辑分离：新增补丁改 patch/tables.py，执行器不变。
-4. 不写死主机路径；REA 节点/入口由环境变量 REA_NODE/REA_ENTRY 覆盖。
+4. 不写死主机路径；扫描缓存目录可用环境变量 OSEASY_CACHE_DIR 覆盖。
 
 ## 2. 功能与迁移对照
 
@@ -90,7 +82,6 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 | OsEasyPatchTool.py 与 outputs/patchtool/* | patch/* | 方案/内存/扩展目标/密码/假截图 |
 | tools/patch_broadcast_window.py | patch/broadcast.py | B/C/E 方案与逐点校验 |
 | tools/pcap_oseasy.py | capture/pcap.py | 原解析器迁入 |
-| tools/rea/*、outputs/*/q.py | analysis/* | REA 客户端/daemon 与 JSONL 查询 |
 
 功能覆盖：
 
@@ -107,7 +98,6 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 - 发现：本机网段识别、ICMP/TCP/9030/8045 协议指纹、ARP 补 MAC、并发扫描、
   GUI 勾选后回填批量。
 - 抓包：analyze/small/dissect9003/media，产出 summary/REPORT。
-- 分析：JSONL 查询/索引/目录/可达性、PE 信息、REA daemon 与工具调用。
 
 ## 3. 运行
 
@@ -118,7 +108,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     python3 -m oseasy_toolkit gui
 
 页签：9003 教师、9003 学生、9030 命令/Agent、8045 LissHelper、ARP 二层、
-补丁、抓包、分析/REA。状态栏显示主题与 Python 版本；退出会停掉运行中的服务。
+补丁、抓包。状态栏显示主题与 Python 版本；退出会停掉运行中的服务。
 
 ### CLI 示例
 
@@ -138,13 +128,8 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     python3 -m oseasy_toolkit patch --dir ... --restore max_connect
     python3 -m oseasy_toolkit patch --dir ... --crypto-read --conf .../core.conf
 
-    # 抓包 / 分析
+    # 抓包
     python3 -m oseasy_toolkit pcap analyze capture.pcapng -o out
-    python3 -m oseasy_toolkit decompiled stats --jsonl decompiled.jsonl
-    python3 -m oseasy_toolkit decompiled grep --jsonl decompiled.jsonl --query "recv"
-    python3 -m oseasy_toolkit peinfo Teacher.exe
-    python3 -m oseasy_toolkit rea daemon --target Teacher.exe --workdir rea_work
-    python3 -m oseasy_toolkit rea call --workdir rea_work --tool list_procedures
 
 ### 打包交付
 

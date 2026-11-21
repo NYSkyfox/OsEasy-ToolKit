@@ -11,7 +11,7 @@ from . import theme
 from .tabs_9003 import StudentTab, TeacherTab
 from .tabs_net import ArpTab, Liss8045Tab, Mmpc9030Tab
 from .tabs_patch import PatchTab
-from .tabs_tools import AnalysisTab, CaptureTab
+from .tabs_tools import CaptureTab
 from .widgets import Background, install_context_menus, install_entry_drag_scroll
 
 TITLE = "OsEasy-ToolKit %s — 授权测试专用" % __version__
@@ -54,11 +54,10 @@ class ToolKitApp(tk.Tk):
         self.arp = ArpTab(nb, self)
         self.patch = PatchTab(nb, self)
         self.capture = CaptureTab(nb, self)
-        self.analysis = AnalysisTab(nb, self)
         for tab, title in ((self.teacher, "9003 教师"), (self.student, "9003 学生"),
                            (self.mmpc, "9030 命令/Agent"), (self.liss, "8045 LissHelper"),
                            (self.arp, "ARP 二层"), (self.patch, "补丁"),
-                           (self.capture, "抓包"), (self.analysis, "分析/REA")):
+                           (self.capture, "抓包")):
             nb.add(tab, text=title)
 
     def _build_status(self):

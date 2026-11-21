@@ -416,67 +416,6 @@ def cmd_pcap(args):
     return pcap.main([args.action] + args.pcaps + ["-o", args.outdir])
 
 
-def cmd_decompiled(args):
-    from .analysis import index_decompiled, make_catalog, pc2
-    recs = pc2.load(args.jsonl)
-    if args.action == "stats":
-        sizes = sorted(len(r.get("pseudocode") or "") for r in recs)
-        empty = sum(1 for s in sizes if s == 0)
-        print("records %d  empty %d  bytes %d  max %d" % (
-            len(recs), empty, sum(sizes), sizes[-1] if sizes else 0))
-    elif args.action == "show":
-        for r in [x for x in recs if str(x.get("address")) == args.query][:8] or \
-                 [x for x in recs if args.query.lower() in (x.get("name") or "").lower()][:8]:
-            print("ADDR %s NAME %s" % (r.get("address"), r.get("name")))
-            print(r.get("pseudocode") or "(empty)")
-    elif args.action == "grep":
-        import re
-        rx = re.compile(args.query)
-        hits = 0
-        for r in recs:
-            body = r.get("pseudocode") or ""
-            if rx.search(body):
-                hits += 1
-                print("--- %s %s" % (r.get("address"), r.get("name")))
-                for line in body.splitlines():
-                    if rx.search(line):
-                        print("   " + line.strip()[:200])
-        print("# %d matched" % hits)
-    elif args.action == "calls":
-        import re
-        for r in [x for x in recs if str(x.get("address")) == args.query][:4]:
-            tg = sorted(set(re.findall(r"\b(FUN_[0-9a-f]+)\s*\(", r.get("pseudocode") or "")))
-            print(r.get("address"), r.get("name"), len(tg))
-            print(" ".join(tg))
-    elif args.action == "index":
-        stats = index_decompiled.build(args.jsonl, args.strings, args.out, os.path.basename(args.jsonl))
-        print(json.dumps(stats, ensure_ascii=False, indent=1))
-    elif args.action == "catalog":
-        print(make_catalog.build(os.path.dirname(args.jsonl), args.out, "函数目录", os.path.basename(args.jsonl)))
-    return 0
-
-
-def cmd_peinfo(args):
-    from .analysis import peinfo
-    for path in args.paths:
-        r = peinfo.parse(path)
-        print(json.dumps({k: r[k] for k in ("image_base", "pe64", "entry", "dllname", "pdb")},
-                         ensure_ascii=False, indent=1))
-        print("exports", len(r["exports"]), "imports", len(r["imports"]), "delay", len(r["delay"]))
-    return 0
-
-
-def cmd_rea(args):
-    from .analysis import rea
-    if args.action == "daemon":
-        rea.run_daemon(args.target, args.workdir)
-        return 0
-    res = rea.call_via_daemon(args.workdir, args.tool, json.loads(args.args or "{}"),
-                              timeout=args.timeout)
-    print(json.dumps(res, ensure_ascii=False, indent=1)[:200000])
-    return 0
-
-
 def cmd_agent(args):
     """投放 SYSTEM Agent 并执行一次性命令（CLI 与 GUI 共用 services/agent.py）。"""
     from .core.protocol import local_ip
@@ -710,26 +649,6 @@ def build_parser():
     pc.add_argument("-o", "--outdir", default="pcap_out")
     pc.set_defaults(func=cmd_pcap)
 
-    dc = sub.add_parser("decompiled")
-    dc.add_argument("action", choices=["stats", "show", "grep", "calls", "index", "catalog"])
-    dc.add_argument("--jsonl", required=True)
-    dc.add_argument("--query", default="")
-    dc.add_argument("--strings", default=None)
-    dc.add_argument("--out", default="index_out")
-    dc.set_defaults(func=cmd_decompiled)
-
-    pi = sub.add_parser("peinfo")
-    pi.add_argument("paths", nargs="+")
-    pi.set_defaults(func=cmd_peinfo)
-
-    re_p = sub.add_parser("rea")
-    re_p.add_argument("action", choices=["daemon", "call"])
-    re_p.add_argument("--target", default=None)
-    re_p.add_argument("--workdir", default="rea_work")
-    re_p.add_argument("--tool", default="list_procedures")
-    re_p.add_argument("--args", default="{}")
-    re_p.add_argument("--timeout", type=float, default=1800)
-    re_p.set_defaults(func=cmd_rea)
     return p
 
 

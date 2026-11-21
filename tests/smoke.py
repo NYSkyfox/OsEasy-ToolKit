@@ -45,7 +45,6 @@ def test_py38_syntax():
 
 
 def test_imports():
-    import oseasy_toolkit.analysis
     import oseasy_toolkit.capture
     import oseasy_toolkit.catalog
     import oseasy_toolkit.cli
