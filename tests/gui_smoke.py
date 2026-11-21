@@ -1,0 +1,352 @@
+# -*- coding: utf-8 -*-
+"""GUI 交互冒烟：需 DISPLAY，配合 xvfb-run 使用。"""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from oseasy_toolkit.gui.app import ToolKitApp  # noqa: E402
+from oseasy_toolkit.services import student as S  # noqa: E402
+
+SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
+
+# 扫描缓存隔离：避免读到开发机上已有的缓存而影响断言
+os.environ.setdefault("OSEASY_CACHE_DIR", tempfile.mkdtemp(prefix="oseasy_gui_cache_"))
+
+
+def pump(app, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        app.update()
+        time.sleep(0.02)
+
+
+def main():
+    app = ToolKitApp()
+    try:
+        tab = app.teacher
+        tab.v_listen.set("127.0.0.1:19004")
+        tab.v_hs.set(True)
+        tab.v_pol.set("clear")
+        tab.v_hb.set("0")
+        tab.start()
+        assert tab.server and tab.server.running, "teacher did not start"
+
+        cli = S.StudentClient(S.StudentOptions(
+            server="127.0.0.1:19004", ip="127.0.0.1", user="gui", pc="LAB2",
+            mac="02:00:00:00:00:02", heartbeat=0), on_log=lambda *_a, **_k: None)
+        cli.start()
+        for _ in range(100):
+            pump(app, 0.05)
+            if tab.server.clients:
+                break
+        assert tab.server.clients, "student did not connect"
+        pump(app, 0.6)
+        assert 0x18 in cli.seen, cli.seen
+
+        before = cli.seen.get(0x18, 0)
+        tab.send_quick()          # 默认快捷命令：启用功能 0x18
+        pump(app, 0.5)
+        assert cli.seen.get(0x18, 0) > before, cli.seen
+
+        cli.stop()
+        tab.stop()
+        pump(app, 0.2)
+
+        # 补丁页：勾选/详情/筛选/内存表/备份页
+        app.patch.v_dir.set(SAMPLE)
+        app.patch.refresh()
+        pump(app, 0.3)
+        from oseasy_toolkit.patch import tables as _pt2
+        expect_rows = len(_pt2.SOLUTIONS) + len(_pt2.EXTRA_TARGETS) + 1
+        rows = app.patch.tree.get_children()
+        assert len(rows) == expect_rows, (len(rows), expect_rows)
+        first = rows[0]
+        app.patch._toggle_key(first)
+        pump(app, 0.1)
+        assert first in app.patch.selected, app.patch.selected
+        assert "☑" in app.patch.tree.item(first, "values")[0]
+        assert "名称:" in app.patch.detail.get("1.0", "end")
+        # 筛选与搜索
+        app.patch._filter.set("已修改")
+        app.patch._render()
+        assert len(app.patch.tree.get_children()) == 0
+        app.patch._filter.set("全部")
+        app.patch._search.set("连接数")
+        app.patch._render()
+        assert len(app.patch.tree.get_children()) == 1, app.patch.tree.get_children()
+        app.patch._search.set("")
+        app.patch._render()
+        # 全选可应用 / 全不选
+        app.patch._select_applicable()
+        assert len(app.patch.selected) == expect_rows, len(app.patch.selected)
+        app.patch._select_all(False)
+        assert not app.patch.selected
+        # 内存 patch 表
+        assert len(app.patch.mem_tree.get_children()) == len(_pt2.MEM_PATCHES)
+        app.patch._mem_select_all(True)
+        assert len(app.patch.mem_selected) == len(_pt2.MEM_PATCHES)
+        app.patch._mem_select_all(False)
+        # 备份页
+        app.patch._backup_refresh()
+        assert "共 0 个备份文件" in app.patch.lbl_bak.cget("text")
+
+        # 补丁应用/回滚：在临时副本上跑，验证进度、备份与还原
+        import shutil
+        tmp_patch = tempfile.mkdtemp()
+        for name in ("MainLogic.dll", "Student.exe", "MMPC.exe", "Teacher.exe"):
+            src_file = os.path.join(SAMPLE, name)
+            if os.path.isfile(src_file):
+                shutil.copy2(src_file, os.path.join(tmp_patch, name))
+        app.confirm = lambda *a, **k: True
+        app.patch.v_dir.set(tmp_patch)
+        app.patch.refresh()
+        pump(app, 0.3)
+        app.patch.selected = {"max_connect"}
+        app.patch._run_batch(app.patch._apply_items({"max_connect"}), "测试应用")
+        for _ in range(80):
+            pump(app, 0.1)
+            if "完成" in app.patch.lbl_prog.cget("text"):
+                break
+        assert os.path.isfile(os.path.join(tmp_patch, "MainLogic.dll.bak")), "未生成 .bak"
+        assert "测试应用 完成" in app.patch.log.dump()
+        app.patch._backup_refresh()
+        assert "共 1 个备份文件" in app.patch.lbl_bak.cget("text"), app.patch.lbl_bak.cget("text")
+        # 回滚全部备份
+        app.patch.rollback_all()
+        for _ in range(80):
+            pump(app, 0.1)
+            if "备份回滚 完成" in app.patch.log.dump():
+                break
+        assert "备份回滚 完成" in app.patch.log.dump()
+        app.patch.v_dir.set(SAMPLE)
+        app.patch.refresh()
+        pump(app, 0.2)
+
+        # 9030 页：选择命令后预览可用
+        app.mmpc._select_cmd("desktop-type")
+        pump(app, 0.1)
+        assert "desktop-type" in app.mmpc.v_preview.get("1.0", "end")
+
+        # 9030 预设：按钮齐全，且“恢复守护”可执行并回日志
+        expected = {"probe", "exit-student", "restore", "verify-system", "stop-net-control"}
+        assert set(app.mmpc.preset_buttons) == expected, set(app.mmpc.preset_buttons)
+        app.mmpc.v_batch.set("")
+        app.mmpc.v_target.set("127.0.0.1")
+        app.mmpc.run_preset("restore")
+        pump(app, 1.2)
+        assert "预设「恢复守护」完成" in app.mmpc.log.dump(), app.mmpc.log.dump()[-500:]
+
+        # 内存 patch 页：勾选后批量启用（非 Windows 给出明确提示，不抛异常）
+        mem_rows = app.patch.mem_tree.get_children()
+        from oseasy_toolkit.patch import tables as _pt
+        assert len(mem_rows) == len(_pt.MEM_PATCHES), (len(mem_rows), len(_pt.MEM_PATCHES))
+        # 多点补丁在表里应显示 "可定位 ×2"
+        for num in ("⑦", "⑨"):
+            vals = app.patch.mem_tree.item(num, "values")
+            assert "×2" in str(vals[-1]), (num, vals)
+        app.patch._mem_select_all(True)
+        assert len(app.patch.mem_selected) == len(_pt.MEM_PATCHES)
+        app.confirm = lambda *a, **k: True
+        app.patch._mem_run(True)
+        for _ in range(80):
+            pump(app, 0.1)
+            if "内存 patch 启用" in app.patch.log.dump():
+                break
+        dump = app.patch.log.dump()
+        assert "内存 patch 启用" in dump, dump[-400:]
+        if sys.platform != "win32":
+            assert "仅支持 Windows" in dump, dump[-400:]
+        assert "Traceback" not in dump and "has no attribute" not in dump, dump[-600:]
+        app.patch._mem_select_all(False)
+
+        # ---- Agent 页：假 Agent 连入后走与真实投放相同的回调 ----
+        from fake_agent import FakeAgent
+        from oseasy_toolkit.services import agent as A
+        import oseasy_toolkit.gui.tabs_net as TN
+
+        aroot = tempfile.mkdtemp()
+        with open(os.path.join(aroot, "hello.txt"), "wb") as fh:
+            fh.write(b"h" * 5000)
+        os.makedirs(os.path.join(aroot, "sub"))
+        with open(os.path.join(aroot, "up.bin"), "wb") as fh:
+            fh.write(b"u" * 300)
+
+        listener = A.AgentListener("127.0.0.1", 0, accept_timeout=5).start()
+        fake = FakeAgent(aroot).connect("127.0.0.1", listener.port)
+        assert listener.wait(5), "假 Agent 未连入"
+        atab = app.mmpc
+        atab._agent_ready(listener.agent)
+        pump(app, 1.2)
+        assert "已连接" in atab.lbl_state.cget("text"), atab.lbl_state.cget("text")
+
+        # 文件列表：自动 pwd + ls
+        rows = atab.tree_files.get_children()
+        assert len(rows) == 3, [(atab.tree_files.item(r, "values")) for r in rows]
+
+        # 双击目录进入，再返回上级
+        dirs = [r for r in rows if atab._entries[r]["dir"]]
+        assert dirs, "未列出目录"
+        atab.tree_files.selection_set(dirs[0])
+        atab._open_selected()
+        pump(app, 0.8)
+        assert atab._cur_path.endswith("sub"), atab._cur_path
+        atab._up_dir()
+        pump(app, 0.8)
+        assert atab._cur_path.rstrip("\\").upper() == "C:", atab._cur_path
+
+        # 下载：选中文件后双击（等价 _download），不需要手填大小
+        files = [r for r in atab.tree_files.get_children()
+                 if not atab._entries[r]["dir"]]
+        target_file = [r for r in files
+                       if atab._entries[r]["name"] == "hello.txt"][0]
+        atab.tree_files.selection_set(target_file)
+        save_to = os.path.join(tempfile.mkdtemp(), "got.txt")
+        TN.filedialog.asksaveasfilename = lambda **kw: save_to
+        atab._open_selected()
+        pump(app, 1.5)
+        assert os.path.getsize(save_to) == 5000, os.path.getsize(save_to)
+        assert "下载完成" in atab.lbl_xfer.cget("text"), atab.lbl_xfer.cget("text")
+
+        # 上传到当前目录（源文件在 Agent 根目录之外，避免自我覆盖）
+        src_up = os.path.join(tempfile.mkdtemp(), "payload.bin")
+        with open(src_up, "wb") as fh:
+            fh.write(b"p" * 300)
+        TN.filedialog.askopenfilename = lambda **kw: src_up
+        atab._upload()
+        pump(app, 1.5)
+        assert os.path.getsize(os.path.join(aroot, "payload.bin")) == 300, \
+            os.listdir(aroot)
+
+        # 新建目录 + 删除（含确认）
+        app.confirm = lambda *a, **k: True
+        atab._ask = lambda title, prompt, initial="": "newdir"
+        atab._mkdir()
+        pump(app, 1.0)
+        assert os.path.isdir(os.path.join(aroot, "newdir")), "mkdir 未生效"
+        atab._refresh()
+        pump(app, 0.8)
+        newrow = [r for r in atab.tree_files.get_children()
+                  if atab._entries[r]["name"] == "newdir"]
+        assert newrow, "刷新后未见 newdir"
+        atab.tree_files.selection_set(newrow[0])
+        atab._delete()
+        pump(app, 1.0)
+        assert not os.path.exists(os.path.join(aroot, "newdir")), "delete 未生效"
+
+        # 命令终端：预设填充 + 执行 + 历史
+        atab.v_preset.set(atab.AGENT_PRESETS[0][0])
+        atab._preset_pick()
+        assert atab.v_cmd.get() == "whoami", atab.v_cmd.get()
+        atab._exec()
+        pump(app, 1.2)
+        out = atab.out_text.get("1.0", "end")
+        assert "lab\\student" in out, out[-300:]
+        atab._hist_up()
+        assert atab.v_cmd.get() == "whoami", atab.v_cmd.get()
+
+        # 截图通道
+        shot_to = os.path.join(tempfile.mkdtemp(), "s.png")
+        TN.filedialog.asksaveasfilename = lambda **kw: shot_to
+        atab._shot()
+        pump(app, 1.2)
+        assert os.path.getsize(shot_to) > 50
+
+        # 目标端模式：默认 PowerShell，切到 Python 后解释器可选
+        assert atab.v_mode.get() == "PowerShell", atab.v_mode.get()
+        assert str(atab.cb_interp.cget("state")) == "disabled"
+        atab.v_mode.set("Python")
+        atab._mode_changed()
+        assert atab._mode() == "python", atab._mode()
+        assert str(atab.cb_interp.cget("state")) == "readonly"
+        assert "Python" in atab.lbl_mode_hint.cget("text")
+        atab.v_mode.set("PowerShell")
+        atab._mode_changed()
+        assert atab._mode() == "powershell"
+
+        # 断开
+        atab.disconnect()
+        pump(app, 0.4)
+        assert "未连接" in atab.lbl_state.cget("text"), atab.lbl_state.cget("text")
+        listener.stop()
+        fake.stop()
+
+        # 扫描对话框：合成结果 + 仅 Os-Easy + 回填
+        from oseasy_toolkit.gui.scan_dialog import ScanDialog
+        used = []
+        dlg = ScanDialog(app, on_use=lambda hosts: used.extend(hosts),
+                         title="selftest", defaults={"demo_rows": []})
+        dlg.load_demo([
+            {"ip": "10.0.0.2", "mac": "02:00:00:00:00:02", "rtt_ms": 1.2,
+             "kind": "os-easy", "detail": "9030:non-vdi", "mmpc": "non-vdi",
+             "liss": None, "ports": {}},
+            {"ip": "10.0.0.1", "mac": None, "rtt_ms": 3.0,
+             "kind": "online", "detail": "", "mmpc": None, "liss": None,
+             "ports": {}},
+        ])
+        pump(app, 0.2)
+        assert len(dlg.rows) == 2, dlg.rows
+        dlg._select_os_easy()
+        assert dlg.selected == {"10.0.0.2"}, dlg.selected
+        dlg._use()
+        pump(app, 0.1)
+        assert used == ["10.0.0.2"], used
+
+        # 9030 页「安全探测」必须立刻返回：旧实现主线程连发 3 次、每次等满 1.5 s，
+        # 界面会整段假死约 4.5 s（用户报告的"突然卡死几秒"）。
+        import socket as _socket
+        from oseasy_toolkit.services import mmpc9030 as _M9030
+        _srv = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
+        _srv.bind(("127.0.0.1", 19044))
+        _stop = threading.Event()
+
+        def _serve():
+            _srv.settimeout(0.2)
+            while not _stop.is_set():
+                try:
+                    _d, _peer = _srv.recvfrom(4096)
+                except _socket.timeout:
+                    continue
+                _srv.sendto(b"vdi", _peer)
+
+        threading.Thread(target=_serve, daemon=True).start()
+        _old_port = _M9030.UDP_PORT
+        _M9030.UDP_PORT = 19044
+        try:
+            net_tab = None
+            for _v in vars(app).values():
+                if _v.__class__.__name__ == "Mmpc9030Tab":
+                    net_tab = _v
+            assert net_tab is not None, "找不到 9030 页"
+            net_tab.v_target.set("127.0.0.1")
+            net_tab.v_auth.set(True)
+            net_tab.log.clear()
+            pump(app, 0.1)
+            _t0 = time.time()
+            net_tab.safe_probe()
+            _elapsed = time.time() - _t0
+            assert _elapsed < 0.5, "safe_probe 阻塞主线程 %.2f s" % _elapsed
+            pump(app, 1.2)
+            _dump = net_tab.log.dump()
+            assert "probe desktop-type" in _dump, _dump[-400:]
+            assert "vdi" in _dump, _dump[-400:]
+        finally:
+            _M9030.UDP_PORT = _old_port
+            _stop.set()
+            _srv.close()
+
+        print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
+              "memory patch, agent (files/cmd/transfer), scan dialog")
+        return 0
+    finally:
+        app.destroy()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,473 @@
+{
+ "generated_by": "OsEasy-ToolKit/tools/export_ci_spec.py",
+ "mem": [
+  {
+   "key": "mmpc",
+   "num": "⑥",
+   "module": "MMPC.exe",
+   "proc": "MMPC.exe",
+   "sites": [
+    {
+     "label": "MMPC 管控分发",
+     "rva": 112992,
+     "anchor": "558bec51894dfc8b450850e8",
+     "anchor_off": 0,
+     "orig": "558bec",
+     "new": "31c0c3",
+     "relocs": []
+    }
+   ]
+  },
+  {
+   "key": "maxconnect",
+   "num": "⑦",
+   "module": "MainLogic.dll",
+   "proc": "Teacher.exe",
+   "sites": [
+    {
+     "label": "接受链 jge → NOP(原站点)",
+     "rva": 652576,
+     "anchor": "3b91b00000000f8da6000000",
+     "anchor_off": 6,
+     "orig": "0f8da6000000",
+     "new": "909090909090",
+     "relocs": []
+    },
+    {
+     "label": "拒绝泵 jnz→jmp 接受块",
+     "rva": 647723,
+     "anchor": "3b82b00000007560",
+     "anchor_off": 6,
+     "orig": "7560",
+     "new": "eb74",
+     "relocs": []
+    }
+   ]
+  },
+  {
+   "key": "stupwd",
+   "num": "⑧",
+   "module": "Student.exe",
+   "proc": "Student.exe",
+   "sites": [
+    {
+     "label": "Student 退出密码",
+     "rva": 742496,
+     "anchor": "558bec6aff68",
+     "anchor_off": 0,
+     "orig": "558bec6aff68",
+     "new": "b801000000c3",
+     "relocs": []
+    }
+   ]
+  },
+  {
+   "key": "noshutdown",
+   "num": "⑨",
+   "module": "Student.exe",
+   "proc": "Student.exe",
+   "sites": [
+    {
+     "label": "ExitWindowsEx 包装入口(原站点)",
+     "rva": 693856,
+     "anchor": "558bec81ec2c010000",
+     "anchor_off": 0,
+     "orig": "558bec",
+     "new": "31c0c3",
+     "relocs": []
+    },
+    {
+     "label": "shutdown.exe 调用点 call→NOP",
+     "rva": 694148,
+     "anchor": "e847ddffff",
+     "anchor_off": 0,
+     "orig": "e847ddffff",
+     "new": "9090909090",
+     "relocs": []
+    }
+   ]
+  },
+  {
+   "key": "screencap_nop",
+   "num": "⑩",
+   "module": "StudentLogic.dll",
+   "proc": "Student.exe",
+   "sites": [
+    {
+     "label": "StudentLogic 截图流水线",
+     "rva": 513616,
+     "anchor": "558bec",
+     "anchor_off": 0,
+     "orig": "558bec",
+     "new": "31c0c3",
+     "relocs": []
+    }
+   ]
+  },
+  {
+   "key": "mc_screen",
+   "num": "⑬",
+   "module": "MultiClient.exe",
+   "proc": "MultiClient.exe",
+   "sites": [
+    {
+     "label": "MultiClient 广播帧分派：直接丢弃",
+     "rva": 182399,
+     "anchor": "83bddcfbffff120f85d6030000",
+     "anchor_off": 7,
+     "orig": "0f85d6030000",
+     "new": "e90311000090",
+     "relocs": []
+    }
+   ]
+  },
+  {
+   "key": "mouse_lock",
+   "num": "⑭",
+   "module": "MultiClient.exe",
+   "proc": "MultiClient.exe",
+   "sites": [
+    {
+     "label": "MultiClient 键鼠锁总控",
+     "rva": 110096,
+     "anchor": "558bec6aff68c6f74d0064a1000000005081ec98000000a16433510033c58945f0508d45f464a300",
+     "anchor_off": 0,
+     "orig": "558bec",
+     "new": "31c0c3",
+     "relocs": []
+    }
+   ]
+  },
+  {
+   "key": "broadcast_as_window",
+   "num": "⑯",
+   "module": "MultiClient.exe",
+   "proc": "MultiClient.exe",
+   "sites": [
+    {
+     "label": "ScreenRender 启动参数 fullscreen 恒 0",
+     "rva": 106455,
+     "anchor": "8b4520508d8d14ffffffe8",
+     "anchor_off": 0,
+     "orig": "8b4520",
+     "new": "31c090",
+     "relocs": []
+    }
+   ]
+  },
+  {
+   "key": "fullscreen_desktop",
+   "num": "⑰",
+   "module": "MultiClient.exe",
+   "proc": "MultiClient.exe",
+   "sites": [
+    {
+     "label": "MultiClient 桌面切换开关 switchFlag",
+     "rva": 64346,
+     "anchor": "750a8b45d4c6801001000001",
+     "anchor_off": 0,
+     "orig": "750a8b45d4c6801001000001",
+     "new": "750a8b45d4c6801001000000",
+     "relocs": []
+    }
+   ]
+  },
+  {
+   "key": "dog_callback_stub",
+   "num": "⑱",
+   "module": "Teacher.exe",
+   "proc": "Teacher.exe",
+   "sites": [
+    {
+     "label": "Teacher 狗状态回调指针",
+     "rva": 1590139,
+     "anchor": "c785e4f7ffff",
+     "anchor_off": 6,
+     "orig": "00a95500",
+     "new": "40da5c00",
+     "relocs": [
+      [
+       0,
+       4
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "dog_no_selfkill",
+   "num": "⑲",
+   "module": "Teacher.exe",
+   "proc": "Teacher.exe",
+   "sites": [
+    {
+     "label": "FUN_0055a900 state==3 自杀点",
+     "rva": 1420108,
+     "anchor": "e85f8c0000c645fc008d8dec",
+     "anchor_off": 0,
+     "orig": "e85f8c0000",
+     "new": "9090909090",
+     "relocs": []
+    }
+   ]
+  }
+ ],
+ "files": [
+  {
+   "key": "max_connect",
+   "kind": "solution",
+   "name": "解除学生机连接数上限",
+   "targets": [
+    {
+     "name": "MainLogic.dll",
+     "anchor": "3b91b00000000f8da6000000",
+     "anchor_off": 6,
+     "orig": "0f8da6000000",
+     "new": "909090909090",
+     "label": "解除学生机连接数上限"
+    }
+   ]
+  },
+  {
+   "key": "nodog_dialog",
+   "kind": "solution",
+   "name": "消除“未找到加密狗”启动弹窗",
+   "targets": [
+    {
+     "name": "Teacher.exe",
+     "anchor": "558bec6aff687f18",
+     "anchor_off": 0,
+     "orig": "558bec",
+     "new": "31c0c3",
+     "label": "消除“未找到加密狗”启动弹窗"
+    }
+   ]
+  },
+  {
+   "key": "stu_exit_pwd",
+   "kind": "solution",
+   "name": "学生端退出密码恒通过",
+   "targets": [
+    {
+     "name": "Student.exe",
+     "anchor": "558bec6aff681caf5600",
+     "anchor_off": 0,
+     "orig": "558bec6aff68",
+     "new": "b801000000c3",
+     "label": "退出密码恒正确"
+    }
+   ]
+  },
+  {
+   "key": "dog_callback_stub",
+   "kind": "solution",
+   "name": "加密狗状态回调改指空桩（不弹窗/不禁用主窗口）",
+   "targets": [
+    {
+     "name": "Teacher.exe",
+     "anchor": "c785e4f7ffff00a95500",
+     "anchor_off": 6,
+     "orig": "00a95500",
+     "new": "40da5c00",
+     "label": "加密狗状态回调改指空桩（不弹窗/不禁用主窗口）"
+    }
+   ]
+  },
+  {
+   "key": "dog_no_selfkill",
+   "kind": "solution",
+   "name": "去掉加密狗无效时的自我终止（兜底）",
+   "targets": [
+    {
+     "name": "Teacher.exe",
+     "anchor": "e85f8c0000c645fc008d8dec",
+     "anchor_off": 0,
+     "orig": "e85f8c0000",
+     "new": "9090909090",
+     "label": "去掉加密狗无效时的自我终止（兜底）"
+    }
+   ]
+  },
+  {
+   "key": "mc_behavior",
+   "kind": "extra",
+   "name": "禁用行为管控（MultiClient）",
+   "targets": [
+    {
+     "name": "MultiClient.exe",
+     "label": "行为管控转发",
+     "orig": "558bec",
+     "new": "31c0c3",
+     "offset": 101280
+    }
+   ]
+  },
+  {
+   "key": "mc_screen",
+   "kind": "extra",
+   "name": "禁用屏幕广播（MultiClient 分发点丢弃）",
+   "targets": [
+    {
+     "name": "MultiClient.exe",
+     "label": "广播帧分派 → 直接丢弃",
+     "orig": "0f85d6030000",
+     "new": "e90311000090",
+     "anchor": "83bddcfbffff120f85d6030000",
+     "anchor_off": 7
+    }
+   ]
+  },
+  {
+   "key": "sr_windowed",
+   "kind": "extra",
+   "name": "屏幕广播窗口化（MultiClient 参数级·自动联动子项）",
+   "targets": [
+    {
+     "name": "MultiClient.exe",
+     "label": "fullscreen 恒 0",
+     "orig": "8b4520",
+     "new": "31c090",
+     "anchor": "8b4520508d8d14ffffffe8",
+     "anchor_off": 0
+    },
+    {
+     "name": "MultiClient.exe",
+     "label": "不锁键鼠",
+     "orig": "558bec",
+     "new": "31c0c3",
+     "anchor": "558bec6aff68c6",
+     "anchor_off": 0
+    },
+    {
+     "name": "MultiClient.exe",
+     "label": "不切黑桌面",
+     "orig": "750a8b45d4c6801001000001",
+     "new": "750a8b45d4c6801001000000",
+     "anchor": "750a8b45d4c6801001000001",
+     "anchor_off": 0
+    }
+   ]
+  },
+  {
+   "key": "mc_broadcast_as_window",
+   "kind": "extra",
+   "name": "屏幕广播统一窗口化（MultiClient 分发点改判）",
+   "targets": [
+    {
+     "name": "MultiClient.exe",
+     "label": "pmgb 分支入口 JMP → qygb 块体",
+     "orig": "83ec188bcc",
+     "new": "e9e8070000",
+     "anchor": "83ec188bcc89a5d0f9ffff",
+     "anchor_off": 0
+    }
+   ]
+  },
+  {
+   "key": "mc_fullscreen_desktop",
+   "kind": "extra",
+   "name": "广播不切换桌面（switchFlag 恒 0·第6项子项等价）",
+   "targets": [
+    {
+     "name": "MultiClient.exe",
+     "label": "switchFlag +0x110 1→0",
+     "orig": "750a8b45d4c6801001000001",
+     "new": "750a8b45d4c6801001000000",
+     "anchor": "750a8b45d4c6801001000001",
+     "anchor_off": 0
+    }
+   ]
+  },
+  {
+   "key": "mc_keyblock",
+   "kind": "extra",
+   "name": "不锁键鼠（MultiClient·第6项子项等价）",
+   "targets": [
+    {
+     "name": "MultiClient.exe",
+     "label": "键鼠锁指令",
+     "orig": "558bec",
+     "new": "31c0c3",
+     "anchor": "558bec6aff68c6",
+     "anchor_off": 0
+    }
+   ]
+  },
+  {
+   "key": "duo_open",
+   "kind": "extra",
+   "name": "双开教师端 / 学生端",
+   "targets": [
+    {
+     "name": "Teacher.exe",
+     "label": "Teacher 互斥检测",
+     "orig": "558bec",
+     "new": "31c0c3",
+     "anchor": "558bec83ec0c894df48d",
+     "anchor_off": 0
+    },
+    {
+     "name": "Student.exe",
+     "label": "Student 互斥检测",
+     "orig": "558bec",
+     "new": "31c0c3",
+     "anchor": "558bec83ec0c894df48d4d",
+     "anchor_off": 0
+    }
+   ]
+  },
+  {
+   "key": "noshutdown",
+   "kind": "extra",
+   "name": "拦截远程关机 / 重启",
+   "targets": [
+    {
+     "name": "Student.exe",
+     "label": "关机/重启",
+     "orig": "558bec",
+     "new": "31c0c3",
+     "anchor": "558bec81ec2c010000",
+     "anchor_off": 0
+    },
+    {
+     "name": "Student.exe",
+     "label": "shutdown.exe 调用点(call→NOP)",
+     "orig": "e847ddffff",
+     "new": "9090909090",
+     "anchor": "68c87c5800e847ddffff",
+     "anchor_off": 5
+    }
+   ]
+  },
+  {
+   "key": "screencap_nop",
+   "kind": "extra",
+   "name": "停止截屏发送（StudentLogic）",
+   "targets": [
+    {
+     "name": "StudentLogic.dll",
+     "label": "截图流水线",
+     "orig": "558bec",
+     "new": "31c0c3",
+     "anchor": "558bec6aff688b92",
+     "anchor_off": 0
+    }
+   ]
+  },
+  {
+   "key": "screencap_fake",
+   "kind": "extra",
+   "name": "假截图（本地 BMP）",
+   "targets": [
+    {
+     "name": "StudentLogic.dll",
+     "label": "BitBlt 替换",
+     "orig": "558bec",
+     "new": "558bec",
+     "anchor": "558bec83ec44a104d6281033c58945fc894dd0",
+     "anchor_off": 0
+    }
+   ]
+  }
+ ]
+}

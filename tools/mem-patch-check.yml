@@ -1,0 +1,85 @@
+name: mem-patch-check
+
+# 内存补丁 / 文件补丁 自动化校验（新增，不修改任何既有工作流）
+on:
+  workflow_dispatch:
+    inputs:
+      process_mode:
+        description: '真实进程校验模式'
+        required: false
+        default: 'read'
+        type: choice
+        options: [none, read, write]
+      samples_dir:
+        description: '样本目录（相对仓库根）'
+        required: false
+        default: 'os-easy multicast teaching system'
+
+jobs:
+  static-and-file:
+    name: static+file (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: static 站点 + file 补丁（临时副本）
+        shell: bash
+        run: |
+          set -o pipefail
+          python .github/patch-check/ci_mem_patch_check.py \
+            --samples "${{ github.workspace }}/${{ inputs.samples_dir }}" \
+            --spec .github/patch-check/ci_patch_spec.json \
+            2>&1 | tee "patch-check-${{ matrix.os }}.log"
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patch-check-${{ matrix.os }}
+          path: patch-check-${{ matrix.os }}.log
+
+  process:
+    name: real-process (${{ inputs.process_mode }})
+    if: ${{ inputs.process_mode != 'none' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 真实进程内读写校验
+        shell: bash
+        run: |
+          set -o pipefail
+          extra=""
+          if [ "${{ inputs.process_mode }}" = "write" ]; then extra="--write"; fi
+          python .github/patch-check/ci_mem_patch_check.py \
+            --samples "${{ github.workspace }}/${{ inputs.samples_dir }}" \
+            --spec .github/patch-check/ci_patch_spec.json \
+            --process $extra \
+            2>&1 | tee "patch-check-process.log"
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patch-check-process
+          path: patch-check-process.log
