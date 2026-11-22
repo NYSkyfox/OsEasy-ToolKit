@@ -107,7 +107,8 @@ class OtherTab(ttk.Frame):
         ttk.Label(line1, text="组播组").pack(side="left", padx=(10, 0))
         self.v_cast_group = tk.StringVar(value="")
         ttk.Entry(line1, textvariable=self.v_cast_group, width=16).pack(side="left", padx=4)
-        ttk.Label(line1, text="（留空按 229.1.<IP 第3段>.<第4段> 推）",
+        ttk.Label(line1, text="（留空按 229.1.<IP 第3段>.<第4段> 推；"
+                              "更可靠的是照抄 ScreenRender 命令行里的 remote/port）",
                   foreground="#666666").pack(side="left")
 
         line2 = ttk.Frame(cast)
@@ -398,10 +399,10 @@ class OtherTab(ttk.Frame):
             return
         if kind == "tick":
             self.v_cast_status.set(
-                "状态：收流中 · 收包 %d，帧 %d（关键帧 %d），丢 %d，播放端 %d"
+                "状态：收流中 · 收包 %d，帧 %d（关键帧 %d，无关键帧 %d），丢 %d，播放端 %d"
                 % (data.get("packets", 0), data.get("frames", 0),
-                   data.get("keyframes", 0), data.get("lost", 0),
-                   data.get("clients", 0)))
+                   data.get("keyframes", 0), data.get("keyless", 0),
+                   data.get("lost", 0), data.get("clients", 0)))
             return
         if kind == "done":
             self.v_cast_status.set(

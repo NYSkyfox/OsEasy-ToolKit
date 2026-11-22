@@ -2222,19 +2222,22 @@ def test_livecast_protocol():
 
     # 分片解析
     body = b"payload"
-    head = struct.pack("<8H", castproto.MAGIC, 1, 3, 640, 480, 7, 0, 0)
+    # 头 = magic/index/count/width/height/seq/disp_w/disp_h（+12/+14 是显示宽高，不是保留位）
+    head = struct.pack("<8H", castproto.MAGIC, 1, 3, 640, 480, 7, 800, 600)
     piece = castproto.parse_fragment(head + body)
     assert piece and piece["index"] == 1 and piece["count"] == 3, piece
     assert piece["width"] == 640 and piece["seq"] == 7 and piece["body"] == body, piece
+    assert piece["disp_width"] == 800 and piece["disp_height"] == 600, piece
+    assert castproto.FRAGMENT_BYTES == 1400, castproto.FRAGMENT_BYTES
     for bad in (b"", b"\x00" * 8, struct.pack("<8H", 0x1234, 0, 1, 640, 480, 0, 0, 0) + b"x",
                 struct.pack("<8H", castproto.MAGIC, 5, 3, 640, 480, 0, 0, 0) + b"x"):
         assert castproto.parse_fragment(bad) is None, bad
 
-    def make_frame(payload, seq, width=640, height=480, chunk=1000):
-        """把一帧切成若干分片。"""
+    def make_frame(payload, seq, width=640, height=480, chunk=castproto.FRAGMENT_BYTES):
+        """把一帧切成若干分片（分片上限照样本的 1400）。"""
         parts = [payload[i:i + chunk] for i in range(0, len(payload), chunk)] or [b""]
         packets = [struct.pack("<8H", castproto.MAGIC, index, len(parts), width, height,
-                               seq & 0xFFFF, 0, 0) + part
+                               seq & 0xFFFF, width, height) + part
                    for index, part in enumerate(parts)]
         return packets
 
@@ -2258,6 +2261,19 @@ def test_livecast_protocol():
     for packet in make_frame(p_frame, 3):
         got.extend(reasm.push(packet))
     assert len(got) == 2 and not got[1].key, got
+
+    # 关键帧逃生：一直没有关键帧，等够 KEY_WAIT_LIMIT 后也要放行（否则新会话会干等）
+    late = castproto.Reassembler()
+    clock = [0.0]
+    out = []
+    for index in range(6):
+        stamp = clock[0]
+        for packet in make_frame(p_frame, 100 + index):
+            out.extend(late.push(packet, now=stamp))
+        clock[0] += castproto.KEY_WAIT_LIMIT / 2.0
+    assert out, "等够时间后应当放行非关键帧"
+    assert late.keyless >= 1, late.keyless
+    assert late.skipped >= 1, late.skipped
 
     # 序号回绕与跳变
     reasm2 = castproto.Reassembler()

@@ -4,7 +4,12 @@
 线上形态（x86 样本 + 第三方实现互相印证）：一个 UDP 负载 = 16 字节头 + 分片数据。
 头是 8 个小端 u16：
 
-    magic(0xFFFF)  index  count  width  height  seq  reserved  reserved
+    magic(0xFFFF)  index  count  width  height  seq  disp_w  disp_h
+
+样本核对（ScreenSender!UdpImagePacker::pack @0x42f440）：+12/+14 不是保留位，而是每一帧
+都写进去的「显示/目标宽高」；分片大小是 1400（0x578），整报文 1416；发送端缓冲区 1472
+只是栈容量，不是 MTU 上限。接收端（0x41ee90）收齐即解码，**没有关键帧门槛**，所以这里的
+门槛只是给播放器兜底：等太久仍没有关键帧就放行，由播放端自己处理。
 
 本模块不碰 socket、不解码像素，只做「分片 → 整帧 H.264 → 188 字节 TS」，
 这样能单测、也能被 GUI 与 CLI 共用。
@@ -20,10 +25,12 @@ MAGIC = 0xFFFF
 HEADER_SIZE = 16
 MAX_COUNT = 4096
 MAX_DIMENSION = 8192
+FRAGMENT_BYTES = 1400          # 样本里每片负载上限 0x578
 MAX_FRAME_BYTES = 8 * 1024 * 1024
 REORDER_WINDOW = 32
 GAP_TIMEOUT = 0.4
 IDLE_RESET = 2.0
+KEY_WAIT_LIMIT = 3.0           # 等不到关键帧也放行，避免新会话干等
 
 _START_CODE = re.compile(b"\x00\x00\x01")
 
@@ -66,7 +73,8 @@ def parse_fragment(packet):
     """解析一个 UDP 负载。合法返回字段字典（body 为分片数据），否则返回 None。"""
     if len(packet) <= HEADER_SIZE or len(packet) > 65507:
         return None
-    magic, index, count, width, height, seq, _r1, _r2 = struct.unpack_from("<8H", packet)
+    magic, index, count, width, height, seq, disp_w, disp_h = struct.unpack_from(
+        "<8H", packet)
     if magic != MAGIC:
         return None
     if not 0 <= index < count <= MAX_COUNT:
@@ -74,7 +82,8 @@ def parse_fragment(packet):
     if not (16 <= width <= MAX_DIMENSION and 16 <= height <= MAX_DIMENSION):
         return None
     return {"index": index, "count": count, "width": width, "height": height,
-            "seq": seq, "body": packet[HEADER_SIZE:]}
+            "seq": seq, "disp_width": disp_w, "disp_height": disp_h,
+            "body": packet[HEADER_SIZE:]}
 
 
 class Reassembler(object):
@@ -89,11 +98,14 @@ class Reassembler(object):
         self.invalid = 0
         self.duplicates = 0
         self.skipped = 0
+        self.keyless = 0
+        self.waiting_since = None
 
     def reset(self):
         self.pending.clear()
         self.next = None
         self.need_key = True
+        self.waiting_since = None
 
     def push(self, packet, now=None):
         """喂一个 UDP 负载，返回本轮凑齐的帧列表（可能为空）。"""
@@ -148,10 +160,16 @@ class Reassembler(object):
                 self.next = (self.next + 1) & 0xFFFF
                 data = b"".join(frame.pieces[i] for i in range(frame.count))
                 key = is_keyframe(data)
-                if self.need_key and not key:
-                    self.skipped += 1
-                    continue
+                if self.need_key:
+                    if self.waiting_since is None:
+                        self.waiting_since = now
+                    if not key and now - self.waiting_since < KEY_WAIT_LIMIT:
+                        self.skipped += 1
+                        continue
+                    if not key:
+                        self.keyless += 1
                 self.need_key = False
+                self.waiting_since = None
                 complete.append(Frame(data, key, frame.width, frame.height, frame.received))
                 continue
             if not self.pending:

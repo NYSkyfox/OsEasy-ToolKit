@@ -128,6 +128,7 @@ class LiveCast(object):
                 "invalid": self.reassembler.invalid,
                 "duplicates": self.reassembler.duplicates,
                 "skipped": self.reassembler.skipped,
+                "keyless": self.reassembler.keyless,
                 "foreign": self.dropped_foreign,
                 "clients": len(self.clients), "url": self.url,
                 "group": self.group}
