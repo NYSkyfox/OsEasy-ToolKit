@@ -47,20 +47,25 @@ def cmd_capture(args):
               % (rec["rel"], rec["proto"], rec["src"], rec["sport"],
                  rec["dst"], rec["dport"], rec["length"], note))
 
-    cap = live.LiveCapture(mode=args.mode, ports=args.ports, all_ports=args.all,
-                           out_path=out, on_packet=on_packet, on_event=on_event,
-                           capture_ip=args.ip or None,
-                           upload_url=upload_url, upload_name=args.upload_name or None,
-                           upload_interval=args.upload_interval)
+    try:
+        cap = live.LiveCapture(mode=args.mode, ports=args.ports, all_ports=args.all,
+                               out_path=out, on_packet=on_packet, on_event=on_event,
+                               capture_ip=args.ip or None, hosts=args.hosts,
+                               upload_url=upload_url, upload_name=args.upload_name or None,
+                               upload_interval=args.upload_interval)
+    except ValueError as exc:
+        _log("IP 过滤规则有误：%s" % exc, "err")
+        return 2
     try:
         info = cap.start()
     except live.CaptureError as exc:
         _log("抓包无法开始：%s" % exc, "err")
         return 2
 
-    _log("抓包开始：模式=%s，%s%s" % (
+    _log("抓包开始：模式=%s，%s，IP=%s%s" % (
         info["mode"],
         "全部端口" if info["all_ports"] else ("%d 个端口" % len(info["ports"])),
+        info.get("host_filter") or "全部",
         ("，输出 %s" % info["out_path"]) if info["out_path"] else ""), "ok")
     if not info.get("upload_url"):
         _log("上传：已关闭（--no-upload）", "info")
@@ -80,8 +85,10 @@ def cmd_capture(args):
 
     print("")
     print("=" * 66)
-    print("抓包结束：共 %d 包 / %d 字节，用时 %.1fs"
-          % (stats["total"], stats["bytes"], (stats.get("elapsed") or 0)))
+    print("抓包结束：共 %d 包 / %d 字节，用时 %.1fs%s"
+          % (stats["total"], stats["bytes"], (stats.get("elapsed") or 0),
+             ("（另有 %d 包被 IP 过滤丢弃）" % stats["filtered"])
+             if stats.get("filtered") else ""))
     by_port = stats.get("by_port") or {}
     if by_port:
         print("端口分布：")

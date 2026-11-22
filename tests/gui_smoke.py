@@ -499,6 +499,29 @@ def main():
         _row = _cap.tree.item(_cap.tree.get_children()[0], "values")
         assert _row[1] == "UDP" and "19079" in _row[3], _row
 
+        # 第二阶段：IP 过滤——排除 127.0.0.1 后同一包不应出现，且显示"过滤掉 N 包"
+        _cap._clear()          # 走_clear() 才会把 _rows 归零
+        _cap.log.clear()
+        _cap.v_hosts.set("!127.0.0.1")
+        _cap._start()
+        pump(app, 0.3)
+        try:
+            _tx2 = _sock.socket(_sock.AF_INET, _sock.SOCK_DGRAM)
+            try:
+                _tx2.sendto(b'{"msg_id":"teacherip","channel":2}', ("127.0.0.1", 19079))
+            finally:
+                _tx2.close()
+            assert pump_until(app, lambda: "过滤掉" in _cap.lbl_count.cget("text"),
+                              timeout=8), "IP 过滤未生效: %r" % (_cap.lbl_count.cget("text"),)
+            pump(app, 0.4)
+            assert len(_cap.tree.get_children()) == 0, \
+                "被排除的源 IP 不应出现在表格: %r" % (_cap.tree.get_children(),)
+        finally:
+            _cap._stop()
+            pump_until(app, lambda: not _cap.cap, timeout=8)
+        assert "IP=!127.0.0.1" in _cap.log.dump(), _cap.log.dump()[-300:]
+        _cap.v_hosts.set("")
+
         # ---- 本轮审查修复项的回归断言 ----
         # R36：每个页签都必须实现 shutdown()，退出流程按表调用而不是 hasattr 探测
         from oseasy_toolkit.app.gui import app as _appmod

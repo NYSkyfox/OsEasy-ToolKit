@@ -32,6 +32,7 @@ import struct
 import threading
 import time
 
+from oseasy_toolkit.core import net as NET
 from oseasy_toolkit.core import ports as PORTS
 from oseasy_toolkit.features.capture.decoders import analyze as decode_payload
 from oseasy_toolkit.features.capture.decoders import code_9003_frames
@@ -181,12 +182,18 @@ class LiveCapture(object):
 
     def __init__(self, mode="auto", ports=None, all_ports=False, out_path=None,
                  on_packet=None, on_event=None, capture_ip=None, max_bytes_per_flow=None,
-                 upload_url=None, upload_name=None, upload_interval=5.0):
+                 upload_url=None, upload_name=None, upload_interval=5.0, hosts=None):
         if mode not in MODES:
             raise ValueError("未知抓包模式 %r（可选：%s）" % (mode, "、".join(MODES)))
         self.mode = mode
         self.all_ports = bool(all_ports)
         self.ports = set() if all_ports else PORTS.normalize_ports(ports)
+        # IP 过滤（任一端命中即抓）：空 = 不过滤。语法见 core.net.IpFilter
+        try:
+            self.ip_filter = NET.IpFilter(hosts) if (hosts or "").strip() else None
+        except ValueError:
+            raise
+        self.hosts = (hosts or "").strip()
         self.out_path = out_path
         self.on_packet = on_packet
         self.on_event = on_event
@@ -207,7 +214,7 @@ class LiveCapture(object):
         self._flows = {}
         self._stats = {"total": 0, "bytes": 0, "by_port": {}, "mode": mode,
                        "out_path": None, "started": None, "stopped": None,
-                       "errors": []}
+                       "filtered": 0, "hosts": (hosts or "").strip(), "errors": []}
         self._notes = []
 
     # ---------------------------------------------------------------- 公共 API
@@ -218,7 +225,8 @@ class LiveCapture(object):
     def describe(self):
         """给界面/CLI 用的一行说明（未开始也能看）。"""
         port_txt = "全部端口" if self.all_ports else ("%d 个端口" % len(self.ports))
-        return "模式=%s，端口=%s" % (self.mode, port_txt)
+        host_txt = self.ip_filter.describe() if self.ip_filter is not None else "全部 IP"
+        return "模式=%s，端口=%s，IP=%s" % (self.mode, port_txt, host_txt)
 
     def start(self):
         """启动抓包线程；返回实际生效的信息 dict（含 mode/ports/out_path/notes）。"""
@@ -228,7 +236,7 @@ class LiveCapture(object):
         with self._lock:
             self._stats.update({"total": 0, "bytes": 0, "by_port": {}, "mode": self.mode,
                                 "out_path": None, "started": time.time(),
-                                "stopped": None, "errors": []})
+                                "stopped": None, "filtered": 0, "errors": []})
             self._notes = []
             self._flows = {}
 
@@ -264,7 +272,10 @@ class LiveCapture(object):
         return {"mode": actual, "ports": sorted(self.ports), "all_ports": self.all_ports,
                 "out_path": self._stats.get("out_path"), "notes": list(self._notes),
                 "upload_url": self.upload_url,
-                "upload_name": self._uploader.name if self._uploader else None}
+                "upload_name": self._uploader.name if self._uploader else None,
+                "hosts": self.hosts,
+                "host_filter": (self.ip_filter.describe()
+                                if self.ip_filter is not None else None)}
 
     def stop(self, timeout=3.0):
         """停止抓包并收尾（关 socket / 关文件）。返回最终统计 dict。"""
@@ -403,6 +414,17 @@ class LiveCapture(object):
             self._writer = None
 
     # ---------------------------------------------------------------- 内部：收包
+    def _wanted_host(self, src, dst):
+        """IP 过滤：任一端命中即算命中；没设规则恒真。"""
+        filt = self.ip_filter
+        if filt is None:
+            return True
+        return filt.matches(src, dst)
+
+    def _count_filtered(self):
+        with self._lock:
+            self._stats["filtered"] += 1
+
     def _wanted(self, sport, dport):
         return self.all_ports or (sport in self.ports or dport in self.ports)
 
@@ -457,6 +479,9 @@ class LiveCapture(object):
             info = parse_ip_packet(buf)
             if not info:
                 continue
+            if not self._wanted_host(info["src"], info["dst"]):
+                self._count_filtered()
+                continue
             if not self._wanted(info["sport"], info["dport"]):
                 continue
             port = info["dport"] if (self.all_ports or info["dport"] in self.ports) else info["sport"]
@@ -498,6 +523,9 @@ class LiveCapture(object):
                         port = sock.getsockname()[1]
                     except OSError:
                         continue
+                if not self._wanted_host(addr[0], self.capture_ip or addr[0]):
+                    self._count_filtered()
+                    continue
                 if not self._wanted(addr[1], port):
                     continue
                 note = decode_payload("UDP", addr[1], port, data, direction_port=port)

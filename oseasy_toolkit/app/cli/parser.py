@@ -189,6 +189,9 @@ def build_parser():
                          "listen=免管理员只收广播/组播；auto=自动选")
     cp.add_argument("--ports", default="",
                     help="端口过滤，逗号或范围（如 7777,8040-8045）；空=端口表默认集合")
+    cp.add_argument("--hosts", default="",
+                    help="IP 过滤（任一端命中即抓）：10.13.0.66 / 10.13.0.0/24 / "
+                         "10.13.0.5-20 / !10.13.0.1 排除；空=全部 IP")
     cp.add_argument("--all", action="store_true", help="不过滤端口（raw 模式才有意义）")
     cp.add_argument("-o", "--out", default=None,
                     help="输出文件：raw 写 .pcap；listen 写 .log（无 IP 头，产不出合法 pcap）")

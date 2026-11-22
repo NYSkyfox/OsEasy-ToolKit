@@ -47,16 +47,24 @@ class CaptureTab(ttk.Frame):
         ttk.Label(left, text="（空=端口表默认；支持 7777,8040-8045）",
                   foreground="#666666").grid(row=2, column=0, columnspan=3, sticky="w")
 
+        self.v_hosts = tk.StringVar(value="")
+        labeled_entry(left, "IP 过滤", self.v_hosts, width=30, row=3)
+        ttk.Label(left,
+                  text="（空=全部 IP；支持 10.13.0.66 / 10.13.0.0/24 /\n"
+                       "  10.13.0.5-20 / !10.13.0.1 排除；任一端命中即抓）",
+                  foreground="#666666", justify="left").grid(
+            row=4, column=0, columnspan=3, sticky="w")
+
         self.v_all = tk.BooleanVar(value=False)
         ttk.Checkbutton(left, text="不过滤端口（严格全抓，需 raw）",
-                        variable=self.v_all).grid(row=3, column=0, columnspan=3, sticky="w")
+                        variable=self.v_all).grid(row=5, column=0, columnspan=3, sticky="w")
 
         self.v_out = tk.StringVar(value=self._default_out())
-        labeled_entry(left, "输出文件", self.v_out, width=30, row=4)
-        ttk.Button(left, text="选择…", command=self._pick_out).grid(row=4, column=2)
+        labeled_entry(left, "输出文件", self.v_out, width=30, row=6)
+        ttk.Button(left, text="选择…", command=self._pick_out).grid(row=6, column=2)
 
         up_box = ttk.LabelFrame(left, text="上传（可选）", padding=4)
-        up_box.grid(row=5, column=0, columnspan=3, sticky="we", pady=(6, 2))
+        up_box.grid(row=7, column=0, columnspan=3, sticky="we", pady=(6, 2))
         self.v_upload = tk.BooleanVar(value=True)
         ttk.Checkbutton(up_box, text="抓到的包批量上传到接收端",
                         variable=self.v_upload).grid(row=0, column=0, columnspan=2, sticky="w")
@@ -70,7 +78,7 @@ class CaptureTab(ttk.Frame):
         labeled_entry(up_box, "间隔(秒)", self.v_upload_interval, width=8, row=4)
 
         btns = ttk.Frame(left)
-        btns.grid(row=6, column=0, columnspan=3, sticky="we", pady=(6, 2))
+        btns.grid(row=8, column=0, columnspan=3, sticky="we", pady=(6, 2))
         self.btn_start = ttk.Button(btns, text="开始抓包", command=self._start)
         self.btn_start.pack(side="left")
         self.btn_stop = ttk.Button(btns, text="停止", command=self._stop, state="disabled")
@@ -78,9 +86,9 @@ class CaptureTab(ttk.Frame):
         ttk.Button(btns, text="端口表", command=self._show_ports).pack(side="left")
 
         self.lbl_state = ttk.Label(left, text="未开始", foreground="#666666")
-        self.lbl_state.grid(row=7, column=0, columnspan=3, sticky="w")
+        self.lbl_state.grid(row=9, column=0, columnspan=3, sticky="w")
         self.lbl_count = ttk.Label(left, text="已抓 0 包 / 0 B", foreground="#666666")
-        self.lbl_count.grid(row=8, column=0, columnspan=3, sticky="w")
+        self.lbl_count.grid(row=10, column=0, columnspan=3, sticky="w")
         ttk.Label(left,
                   text="raw：Windows 管理员，抓本机进出全部 IP 包并写标准 pcap；\n"
                        "listen：免管理员，只能收广播/组播/发给本机的 UDP。\n"
@@ -190,6 +198,7 @@ class CaptureTab(ttk.Frame):
                 on_packet=self._on_packet,
                 on_event=lambda text: self.app.bg.post(
                     lambda t=text: self.log.log(t, "warn")),
+                hosts=self.v_hosts.get(),
                 upload_url=upload_url,
                 upload_name=self.v_upload_name.get().strip() or None,
                 upload_interval=interval)
@@ -204,9 +213,10 @@ class CaptureTab(ttk.Frame):
             return
         self._set_running(True)
         self.lbl_state.config(text="运行中（%s）" % info["mode"])
-        self.log.log("抓包开始：模式=%s，端口=%s%s" % (
+        self.log.log("抓包开始：模式=%s，端口=%s，IP=%s%s" % (
             info["mode"],
             "全部" if info["all_ports"] else "%d 个" % len(info["ports"]),
+            info.get("host_filter") or "全部",
             ("，输出 %s" % info["out_path"]) if info["out_path"] else ""), "ok")
         if info["mode"] == "listen":
             self.log.log("listen 模式只有广播/组播/发给本机的包；要全抓请用管理员身份跑 raw", "warn")
@@ -223,6 +233,9 @@ class CaptureTab(ttk.Frame):
     def _stopped(self, stats):
         self._set_running(False)
         self.cap = None
+        self.lbl_count.config(text="已抓 %d 包 / %s%s" % (
+            stats.get("total", self._rows), _human(stats.get("bytes", 0)),
+            (" · 过滤掉 %d 包" % stats["filtered"]) if stats.get("filtered") else ""))
         self.lbl_state.config(text="已停止")
         self.log.log("抓包结束：共 %d 包 / %d 字节" % (stats.get("total", 0),
                                                      stats.get("bytes", 0)), "done")
@@ -253,6 +266,7 @@ class CaptureTab(ttk.Frame):
     def _tick(self):
         self._flush_id = None
         self._flush()
+        self._update_status()      # 即使这一拍没有新行也要刷（全被过滤时也要能看到计数）
         self._schedule_flush()
 
     def _flush(self):
@@ -273,8 +287,13 @@ class CaptureTab(ttk.Frame):
                 self.tree.delete(item)
             children = self.tree.get_children()
         self.tree.yview_moveto(1.0)
+
+    def _update_status(self):
+        """单独刷新统计标签：过滤掉全部包时表格没行，也必须让用户看到计数。"""
         stats = self.cap.stats() if self.cap is not None else {}
         text = "已抓 %d 包 / %s" % (self._rows, _human(stats.get("bytes", 0)))
+        if stats.get("filtered"):
+            text += " · 过滤掉 %d 包" % stats["filtered"]
         up = stats.get("upload") or {}
         if up:
             text += " · 上传 %d 批 / %d 条" % (up.get("batches", 0),

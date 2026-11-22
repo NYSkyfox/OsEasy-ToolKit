@@ -1592,6 +1592,87 @@ def test_capture_uploader():
         cap.stop()
 
 
+def test_ip_filter():
+    """IP 过滤：单 IP / CIDR / 范围 / 排除语义 + 引擎实测 + CLI 参数。"""
+    import socket as _sock
+    from oseasy_toolkit.core.net import IpFilter, int_to_ipv4, ipv4_to_int
+    from oseasy_toolkit.features.capture import live
+
+    assert ipv4_to_int("10.13.0.66") == 0x0A0D0042
+    assert int_to_ipv4(0x0A0D0042) == "10.13.0.66"
+    assert ipv4_to_int("10.13.0.256") is None and ipv4_to_int("x") is None
+
+    # 单端 match：是否"在这个范围里"
+    cases = [("10.13.0.66", "10.13.0.66", True), ("10.13.0.66", "10.13.0.67", False),
+             ("10.13.0.0/24", "10.13.0.200", True), ("10.13.0.0/24", "10.13.1.1", False),
+             ("10.13.0.0/0", "8.8.8.8", True),
+             ("10.0.0.5-20", "10.0.0.20", True), ("10.0.0.5-20", "10.0.0.21", False),
+             ("10.0.0.5-10.0.0.9", "10.0.0.7", True),
+             ("!10.13.0.1", "10.13.0.1", False), ("!10.13.0.1", "10.13.0.2", True),
+             ("10.13.0.0/24,!10.13.0.1", "10.13.0.9", True),
+             ("10.13.0.0/24,!10.13.0.1", "10.13.0.1", False)]
+    for spec, ip, want in cases:
+        assert IpFilter(spec).match(ip) is want, (spec, ip)
+    assert bool(IpFilter("")) is False and IpFilter("").match("1.2.3.4") is True
+
+    # 双端 matches：排除优先（任一端被排除即丢），允许任一端命中即可
+    deny = IpFilter("!127.0.0.1")
+    assert deny.matches("127.0.0.1", "45.0.0.1") is False
+    assert deny.matches("45.0.0.1", "127.0.0.1") is False
+    assert deny.matches("127.0.0.2", "45.0.0.1") is True
+    allow = IpFilter("127.0.0.2")
+    assert allow.matches("127.0.0.2", "127.0.0.1") is True
+    assert allow.matches("127.0.0.1", "127.0.0.1") is False
+    assert allow.matches("127.0.0.1", "127.0.0.2") is True
+    assert IpFilter("10.13.0.0/24, !10.13.0.1").describe() == "10.13.0.0/24, !10.13.0.1"
+
+    # 非法规则必须报错（不能静默当成"全都抓"）
+    for bad in ("abc", "10.13.0.0/33", "10.0.0.300", "10.13.0.0/"):
+        try:
+            IpFilter(bad)
+            raise AssertionError("非法规则应报错: %r" % (bad,))
+        except ValueError:
+            pass
+
+    # 引擎实测：排除 127.0.0.1，只应抓到来自 127.0.0.2 的包，且计数增加
+    got = []
+    cap = live.LiveCapture(mode="listen", ports="19097", hosts="!127.0.0.1",
+                           on_packet=got.append)
+    assert cap.describe().endswith("IP=!127.0.0.1"), cap.describe()
+    info = cap.start()
+    assert info["hosts"] == "!127.0.0.1" and info["host_filter"] == "!127.0.0.1", info
+    try:
+        s1 = _sock.socket(_sock.AF_INET, _sock.SOCK_DGRAM)
+        s1.sendto(b"blocked", ("127.0.0.1", 19097))
+        s2 = _sock.socket(_sock.AF_INET, _sock.SOCK_DGRAM)
+        s2.bind(("127.0.0.2", 0))
+        s2.sendto(b"kept", ("127.0.0.1", 19097))
+        s1.close()
+        s2.close()
+        deadline = time.time() + 3
+        while time.time() < deadline and not got:
+            time.sleep(0.05)
+        time.sleep(0.3)
+    finally:
+        stats = cap.stop()
+    assert len(got) == 1 and got[0]["src"] == "127.0.0.2", got
+    assert stats["filtered"] >= 1, stats
+    assert stats["total"] == 1, stats
+
+    # 引擎：非法规则在构造时就要抛 ValueError（GUI/CLI 靠它提示）
+    try:
+        live.LiveCapture(mode="listen", hosts="bogus")
+        raise AssertionError("非法 IP 规则应抛 ValueError")
+    except ValueError:
+        pass
+
+    # CLI 参数存在且能解析
+    from oseasy_toolkit.app.cli import build_parser
+    ns = build_parser().parse_args(["capture", "--hosts", "10.13.0.0/24,!10.13.0.1"])
+    assert ns.hosts == "10.13.0.0/24,!10.13.0.1"
+    assert build_parser().parse_args(["capture"]).hosts == ""
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -1640,6 +1721,7 @@ def main():
     check("抓包引擎 listen 模式", test_capture_engine_listen)
     check("抓包模式门禁", test_capture_mode_guards)
     check("抓包批量上传", test_capture_uploader)
+    check("抓包 IP 过滤", test_ip_filter)
     print()
     if failures:
         print("FAILED %d:" % len(failures))
