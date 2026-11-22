@@ -527,7 +527,7 @@ def main():
         assert _adv is not None, "缺少「高级」页"
         _titles = [app.nb.tab(t, "text") for t in app.nb.tabs()]
         assert "高级" in _titles, _titles
-        # 端口不再写死：默认 9003，可改（原版 htons(0x232b) 硬编码）
+        # 端口不再写死：默认 9003，可改（参考程序 htons(0x232b) 硬编码）
         assert _adv.v_port.get() == "9003", _adv.v_port.get()
         _adv.v_port.set("19003")
         _adv.picker.set_ip("192.168.1.99")
@@ -535,7 +535,7 @@ def main():
         assert _opts.port == 19003, _opts.port
         assert _opts.host == "192.168.1.99", _opts.host
         assert _opts.recv_timeout == 2.0 and _opts.connect_timeout == 3.0
-        # 非法 IP / 越界端口必须当场拦下（原版 inet_addr 不校验）
+        # 非法 IP / 越界端口必须当场拦下（参考程序 inet_addr 不校验）
         _adv.picker.set_ip("999.1.1.1")
         try:
             _adv._crash_options()

@@ -17,7 +17,7 @@ from oseasy_toolkit.platform.win.process import (
 _NOP3 = b"\x90\x90\x90"
 _PROLOGUE3 = b"\x55\x8b\xec"
 
-# ── 假截图 shellcode 生成（移植自 ManagerHelper va_patch） ──
+# ── 假截图 shellcode 生成（逻辑对应 ManagerHelper 的 va_patch）──
 
 # StudentLogic.dll FUN_1008CB70 的 shellcode 参数（固定版本样本）
 _FAKE_IAT = {

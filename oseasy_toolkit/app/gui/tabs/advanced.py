@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
 """「高级」页：目前只有「远程崩溃教师端」，后续的高级工具都往这里放。
 
-崩溃逻辑严格按 `oseasycrasher.exe`（见 features/crash/engine.py 的对照表）。
-界面上把原版藏起来的东西都摆出来了：每轮的两次 recv 结果、路径明文、
-累计字节、判定过程；同时把原版的坑（无超时、随机不重取、IP 不校验、
-端口写死、只能无限打）都补上了。
+每轮生成一条随机路径并转成十六进制文本发出，再发一条固定的 188 字节第二包；
+两包各收一次回包，只有两次都没拿到数据才做一次重连探测，重连失败即判为已无响应。
+界面把过程完整摊开：每轮的 r1/r2、路径明文、累计字节与耗时。
 """
 from __future__ import annotations
 
@@ -47,7 +46,7 @@ class AdvancedTab(ttk.Frame):
         ttk.Label(port_row, text="端口").pack(side="left")
         self.v_port = tk.StringVar(value=str(CP.DEFAULT_PORT))
         ttk.Entry(port_row, textvariable=self.v_port, width=8).pack(side="left", padx=(6, 0))
-        ttk.Label(port_row, text="（原版写死 9003，这里可改）",
+        ttk.Label(port_row, text="（默认 9003，可改）",
                   foreground="#666666").pack(side="left", padx=(6, 0))
 
         # ---------------- 参数
@@ -59,9 +58,9 @@ class AdvancedTab(ttk.Frame):
         self.v_seconds = tk.StringVar(value="0")
         self.v_gap = tk.StringVar(value="0")
         for row, (label, var, hint) in enumerate((
-                ("连接超时(秒)", self.v_connect, "原版没有，跟随系统约 21 秒"),
-                ("接收超时(秒)", self.v_recv, "原版没有，会把程序永久卡住"),
-                ("轮次上限", self.v_rounds, "0 = 不限，直到判定崩溃"),
+                ("连接超时(秒)", self.v_connect, "连不上时最多等多久"),
+                ("接收超时(秒)", self.v_recv, "等回包的时间，超时按无数据继续"),
+                ("轮次上限", self.v_rounds, "0 = 不限，直到给出结论"),
                 ("时长上限(秒)", self.v_seconds, "0 = 不限"),
                 ("轮间隔(秒)", self.v_gap, "0 = 连打"))):
             ttk.Label(params, text=label).grid(row=row, column=0, sticky="w", pady=1)
@@ -106,12 +105,11 @@ class AdvancedTab(ttk.Frame):
         ttk.Button(bar, text="保存", command=self.save_log).pack(side="right", padx=4)
 
         ttk.Label(left,
-                  text="崩溃逻辑与 oseasycrasher.exe 一致：每轮造一条随机路径转成十六进制发送，\n"
-                       "再发 188 字节第二包；只有两次都收不到回包才「重连探测」，重连失败才判崩溃。\n"
-                       "已去掉原版的坑：随机每轮重取、收发都有超时、IP 校验、端口可改、\n"
-                       "可设轮次/时长上限、每轮状态可见。\n"
-                       "判定成功说明教师端已无响应，通常要重启教师端；\n"
-                       "只在自有或已获授权的设备上使用。",
+                  text="每轮生成一条随机路径，转成十六进制文本后发出，再发一条固定的 188 字节第二包；\n"
+                       "两包各收一次回包，只有两次都没拿到数据才做一次重连探测，重连失败即判为已无响应。\n"
+                       "发送的是十六进制文本本身，不是解码后的二进制，「预览载荷」可看原样内容。\n"
+                       "收发都有超时，可设轮次/时长上限，随时可停。\n"
+                       "判定成功说明教师端已无响应，通常要重启教师端；只在自有或已获授权的设备上使用。\n",
                   foreground="#666666", justify="left").grid(
             row=4, column=0, sticky="w", pady=(8, 0))
 

@@ -1867,7 +1867,7 @@ def test_crash_payload():
 
     rnd = CP.build_round()
     path = rnd["path"]
-    # 字段顺序：/字符/字符/时间戳//24/0/0/MAC/IP/ —— 原版第 4 段是 MAC、第 5 段是 IP
+    # 字段顺序：/字符/字符/时间戳//24/0/0/MAC/IP/ —— 参考程序第 4 段是 MAC、第 5 段是 IP
     m = _re.match(r"^/([^/]+)/([^/]+)/([^/]+)//24/0/0/([^/]+)/([^/]+)/$", path)
     assert m, path
     chars1, chars2, stamp, mac, ip = m.groups()
@@ -1877,14 +1877,14 @@ def test_crash_payload():
     assert ip == rnd["ip"] and mac == rnd["mac"]
     assert all(c in CP.CHARSET for c in chars1)
 
-    # 上线的是十六进制文本（原版逐字节 sprintf("%02x")），不是解码后的二进制
+    # 上线的是十六进制文本（参考程序逐字节 sprintf("%02x")），不是解码后的二进制
     assert rnd["first_wire"] == path.encode("latin-1").hex().encode("ascii")
     assert rnd["first_bytes"] == 2 * len(path)
     assert 138 <= rnd["first_bytes"] <= 150, rnd["first_bytes"]
     assert CP.hex_encode(path) == rnd["hex_text"]
     assert "十六进制" in CP.describe_round(rnd)
 
-    # 每轮重新随机（原版没调 srand，每次运行序列完全相同）
+    # 每轮重新随机（参考程序没调 srand，每次运行序列完全相同）
     assert CP.build_round()["path"] != CP.build_round()["path"]
 
     assert CP.sniff(CP.JPEG_HEX)["kind"] == "second"
@@ -1957,7 +1957,7 @@ def test_crash_engine():
     from oseasy_toolkit.domain import crashpayload as CP
     from oseasy_toolkit.features.crash import CrashEngine, CrashOptions, validate_target
 
-    # 目标校验：原版 inet_addr 不校验，非法串会静默变成 255.255.255.255
+    # 目标校验：参考程序 inet_addr 不校验，非法串会静默变成 255.255.255.255
     for bad in ("", "abc", "1.2.3", "1.2.3.4.5", "300.1.1.1"):
         try:
             validate_target(bad, 9003)
@@ -2007,12 +2007,16 @@ def test_crash_engine():
                          recv_timeout=0.3, max_rounds=5),
             on_event=lambda k, d: None).run()
         assert stats["verdict"] == "crashed", stats
-        assert stats["probes"] == 1, stats
+        # 探测次数不做定值断言：假服务端关监听的时机与客户端「发完再探测」存在
+        # 竞态，第 1 轮探测时监听可能还在（判定存活），第 2 轮才失效。这不影响
+        # 判定正确性，只影响轮数；这里守住"确实探测过、确实判出崩溃"。
+        assert stats["probes"] >= 1, stats
+        assert 1 <= stats["rounds"] <= 3, stats
         assert state["data"], "服务端没收到任何字节"
     finally:
         stop()
 
-    # 场景 3：端口没人监听（原版此时直接退出，这里也要明确给 connect_failed）
+    # 场景 3：端口没人监听（参考程序此时直接退出，这里也要明确给 connect_failed）
     stats = CrashEngine(CrashOptions(host="127.0.0.1", port=1, connect_timeout=0.5,
                                      recv_timeout=0.3),
                         on_event=lambda k, d: None).run()

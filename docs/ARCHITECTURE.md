@@ -45,8 +45,7 @@
     uploader（攒批上传：默认 5s / 200 条一批，失败整批重试）。端口与 IP 两维过滤都在引擎内
     生效（同样作用于落盘与上传）。纯标准库实现，
     不依赖 Npcap/tshark；旧的离线 pcap 解析器已移除。
-  - features/crash/：engine（崩溃发包循环 + 重连探测判定，严格对应 oseasycrasher.exe 的流程；
-    原版的七个坑在 code-review 的 R89 里逐条补掉）。载荷常量在 domain/crashpayload.py，
+  - features/crash/：engine（崩溃发包循环 + 重连探测判定）。载荷常量在 domain/crashpayload.py，
     判定流程只在这里，界面不重复实现。
   - features/patch/：tables（数据）/ engine（文件补丁）/ memory_patch（内存补丁业务）/
     fake_screen（假截图）/ crypto / pe / verify / runtime_unlock / broadcast；

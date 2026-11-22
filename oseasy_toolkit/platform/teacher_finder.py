@@ -1,22 +1,22 @@
 # -*- coding: utf-8 -*-
 """教师机 IP 发现（7777 教师端广播）——全局能力，供任意功能复用。
 
-来源：老脚本里的 listen_teacher_ip / read_local_channel。原实现能跑，但有几处
-必须改掉，否则要么误判、要么副作用：
+监听 7777 上的 `teacherip` 广播，按 `skin/core.conf` 的 `/channel/N/`（掩码 `1<<N`）过滤，
+返回教师机 IP。调用方只关心三件事：谁、怎么过滤、怎么取消。
 
-* **不设频道上限就接受任意广播**：多教室环境下会拿到隔壁老师的 IP。这里把
-  "看到但频道不匹配"的广播全部记进 `seen`，超时时能明确说是"频道不对"而不是
-  "没收到"，用户不用猜。
-* **绑定失败只说"可能被占用"**：这里区分 bind 失败与超时，并把实际异常带回去。
-* **不可中断**：8 秒内无法提前结束。这里支持 `stop_evt`，GUI 关闭页签能立刻收工。
-* **只接受局域网源地址**：保留（避免把本机回环当教师端），但做成参数，测试可关。
+实现上要照顾的几点：
+
+* **频道不匹配要说清楚**：多教室环境下容易收到别的班广播。所有听到的广播都记进
+  `seen`，超时时区分"一条没收到"（timeout）与"收到了但频道不对"（channel_mismatch），
+  并把实际频道列出来，不用靠猜。
+* **绑定失败要带原因**：区分 bind 失败与超时，把 OSError 原文带回去。
+* **可提前取消**：支持 `stop_evt`，界面关闭页签能立刻收工，不用等满超时。
+* **只接受局域网源地址**：默认开启（避免把本机回环当教师端），做成参数便于自测。
 * **SO_REUSEADDR**：Windows 上不设它就无法与正在运行的学生端同时绑定 7777，
-  设了又可能"抢占"投递。这里默认开、并在描述里说明，同时允许关掉。
+  设了又可能"抢占"投递。默认开，并在描述里说明，同时允许关掉。
 
-对外只暴露两个纯函数 + 一个阻塞查询：
-    parse_teacherip(data, expected_channel=None) -> dict | None
-    read_channel(student_dir=None)               -> dict | None
-    find_teacher(timeout=..., ...)               -> FindResult
+对外暴露：`parse_teacherip` / `read_channel` / `resolve_channel` 三个纯函数，
+以及一个阻塞查询 `find_teacher`。
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ REASON_TEXT = {
 
 
 def is_lan_ip(ip):
-    """私有/链路本地地址判断；回环与公网都返回 False（原版语义）。"""
+    """私有/链路本地地址判断；回环与公网都返回 False。"""
     if not ip or not isinstance(ip, str):
         return False
     if ip.startswith("127.") or ip == "::1":
@@ -78,8 +78,8 @@ def is_lan_ip(ip):
 def parse_teacherip(data, expected_channel=None):
     """解析一条 7777 报文；不是 teacherip 或频道不匹配时返回 None。
 
-    expected_channel 是**掩码值**（core.conf 里 /channel/N/ 对应 1<<N），与原版一致。
-    报文里没有 channel 字段时不过滤（原版行为）。
+    expected_channel 是**掩码值**（core.conf 里 /channel/N/ 对应 1<<N）。
+    报文里没有 channel 字段时不过滤。
     """
     if isinstance(data, bytes):
         try:
