@@ -47,6 +47,8 @@
     不依赖 Npcap/tshark；旧的离线 pcap 解析器已移除。
   - features/crash/：engine（崩溃发包循环 + 重连探测判定）。载荷常量在 domain/crashpayload.py，
     判定流程只在这里，界面不重复实现。
+  - features/unlock/：engine（键盘解锁循环）。后端（真正的 IOCTL）从 platform 注入，
+    节奏与失败策略只在这里，界面不重复实现。
   - features/patch/：tables（数据）/ engine（文件补丁）/ memory_patch（内存补丁业务）/
     fake_screen（假截图）/ crypto / pe / verify / runtime_unlock / broadcast；
     memory.py 与 shellcode.py 是兼容 facade。
@@ -82,6 +84,8 @@
 | 崩溃载荷（路径模板 / 188 字符第二包 / 默认端口） | domain/crashpayload.py | GUI 预览、引擎、自检共用 |
 | 教师机 IP 发现（7777 广播 + core.conf 频道） | platform/teacher_finder.py | GUI teacher_picker + CLI find-teacher |
 | 崩溃判定流程（双包 → 双静默 → 重连探测） | features/crash/engine.py | GUI「高级」页唯一入口 |
+| 键盘解锁 IOCTL（0xB2008 / 0xB2048、设备路径） | platform/win/kbdunlock.py | GUI「解锁」页与自检共用，界面不写字面量 |
+| 解锁循环节奏（周期、失败退避、放弃阈值） | features/unlock/engine.py | 后端可注入，测试用假后端 |
 | 分层与循环依赖规则 | tools/arch_check.py | smoke 里跑 --strict |
 
 ## 线程模型

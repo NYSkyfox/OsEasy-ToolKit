@@ -11,6 +11,7 @@ TAB_CLASSES = (
     ("tabs_patch", ("PatchTab",)),
     ("tabs_tools", ("CaptureTab",)),
     ("tabs.advanced", ("AdvancedTab",)),
+    ("tabs.unlock", ("UnlockTab",)),
     ("tabs.other", ("OtherTab",)),
 )
 

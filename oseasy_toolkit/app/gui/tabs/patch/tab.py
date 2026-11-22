@@ -12,8 +12,7 @@ from oseasy_toolkit.app.gui.widgets import LogPanel, labeled_entry
 from oseasy_toolkit.app.gui.tabs.patch.files import FILTERS, FilesPage
 from oseasy_toolkit.app.gui.tabs.patch.memory import MemoryPage
 from oseasy_toolkit.app.gui.tabs.patch.tools import (BackupPage, BroadcastPage,
-                                                    FakeScreenPage, PasswordPage,
-                                                    UnlockPage)
+                                                    FakeScreenPage, PasswordPage)
 
 
 class PatchTab(ttk.Frame):
@@ -21,7 +20,7 @@ class PatchTab(ttk.Frame):
 
     本类是外壳：建顶部目录栏与体检表、右侧详情/日志、下方工具子页的 Notebook，并持有
     体检后台任务的生命周期（refresh / 过期结果丢弃重跑 / shutdown）。
-    行模型与勾选在 FilesPage，内存补丁在 MemoryPage，运行时工具在 tools.py 的五个子页；
+    行模型与勾选在 FilesPage，内存补丁在 MemoryPage，运行时工具在 tools.py 的四个子页；
     本层只按旧路径转发它们的公开属性/方法（gui_smoke 与外部脚本按 app.patch.xxx 访问）。
     """
 
@@ -126,7 +125,6 @@ class PatchTab(ttk.Frame):
         self.backup = BackupPage(tools, self.app, self.log, self.v_dir,
                                  self._prog_start, self._batch_error, self._run_batch)
         self.password = PasswordPage(tools, self.log, self.v_dir)
-        self.unlock = UnlockPage(tools, self.app, self.log, self._log_cb)
         self.fake_screen = FakeScreenPage(tools, self.app, self.log,
                                           self._log_cb, self.v_dir)
         self.broadcast = BroadcastPage(tools, self.app, self.log, self.v_dir)

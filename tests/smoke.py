@@ -2110,6 +2110,91 @@ def test_teacher_finder():
     assert res3.elapsed < 1.0, res3.elapsed
 
 
+def test_unlock_driver_and_engine():
+    """键盘解锁：IOCTL 常量对齐驱动 + 循环引擎节奏/放弃策略（假后端，不碰 ctypes）。"""
+    from oseasy_toolkit.features.unlock import (MAX_CONSECUTIVE_FAILURES,
+                                                MAX_INTERVAL_MS, MIN_INTERVAL_MS,
+                                                KeyboardUnlocker, UnlockOptions)
+    from oseasy_toolkit.platform.win import kbdunlock
+
+    # 常量必须与 KbFilter.sys 的分发表一致
+    assert kbdunlock.IOCTL_RELEASE == 0x000B2008
+    assert kbdunlock.IOCTL_DISABLE == 0x000B2004
+    assert kbdunlock.IOCTL_SPEC_MASK == 0x000B2048
+    assert kbdunlock.SPEC_MASK_BYTES >= 18, kbdunlock.SPEC_MASK_BYTES
+    assert kbdunlock.DEVICE_PATH == "\\\\.\\OeKbdFilter", kbdunlock.DEVICE_PATH
+    assert "不存在" in kbdunlock.describe_error(2)
+    assert "权限" in kbdunlock.describe_error(5)
+    # 非 Windows 上调用必须安全返回，不能抛
+    if not kbdunlock.is_supported():
+        ok, msg = kbdunlock.release_once()
+        assert ok is False and msg, (ok, msg)
+        ok, msg = kbdunlock.device_available()
+        assert ok is False and msg, (ok, msg)
+
+    # 周期校验
+    for bad in ("", "abc", str(MIN_INTERVAL_MS - 1), str(MAX_INTERVAL_MS + 1)):
+        try:
+            UnlockOptions(interval_ms=bad).validated()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("非法周期未被拒: %r" % (bad,))
+    assert UnlockOptions(interval_ms=" 400 ").validated().interval_ms == 400
+    # 失败后的慢速周期不得小于正常周期
+    opt = UnlockOptions(interval_ms=800, slow_interval_ms=100).validated()
+    assert opt.slow_interval_ms == 800, opt.slow_interval_ms
+
+    class Fake(object):
+        """假后端：记录调用次数，按设定返回成功/失败。"""
+
+        def __init__(self, ok=True, clear_ok=True):
+            self.calls = 0
+            self.cleared = 0
+            self._ok = ok
+            self._clear_ok = clear_ok
+
+        def release_once(self):
+            self.calls += 1
+            return (self._ok, "" if self._ok else "设备不存在")
+
+        def clear_spec_mask(self):
+            self.cleared += 1
+            return (self._clear_ok, "" if self._clear_ok else "失败")
+
+    # 单次模式：只下发一次
+    fake = Fake()
+    events = []
+    stats = KeyboardUnlocker(fake, UnlockOptions(single_shot=True),
+                             on_event=lambda k, d: events.append(k)).run()
+    assert fake.calls == 1, fake.calls
+    assert stats["ok"] == 1 and stats["reason"] == "single", stats
+    assert "done" in events, events
+
+    # 循环模式：跑一会儿再停，stop 后线程必须退出
+    fake = Fake()
+    loop = KeyboardUnlocker(fake, UnlockOptions(interval_ms=MIN_INTERVAL_MS,
+                                               clear_spec=True))
+    th = threading.Thread(target=loop.run)
+    th.start()
+    time.sleep(0.3)
+    loop.stop()
+    th.join(5)
+    assert not th.is_alive(), "解锁循环没有退出"
+    assert fake.cleared == 1, fake.cleared
+    assert loop.attempts >= 2, loop.attempts
+    assert loop.ok == loop.attempts, (loop.ok, loop.attempts)
+
+    # 连续失败：达到上限自行放弃（慢速周期压到最小，避免拖慢冒烟）
+    fake = Fake(ok=False)
+    stats = KeyboardUnlocker(
+        fake, UnlockOptions(interval_ms=MIN_INTERVAL_MS,
+                            slow_interval_ms=MIN_INTERVAL_MS)).run()
+    assert stats["reason"] == "giving-up", stats
+    assert fake.calls == MAX_CONSECUTIVE_FAILURES, fake.calls
+    assert stats["failed"] == MAX_CONSECUTIVE_FAILURES, stats
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -2164,6 +2249,7 @@ def main():
     check("高级-崩溃载荷构造", test_crash_payload)
     check("高级-崩溃引擎(双包+探测)", test_crash_engine)
     check("教师机 IP 发现(7777)", test_teacher_finder)
+    check("解锁-键盘驱动与循环", test_unlock_driver_and_engine)
     print()
     if failures:
         print("FAILED %d:" % len(failures))

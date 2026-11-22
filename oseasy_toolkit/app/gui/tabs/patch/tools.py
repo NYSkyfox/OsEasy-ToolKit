@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""补丁页的运行时工具子页：备份管理、密码、USB/网络解锁、假截图、广播窗口化。"""
+"""补丁页的运行时工具子页：备份管理、密码、假截图、广播窗口化。
+
+USB/网络运行式解锁已移到「解锁」页（tabs/unlock.py）。
+"""
 from __future__ import annotations
 
 import os
@@ -8,7 +11,7 @@ import tkinter as tk
 from tkinter import filedialog, simpledialog, ttk
 
 from oseasy_toolkit.features.patch import (broadcast, crypto, engine,
-                                           runtime_unlock, shellcode, verify)
+                                           shellcode, verify)
 from oseasy_toolkit.app.gui.widgets import labeled_entry
 
 
@@ -201,32 +204,6 @@ class PasswordPage(ttk.Frame):
             self.log.log("已写入新密码（签名 %s）" % sig, "done")
         except Exception as exc:
             self.log.log("写入失败: %s" % exc, "err")
-
-
-class UnlockPage(ttk.Frame):
-    """USB / 网络解锁子页：只改运行时状态，不改文件。"""
-
-    def __init__(self, parent, app, log, log_cb):
-        ttk.Frame.__init__(self, parent, padding=6)
-        parent.add(self, text="USB/网络解锁")
-        self.app = app
-        self.log = log
-        self._log_cb = log_cb
-        self._build()
-
-    def _build(self):
-        ttk.Button(self, text="USB 解锁（StopWorking + 重枚举）",
-                   command=lambda: self._bg(runtime_unlock.usb_unlock_full)
-                   ).pack(anchor="w", pady=3)
-        ttk.Button(self, text="解除 OeNetLimit 网络限制",
-                   command=lambda: self._bg(runtime_unlock.net_enable_full)).pack(anchor="w")
-        ttk.Label(self, text="仅修改运行时状态，不改文件；需 Windows + 管理员。",
-                  foreground="#666666").pack(anchor="w", pady=6)
-
-    def _bg(self, fn):
-        self.app.bg.submit(lambda: fn(self._log_cb),
-                           on_done=lambda r: self.log.log("完成: %s" % (r,), "done"),
-                           on_error=lambda e: self.log.log(str(e), "err"))
 
 
 class FakeScreenPage(ttk.Frame):

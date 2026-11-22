@@ -580,6 +580,47 @@ def main():
         # 抓包页的组播设置项存在（listen 要 join 才收得到 229.x）
         assert hasattr(app.capture, "v_groups"), "抓包页缺少组播组设置"
 
+        # ---- 「解锁」页：键盘解锁勾选/周期校验/起停 + 补丁页不再持有该子页 ----
+        _ul = getattr(app, "unlock", None)
+        assert _ul is not None, "缺少「解锁」页"
+        assert "解锁" in _titles, _titles
+        assert _ul.v_kbd.get() is True, "键盘解锁默认应勾选"
+        assert _ul.v_interval.get() == "400", _ul.v_interval.get()
+        assert _ul.v_spec.get() is False, "特殊键掩码默认不勾"
+        # 补丁页的 USB/网络解锁已搬到本页
+        assert not hasattr(app.patch, "unlock"), "补丁页不应再持有 USB/网络解锁子页"
+        _ptitles = [app.patch.tools.tab(t, "text") for t in app.patch.tools.tabs()]
+        assert "USB/网络解锁" not in _ptitles, _ptitles
+        # 留空 = 回落到默认 400；非法值必须当场拦下
+        _ul.v_interval.set("")
+        assert _ul._unlock_options().interval_ms == 400, _ul._unlock_options().interval_ms
+        for _bad in ("abc", "10", "999999"):
+            _ul.v_interval.set(_bad)
+            try:
+                _ul._unlock_options()
+            except ValueError as _exc:
+                assert "周期" in str(_exc), _exc
+            else:
+                raise AssertionError("非法周期未被拦: %r" % (_bad,))
+        _ul.v_interval.set("400")
+        assert _ul._unlock_options().interval_ms == 400
+        # 未勾选键盘解锁时不进入运行态
+        _ul.v_kbd.set(False)
+        _ul.log.clear()
+        _ul.start()
+        pump(app, 0.1)
+        assert _ul._running is False, "未勾选键盘解锁不应启动"
+        assert "未勾选" in _ul.log.dump(), _ul.log.dump()[-300:]
+        _ul.v_kbd.set(True)
+        # 勾选后起停链路要通：本机没有驱动会失败，但循环必须能停
+        _ul.start()
+        pump(app, 0.2)
+        assert _ul.unlocker is not None, "未创建解锁循环"
+        assert _ul._running is True, "解锁循环未进入运行态"
+        _ul.stop()
+        assert pump_until(app, lambda: _ul._running is False, timeout=15.0), "解锁循环未停下"
+        assert "解锁" in _ul.log.dump(), _ul.log.dump()[-300:]
+
         # ---- 「其他」页：座位号 -> IP -> 推荐 + 命令预览（不真正改 IP）----
         _other = getattr(app, "other", None)
         assert _other is not None, "缺少「其他」页"
