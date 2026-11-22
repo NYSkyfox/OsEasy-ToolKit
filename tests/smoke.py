@@ -2195,6 +2195,146 @@ def test_unlock_driver_and_engine():
     assert stats["failed"] == MAX_CONSECUTIVE_FAILURES, stats
 
 
+def test_livecast_protocol():
+    """广播画面直连：分片解析/重组/TS 封装 + 本地 HTTP 出流（全在回环完成）。"""
+    import struct
+    import urllib.request
+    from oseasy_toolkit.domain import castproto
+    from oseasy_toolkit.platform import livecast
+
+    # 组播组推导与校验
+    assert livecast.group_for_teacher("192.168.1.200") == "229.1.1.200"
+    assert livecast.group_for_teacher("10.69.46.23") == "229.1.46.23"
+    assert livecast.group_for_teacher("10.1.2.3", "229.9.61.65") == "229.9.61.65"
+    for bad in ("", "1.2.3", "300.1.1.1"):
+        try:
+            livecast.group_for_teacher(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("非法教师 IP 未被拒: %r" % (bad,))
+    try:
+        livecast.group_for_teacher("10.1.2.3", "8.8.8.8")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("非组播地址未被拒")
+
+    # 分片解析
+    body = b"payload"
+    head = struct.pack("<8H", castproto.MAGIC, 1, 3, 640, 480, 7, 0, 0)
+    piece = castproto.parse_fragment(head + body)
+    assert piece and piece["index"] == 1 and piece["count"] == 3, piece
+    assert piece["width"] == 640 and piece["seq"] == 7 and piece["body"] == body, piece
+    for bad in (b"", b"\x00" * 8, struct.pack("<8H", 0x1234, 0, 1, 640, 480, 0, 0, 0) + b"x",
+                struct.pack("<8H", castproto.MAGIC, 5, 3, 640, 480, 0, 0, 0) + b"x"):
+        assert castproto.parse_fragment(bad) is None, bad
+
+    def make_frame(payload, seq, width=640, height=480, chunk=1000):
+        """把一帧切成若干分片。"""
+        parts = [payload[i:i + chunk] for i in range(0, len(payload), chunk)] or [b""]
+        packets = [struct.pack("<8H", castproto.MAGIC, index, len(parts), width, height,
+                               seq & 0xFFFF, 0, 0) + part
+                   for index, part in enumerate(parts)]
+        return packets
+
+    sps = b"\x00\x00\x00\x01\x67\x42\x00\x1e"
+    pps = b"\x00\x00\x00\x01\x68\xce\x3c\x80"
+    idr = b"\x00\x00\x00\x01\x65" + bytes(range(60)) * 40
+    key_frame = sps + pps + idr
+    p_frame = b"\x00\x00\x00\x01\x41" + bytes(range(30)) * 20
+
+    # 重组：关键帧之前的帧必须被丢掉
+    reasm = castproto.Reassembler()
+    got = []
+    for packet in make_frame(p_frame, 1):
+        got.extend(reasm.push(packet))
+    assert got == [], "关键帧之前的帧不应吐出"
+    assert reasm.skipped >= 1, reasm.skipped
+    for packet in make_frame(key_frame, 2):
+        got.extend(reasm.push(packet))
+    assert len(got) == 1 and got[0].key, got
+    assert got[0].width == 640 and got[0].data == key_frame, got[0]
+    for packet in make_frame(p_frame, 3):
+        got.extend(reasm.push(packet))
+    assert len(got) == 2 and not got[1].key, got
+
+    # 序号回绕与跳变
+    reasm2 = castproto.Reassembler()
+    seq = 0xFFFF
+    for packet in make_frame(key_frame, seq):
+        reasm2.push(packet)
+    for packet in make_frame(p_frame, 0):
+        out = reasm2.push(packet)
+    assert len(out) == 1 and out[0].data == p_frame, out
+    # 坏包计数
+    assert reasm2.push(b"\x00" * 4) == []
+    assert reasm2.invalid == 1, reasm2.invalid
+
+    # TS 封装：188 字节对齐、以 0x47 开头、含 PAT/PMT 与 PES
+    muxer = castproto.TsMuxer()
+    ts = muxer.mux(castproto.Frame(key_frame, True, 640, 480, 1.0))
+    assert len(ts) % 188 == 0, len(ts)
+    assert ts[0] == 0x47 and ts[188] == 0x47, ts[:2]
+    assert b"\x00\x00\x01\xe0" in ts, "缺 PES 起始码"
+    assert castproto.mpeg_crc(bytes.fromhex("00b00d0001c100000001f000")) == 0x2AB104B2
+    ts2 = muxer.mux(castproto.Frame(p_frame, False, 640, 480, 1.1))
+    assert len(ts2) % 188 == 0 and ts2[0] == 0x47
+
+    # 本地出流：回环发分片，HTTP 客户端能读到 TS
+    def free_port(kind=socket.SOCK_DGRAM):
+        with socket.socket(socket.AF_INET, kind) as sock:
+            sock.bind(("127.0.0.1", 0))
+            return sock.getsockname()[1]
+
+    udp_port = free_port(socket.SOCK_DGRAM)
+    http_port = free_port(socket.SOCK_STREAM)
+    events = []
+    cast = livecast.LiveCast("127.0.0.1", group="239.255.0.1", udp_port=udp_port,
+                             http_port=http_port, join_group=False,
+                             on_event=lambda k, d: events.append(k))
+    url = cast.start()
+    assert url.endswith("/live.ts"), url
+    try:
+        sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sender.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            # 先发一帧关键帧（此时没有播放端，队列会丢弃，但可以推进会话）
+            for packet in make_frame(key_frame, 1):
+                sender.sendto(packet, ("127.0.0.1", udp_port))
+            deadline = time.time() + 5
+            while time.time() < deadline and cast.frames == 0:
+                time.sleep(0.02)
+            assert cast.frames >= 1, cast.stats()
+
+            resp = urllib.request.urlopen(url, timeout=5)
+            try:
+                payload = b""
+                seq = 2
+                deadline = time.time() + 6
+                while time.time() < deadline and len(payload) < 188 * 2:
+                    for packet in make_frame(key_frame if seq % 2 == 0 else p_frame, seq):
+                        sender.sendto(packet, ("127.0.0.1", udp_port))
+                    seq += 1
+                    time.sleep(0.05)
+                    try:
+                        payload += resp.read(188)
+                    except Exception:
+                        break
+                assert payload[:1] == b"\x47", payload[:8]
+                assert len(payload) % 188 == 0, len(payload)
+            finally:
+                resp.close()
+        finally:
+            sender.close()
+    finally:
+        stats = cast.stats()
+        cast.stop()
+    assert stats["packets"] >= 2, stats
+    assert not cast.running, "收流线程没有退出"
+    assert "log" in events or "tick" in events, events
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -2250,6 +2390,7 @@ def main():
     check("高级-崩溃引擎(双包+探测)", test_crash_engine)
     check("教师机 IP 发现(7777)", test_teacher_finder)
     check("解锁-键盘驱动与循环", test_unlock_driver_and_engine)
+    check("其他-广播画面直连(收流/重组/TS)", test_livecast_protocol)
     print()
     if failures:
         print("FAILED %d:" % len(failures))

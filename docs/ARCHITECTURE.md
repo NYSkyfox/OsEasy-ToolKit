@@ -86,6 +86,8 @@
 | 崩溃判定流程（双包 → 双静默 → 重连探测） | features/crash/engine.py | GUI「高级」页唯一入口 |
 | 键盘解锁 IOCTL（0xB2008 / 0xB2048、设备路径） | platform/win/kbdunlock.py | GUI「解锁」页与自检共用，界面不写字面量 |
 | 解锁循环节奏（周期、失败退避、放弃阈值） | features/unlock/engine.py | 后端可注入，测试用假后端 |
+| 广播分片协议（16 字节头 / 重组阈值 / TS 封装） | domain/castproto.py | GUI 收流与自检共用，界面不写字面量 |
+| 组播组推导（229.1.x.y）与收流服务 | platform/livecast.py | 「其他」页唯一入口 |
 | 分层与循环依赖规则 | tools/arch_check.py | smoke 里跑 --strict |
 
 ## 线程模型

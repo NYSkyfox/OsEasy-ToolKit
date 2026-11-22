@@ -648,6 +648,41 @@ def main():
         pump(app, 0.1)
         assert "座位号" in _other.log.dump(), _other.log.dump()[-200:]
 
+        # ---- 「其他」页新增：广播画面直连（默认值/校验/起停）----
+        assert hasattr(app.other, "v_cast_teacher"), "缺少广播画面直连区块"
+        assert app.other.v_cast_udp.get() == "7778", app.other.v_cast_udp.get()
+        assert app.other.v_cast_http.get() == "17778", app.other.v_cast_http.get()
+        assert app.other.btn_cast_stop.instate(["disabled"]), "停止按钮初始应禁用"
+        app.other.v_cast_teacher.set("")
+        try:
+            app.other._cast_options()
+        except ValueError as _exc:
+            assert "教师机 IP" in str(_exc), _exc
+        else:
+            raise AssertionError("空教师机 IP 未被拦")
+        app.other.v_cast_teacher.set("192.168.1.200")
+        _t, _g, _u, _h = app.other._cast_options()
+        assert (_t, _g, _u, _h) == ("192.168.1.200", "229.1.1.200", 7778, 17778), (_t, _g, _u, _h)
+        app.other.v_cast_http.set("7778")
+        try:
+            app.other._cast_options()
+        except ValueError as _exc:
+            assert "不能相同" in str(_exc), _exc
+        else:
+            raise AssertionError("端口相同未被拦")
+        # 起流：Linux 上加入组播可能失败，但绑定与收流线程必须能起、能停
+        app.other.v_cast_http.set("17798")
+        app.other.v_cast_udp.set("17799")
+        app.other._cast_start()
+        assert pump_until(app, lambda: app.other.cast is not None
+                          and app.other.cast.running, timeout=8.0), "收流没起来"
+        assert "收流中" in app.other.v_cast_status.get(), app.other.v_cast_status.get()
+        app.other._cast_stop()
+        assert pump_until(app, lambda: app.other.cast is None, timeout=8.0), "收流没停下"
+        assert not app.other.btn_cast_start.instate(["disabled"]), "开始按钮应恢复可用"
+        app.other.v_cast_udp.set("7778")
+        app.other.v_cast_http.set("17778")
+
         # ---- 本轮审查修复项的回归断言 ----
         # R36：每个页签都必须实现 shutdown()，退出流程按表调用而不是 hasattr 探测
         from oseasy_toolkit.app.gui import app as _appmod

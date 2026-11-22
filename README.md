@@ -134,7 +134,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     python3 main.py --selftest      # 无显示环境下的结构自检
 
 页签：9003 教师、9003 学生、9030 命令/Agent、8045 LissHelper、ARP 二层、
-补丁、抓包、高级、解锁、其他。状态栏显示主题与 Python 版本；退出会停掉运行中的服务。
+补丁、抓包、高级、解锁、其他（含本机 IP、广播画面直连）。状态栏显示主题与 Python 版本；退出会停掉运行中的服务。
 
 ### CLI 示例
 
@@ -998,7 +998,54 @@ USBSTOR 重枚举）、解除 OeNetLimit 网络限制。都不改文件，需 Wi
     app/gui/tabs/unlock.py           「解锁」页装配
     features/patch/runtime_unlock.py USB / 网络运行时解锁（原样复用）
 
-## 16. 已知限制
+## 16. 其他页：广播画面直连（不走 ScreenRender）
+
+页面底部新增一块「广播画面直连」。它自己加入教师机的组播，把私有分片重组成整帧
+H.264，封成 MPEG-TS 挂在本地 HTTP 上，交给任意播放器解码 —— 官方
+ScreenRender.exe 完全不参与。
+
+### 用法
+
+1. 填教师机 IP（组播组留空则按 229.1.<IP 第 3 段>.<第 4 段> 推，界面上会显示推导结果）。
+2. UDP 端口默认 7778，HTTP 端口默认 17778，都可改（本机端口被占用时换一个）。
+3. 点「开始收流」，状态行会显示收包数 / 帧数 / 丢包数 / 播放端数。
+4. 用播放器打开「复制地址」拿到的 http://127.0.0.1:17778/live.ts：
+   ffmpeg -fflags nobuffer -analyzeduration 300000 -probesize 100000 -i <地址> -f sdl
+   或 VLC / potplayer 直接打开该地址。
+
+### 数据流
+
+    UDP 组播 229.1.x.y:7778
+      → 16 字节头（magic 0xFFFF / index / count / width / height / seq / 保留 / 保留）+ 分片
+      → 按 seq 重组，凑齐 count 片为一帧
+      → 等 SPS(7)+PPS(8)+IDR(5) 齐备的关键帧才出画
+      → 封 MPEG-TS（PAT + PMT + PES，PTS 用到达时钟）
+      → http://127.0.0.1:17778/live.ts（最多 4 个播放端）
+
+### 与样本的核对情况
+
+分片上限这条已经从样本上对上了：`ScreenSender.exe` 与 `ScreenRender.exe` 里都有
+`0x5C0`(1472) / `0x578`(1400) 两个常量，发送侧还有「超过 1472 就截到 1472」的钳制函数。
+16 字节头里 `magic / index / count / width / height / seq` 的字段级核对仍在进行，
+界面与代码都集中在 `domain/castproto.py`，若实测字段顺序有出入只改这一个文件。
+
+### 边界
+
+| 项 | 说明 |
+|---|---|
+| 解决什么 | **画面**。ScreenRender.exe 坏掉（导入表被掏空、加载报 193）时仍能看广播；也不必弹它那个全屏窗 |
+| 不解决什么 | **锁键鼠、切桌面**。这两件事在 MultiClient 侧发生，与播放器无关 |
+| 依赖 | 教师机 IP 与组播组要对；组播组由教师端「网络频道」决定，默认推导规则不适用时可手工填 |
+| 容错 | 32 帧重排窗口、0.4 秒补帧超时、单帧 8 MB 上限、播放端队列 64 帧/8 MB，卡住即断开 |
+| 开销 | 只做重封装（不转码），CPU 很低；延迟比官方播放器多一些（多一层进程与 HTTP） |
+
+### 实现位置
+
+    domain/castproto.py        分片解析 / 重组 / MPEG-TS 封装（纯逻辑，可单测）
+    platform/livecast.py       组播收流 + 本地 HTTP 服务（标准库）
+    app/gui/tabs/other.py      「其他」页底部区块
+
+## 17. 已知限制
 
 - **假截图 patch 默认禁用**（代码里 `FAKE_SCREEN_VERIFIED = False`）。字节级错误已修（epilogue 的
   pop ebp、fail_black 的 rep stosd 计数、CreateFileA 的 7 个参数），但这段 payload 的栈帧布局仍有

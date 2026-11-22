@@ -12,6 +12,7 @@ from tkinter import ttk
 
 from oseasy_toolkit.app.gui.widgets import LogPanel, labeled_entry
 from oseasy_toolkit.domain import netplan as NETPLAN
+from oseasy_toolkit.platform import livecast as LIVECAST
 from oseasy_toolkit.platform.win import netcfg as NETCFG
 
 
@@ -93,6 +94,51 @@ class OtherTab(ttk.Frame):
                        "不确定时先看同屋一台能上网的机器（本页「当前配置」抄下来）。",
                   justify="left", foreground="#666666").grid(
             row=6, column=0, columnspan=3, sticky="w", pady=(8, 0))
+
+        # ---------------- 下：广播画面直连（不走 ScreenRender）
+        cast = ttk.LabelFrame(self, text="广播画面直连（不走 ScreenRender）", padding=6)
+        cast.grid(row=1, column=0, columnspan=2, sticky="we", pady=(6, 0))
+
+        line1 = ttk.Frame(cast)
+        line1.grid(row=0, column=0, sticky="we")
+        ttk.Label(line1, text="教师机 IP").pack(side="left")
+        self.v_cast_teacher = tk.StringVar(value="")
+        ttk.Entry(line1, textvariable=self.v_cast_teacher, width=16).pack(side="left", padx=4)
+        ttk.Label(line1, text="组播组").pack(side="left", padx=(10, 0))
+        self.v_cast_group = tk.StringVar(value="")
+        ttk.Entry(line1, textvariable=self.v_cast_group, width=16).pack(side="left", padx=4)
+        ttk.Label(line1, text="（留空按 229.1.<IP 第3段>.<第4段> 推）",
+                  foreground="#666666").pack(side="left")
+
+        line2 = ttk.Frame(cast)
+        line2.grid(row=1, column=0, sticky="we", pady=(6, 0))
+        ttk.Label(line2, text="UDP 端口").pack(side="left")
+        self.v_cast_udp = tk.StringVar(value=str(LIVECAST.DEFAULT_UDP_PORT))
+        ttk.Entry(line2, textvariable=self.v_cast_udp, width=8).pack(side="left", padx=4)
+        ttk.Label(line2, text="HTTP 端口").pack(side="left", padx=(10, 0))
+        self.v_cast_http = tk.StringVar(value=str(LIVECAST.DEFAULT_HTTP_PORT))
+        ttk.Entry(line2, textvariable=self.v_cast_http, width=8).pack(side="left", padx=4)
+        self.btn_cast_start = ttk.Button(line2, text="开始收流", command=self._cast_start)
+        self.btn_cast_start.pack(side="left", padx=(10, 2))
+        self.btn_cast_stop = ttk.Button(line2, text="停止", command=self._cast_stop,
+                                        state="disabled")
+        self.btn_cast_stop.pack(side="left", padx=2)
+        ttk.Button(line2, text="复制地址", command=self._cast_copy).pack(side="left", padx=2)
+
+        self.v_cast_status = tk.StringVar(value="状态：未启动")
+        ttk.Label(cast, textvariable=self.v_cast_status, justify="left").grid(
+            row=2, column=0, sticky="w", pady=(6, 0))
+
+        ttk.Label(cast,
+                  text="自己做「加组播 → 重组分片 → 封 MPEG-TS」，在 http://127.0.0.1:HTTP端口/live.ts\n"
+                       "出一路直播，交给任意播放器；不需要 ScreenRender.exe 参与（它坏了也能看）。\n"
+                       "播放：ffmpeg -fflags nobuffer -analyzeduration 300000 -probesize 100000 "
+                       "-i <地址> -f sdl  或 VLC / potplayer 直接打开地址。\n"
+                       "只解决「画面」：键盘鼠标被锁、桌面被切发生在 MultiClient 侧，与本功能无关。",
+                  justify="left", foreground="#666666").grid(
+            row=3, column=0, sticky="w", pady=(6, 0))
+
+        self.cast = None
 
         # ---------------- 右：日志
         right = ttk.LabelFrame(self, text="日志", padding=4)
@@ -270,7 +316,107 @@ class OtherTab(ttk.Frame):
             except tk.TclError:
                 pass
 
+    # ------------------------------------------------------------ 广播画面直连
+    def _cast_options(self):
+        teacher = self.v_cast_teacher.get().strip()
+        if not teacher:
+            raise ValueError("先填教师机 IP")
+        group = self.v_cast_group.get().strip() or None
+        group = LIVECAST.group_for_teacher(teacher, group)
+        try:
+            udp = int(str(self.v_cast_udp.get()).strip() or LIVECAST.DEFAULT_UDP_PORT)
+            http = int(str(self.v_cast_http.get()).strip() or LIVECAST.DEFAULT_HTTP_PORT)
+        except (TypeError, ValueError):
+            raise ValueError("端口要填整数")
+        for name, port in (("UDP", udp), ("HTTP", http)):
+            if not 0 < port < 65536:
+                raise ValueError("%s 端口超出范围：%d" % (name, port))
+        if udp == http:
+            raise ValueError("UDP 与 HTTP 端口不能相同")
+        return teacher, group, udp, http
+
+    def _cast_start(self):
+        if self.cast is not None and self.cast.running:
+            return
+        try:
+            teacher, group, udp, http = self._cast_options()
+        except ValueError as exc:
+            self.log.log(str(exc), "err")
+            return
+        cast = LIVECAST.LiveCast(teacher, group=group, udp_port=udp, http_port=http,
+                                 on_event=self._cast_event)
+        try:
+            url = cast.start()
+        except OSError as exc:
+            self.log.log("启动失败：%s（端口被占用或没有加入组播的权限）" % exc, "err")
+            return
+        self.cast = cast
+        self.btn_cast_start.configure(state="disabled")
+        self.btn_cast_stop.configure(state="normal")
+        self.v_cast_status.set("状态：收流中 · %s" % url)
+        self.log.log("收流已启动：%s" % url, "done")
+
+    def _cast_stop(self):
+        if self.cast is None:
+            return
+        stats = self.cast.stats()
+        self.cast.stop()
+        self.cast = None
+        self._cast_set_idle()
+        self.log.log("已停止：收包 %d，帧 %d（关键帧 %d），丢 %d，坏包 %d"
+                     % (stats.get("packets", 0), stats.get("frames", 0),
+                        stats.get("keyframes", 0), stats.get("lost", 0),
+                        stats.get("invalid", 0)), "head")
+
+    def _cast_set_idle(self):
+        try:
+            self.btn_cast_start.configure(state="normal")
+            self.btn_cast_stop.configure(state="disabled")
+        except tk.TclError:
+            pass
+
+    def _cast_copy(self):
+        if self.cast is None:
+            self.log.log("先点「开始收流」再复制地址", "warn")
+            return
+        url = self.cast.url
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(url)
+            self.log.log("已复制 %s" % url, "done")
+        except tk.TclError as exc:
+            self.log.log("复制失败：%s" % exc, "err")
+
+    def _cast_event(self, kind, data):
+        """收流线程回调：统一搬回主线程再碰 Tk。"""
+        self.app.bg.post(lambda k=kind, d=data: self._cast_handle(k, d))
+
+    def _cast_handle(self, kind, data):
+        if kind == "log":
+            text, tag = data
+            self.log.log(text, tag)
+            return
+        if kind == "tick":
+            self.v_cast_status.set(
+                "状态：收流中 · 收包 %d，帧 %d（关键帧 %d），丢 %d，播放端 %d"
+                % (data.get("packets", 0), data.get("frames", 0),
+                   data.get("keyframes", 0), data.get("lost", 0),
+                   data.get("clients", 0)))
+            return
+        if kind == "done":
+            self.v_cast_status.set(
+                "状态：已停止 · 收包 %d，帧 %d，丢 %d"
+                % (data.get("packets", 0), data.get("frames", 0), data.get("lost", 0)))
+            self._cast_set_idle()
+
     # ------------------------------------------------------------ 生命周期
     def shutdown(self):
-        """退出钩子：本页不持有长驻线程/服务，只需恢复按钮状态。"""
+        """退出钩子：停掉收流服务并恢复按钮状态。"""
+        if self.cast is not None:
+            try:
+                self.cast.stop()
+            except Exception:
+                pass
+            self.cast = None
+        self._cast_set_idle()
         self._set_busy(False)
