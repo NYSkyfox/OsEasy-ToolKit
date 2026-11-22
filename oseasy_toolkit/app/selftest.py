@@ -10,6 +10,7 @@ TAB_CLASSES = (
     ("tabs_net", ("Mmpc9030Tab", "Liss8045Tab", "ArpTab")),
     ("tabs_patch", ("PatchTab",)),
     ("tabs_tools", ("CaptureTab",)),
+    ("tabs.advanced", ("AdvancedTab",)),
     ("tabs.other", ("OtherTab",)),
 )
 

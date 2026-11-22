@@ -1847,6 +1847,265 @@ def test_netplan_and_netcfg():
             pass
 
 
+
+# --------------------------------------------------------------------------
+# 高级页：崩溃载荷 / 崩溃引擎 / 教师机 IP 发现
+# --------------------------------------------------------------------------
+def test_crash_payload():
+    """高级页载荷构造：常量、字段顺序、十六进制编码都必须与 exe 一致。"""
+    import re as _re
+    from oseasy_toolkit.domain import crashpayload as CP
+
+    assert CP.DEFAULT_PORT == 9003
+    assert CP.CHARSET_LEN == 62 and len(CP.CHARSET) == 62
+    assert CP.BUILD_STAMP == "2024-12-31 13:32:21"
+    # 第二包必须与 exe 数据段 0x140003380 的 188 字符完全一致（逐字节比过）
+    assert len(CP.JPEG_HEX) == 188, len(CP.JPEG_HEX)
+    assert CP.JPEG_HEX.startswith("180500002b0000004000000000000000")
+    assert CP.JPEG_HEX.endswith("576f5846486fffffffff")
+    assert CP.SECOND_PACKET_WIRE == CP.JPEG_HEX.encode("ascii")
+
+    rnd = CP.build_round()
+    path = rnd["path"]
+    # 字段顺序：/字符/字符/时间戳//24/0/0/MAC/IP/ —— 原版第 4 段是 MAC、第 5 段是 IP
+    m = _re.match(r"^/([^/]+)/([^/]+)/([^/]+)//24/0/0/([^/]+)/([^/]+)/$", path)
+    assert m, path
+    chars1, chars2, stamp, mac, ip = m.groups()
+    assert chars1 == chars2 and len(chars1) == 5, (chars1, chars2)
+    assert stamp == CP.BUILD_STAMP, stamp
+    assert _re.match(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$", mac), mac
+    assert ip == rnd["ip"] and mac == rnd["mac"]
+    assert all(c in CP.CHARSET for c in chars1)
+
+    # 上线的是十六进制文本（原版逐字节 sprintf("%02x")），不是解码后的二进制
+    assert rnd["first_wire"] == path.encode("latin-1").hex().encode("ascii")
+    assert rnd["first_bytes"] == 2 * len(path)
+    assert 138 <= rnd["first_bytes"] <= 150, rnd["first_bytes"]
+    assert CP.hex_encode(path) == rnd["hex_text"]
+    assert "十六进制" in CP.describe_round(rnd)
+
+    # 每轮重新随机（原版没调 srand，每次运行序列完全相同）
+    assert CP.build_round()["path"] != CP.build_round()["path"]
+
+    assert CP.sniff(CP.JPEG_HEX)["kind"] == "second"
+    assert CP.sniff(CP.hex_encode(path))["kind"] == "first"
+    assert CP.sniff("zz") is None and CP.sniff("") is None
+
+
+def _fake_crash_server(mode):
+    """起一个假 9003 服务端：alive=收包不回、重连成功；crashed=收包后关连接+关监听。"""
+    import socket as _s
+    import threading as _t
+    import time as _time
+
+    srv = _s.socket(_s.AF_INET, _s.SOCK_STREAM)
+    srv.setsockopt(_s.SOL_SOCKET, _s.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(4)
+    port = srv.getsockname()[1]
+    state = {"data": b"", "conns": 0}
+
+    def serve():
+        try:
+            conn, _addr = srv.accept()
+        except OSError:
+            return
+        state["conns"] += 1
+        conn.settimeout(0.1)
+        deadline = _time.time() + 4.0
+        while _time.time() < deadline:
+            try:
+                chunk = conn.recv(4096)
+            except _s.timeout:
+                continue
+            except OSError:
+                break
+            if not chunk:
+                break
+            state["data"] += chunk
+            if len(state["data"]) >= 188 + 138:
+                break
+        if mode == "crashed":
+            try:
+                conn.close()
+            except OSError:
+                pass
+            try:
+                srv.close()
+            except OSError:
+                pass
+        else:
+            _time.sleep(2.5)
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+    _t.Thread(target=serve, daemon=True).start()
+
+    def stop():
+        try:
+            srv.close()
+        except OSError:
+            pass
+
+    return port, state, stop
+
+
+def test_crash_engine():
+    """崩溃引擎：与 exe 相同的两包交互 + 重连探测判定（全在本地回环完成）。"""
+    from oseasy_toolkit.domain import crashpayload as CP
+    from oseasy_toolkit.features.crash import CrashEngine, CrashOptions, validate_target
+
+    # 目标校验：原版 inet_addr 不校验，非法串会静默变成 255.255.255.255
+    for bad in ("", "abc", "1.2.3", "1.2.3.4.5", "300.1.1.1"):
+        try:
+            validate_target(bad, 9003)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("非法目标未被拒: %r" % bad)
+    try:
+        validate_target("1.2.3.4", 0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("端口 0 未被拒")
+
+    # 干跑：一个字节都不发
+    events = []
+    stats = CrashEngine(CrashOptions(host="127.0.0.1", dry_run=True),
+                        on_event=lambda k, d: events.append(k)).run()
+    assert stats["verdict"] == "dry_run" and stats["sent_bytes"] == 0, stats
+    assert "round" in events and "done" in events, events
+
+    # 场景 1：服务端还活着（收下两包但不回数据，重连成功 → 判定"仍存活"）
+    port, state, stop = _fake_crash_server("alive")
+    try:
+        verdicts = []
+        stats = CrashEngine(
+            CrashOptions(host="127.0.0.1", port=port, connect_timeout=1.0,
+                         recv_timeout=0.3, max_rounds=1),
+            on_event=lambda k, d: verdicts.append(d) if k == "verdict" else None).run()
+        text = state["data"].decode("ascii", "replace")
+        assert text.endswith(CP.JPEG_HEX), text[-40:]
+        head = text[:len(text) - 188]
+        path = bytes.fromhex(head).decode("latin-1")
+        assert path.startswith("/") and "//24/0/0/" in path and path.endswith("/"), path
+        assert CP.BUILD_STAMP in path
+        states = [d["state"] for d in verdicts]
+        assert "alive" in states, states
+        assert stats["probes"] >= 1, stats
+    finally:
+        stop()
+
+    # 场景 2：服务端崩了（连接被关 + 监听关闭 → 重连探测失败 → 判定崩溃）
+    port, state, stop = _fake_crash_server("crashed")
+    try:
+        stats = CrashEngine(
+            CrashOptions(host="127.0.0.1", port=port, connect_timeout=1.0,
+                         recv_timeout=0.3, max_rounds=5),
+            on_event=lambda k, d: None).run()
+        assert stats["verdict"] == "crashed", stats
+        assert stats["probes"] == 1, stats
+        assert state["data"], "服务端没收到任何字节"
+    finally:
+        stop()
+
+    # 场景 3：端口没人监听（原版此时直接退出，这里也要明确给 connect_failed）
+    stats = CrashEngine(CrashOptions(host="127.0.0.1", port=1, connect_timeout=0.5,
+                                     recv_timeout=0.3),
+                        on_event=lambda k, d: None).run()
+    assert stats["verdict"] == "connect_failed", stats
+
+
+def test_teacher_finder():
+    """教师机 IP 发现：报文解析、频道过滤、core.conf、真实 UDP 回环。"""
+    import json as _json
+    import socket as _s
+    import tempfile
+    import threading as _t
+    import time as _time
+    from oseasy_toolkit.platform import teacher_finder as F
+
+    ok = '{"channel":8,"checksum":1,"msg_id":"teacherip","teacher_ip":"192.168.1.200"}'
+    assert F.parse_teacherip(ok)["teacher_ip"] == "192.168.1.200"
+    assert F.parse_teacherip(ok.encode("utf-8"), expected_channel=8) is not None
+    assert F.parse_teacherip(ok, expected_channel=4) is None       # 频道不匹配
+    assert F.parse_teacherip('{"msg_id":"other","teacher_ip":"1.2.3.4"}') is None
+    assert F.parse_teacherip('{"msg_id":"teacherip"}') is None
+    assert F.parse_teacherip("not json") is None
+    assert F.parse_teacherip(
+        '{"msg_id":"teacherip","teacher_ip":"1.2.3.4"}', expected_channel=8
+    )["teacher_ip"] == "1.2.3.4"      # 报文没有 channel 字段时不过滤
+
+    assert F.is_lan_ip("192.168.1.5") and F.is_lan_ip("10.1.2.3")
+    assert F.is_lan_ip("172.20.1.1") and F.is_lan_ip("169.254.1.1")
+    assert not F.is_lan_ip("127.0.0.1") and not F.is_lan_ip("8.8.8.8")
+    assert not F.is_lan_ip("172.32.1.1") and not F.is_lan_ip("") and not F.is_lan_ip("1.2.3")
+
+    tmp = tempfile.mkdtemp(prefix="oseasy_conf_")
+    os.makedirs(os.path.join(tmp, "skin"))
+    with open(os.path.join(tmp, "skin", "core.conf"), "w", encoding="utf-8") as fh:
+        fh.write("xxx/channel/3/yyy")
+    found = F.read_channel(tmp)
+    assert found and found["n"] == 3 and found["mask"] == 8, found
+    expected, text = F.resolve_channel("auto", student_dir=tmp)
+    assert expected == 8 and "8" in text, (expected, text)
+    assert F.resolve_channel("off")[0] is None
+    assert F.resolve_channel("mask", "4")[0] == 4
+    try:
+        F.resolve_channel("mask", "abc")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("非法频道掩码未被拒")
+
+    # 真实 UDP 回环：模拟教师端往本机临时端口发 teacherip 广播
+    probe = _s.socket(_s.AF_INET, _s.SOCK_DGRAM)
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+
+    msg = _json.dumps({"channel": 8, "checksum": 100, "msg_id": "teacherip",
+                       "teacher_ip": "192.168.1.200"})
+
+    def sender():
+        _time.sleep(0.1)
+        s = _s.socket(_s.AF_INET, _s.SOCK_DGRAM)
+        try:
+            for _ in range(6):
+                try:
+                    s.sendto(msg.encode("utf-8"), ("127.0.0.1", port))
+                except OSError:
+                    pass
+                _time.sleep(0.1)
+        finally:
+            s.close()
+
+    _t.Thread(target=sender, daemon=True).start()
+    res = F.find_teacher(timeout=2.0, port=port, require_lan=False)
+    assert res.ok and res.ip == "192.168.1.200", res.to_dict()
+    assert res.reason == F.REASON_OK and res.channel == 8
+    assert "教师机" in res.describe()
+
+    # 频道不匹配：不能只说"超时"，要能说清"听到了但频道不对"
+    _t.Thread(target=sender, daemon=True).start()
+    res2 = F.find_teacher(timeout=1.2, port=port, expected_channel=4,
+                          require_lan=False)
+    assert not res2.ok and res2.reason == F.REASON_MISMATCH, res2.to_dict()
+    assert res2.seen and res2.seen[0]["channel"] == 8, res2.seen
+    assert "频道" in res2.describe()
+
+    # 可中断：stop_evt 置位后立刻返回
+    import threading as _th
+    stop_evt = _th.Event()
+    stop_evt.set()
+    res3 = F.find_teacher(timeout=5.0, port=port, require_lan=False, stop_evt=stop_evt)
+    assert not res3.ok and res3.reason == F.REASON_STOPPED, res3.to_dict()
+    assert res3.elapsed < 1.0, res3.elapsed
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -1898,6 +2157,9 @@ def main():
     check("抓包 IP 过滤", test_ip_filter)
     check("抓包组播加入", test_capture_multicast_join)
     check("本机 IP 配置(netplan/netcfg)", test_netplan_and_netcfg)
+    check("高级-崩溃载荷构造", test_crash_payload)
+    check("高级-崩溃引擎(双包+探测)", test_crash_engine)
+    check("教师机 IP 发现(7777)", test_teacher_finder)
     print()
     if failures:
         print("FAILED %d:" % len(failures))

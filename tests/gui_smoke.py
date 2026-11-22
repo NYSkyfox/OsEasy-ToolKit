@@ -522,6 +522,63 @@ def main():
         assert "IP=!127.0.0.1" in _cap.log.dump(), _cap.log.dump()[-300:]
         _cap.v_hosts.set("")
 
+        # ---- 「高级」页：端口可改 / IP 校验 / 预览不发包 / 频道控件 ----
+        _adv = getattr(app, "advanced", None)
+        assert _adv is not None, "缺少「高级」页"
+        _titles = [app.nb.tab(t, "text") for t in app.nb.tabs()]
+        assert "高级" in _titles, _titles
+        # 端口不再写死：默认 9003，可改（原版 htons(0x232b) 硬编码）
+        assert _adv.v_port.get() == "9003", _adv.v_port.get()
+        _adv.v_port.set("19003")
+        _adv.picker.set_ip("192.168.1.99")
+        _opts = _adv._crash_options()
+        assert _opts.port == 19003, _opts.port
+        assert _opts.host == "192.168.1.99", _opts.host
+        assert _opts.recv_timeout == 2.0 and _opts.connect_timeout == 3.0
+        # 非法 IP / 越界端口必须当场拦下（原版 inet_addr 不校验）
+        _adv.picker.set_ip("999.1.1.1")
+        try:
+            _adv._crash_options()
+        except ValueError as _exc:
+            assert "IP" in str(_exc), _exc
+        else:
+            raise AssertionError("非法 IP 未被拦")
+        _adv.picker.set_ip("192.168.1.99")
+        _adv.v_port.set("70000")
+        try:
+            _adv._crash_options()
+        except ValueError as _exc:
+            assert "端口" in str(_exc), _exc
+        else:
+            raise AssertionError("越界端口未被拦")
+        _adv.v_port.set("19003")
+        # 预览只造载荷，不连接、不创建引擎
+        _adv.log.clear()
+        _adv.preview()
+        pump(app, 0.1)
+        _ad = _adv.log.dump()
+        assert "预览（未发送）" in _ad, _ad[-400:]
+        assert "//24/0/0/" in _ad, _ad[-400:]
+        assert "188" in _ad, _ad[-400:]
+        assert _adv.engine is None, "预览不应创建引擎"
+        assert _adv._running is False, "预览不应进入运行态"
+        # 默认发第二包；参数都能落到 CrashOptions
+        assert _adv.v_second.get() is True
+        _adv.v_rounds.set("3")
+        assert _adv._crash_options().max_rounds == 3
+        _adv.v_rounds.set("0")
+        # 频道控件：手动掩码模式下输入框才可用
+        _adv.picker.v_channel.set("手动指定掩码")
+        _adv.picker._sync_mask_entry()
+        assert str(_adv.picker.e_mask.cget("state")) == "normal"
+        _adv.picker.v_channel.set("不过滤")
+        _adv.picker._sync_mask_entry()
+        assert str(_adv.picker.e_mask.cget("state")) == "disabled"
+        # 教师机 IP 控件可被其他页面复用：取值/赋值对称
+        _adv.picker.set_ip("10.1.2.3")
+        assert _adv.picker.get() == "10.1.2.3"
+        # 抓包页的组播设置项存在（listen 要 join 才收得到 229.x）
+        assert hasattr(app.capture, "v_groups"), "抓包页缺少组播组设置"
 
         # ---- 「其他」页：座位号 -> IP -> 推荐 + 命令预览（不真正改 IP）----
         _other = getattr(app, "other", None)
@@ -549,8 +606,6 @@ def main():
         _other._apply_seat()
         pump(app, 0.1)
         assert "座位号" in _other.log.dump(), _other.log.dump()[-200:]
-        # 抓包页的组播设置项存在（listen 要 join 才收得到 229.x）
-        assert hasattr(app.capture, "v_groups"), "抓包页缺少组播组设置"
 
         # ---- 本轮审查修复项的回归断言 ----
         # R36：每个页签都必须实现 shutdown()，退出流程按表调用而不是 hasattr 探测

@@ -45,6 +45,9 @@
     uploader（攒批上传：默认 5s / 200 条一批，失败整批重试）。端口与 IP 两维过滤都在引擎内
     生效（同样作用于落盘与上传）。纯标准库实现，
     不依赖 Npcap/tshark；旧的离线 pcap 解析器已移除。
+  - features/crash/：engine（崩溃发包循环 + 重连探测判定，严格对应 oseasycrasher.exe 的流程；
+    原版的七个坑在 code-review 的 R89 里逐条补掉）。载荷常量在 domain/crashpayload.py，
+    判定流程只在这里，界面不重复实现。
   - features/patch/：tables（数据）/ engine（文件补丁）/ memory_patch（内存补丁业务）/
     fake_screen（假截图）/ crypto / pe / verify / runtime_unlock / broadcast；
     memory.py 与 shellcode.py 是兼容 facade。
@@ -77,6 +80,9 @@
 | netsh 命令构造与输出解析 | platform/win/netcfg.py | 预览/应用/读当前配置 |
 | 抓包载荷识别 | features/capture/decoders.py | 抓包引擎逐包调用 |
 | 上传接收端默认地址 | features/capture/uploader.py | CLI/GUI 默认值（可覆盖） |
+| 崩溃载荷（路径模板 / 188 字符第二包 / 默认端口） | domain/crashpayload.py | GUI 预览、引擎、自检共用 |
+| 教师机 IP 发现（7777 广播 + core.conf 频道） | platform/teacher_finder.py | GUI teacher_picker + CLI find-teacher |
+| 崩溃判定流程（双包 → 双静默 → 重连探测） | features/crash/engine.py | GUI「高级」页唯一入口 |
 | 分层与循环依赖规则 | tools/arch_check.py | smoke 里跑 --strict |
 
 ## 线程模型

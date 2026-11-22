@@ -11,6 +11,7 @@ from oseasy_toolkit.app.cli.netcfg import cmd_netcfg
 from oseasy_toolkit.app.cli.patch import cmd_patch
 from oseasy_toolkit.app.cli.capture import cmd_capture
 from oseasy_toolkit.app.cli.teacher9003 import cmd_student, cmd_teacher, cmd_zero
+from oseasy_toolkit.app.cli.teacherfind import cmd_find_teacher
 
 
 def _add_target_args(parser, default_port, default_timeout):
@@ -217,6 +218,17 @@ def build_parser():
     cp.add_argument("--upload-interval", type=float, default=5.0,
                     help="攒批间隔秒数（默认 5；满 200 条也会立即发）")
     cp.set_defaults(func=cmd_capture)
+
+    ft = sub.add_parser("find-teacher", help="从 7777 广播里取教师机 IP（全局能力）")
+    ft.add_argument("--timeout", type=float, default=8.0, help="监听秒数（默认 8）")
+    ft.add_argument("--port", type=int, default=7777, help="广播端口（默认 7777）")
+    ft.add_argument("--channel", default="auto",
+                    help="auto=读 core.conf 的频道；off=不过滤；也可直接给掩码值（如 8）")
+    ft.add_argument("--student-dir", default=None, help="学生端安装目录（找 skin/core.conf）")
+    ft.add_argument("--allow-loopback", action="store_true",
+                    help="也接受 127.0.0.1 的广播（本机自测用）")
+    ft.add_argument("--json", action="store_true", help="输出 JSON")
+    ft.set_defaults(func=cmd_find_teacher)
 
     nc = sub.add_parser("netcfg", help="改本机 IP（手动/自动）")
     nc.add_argument("--list", action="store_true", help="列出网卡")
