@@ -27,6 +27,7 @@ auto（默认）
 from __future__ import annotations
 
 import os
+import re
 import socket
 import struct
 import threading
@@ -46,6 +47,74 @@ MODES = ("auto", "raw", "listen")
 
 #: 每个 TCP 流最多缓存多少字节做 9003 帧重组（与 core.protocol 的缓冲上限一致）
 FLOW_BUFFER_MAX = 1 << 20
+
+#: listen 模式默认加入的组播组模板：%d 用本机网段的第 3 段填充。
+#: 依据：历史抓包里 7771 的组地址是 229.9.<网段>.200（192.168.2.x → 229.9.2.200），
+#: 7778 屏幕广播用 229.1.x.x；另有现场观察到 229.229.x.x。三者都加上，
+#: 因为多加入几个组没有副作用（收不到的组不会产生流量），漏加入才会看不到。
+DEFAULT_GROUP_TEMPLATES = ("229.9.%d.200", "229.1.%d.200", "229.229.%d.200")
+
+
+def local_subnet_octets():
+    """本机所有 IPv4 的网段第 3 段（去重、保序）；取不到时退回主用 IP。"""
+    out = []
+    try:
+        infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+        for info in infos:
+            ip = info[4][0]
+            parts = ip.split(".")
+            if len(parts) == 4 and not ip.startswith("127."):
+                octet = int(parts[2])
+                if octet not in out:
+                    out.append(octet)
+    except Exception:
+        pass
+    if not out:
+        parts = primary_ip().split(".")
+        if len(parts) == 4:
+            out.append(int(parts[2]))
+    return out or [0]
+
+
+def expand_join_groups(spec=None, octets=None, templates=DEFAULT_GROUP_TEMPLATES):
+    """把「组播组」设置展开成具体地址列表。
+
+    spec 为空 -> 按本机网段用模板推导（见 DEFAULT_GROUP_TEMPLATES）；
+    spec 非空 -> 只用它（逗号/空格/分号分隔的具体组地址）。
+    """
+    text = (spec or "").strip()
+    if text:
+        groups = []
+        for token in re.split(r"[,;s]+", text):
+            token = token.strip()
+            if not token:
+                continue
+            if not NET.ipv4_to_int(token):
+                raise ValueError("无效的组播组地址：%r（示例：229.9.1.200）" % (token,))
+            if token not in groups:
+                groups.append(token)
+        return groups
+    groups = []
+    for octet in (octets or local_subnet_octets()):
+        for tpl in templates:
+            ip = tpl % octet
+            if ip not in groups:
+                groups.append(ip)
+    return groups
+
+
+def join_multicast(sock, group, iface_ip="0.0.0.0"):
+    """在一个 UDP socket 上加入组播组，返回 (ok, err)。
+
+    Linux 必须 join 才能收到组播；Windows 上绑定 0.0.0.0 通常也能收到，
+    但显式 join 更稳（并且能指定从哪个网卡收）。
+    """
+    try:
+        mreq = socket.inet_aton(group) + socket.inet_aton(iface_ip)
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
+        return True, ""
+    except Exception as exc:
+        return False, str(exc)
 
 
 class CaptureError(Exception):
@@ -182,7 +251,8 @@ class LiveCapture(object):
 
     def __init__(self, mode="auto", ports=None, all_ports=False, out_path=None,
                  on_packet=None, on_event=None, capture_ip=None, max_bytes_per_flow=None,
-                 upload_url=None, upload_name=None, upload_interval=5.0, hosts=None):
+                 upload_url=None, upload_name=None, upload_interval=5.0, hosts=None,
+                 join_groups=None, join_multicast=True, join_iface=None):
         if mode not in MODES:
             raise ValueError("未知抓包模式 %r（可选：%s）" % (mode, "、".join(MODES)))
         self.mode = mode
@@ -194,6 +264,10 @@ class LiveCapture(object):
         except ValueError:
             raise
         self.hosts = (hosts or "").strip()
+        self.join_multicast = bool(join_multicast)
+        self.join_groups = (join_groups or "").strip()
+        self.join_iface = (join_iface or "").strip() or None
+        self.joined = []
         self.out_path = out_path
         self.on_packet = on_packet
         self.on_event = on_event
@@ -214,7 +288,8 @@ class LiveCapture(object):
         self._flows = {}
         self._stats = {"total": 0, "bytes": 0, "by_port": {}, "mode": mode,
                        "out_path": None, "started": None, "stopped": None,
-                       "filtered": 0, "hosts": (hosts or "").strip(), "errors": []}
+                       "filtered": 0, "hosts": (hosts or "").strip(),
+                       "joined_groups": [], "errors": []}
         self._notes = []
 
     # ---------------------------------------------------------------- 公共 API
@@ -236,7 +311,8 @@ class LiveCapture(object):
         with self._lock:
             self._stats.update({"total": 0, "bytes": 0, "by_port": {}, "mode": self.mode,
                                 "out_path": None, "started": time.time(),
-                                "stopped": None, "filtered": 0, "errors": []})
+                                "stopped": None, "filtered": 0,
+                                "joined_groups": [], "errors": []})
             self._notes = []
             self._flows = {}
 
@@ -275,7 +351,8 @@ class LiveCapture(object):
                 "upload_name": self._uploader.name if self._uploader else None,
                 "hosts": self.hosts,
                 "host_filter": (self.ip_filter.describe()
-                                if self.ip_filter is not None else None)}
+                                if self.ip_filter is not None else None),
+                "joined_groups": list(self.joined)}
 
     def stop(self, timeout=3.0):
         """停止抓包并收尾（关 socket / 关文件）。返回最终统计 dict。"""
@@ -388,6 +465,43 @@ class LiveCapture(object):
             self._stats["out_path"] = path
         self._note("listen 模式开始：监听 UDP 端口 %s"
                    % ", ".join(str(p) for p, _s in socks))
+        if self.join_multicast:
+            self._join_groups(socks)
+
+    def _join_groups(self, socks):
+        """给监听 socket 加入组播组（Linux 必须 join 才收得到 229.x 组播）。"""
+        try:
+            groups = expand_join_groups(self.join_groups)
+        except ValueError as exc:
+            self._note("组播组设置无效，已跳过加入：%s" % exc)
+            return
+        ok_groups = []
+        errors = []
+        # 依次尝试的网卡：显式指定 > 本机主用 IP > 任意 > 回环。
+        # 组播是按网卡加入的，加错网卡就收不到（内核不报错，只是永远没包）。
+        candidates = ([self.join_iface] if self.join_iface else
+                      [ip for ip in (self.capture_ip, "0.0.0.0", "127.0.0.1") if ip])
+        for group in groups:
+            ok_any = False
+            for iface in candidates:
+                for _port, sock in socks:
+                    ok, err = join_multicast(sock, group, iface)
+                    if ok:
+                        ok_any = True
+                    elif err:
+                        errors.append("%s@%s: %s" % (group, iface, err))
+                if ok_any:
+                    break
+            if ok_any:
+                ok_groups.append(group)
+        self.joined = ok_groups
+        with self._lock:
+            self._stats["joined_groups"] = list(ok_groups)
+        if ok_groups:
+            self._note("已加入组播组 %d 个：%s" % (len(ok_groups), ", ".join(ok_groups)))
+        else:
+            self._note("未加入任何组播组（%s）；组播流量可能收不到，可手动填写组地址"
+                       % (errors[0] if errors else "无可用组地址"))
 
     def _close_all(self):
         if self._sock is not None:

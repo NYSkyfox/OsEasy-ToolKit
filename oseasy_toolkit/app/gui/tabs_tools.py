@@ -55,16 +55,24 @@ class CaptureTab(ttk.Frame):
                   foreground="#666666", justify="left").grid(
             row=4, column=0, columnspan=3, sticky="w")
 
+        self.v_groups = tk.StringVar(value="")
+        labeled_entry(left, "组播组", self.v_groups, width=30, row=5)
+        ttk.Label(left,
+                  text="（listen 用；空=按本机网段自动加入\n"
+                       "  229.9/229.1/229.229.<网段>.200）",
+                  foreground="#666666", justify="left").grid(
+            row=6, column=0, columnspan=3, sticky="w")
+
         self.v_all = tk.BooleanVar(value=False)
         ttk.Checkbutton(left, text="不过滤端口（严格全抓，需 raw）",
-                        variable=self.v_all).grid(row=5, column=0, columnspan=3, sticky="w")
+                        variable=self.v_all).grid(row=7, column=0, columnspan=3, sticky="w")
 
         self.v_out = tk.StringVar(value=self._default_out())
-        labeled_entry(left, "输出文件", self.v_out, width=30, row=6)
-        ttk.Button(left, text="选择…", command=self._pick_out).grid(row=6, column=2)
+        labeled_entry(left, "输出文件", self.v_out, width=30, row=8)
+        ttk.Button(left, text="选择…", command=self._pick_out).grid(row=8, column=2)
 
         up_box = ttk.LabelFrame(left, text="上传（可选）", padding=4)
-        up_box.grid(row=7, column=0, columnspan=3, sticky="we", pady=(6, 2))
+        up_box.grid(row=9, column=0, columnspan=3, sticky="we", pady=(6, 2))
         self.v_upload = tk.BooleanVar(value=True)
         ttk.Checkbutton(up_box, text="抓到的包批量上传到接收端",
                         variable=self.v_upload).grid(row=0, column=0, columnspan=2, sticky="w")
@@ -78,7 +86,7 @@ class CaptureTab(ttk.Frame):
         labeled_entry(up_box, "间隔(秒)", self.v_upload_interval, width=8, row=4)
 
         btns = ttk.Frame(left)
-        btns.grid(row=8, column=0, columnspan=3, sticky="we", pady=(6, 2))
+        btns.grid(row=10, column=0, columnspan=3, sticky="we", pady=(6, 2))
         self.btn_start = ttk.Button(btns, text="开始抓包", command=self._start)
         self.btn_start.pack(side="left")
         self.btn_stop = ttk.Button(btns, text="停止", command=self._stop, state="disabled")
@@ -86,16 +94,16 @@ class CaptureTab(ttk.Frame):
         ttk.Button(btns, text="端口表", command=self._show_ports).pack(side="left")
 
         self.lbl_state = ttk.Label(left, text="未开始", foreground="#666666")
-        self.lbl_state.grid(row=9, column=0, columnspan=3, sticky="w")
+        self.lbl_state.grid(row=11, column=0, columnspan=3, sticky="w")
         self.lbl_count = ttk.Label(left, text="已抓 0 包 / 0 B", foreground="#666666")
-        self.lbl_count.grid(row=10, column=0, columnspan=3, sticky="w")
+        self.lbl_count.grid(row=12, column=0, columnspan=3, sticky="w")
         ttk.Label(left,
                   text="raw：Windows 管理员，抓本机进出全部 IP 包并写标准 pcap；\n"
                        "listen：免管理员，只能收广播/组播/发给本机的 UDP。\n"
                        "任何单机方案都抓不到『教师发给别的学生机』的单播（需镜像口）。\n"
                        "上传：默认发到自己的接收端（POST ?name=会话名，纯文本）。",
                   foreground="#666666", justify="left").grid(
-            row=9, column=0, columnspan=3, sticky="w", pady=(6, 0))
+            row=13, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
         right = ttk.Frame(self)
         right.grid(row=0, column=1, sticky="nsew")
@@ -199,6 +207,7 @@ class CaptureTab(ttk.Frame):
                 on_event=lambda text: self.app.bg.post(
                     lambda t=text: self.log.log(t, "warn")),
                 hosts=self.v_hosts.get(),
+            join_groups=self.v_groups.get(),
                 upload_url=upload_url,
                 upload_name=self.v_upload_name.get().strip() or None,
                 upload_interval=interval)
@@ -220,6 +229,13 @@ class CaptureTab(ttk.Frame):
             ("，输出 %s" % info["out_path"]) if info["out_path"] else ""), "ok")
         if info["mode"] == "listen":
             self.log.log("listen 模式只有广播/组播/发给本机的包；要全抓请用管理员身份跑 raw", "warn")
+            joined = info.get("joined_groups") or []
+            if joined:
+                self.log.log("已加入 %d 个组播组：%s"
+                             % (len(joined), ", ".join(joined[:8])), "info")
+            else:
+                self.log.log("未加入组播组：229.x 组播可能收不到，"
+                             "可在上方「组播组」手动填地址", "warn")
 
     def _stop(self):
         cap = self.cap

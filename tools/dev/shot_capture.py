@@ -26,7 +26,8 @@ app.update()
 tab = app.capture
 tab.v_mode.set("listen（免管理员，只收广播/组播）")
 tab.v_ports.set("7777,7778,8040")
-tab.v_hosts.set("10.13.0.0/24")
+# 演示用：IP 过滤留空（填了会把回环来的演示包全挡掉）
+tab.v_hosts.set("")
 tab.v_out.set(os.path.join(ROOT, "captures", "demo.log"))
 # 截图时关掉上传，避免把演示数据写进线上接收端（界面上仍能看到默认地址）
 tab.v_upload.set(False)

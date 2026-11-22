@@ -72,6 +72,9 @@
 | 进程表/镜像路径枚举 | platform/win/process.py | 回归观测委托调用 |
 | Os-Easy 端口表（26 个） | core/ports.py | 抓包默认过滤、解码分派、CLI/GUI 共用 |
 | IPv4 过滤规则（单 IP/CIDR/范围/排除） | core/net.py 的 IpFilter | 抓包引擎过滤 + CLI/GUI 提示 |
+| 掩码/前缀换算、网段与可用主机数 | core/net.py | netplan 推荐、netcfg 命令构造 |
+| 机房 IP 惯例（座位号/网关/DNS 推荐） | domain/netplan.py | GUI「其他」页 + CLI netcfg |
+| netsh 命令构造与输出解析 | platform/win/netcfg.py | 预览/应用/读当前配置 |
 | 抓包载荷识别 | features/capture/decoders.py | 抓包引擎逐包调用 |
 | 上传接收端默认地址 | features/capture/uploader.py | CLI/GUI 默认值（可覆盖） |
 | 分层与循环依赖规则 | tools/arch_check.py | smoke 里跑 --strict |

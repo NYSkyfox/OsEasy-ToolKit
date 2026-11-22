@@ -262,3 +262,86 @@ class IpFilter(object):
         if self.denied(src) or self.denied(dst):
             return False
         return self.allowed(src) or self.allowed(dst)
+
+def prefix_to_mask(bits):
+    """CIDR 前缀 -> 点分掩码字符串（24 -> '255.255.255.0'）。"""
+    bits = int(bits)
+    if not 0 <= bits <= 32:
+        raise ValueError("前缀长度需在 0..32：%r" % (bits,))
+    return int_to_ipv4(_mask_of(bits))
+
+
+def mask_to_prefix(mask):
+    """点分掩码 -> CIDR 前缀（'255.255.255.0' -> 24）；非法掩码抛 ValueError。
+
+    掩码的 1 必须连续，否则 Windows/Linux 语义不一致，直接拒绝。
+    """
+    value = ipv4_to_int(mask)
+    if value is None:
+        raise ValueError("无效的子网掩码：%r" % (mask,))
+    prefix = bin(value).count("1")
+    if value != _mask_of(prefix):
+        raise ValueError("子网掩码必须是连续的 1（如 255.255.255.0）：%r" % (mask,))
+    return prefix
+
+
+def network_address(ip, prefix):
+    """ip/prefix 所在的网络地址（主机位清零）。"""
+    value = ipv4_to_int(ip)
+    if value is None:
+        raise ValueError("无效的 IP：%r" % (ip,))
+    return int_to_ipv4(value & _mask_of(int(prefix)))
+
+
+def broadcast_address(ip, prefix):
+    """ip/prefix 的广播地址（主机位全 1）。"""
+    value = ipv4_to_int(ip)
+    if value is None:
+        raise ValueError("无效的 IP：%r" % (ip,))
+    mask = _mask_of(int(prefix))
+    return int_to_ipv4((value & mask) | (~mask & 0xFFFFFFFF))
+
+
+def usable_hosts(prefix):
+    """/prefix 下可分配的主机数（传统子网减 2；/31 与 /32 例外）。"""
+    prefix = int(prefix)
+    if prefix == 32:
+        return 1
+    if prefix == 31:
+        return 2
+    return max(0, (1 << (32 - prefix)) - 2)
+
+
+def same_subnet(ip_a, ip_b, prefix):
+    """两个 IP 是否在同一 /prefix 内。"""
+    a = ipv4_to_int(ip_a)
+    b = ipv4_to_int(ip_b)
+    if a is None or b is None:
+        return False
+    mask = _mask_of(int(prefix))
+    return (a & mask) == (b & mask)
+
+
+def is_private_ipv4(ip):
+    """是否私网地址（10/8、172.16/12、192.168/16）或链路本地 169.254/16。"""
+    value = ipv4_to_int(ip)
+    if value is None:
+        return False
+    first = (value >> 24) & 0xFF
+    if first == 10:
+        return True
+    if first == 172 and 16 <= ((value >> 16) & 0xFF) <= 31:
+        return True
+    if first == 192 and ((value >> 16) & 0xFF) == 168:
+        return True
+    if first == 169 and ((value >> 16) & 0xFF) == 254:
+        return True
+    return False
+
+
+def is_multicast_ipv4(ip):
+    """是否组播地址（224.0.0.0/4，首段 224..239）。"""
+    value = ipv4_to_int(ip)
+    if value is None:
+        return False
+    return 224 <= ((value >> 24) & 0xFF) <= 239

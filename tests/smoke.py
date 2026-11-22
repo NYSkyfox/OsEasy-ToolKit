@@ -1673,6 +1673,180 @@ def test_ip_filter():
     assert build_parser().parse_args(["capture"]).hosts == ""
 
 
+def test_capture_multicast_join():
+    """listen 模式必须真正加入组播组，否则 229.x 的屏幕广播收不到。"""
+    import socket as _sock
+    from oseasy_toolkit.features.capture import live
+
+    # 组地址展开：显式指定 / 按网段推导
+    assert live.expand_join_groups("239.255.42.9,239.255.42.10") == \
+        ["239.255.42.9", "239.255.42.10"]
+    derived = live.expand_join_groups(None, octets=[7])
+    assert "229.9.7.200" in derived and "229.1.7.200" in derived, derived
+    assert "229.229.7.200" in derived, derived
+    for bad in ("not-an-ip", "229.9.1.999"):
+        try:
+            live.expand_join_groups(bad)
+            raise AssertionError("非法组地址应报错: %r" % (bad,))
+        except ValueError:
+            pass
+
+    # 真实收包：用回环网卡加入组播组并发送，必须能收到
+    got = []
+    cap = live.LiveCapture(mode="listen", ports="19099", join_groups="239.255.42.103",
+                           join_iface="127.0.0.1", on_packet=got.append)
+    info = cap.start()
+    assert info["joined_groups"] == ["239.255.42.103"], info
+    try:
+        tx = _sock.socket(_sock.AF_INET, _sock.SOCK_DGRAM)
+        try:
+            tx.setsockopt(_sock.IPPROTO_IP, _sock.IP_MULTICAST_IF,
+                          _sock.inet_aton("127.0.0.1"))
+            tx.setsockopt(_sock.IPPROTO_IP, _sock.IP_MULTICAST_LOOP, 1)
+            tx.sendto(b"multicast-payload", ("239.255.42.103", 19099))
+        finally:
+            tx.close()
+        deadline = time.time() + 3
+        while time.time() < deadline and not got:
+            time.sleep(0.05)
+    finally:
+        stats = cap.stop()
+    assert got, "加入组播组后仍未收到组播包"
+    assert got[0]["length"] == len(b"multicast-payload"), got[0]
+    assert stats["joined_groups"] == ["239.255.42.103"], stats
+
+    # 关闭组播时不加入（--no-multicast 的语义）
+    cap2 = live.LiveCapture(mode="listen", ports="19100", join_multicast=False)
+    info2 = cap2.start()
+    try:
+        assert info2["joined_groups"] == [], info2
+    finally:
+        cap2.stop()
+
+
+def test_netplan_and_netcfg():
+    """本机 IP 页的纯逻辑：掩码换算、座位号、推荐、校验、netsh 命令与解析。"""
+    from oseasy_toolkit.core import net as NET
+    from oseasy_toolkit.domain import netplan as NP
+    from oseasy_toolkit.platform.win import netcfg as NC
+
+    # 掩码 / 前缀
+    assert NET.prefix_to_mask(24) == "255.255.255.0"
+    assert NET.mask_to_prefix("255.255.252.0") == 22
+    assert NET.network_address("192.168.1.23", 24) == "192.168.1.0"
+    assert NET.usable_hosts(24) == 254 and NET.usable_hosts(32) == 1
+    assert NET.same_subnet("192.168.1.1", "192.168.1.200", 24)
+    assert not NET.same_subnet("192.168.1.1", "192.168.2.1", 24)
+    for bad in ("255.255.0.255", "abc"):
+        try:
+            NET.mask_to_prefix(bad)
+            raise AssertionError("非法掩码应报错: %r" % (bad,))
+        except ValueError:
+            pass
+
+    # 座位号 -> IP（学校惯例：1 号机 = 192.168.1.1）
+    assert NP.ip_for_seat(1) == "192.168.1.1"
+    assert NP.ip_for_seat(23) == "192.168.1.23"
+    assert NP.ip_for_seat(5, "10.13.0") == "10.13.0.5"
+    for bad in (0, 255, "abc"):
+        try:
+            NP.ip_for_seat(bad)
+            raise AssertionError("非法座位号应报错: %r" % (bad,))
+        except ValueError:
+            pass
+
+    # 推荐：掩码 / 网关 / DNS 都推出来，且不与自己冲突
+    plan = NP.plan("192.168.1.23")
+    assert plan["mask"] == "255.255.255.0" and plan["prefix"] == 24, plan
+    assert plan["gateway"] == "192.168.1.254" and plan["dns"] == ["192.168.1.254"], plan
+    assert plan["ready"] and not plan["problems"], plan
+    assert NP.plan("192.168.1.254")["gateway"] == "192.168.1.1"
+    assert NP.plan("192.168.1.0")["problems"]
+    assert NP.plan("192.168.1.255")["problems"]
+    assert NP.plan("192.168.1.23", gateway="192.168.1.23")["problems"]
+    assert NP.plan("192.168.1.23", gateway="10.0.0.1")["warnings"]
+    assert "子网掩码" in NP.describe(plan)
+
+    # netsh 命令构造（纯函数，Linux 上也能测）
+    cmds = NC.static_commands("以太网", "192.168.1.23", "255.255.255.0",
+                              gateway="192.168.1.254",
+                              dns=["192.168.1.254", "114.114.114.114"])
+    assert len(cmds) == 3, cmds
+    assert cmds[0][:5] == ["netsh", "interface", "ipv4", "set", "address"]
+    assert "address=192.168.1.23" in cmds[0] and "mask=255.255.255.0" in cmds[0]
+    assert "gateway=192.168.1.254" in cmds[0]
+    assert "index=2" in cmds[2]
+    assert "gateway=none" in NC.static_commands("eth0", "10.0.0.5", "255.255.255.0")[0]
+    assert NC.dhcp_commands("以太网")[0][-1] == "source=dhcp"
+    assert NC.format_commands([["netsh", "x", "name=以太网 2"]])[0].count('"') == 2
+    for bad in ("", "a\r\nb"):
+        try:
+            NC.dhcp_commands(bad)
+            raise AssertionError("非法网卡名应报错: %r" % (bad,))
+        except ValueError:
+            pass
+
+    # netsh 输出解析（中英文两种）
+    cn_if = "\n".join([
+        "Idx     Met         MTU          状态           名称",
+        "---  ----------  ----------  ------------  ----------",
+        "  1          75  4294967295  connected     Loopback Pseudo-Interface 1",
+        " 12          25        1500  connected     以太网",
+        " 13          25        1500  disconnected  以太网 2",
+    ])
+    rows = NC.parse_interfaces(cn_if)
+    assert [r["name"] for r in rows][-1] == "以太网 2", rows
+    assert rows[1]["connected"] and not rows[2]["connected"], rows
+
+    cn_cfg = "\n".join([
+        '接口 "以太网" 的配置',
+        "    DHCP 已启用:                          否",
+        "    IP 地址:                           192.168.1.23",
+        "    子网前缀:                        192.168.1.0/24 (掩码 255.255.255.0)",
+        "    默认网关:                       192.168.1.254",
+    ])
+    conf = NC.parse_config(cn_cfg)
+    assert conf["dhcp"] is False and conf["ip"] == "192.168.1.23", conf
+    assert conf["mask"] == "255.255.255.0" and conf["gateway"] == "192.168.1.254", conf
+    en_cfg = "\n".join([
+        'Configuration for interface "Ethernet"',
+        "    DHCP enabled:                         Yes",
+        "    IP Address:                           192.168.1.77",
+        "    Subnet Prefix:                        192.168.1.0/24 (mask 255.255.255.0)",
+    ])
+    assert NC.parse_config(en_cfg)["dhcp"] is True
+    dns, dns_dhcp = NC.parse_dns("\n".join([
+        '以太网" 的 DNS 配置:',
+        "    通过 DHCP 配置的 DNS 服务器:          否",
+        "    静态配置的 DNS 服务器:                 192.168.1.254",
+        "                                        114.114.114.114",
+    ]))
+    assert dns == ["192.168.1.254", "114.114.114.114"] and dns_dhcp is False, (dns, dns_dhcp)
+
+    # CLI：干跑不落盘、任何系统都能预览；非法输入返回 2
+    import contextlib
+    import io
+    from oseasy_toolkit.app.cli import main as cli_main
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = cli_main(["netcfg", "--adapter", "以太网", "--seat", "23", "--dry-run"])
+    out = buf.getvalue()
+    assert rc == 0, (rc, out[-300:])
+    assert "netsh interface ipv4 set address" in out and "192.168.1.23" in out, out[-400:]
+    assert "DNS" in out
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert cli_main(["netcfg", "--adapter", "以太网", "--set", "192.168.1.0",
+                         "--dry-run"]) == 2
+        assert cli_main(["netcfg", "--adapter", "以太网", "--dhcp", "--dry-run"]) == 0
+        assert cli_main(["netcfg", "--adapter", "以太网", "--dry-run"]) == 2
+    if not NC.IS_WINDOWS:
+        try:
+            NC.list_adapters()
+            raise AssertionError("非 Windows 上应抛 NetcfgError")
+        except NC.NetcfgError:
+            pass
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -1722,6 +1896,8 @@ def main():
     check("抓包模式门禁", test_capture_mode_guards)
     check("抓包批量上传", test_capture_uploader)
     check("抓包 IP 过滤", test_ip_filter)
+    check("抓包组播加入", test_capture_multicast_join)
+    check("本机 IP 配置(netplan/netcfg)", test_netplan_and_netcfg)
     print()
     if failures:
         print("FAILED %d:" % len(failures))

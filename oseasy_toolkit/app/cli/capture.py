@@ -51,6 +51,9 @@ def cmd_capture(args):
         cap = live.LiveCapture(mode=args.mode, ports=args.ports, all_ports=args.all,
                                out_path=out, on_packet=on_packet, on_event=on_event,
                                capture_ip=args.ip or None, hosts=args.hosts,
+                               join_groups=args.join_groups,
+                               join_multicast=not args.no_multicast,
+                               join_iface=args.join_iface,
                                upload_url=upload_url, upload_name=args.upload_name or None,
                                upload_interval=args.upload_interval)
     except ValueError as exc:
@@ -69,6 +72,9 @@ def cmd_capture(args):
         ("，输出 %s" % info["out_path"]) if info["out_path"] else ""), "ok")
     if not info.get("upload_url"):
         _log("上传：已关闭（--no-upload）", "info")
+    if info.get("joined_groups"):
+        _log("组播：已加入 %d 组（%s）" % (len(info["joined_groups"]),
+                                        ", ".join(info["joined_groups"][:6])), "info")
     if info["mode"] == "listen":
         _log("listen 模式只能收到广播/组播/发给本机的包；要抓全部进出流量请用管理员跑 --mode raw", "warn")
 

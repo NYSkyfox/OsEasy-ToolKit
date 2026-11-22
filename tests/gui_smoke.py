@@ -522,6 +522,36 @@ def main():
         assert "IP=!127.0.0.1" in _cap.log.dump(), _cap.log.dump()[-300:]
         _cap.v_hosts.set("")
 
+
+        # ---- 「其他」页：座位号 -> IP -> 推荐 + 命令预览（不真正改 IP）----
+        _other = getattr(app, "other", None)
+        assert _other is not None, "缺少「其他」页"
+        _titles = [app.nb.tab(t, "text") for t in app.nb.tabs()]
+        assert "其他" in _titles, _titles
+        # 冒烟里没有真实网卡（Linux），直接指定名字；命令预览不依赖系统
+        _other.v_adapter.set("以太网")
+        _other.v_base.set("192.168.1")
+        _other.v_seat.set("23")
+        _other._apply_seat()
+        pump(app, 0.1)
+        assert _other.v_ip.get() == "192.168.1.23", _other.v_ip.get()
+        assert _other.v_mask.get() == "255.255.255.0", _other.v_mask.get()
+        assert _other.v_gateway.get() == "192.168.1.254", _other.v_gateway.get()
+        assert _other.v_dns.get().startswith("192.168.1.254"), _other.v_dns.get()
+        assert "子网掩码" in _other.lbl_plan.cget("text"), _other.lbl_plan.cget("text")
+        _other.log.clear()
+        _other._preview()
+        pump(app, 0.1)
+        _od = _other.log.dump()
+        assert "netsh interface ipv4 set address" in _od, _od[-300:]
+        # 非法座位号必须报错，不能默默算出个越界 IP
+        _other.v_seat.set("999")
+        _other._apply_seat()
+        pump(app, 0.1)
+        assert "座位号" in _other.log.dump(), _other.log.dump()[-200:]
+        # 抓包页的组播设置项存在（listen 要 join 才收得到 229.x）
+        assert hasattr(app.capture, "v_groups"), "抓包页缺少组播组设置"
+
         # ---- 本轮审查修复项的回归断言 ----
         # R36：每个页签都必须实现 shutdown()，退出流程按表调用而不是 hasattr 探测
         from oseasy_toolkit.app.gui import app as _appmod

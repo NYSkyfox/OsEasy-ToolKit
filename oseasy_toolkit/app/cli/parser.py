@@ -7,6 +7,7 @@ import argparse
 from oseasy_toolkit.app.cli.agent import cmd_agent
 from oseasy_toolkit.app.cli.misc import cmd_arp, cmd_gui, cmd_regress, cmd_selftest
 from oseasy_toolkit.app.cli.net import cmd_liss, cmd_mmpc, cmd_scan
+from oseasy_toolkit.app.cli.netcfg import cmd_netcfg
 from oseasy_toolkit.app.cli.patch import cmd_patch
 from oseasy_toolkit.app.cli.capture import cmd_capture
 from oseasy_toolkit.app.cli.teacher9003 import cmd_student, cmd_teacher, cmd_zero
@@ -192,6 +193,13 @@ def build_parser():
     cp.add_argument("--hosts", default="",
                     help="IP 过滤（任一端命中即抓）：10.13.0.66 / 10.13.0.0/24 / "
                          "10.13.0.5-20 / !10.13.0.1 排除；空=全部 IP")
+    cp.add_argument("--join-groups", default="",
+                    help="listen 模式要加入的组播组（如 229.9.1.200,229.229.1.1）；"
+                         "空=按本机网段自动推导（229.9.<网段>.200 / 229.1.<网段>.200 / 229.229.<网段>.200）")
+    cp.add_argument("--no-multicast", action="store_true",
+                    help="listen 模式不加入任何组播组")
+    cp.add_argument("--join-iface", default=None,
+                    help="加入组播所用的本机 IP（多网卡时指定；默认自动）")
     cp.add_argument("--all", action="store_true", help="不过滤端口（raw 模式才有意义）")
     cp.add_argument("-o", "--out", default=None,
                     help="输出文件：raw 写 .pcap；listen 写 .log（无 IP 头，产不出合法 pcap）")
@@ -209,5 +217,23 @@ def build_parser():
     cp.add_argument("--upload-interval", type=float, default=5.0,
                     help="攒批间隔秒数（默认 5；满 200 条也会立即发）")
     cp.set_defaults(func=cmd_capture)
+
+    nc = sub.add_parser("netcfg", help="改本机 IP（手动/自动）")
+    nc.add_argument("--list", action="store_true", help="列出网卡")
+    nc.add_argument("--show", metavar="ADAPTER", help="显示某网卡的当前配置")
+    nc.add_argument("--adapter", default=None, help="要修改的网卡名")
+    nc.add_argument("--set", dest="set_ip", metavar="IP", help="设成这个静态 IP")
+    nc.add_argument("--seat", type=int, default=None,
+                    help="按座位号算 IP（配合 --base，如 --seat 23 --base 192.168.1）")
+    nc.add_argument("--base", default="192.168.1", help="座位号所在网段前三段")
+    nc.add_argument("--mask", default=None, help="子网掩码（默认按 /24 推荐）")
+    nc.add_argument("--prefix", type=int, default=None,
+                    help="前缀长度，如 24（与 --mask 二者取一）")
+    nc.add_argument("--gateway", default=None, help="默认网关（默认按惯例推荐）")
+    nc.add_argument("--dns", default=None, help="DNS（逗号分隔；默认同网关）")
+    nc.add_argument("--dhcp", action="store_true", help="恢复自动获取 (DHCP)")
+    nc.add_argument("--dry-run", action="store_true", help="只预览命令，不执行")
+    nc.add_argument("--yes", action="store_true", help="确认真正应用")
+    nc.set_defaults(func=cmd_netcfg)
 
     return p

@@ -11,6 +11,7 @@ from oseasy_toolkit.app.gui import theme
 from oseasy_toolkit.app.gui.tabs_9003 import StudentTab, TeacherTab
 from oseasy_toolkit.app.gui.tabs_net import ArpTab, Liss8045Tab, Mmpc9030Tab
 from oseasy_toolkit.app.gui.tabs_patch import PatchTab
+from oseasy_toolkit.app.gui.tabs.other import OtherTab
 from oseasy_toolkit.app.gui.tabs_tools import CaptureTab
 from oseasy_toolkit.app.gui.widgets import Background, install_context_menus, install_entry_drag_scroll
 
@@ -18,7 +19,8 @@ TITLE = "OsEasy-ToolKit %s — 授权测试专用" % __version__
 
 # 退出契约（R36）：页签属性名 → 每个页签都必须实现 shutdown()，停掉自己持有的
 # 服务/线程/定时器。新增页签时同步加进这个元组即可，不要再写 hasattr 探测。
-TAB_ATTRS = ("teacher", "student", "mmpc", "liss", "arp", "patch", "capture")
+TAB_ATTRS = ("teacher", "student", "mmpc", "liss", "arp", "patch", "capture",
+             "other")
 
 
 class ToolKitApp(tk.Tk):
@@ -59,10 +61,11 @@ class ToolKitApp(tk.Tk):
         self.arp = ArpTab(nb, self)
         self.patch = PatchTab(nb, self)
         self.capture = CaptureTab(nb, self)
+        self.other = OtherTab(nb, self)
         for tab, title in ((self.teacher, "9003 教师"), (self.student, "9003 学生"),
                            (self.mmpc, "9030 命令/Agent"), (self.liss, "8045 LissHelper"),
                            (self.arp, "ARP 二层"), (self.patch, "补丁"),
-                           (self.capture, "抓包")):
+                           (self.capture, "抓包"), (self.other, "其他")):
             nb.add(tab, text=title)
 
     def _build_status(self):
