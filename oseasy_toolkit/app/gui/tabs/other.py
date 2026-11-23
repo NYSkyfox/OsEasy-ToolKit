@@ -13,6 +13,7 @@ from tkinter import ttk
 from oseasy_toolkit.app.gui.widgets import LogPanel, labeled_entry
 from oseasy_toolkit.domain import netplan as NETPLAN
 from oseasy_toolkit.platform import livecast as LIVECAST
+from oseasy_toolkit.platform import teacher_finder as FINDER
 from oseasy_toolkit.platform.win import netcfg as NETCFG
 
 
@@ -107,9 +108,11 @@ class OtherTab(ttk.Frame):
         ttk.Label(line1, text="组播组").pack(side="left", padx=(10, 0))
         self.v_cast_group = tk.StringVar(value="")
         ttk.Entry(line1, textvariable=self.v_cast_group, width=16).pack(side="left", padx=4)
-        ttk.Label(line1, text="（留空按 229.1.<IP 第3段>.<第4段> 推；"
-                              "更可靠的是照抄 ScreenRender 命令行里的 remote/port）",
-                  foreground="#666666").pack(side="left")
+        self.btn_cast_find = ttk.Button(line1, text="自动识别",
+                                        command=self._cast_find_teacher)
+        self.btn_cast_find.pack(side="left", padx=(4, 0))
+        ttk.Label(line1, text="（组播组留空按 229.1.<IP 第3段>.<第4段> 推，已用现场抓包核对）",
+                  foreground="#666666").pack(side="left", padx=(4, 0))
 
         line2 = ttk.Frame(cast)
         line2.grid(row=1, column=0, sticky="we", pady=(6, 0))
@@ -133,6 +136,7 @@ class OtherTab(ttk.Frame):
         ttk.Label(cast,
                   text="自己做「加组播 → 重组分片 → 封 MPEG-TS」，在 http://127.0.0.1:HTTP端口/live.ts\n"
                        "出一路直播，交给任意播放器；不需要 ScreenRender.exe 参与（它坏了也能看）。\n"
+                       "视频组是 229.1.x.y:7778；229.9.x.y:7771 是 7 字节的 teacher 心跳，别填错。\n"
                        "播放：ffmpeg -fflags nobuffer -analyzeduration 300000 -probesize 100000 "
                        "-i <地址> -f sdl  或 VLC / potplayer 直接打开地址。\n"
                        "只解决「画面」：键盘鼠标被锁、桌面被切发生在 MultiClient 侧，与本功能无关。",
@@ -335,6 +339,37 @@ class OtherTab(ttk.Frame):
         if udp == http:
             raise ValueError("UDP 与 HTTP 端口不能相同")
         return teacher, group, udp, http
+
+    def _cast_find_teacher(self):
+        """听 7777 的 teacherip 广播，把教师机 IP 填进来。"""
+        self.btn_cast_find.configure(state="disabled")
+        self.log.log("正在听 7777 广播识别教师机（最多 8 秒）…", "info")
+
+        def done(result):
+            self.btn_cast_find.configure(state="normal")
+            if result is not None and getattr(result, "ok", False):
+                ip = getattr(result, "ip", "") or ""
+                if ip:
+                    self.v_cast_teacher.set(ip)
+                    self.log.log("识别到教师机 %s" % ip, "done")
+                    try:
+                        self.v_cast_group.set("")
+                        self.log.log("组播组将按 %s 推导"
+                                     % LIVECAST.group_for_teacher(ip), "info")
+                    except ValueError:
+                        pass
+                    return
+            detail = ""
+            if result is not None and hasattr(result, "describe"):
+                detail = result.describe()
+            self.log.log(detail or "没识别到教师机", "warn")
+
+        def failed(exc):
+            self.btn_cast_find.configure(state="normal")
+            self.log.log("识别失败：%s" % exc, "err")
+
+        self.app.bg.submit(lambda: FINDER.find_teacher(timeout=8.0, require_lan=True),
+                           on_done=done, on_error=failed)
 
     def _cast_start(self):
         if self.cast is not None and self.cast.running:

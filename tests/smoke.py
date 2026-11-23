@@ -2204,6 +2204,9 @@ def test_livecast_protocol():
 
     # 组播组推导与校验
     assert livecast.group_for_teacher("192.168.1.200") == "229.1.1.200"
+    # 与现场抓包实到数据对齐（192.168.0.200 的视频组就是 229.1.0.200:7778）
+    assert livecast.group_for_teacher("192.168.0.200") == "229.1.0.200"
+    assert livecast.DEFAULT_UDP_PORT == 7778, livecast.DEFAULT_UDP_PORT
     assert livecast.group_for_teacher("10.69.46.23") == "229.1.46.23"
     assert livecast.group_for_teacher("10.1.2.3", "229.9.61.65") == "229.9.61.65"
     for bad in ("", "1.2.3", "300.1.1.1"):

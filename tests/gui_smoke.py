@@ -650,6 +650,7 @@ def main():
 
         # ---- 「其他」页新增：广播画面直连（默认值/校验/起停）----
         assert hasattr(app.other, "v_cast_teacher"), "缺少广播画面直连区块"
+        assert hasattr(app.other, "btn_cast_find"), "缺少自动识别教师机按钮"
         assert app.other.v_cast_udp.get() == "7778", app.other.v_cast_udp.get()
         assert app.other.v_cast_http.get() == "17778", app.other.v_cast_http.get()
         assert app.other.btn_cast_stop.instate(["disabled"]), "停止按钮初始应禁用"
