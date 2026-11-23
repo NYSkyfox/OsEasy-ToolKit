@@ -164,20 +164,23 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 
 ### 打包交付
 
-一条命令产出可直接分发的 zip（源码 + 文档 + 测试，自动排除缓存/备份/dist 自身）：
+一条命令产出两种 zip（自动排除缓存/备份/dist 自身）：
 
-    python3 scripts/package.py            # → dist/OsEasy-ToolKit-v<版本>-<时间>.zip
-    python3 scripts/package.py --list     # 只列出将打包的文件
+    python3 scripts/package.py              # 两种都生成
+    python3 scripts/package.py --list       # 只列出完整包的文件
+    python3 scripts/package.py --list-core  # 只列出精简包的文件
+    python3 scripts/package.py --no-latest  # 只出带版本号的完整包
     python3 scripts/package.py --out /tmp/x.zip
 
-输出包含：
+| 产物 | 内容 | 用途 |
+|---|---|---|
+| `OsEasy-ToolKit-v<版本>-<时间戳>.zip` | 源码 + 文档 + 测试 + 工具脚本（约 1.8 MB） | 归档、交付留痕、给别人看实现 |
+| `OsEasy-ToolKit-latest.zip` | **只放运行所需代码**：`oseasy_toolkit/` + `main.py` + `run_gui.py` + `pyproject.toml` + `BUILD-INFO.txt`（约 330 KB） | 日常拷到机器上直接跑 |
+| `*.zip.sha256` | SHA256 校验文件（`sha256sum -c` 可直接验） | 校验 |
 
-- `OsEasy-ToolKit-v1.0.0-<时间戳>.zip`：带时间戳的版本包
-- `OsEasy-ToolKit-latest.zip`：同一内容、稳定文件名，便于反复下载
-- `*.zip.sha256`：SHA256 校验文件（`sha256sum -c` 可直接验）
-
-包内顶层目录为 `OsEasy-ToolKit/`，解压后 `python3 run_gui.py` 即可运行；
-`BUILD-INFO.txt` 记录版本、打包时间、文件数与入口。
+`latest` 刻意不含 `docs/`（截图很占地方）、`tests/`、`tools/`、`scripts/`、`README.md`；
+要文档和自检脚本请用带版本号的那份。两种包都带 `BUILD-INFO.txt`（标注包类型、版本、
+打包时间、文件数与入口），包内顶层目录都是 `OsEasy-ToolKit/`。
 
 ## 4. 界面预览
 

@@ -2393,6 +2393,46 @@ def test_player_module():
             time.sleep(0.02)
         assert quick.alive() is False, "立刻退出的进程应判定为不在运行"
 
+def test_package_scope():
+    """打包脚本的收录范围：latest 只含运行代码，不带 docs/tests/截图。"""
+    import importlib.util
+    path = os.path.join(ROOT, "scripts", "package.py")
+    spec = importlib.util.spec_from_file_location("oseasy_package", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    core = list(mod.iter_core_files())
+    full = list(mod.iter_files())
+
+    # 入口文件必须在
+    for must in ("main.py", "run_gui.py", "pyproject.toml"):
+        assert must in core, must
+    assert any(p.startswith("oseasy_toolkit/") for p in core)
+
+    # 非运行内容一律不得进 latest
+    for banned in ("docs", "tests", "tools", "scripts"):
+        offenders = [p for p in core if p == banned or p.startswith(banned + "/")]
+        assert not offenders, "%s 不应进精简包：%r" % (banned, offenders[:5])
+    for name in ("README.md", ".gitignore", "bug"):
+        assert name not in core, "%s 不应进精简包" % name
+    assert not [p for p in core if p.lower().endswith((".png", ".jpg", ".zip"))], \
+        "精简包里不该有图片/压缩包"
+
+    # 完整包应覆盖精简包
+    assert set(core) <= set(full), set(core) - set(full)
+
+    # 关键运行模块一个都不能少
+    for must in ("oseasy_toolkit/app/gui/app.py",
+                 "oseasy_toolkit/platform/player.py",
+                 "oseasy_toolkit/platform/livecast.py",
+                 "oseasy_toolkit/domain/castproto.py",
+                 "oseasy_toolkit/features/unlock/engine.py",
+                 "oseasy_toolkit/platform/win/kbdunlock.py"):
+        assert must in core, must
+
+    # 精简包必须真的比完整包小（防止白名单被放宽成全部）
+    assert len(core) < len(full), (len(core), len(full))
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -2450,6 +2490,7 @@ def main():
     check("解锁-键盘驱动与循环", test_unlock_driver_and_engine)
     check("其他-广播画面直连(收流/重组/TS)", test_livecast_protocol)
     check("其他-播放器命令与起停", test_player_module)
+    check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
     print()
     if failures:
         print("FAILED %d:" % len(failures))
