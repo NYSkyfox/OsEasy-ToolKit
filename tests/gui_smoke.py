@@ -650,7 +650,10 @@ def main():
 
         # ---- 「其他」页新增：广播画面直连（默认值/校验/起停）----
         assert hasattr(app.other, "v_cast_teacher"), "缺少广播画面直连区块"
-        assert hasattr(app.other, "btn_cast_find"), "缺少自动识别教师机按钮"
+        assert hasattr(app.other, "picker"), "缺少教师机 IP 选择控件"
+        assert hasattr(app.other.picker, "btn_find"), "教师机控件缺少「自动获取」按钮"
+        assert app.other.v_cast_auto.get() is True, "自动监听默认应勾选"
+        assert hasattr(app.other, "v_cast_ffmpeg"), "缺少播放器路径输入"
         assert app.other.v_cast_udp.get() == "7778", app.other.v_cast_udp.get()
         assert app.other.v_cast_http.get() == "17778", app.other.v_cast_http.get()
         assert app.other.btn_cast_stop.instate(["disabled"]), "停止按钮初始应禁用"
@@ -677,7 +680,8 @@ def main():
         app.other._cast_start()
         assert pump_until(app, lambda: app.other.cast is not None
                           and app.other.cast.running, timeout=8.0), "收流没起来"
-        assert "收流中" in app.other.v_cast_status.get(), app.other.v_cast_status.get()
+        # 还没收到画面时是「等待画面」，有帧之后由 tick 改成「收流中」
+        assert "live.ts" in app.other.v_cast_status.get(), app.other.v_cast_status.get()
         app.other._cast_stop()
         assert pump_until(app, lambda: app.other.cast is None, timeout=8.0), "收流没停下"
         assert not app.other.btn_cast_start.instate(["disabled"]), "开始按钮应恢复可用"

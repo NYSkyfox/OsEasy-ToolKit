@@ -1,177 +1,282 @@
 # -*- coding: utf-8 -*-
-"""「其他」页：本机 IP 配置（手动/自动）以及其他零散工具。
+"""「其他」页：广播画面直连 + 本机 IP 配置。
 
-为什么做这个：机房机器都是手动 IP（1 号机 192.168.1.1、2 号机 .2 …），
-但 Windows 改成手动手动时要一次填 IP / 子网掩码 / 默认网关 / DNS 四项，
-不知道填什么就会卡住。本页按机房惯例把后三项算好，只让人填一个 IP（或座位号）。
+页面分两块：上面「广播画面直连」占满主区域（可自动监听并拉起播放器），
+下面「本机 IP」压成紧凑几行（座位号→IP→掩码/网关/DNS，改 IP 用）。右侧日志纵贯两行。
+
+广播那块自己做「加组播 → 重组 H.264 分片 → 封 MPEG-TS → 本地 HTTP」，播放交给 ffmpeg
+（优先学生端自带的那份）。键盘鼠标被锁、桌面被切发生在 MultiClient 侧，与本页无关。
 """
 from __future__ import annotations
 
+import os
+import threading
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
-from oseasy_toolkit.app.gui.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.app.gui.teacher_picker import TeacherIpPicker
+from oseasy_toolkit.app.gui.widgets import LogPanel
 from oseasy_toolkit.domain import netplan as NETPLAN
 from oseasy_toolkit.platform import livecast as LIVECAST
-from oseasy_toolkit.platform import teacher_finder as FINDER
+from oseasy_toolkit.platform import player as PLAYER
 from oseasy_toolkit.platform.win import netcfg as NETCFG
+
+# 画面停多久算「广播结束」（秒）
+STALL_SECONDS = 8.0
+
+
+def _brief(text, lines=2, width=110):
+    """把多行说明压到前几行：界面只给结论，细节留在日志里。"""
+    kept = []
+    for line in str(text).splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        kept.append(line if len(line) <= width else line[:width - 1] + "…")
+        if len(kept) >= lines:
+            break
+    return "\n".join(kept) or "（无）"
+# 自动监听轮询间隔（秒）
+WATCH_INTERVAL = 1.0
 
 
 class OtherTab(ttk.Frame):
-    """其他工具集合：目前只有「修改本机 IP」。"""
+    """其他工具集合：广播画面直连 + 本机 IP。"""
 
     def __init__(self, parent, app):
         ttk.Frame.__init__(self, parent, padding=6)
         self.app = app
         self._adapters = []
         self._loading = False
+        self.cast = None
+        self.player = None
+        self._watch_thread = None
+        self._watch_stop = threading.Event()
+        self._last_frames = 0
+        self._last_progress = 0.0
+        self._fps = 0.0
+        self._fps_t = 0.0
+        self._fps_frames = 0
+        self._build()
 
-        # ---------------- 左：网卡与当前配置
-        left = ttk.LabelFrame(self, text="网卡", padding=6)
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+    # ------------------------------------------------------------ 构建
+    def _build(self):
+        self._build_cast(self)
+        self._build_net(self)
 
-        row = ttk.Frame(left)
-        row.grid(row=0, column=0, columnspan=2, sticky="we")
-        ttk.Label(row, text="网卡").pack(side="left")
-        self.v_adapter = tk.StringVar(value="")
-        self.cb_adapter = ttk.Combobox(row, textvariable=self.v_adapter,
-                                      state="readonly", width=24,
-                                      values=[])
-        self.cb_adapter.pack(side="left", padx=6)
-        self.cb_adapter.bind("<<ComboboxSelected>>", lambda _e: self._load_config())
-        ttk.Button(row, text="刷新", command=self._refresh_adapters).pack(side="left")
+        right = ttk.LabelFrame(self, text="日志", padding=4)
+        right.grid(row=0, column=1, rowspan=2, sticky="nsew")
+        self.log = LogPanel(right, height=20)
+        self.log.pack(fill="both", expand=True)
+        bar = ttk.Frame(right)
+        bar.pack(fill="x")
+        ttk.Button(bar, text="清空", command=self.log.clear).pack(side="right")
+        ttk.Button(bar, text="保存", command=self._save_log).pack(side="right", padx=4)
 
-        ttk.Label(left, text="当前配置", foreground="#666666").grid(
-            row=1, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        self.lbl_current = ttk.Label(left, text="（未读取）", justify="left",
-                                     foreground="#333333")
-        self.lbl_current.grid(row=2, column=0, columnspan=2, sticky="w")
+        self.columnconfigure(0, weight=3)
+        self.columnconfigure(1, weight=2)
+        self.rowconfigure(0, weight=1)
+        self._check_env()
+        self._refresh_player_hint()
 
-        ttk.Separator(left, orient="horizontal").grid(
-            row=3, column=0, columnspan=2, sticky="we", pady=8)
+    def _build_cast(self, parent):
+        cast = ttk.LabelFrame(parent, text="广播画面直连（不走 ScreenRender）", padding=6)
+        cast.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        cast.columnconfigure(0, weight=1)
 
-        ttk.Label(left, text="按座位号算 IP", foreground="#666666").grid(
-            row=4, column=0, columnspan=2, sticky="w")
-        seat_row = ttk.Frame(left)
-        seat_row.grid(row=5, column=0, columnspan=2, sticky="we")
-        ttk.Label(seat_row, text="座位号").pack(side="left")
-        self.v_seat = tk.StringVar(value="")
-        ttk.Entry(seat_row, textvariable=self.v_seat, width=6).pack(side="left", padx=4)
-        ttk.Label(seat_row, text="网段").pack(side="left")
-        self.v_base = tk.StringVar(value="192.168.1")
-        ttk.Entry(seat_row, textvariable=self.v_base, width=14).pack(side="left", padx=4)
-        ttk.Button(seat_row, text="算 IP", command=self._apply_seat).pack(side="left")
+        self.picker = TeacherIpPicker(cast, self.app, on_log=self._log,
+                                      on_change=self._teacher_changed)
+        self.picker.grid(row=0, column=0, sticky="we")
+        # 对外以 v_cast_teacher 暴露，与 picker 共用同一个变量
+        self.v_cast_teacher = self.picker.v_ip
 
-        # ---------------- 中：改成手动 IP
-        mid = ttk.LabelFrame(self, text="改成手动 IP", padding=6)
-        mid.grid(row=0, column=1, sticky="nsew")
-
-        self.v_ip = tk.StringVar(value="")
-        labeled_entry(mid, "IP 地址", self.v_ip, width=26, row=0)
-        self.v_mask = tk.StringVar(value="255.255.255.0")
-        labeled_entry(mid, "子网掩码", self.v_mask, width=26, row=1)
-        self.v_gateway = tk.StringVar(value="")
-        labeled_entry(mid, "默认网关", self.v_gateway, width=26, row=2)
-        self.v_dns = tk.StringVar(value="")
-        labeled_entry(mid, "DNS", self.v_dns, width=26, row=3)
-
-        btns = ttk.Frame(mid)
-        btns.grid(row=4, column=0, columnspan=3, sticky="we", pady=(8, 2))
-        ttk.Button(btns, text="按 IP 推荐其余", command=self._suggest).pack(side="left")
-        ttk.Button(btns, text="预览命令", command=self._preview).pack(side="left", padx=4)
-        self.btn_apply = ttk.Button(btns, text="应用（手动）", command=self._apply_static)
-        self.btn_apply.pack(side="left")
-        self.btn_dhcp = ttk.Button(btns, text="恢复自动获取", command=self._apply_dhcp)
-        self.btn_dhcp.pack(side="left", padx=4)
-
-        self.lbl_plan = ttk.Label(mid, text="（填好 IP 后点「按 IP 推荐其余」）",
-                                  justify="left", foreground="#666666")
-        self.lbl_plan.grid(row=5, column=0, columnspan=3, sticky="w", pady=(6, 0))
-
-        ttk.Label(mid,
-                  text="说明：改 IP 需要以管理员身份运行工具箱，应用时网络会短暂中断。\n"
-                       "掩码 255.255.255.0 表示 192.168.1.x 同网段（最多 254 台）；\n"
-                       "网关一般填机房出口（常见 .254 或 .1）；DNS 通常就是网关。\n"
-                       "不确定时先看同屋一台能上网的机器（本页「当前配置」抄下来）。",
-                  justify="left", foreground="#666666").grid(
-            row=6, column=0, columnspan=3, sticky="w", pady=(8, 0))
-
-        # ---------------- 下：广播画面直连（不走 ScreenRender）
-        cast = ttk.LabelFrame(self, text="广播画面直连（不走 ScreenRender）", padding=6)
-        cast.grid(row=1, column=0, columnspan=2, sticky="we", pady=(6, 0))
-
-        line1 = ttk.Frame(cast)
-        line1.grid(row=0, column=0, sticky="we")
-        ttk.Label(line1, text="教师机 IP").pack(side="left")
-        self.v_cast_teacher = tk.StringVar(value="")
-        ttk.Entry(line1, textvariable=self.v_cast_teacher, width=16).pack(side="left", padx=4)
-        ttk.Label(line1, text="组播组").pack(side="left", padx=(10, 0))
+        line = ttk.Frame(cast)
+        line.grid(row=1, column=0, sticky="we", pady=(6, 0))
+        ttk.Label(line, text="组播组").pack(side="left")
         self.v_cast_group = tk.StringVar(value="")
-        ttk.Entry(line1, textvariable=self.v_cast_group, width=16).pack(side="left", padx=4)
-        self.btn_cast_find = ttk.Button(line1, text="自动识别",
-                                        command=self._cast_find_teacher)
-        self.btn_cast_find.pack(side="left", padx=(4, 0))
-        ttk.Label(line1, text="（组播组留空按 229.1.<IP 第3段>.<第4段> 推，已用现场抓包核对）",
-                  foreground="#666666").pack(side="left", padx=(4, 0))
-
-        line2 = ttk.Frame(cast)
-        line2.grid(row=1, column=0, sticky="we", pady=(6, 0))
-        ttk.Label(line2, text="UDP 端口").pack(side="left")
+        ttk.Entry(line, textvariable=self.v_cast_group, width=16).pack(side="left", padx=(4, 0))
+        self.lbl_cast_group = ttk.Label(line, text="（留空按 229.1.x.y 推）",
+                                        foreground="#666666")
+        self.lbl_cast_group.pack(side="left", padx=(6, 0))
+        ttk.Label(line, text="UDP").pack(side="left", padx=(12, 0))
         self.v_cast_udp = tk.StringVar(value=str(LIVECAST.DEFAULT_UDP_PORT))
-        ttk.Entry(line2, textvariable=self.v_cast_udp, width=8).pack(side="left", padx=4)
-        ttk.Label(line2, text="HTTP 端口").pack(side="left", padx=(10, 0))
+        ttk.Entry(line, textvariable=self.v_cast_udp, width=7).pack(side="left", padx=(4, 0))
+        ttk.Label(line, text="HTTP").pack(side="left", padx=(8, 0))
         self.v_cast_http = tk.StringVar(value=str(LIVECAST.DEFAULT_HTTP_PORT))
-        ttk.Entry(line2, textvariable=self.v_cast_http, width=8).pack(side="left", padx=4)
-        self.btn_cast_start = ttk.Button(line2, text="开始收流", command=self._cast_start)
-        self.btn_cast_start.pack(side="left", padx=(10, 2))
-        self.btn_cast_stop = ttk.Button(line2, text="停止", command=self._cast_stop,
+        ttk.Entry(line, textvariable=self.v_cast_http, width=7).pack(side="left", padx=(4, 0))
+
+        ops = ttk.Frame(cast)
+        ops.grid(row=2, column=0, sticky="we", pady=(8, 0))
+        self.btn_cast_start = ttk.Button(ops, text="开始收流", command=self._cast_start)
+        self.btn_cast_start.pack(side="left")
+        self.btn_cast_stop = ttk.Button(ops, text="停止", command=self._cast_stop,
                                         state="disabled")
-        self.btn_cast_stop.pack(side="left", padx=2)
-        ttk.Button(line2, text="复制地址", command=self._cast_copy).pack(side="left", padx=2)
+        self.btn_cast_stop.pack(side="left", padx=4)
+        ttk.Button(ops, text="复制地址", command=self._cast_copy).pack(side="left", padx=(0, 12))
+        self.v_cast_auto = tk.BooleanVar(value=True)
+        ttk.Checkbutton(ops, text="自动监听（出现画面就自动播放，停了自动关）",
+                        variable=self.v_cast_auto).pack(side="left")
+
+        prow = ttk.Frame(cast)
+        prow.grid(row=3, column=0, sticky="we", pady=(6, 0))
+        ttk.Label(prow, text="播放器").pack(side="left")
+        self.v_cast_ffmpeg = tk.StringVar(value="")
+        self.e_cast_ffmpeg = ttk.Entry(prow, textvariable=self.v_cast_ffmpeg)
+        self.e_cast_ffmpeg.pack(side="left", padx=(4, 0), fill="x", expand=True)
+        ttk.Button(prow, text="浏览", command=self._cast_browse_ffmpeg).pack(side="left", padx=4)
+        self.lbl_cast_player = ttk.Label(prow, text="", foreground="#666666")
+        self.lbl_cast_player.pack(side="left", padx=(6, 0))
 
         self.v_cast_status = tk.StringVar(value="状态：未启动")
         ttk.Label(cast, textvariable=self.v_cast_status, justify="left").grid(
-            row=2, column=0, sticky="w", pady=(6, 0))
+            row=4, column=0, sticky="w", pady=(8, 0))
 
-        ttk.Label(cast,
-                  text="自己做「加组播 → 重组分片 → 封 MPEG-TS」，在 http://127.0.0.1:HTTP端口/live.ts\n"
-                       "出一路直播，交给任意播放器；不需要 ScreenRender.exe 参与（它坏了也能看）。\n"
-                       "视频组是 229.1.x.y:7778；229.9.x.y:7771 是 7 字节的 teacher 心跳，别填错。\n"
-                       "播放：ffmpeg -fflags nobuffer -analyzeduration 300000 -probesize 100000 "
-                       "-i <地址> -f sdl  或 VLC / potplayer 直接打开地址。\n"
-                       "只解决「画面」：键盘鼠标被锁、桌面被切发生在 MultiClient 侧，与本功能无关。",
-                  justify="left", foreground="#666666").grid(
-            row=3, column=0, sticky="w", pady=(6, 0))
+        notes = (
+            "自己做「加组播 → 重组分片 → 封 MPEG-TS」，在 http://127.0.0.1:HTTP端口/live.ts 出一路直播，",
+            "不需要 ScreenRender.exe 参与（它坏了也能看）。视频组是 229.1.x.y:7778；",
+            "229.9.x.y:7771 是 7 字节的 teacher 心跳，别填错。只解决「画面」——",
+            "键盘鼠标被锁、桌面被切发生在 MultiClient 侧，与本功能无关。",
+        )
+        for offset, text in enumerate(notes):
+            ttk.Label(cast, text=text, justify="left", foreground="#666666").grid(
+                row=5 + offset, column=0, sticky="w",
+                pady=(6, 0) if offset == 0 else (0, 0))
+        # 剩余空间做成实时状态卡片（免得留一大片空白）
+        live = ttk.LabelFrame(cast, text="运行状态", padding=8)
+        live.grid(row=5 + len(notes), column=0, sticky="nsew", pady=(8, 0))
+        self.v_m_res = tk.StringVar(value="分辨率：—")
+        self.v_m_fps = tk.StringVar(value="帧率：—")
+        self.v_m_count = tk.StringVar(value="累计：0 帧 / 0 包")
+        self.v_m_player = tk.StringVar(value="播放器：未启动")
+        for col, var in enumerate((self.v_m_res, self.v_m_fps)):
+            ttk.Label(live, textvariable=var, font=("", 11)).grid(
+                row=1, column=col, sticky="w", padx=(0, 24), pady=2)
+        for col, var in enumerate((self.v_m_count, self.v_m_player)):
+            ttk.Label(live, textvariable=var).grid(row=2, column=col, sticky="w",
+                                                  padx=(0, 24), pady=2)
+        # 上下各留一个可伸缩空行，让两组指标在卡片里垂直居中
+        live.rowconfigure(0, weight=1)
+        live.rowconfigure(3, weight=1)
+        live.columnconfigure(0, weight=1)
+        live.columnconfigure(1, weight=1)
+        cast.rowconfigure(5 + len(notes), weight=1)
+        return cast
 
-        self.cast = None
+    def _build_net(self, parent):
+        net = ttk.LabelFrame(parent, text="本机 IP", padding=6)
+        net.grid(row=1, column=0, sticky="we", pady=(6, 0), padx=(0, 6))
 
-        # ---------------- 右：日志
-        right = ttk.LabelFrame(self, text="日志", padding=4)
-        right.grid(row=0, column=2, sticky="nsew")
-        self.log = LogPanel(right, height=22)
-        self.log.pack(fill="both", expand=True)
-        ttk.Button(right, text="清空", command=self.log.clear).pack(anchor="e")
+        r0 = ttk.Frame(net)
+        r0.grid(row=0, column=0, sticky="we")
+        ttk.Label(r0, text="网卡").pack(side="left")
+        self.v_adapter = tk.StringVar(value="")
+        self.cb_adapter = ttk.Combobox(r0, textvariable=self.v_adapter,
+                                      state="readonly", width=26, values=[])
+        self.cb_adapter.pack(side="left", padx=6)
+        self.cb_adapter.bind("<<ComboboxSelected>>", lambda _e: self._load_config())
+        ttk.Button(r0, text="刷新", command=self._refresh_adapters).pack(side="left")
+        self.lbl_current = ttk.Label(r0, text="（未读取）", foreground="#333333")
+        self.lbl_current.pack(side="left", padx=(12, 0))
 
-        self.columnconfigure(2, weight=1)
-        self.rowconfigure(0, weight=1)
-        self._check_env()
+        r1 = ttk.Frame(net)
+        r1.grid(row=1, column=0, sticky="we", pady=(6, 0))
+        ttk.Label(r1, text="座位号").pack(side="left")
+        self.v_seat = tk.StringVar(value="")
+        ttk.Entry(r1, textvariable=self.v_seat, width=5).pack(side="left", padx=4)
+        ttk.Label(r1, text="网段").pack(side="left")
+        self.v_base = tk.StringVar(value="192.168.1")
+        ttk.Entry(r1, textvariable=self.v_base, width=13).pack(side="left", padx=4)
+        ttk.Button(r1, text="算 IP", command=self._apply_seat).pack(side="left")
+        ttk.Label(r1, text="   IP").pack(side="left")
+        self.v_ip = tk.StringVar(value="")
+        ttk.Entry(r1, textvariable=self.v_ip, width=15).pack(side="left", padx=4)
+        ttk.Label(r1, text="掩码").pack(side="left")
+        self.v_mask = tk.StringVar(value="255.255.255.0")
+        ttk.Entry(r1, textvariable=self.v_mask, width=15).pack(side="left", padx=4)
 
-    # ------------------------------------------------------------ 环境
+        r2 = ttk.Frame(net)
+        r2.grid(row=2, column=0, sticky="we", pady=(6, 0))
+        ttk.Label(r2, text="网关").pack(side="left")
+        self.v_gateway = tk.StringVar(value="")
+        ttk.Entry(r2, textvariable=self.v_gateway, width=15).pack(side="left", padx=4)
+        ttk.Label(r2, text="DNS").pack(side="left")
+        self.v_dns = tk.StringVar(value="")
+        ttk.Entry(r2, textvariable=self.v_dns, width=21).pack(side="left", padx=4)
+        ttk.Button(r2, text="按 IP 推荐其余", command=self._suggest).pack(side="left", padx=(8, 0))
+
+        r3 = ttk.Frame(net)
+        r3.grid(row=3, column=0, sticky="we", pady=(6, 0))
+        ttk.Button(r3, text="预览命令", command=self._preview).pack(side="left")
+        self.btn_apply = ttk.Button(r3, text="应用（手动）", command=self._apply_static)
+        self.btn_apply.pack(side="left", padx=4)
+        self.btn_dhcp = ttk.Button(r3, text="恢复自动获取", command=self._apply_dhcp)
+        self.btn_dhcp.pack(side="left")
+
+        self.lbl_plan = ttk.Label(net, text="（填好 IP 后点「按 IP 推荐其余」）",
+                                  justify="left", foreground="#666666",
+                                  wraplength=900)
+        self.lbl_plan.grid(row=4, column=0, sticky="w", pady=(4, 0))
+        return net
+    # ------------------------------------------------------------ 公共
+    def _log(self, text, tag="info"):
+        try:
+            self.log.log(text, tag)
+        except tk.TclError:
+            pass
+
+    def _save_log(self):
+        path = filedialog.asksaveasfilename(parent=self, title="保存日志",
+                                           defaultextension=".log",
+                                           initialfile="other.log")
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(self.log.dump())
+        except OSError as exc:
+            self._log("保存失败：%s" % exc, "err")
+            return
+        self._log("日志已保存到 %s" % path, "done")
+
     def _check_env(self):
         if not NETCFG.IS_WINDOWS:
-            self.log.log("当前不是 Windows：本页只能预览命令，不能真正设置 IP", "warn")
+            self._log("当前不是 Windows：本页只能预览 IP 命令，不能真正设置 IP", "warn")
             return
         if not NETCFG.is_admin():
-            self.log.log("当前不是管理员：可以预览，但「应用」会被系统拒绝"
-                         "（请右键以管理员身份运行）", "warn")
+            self._log("当前不是管理员：可以预览，但「应用」会被系统拒绝"
+                      "（请右键以管理员身份运行）", "warn")
         else:
-            self.log.log("已以管理员身份运行，可以直接应用", "info")
+            self._log("已以管理员身份运行，可以直接应用 IP 设置", "info")
 
-    # ------------------------------------------------------------ 网卡
+    def _refresh_player_hint(self):
+        exe = self._resolve_ffmpeg()
+        if exe:
+            bundled = PLAYER.find_bundled_ffmpeg()
+            self.lbl_cast_player.config(
+                text="已找到：%s%s" % (os.path.basename(exe),
+                                       "（学生端自带）" if exe == bundled else "（系统 PATH）"))
+        else:
+            self.lbl_cast_player.config(text="没找到 ffmpeg，可手工指定")
+
+    # ------------------------------------------------------------ 教师机
+    def _teacher_changed(self):
+        ip = self.picker.get()
+        if not ip:
+            self.lbl_cast_group.config(text="（留空按 229.1.x.y 推）", foreground="#666666")
+            return
+        try:
+            group = LIVECAST.group_for_teacher(ip, self.v_cast_group.get().strip() or None)
+        except ValueError as exc:
+            self.lbl_cast_group.config(text=str(exc), foreground="#b00020")
+            return
+        self.lbl_cast_group.config(text="→ %s:%s" % (group, self.v_cast_udp.get().strip() or
+                                                   LIVECAST.DEFAULT_UDP_PORT),
+                                   foreground="#1e7b34")
+
+    # ------------------------------------------------------------ 网卡 / 当前配置
     def _refresh_adapters(self):
-        self.log.log("读取网卡列表…", "info")
-        self.app.bg.submit(NETCFG.list_adapters,
-                           on_done=self._adapters_done,
+        self._log("读取网卡列表…", "info")
+        self.app.bg.submit(NETCFG.list_adapters, on_done=self._adapters_done,
                            on_error=self._failed)
 
     def _adapters_done(self, rows):
@@ -181,11 +286,10 @@ class OtherTab(ttk.Frame):
         if names and not self.v_adapter.get():
             self.v_adapter.set(names[0])
         for row in self._adapters:
-            self.log.log("网卡 %-20s %s" % (row["name"],
-                                           "已连接" if row["connected"] else "未连接"),
-                         "info")
+            self._log("网卡 %-20s %s" % (row["name"],
+                                         "已连接" if row["connected"] else "未连接"), "info")
         if not names:
-            self.log.log("没有找到可用网卡", "warn")
+            self._log("没有找到可用网卡", "warn")
         self._load_config()
 
     def _load_config(self):
@@ -193,30 +297,28 @@ class OtherTab(ttk.Frame):
         if not name:
             return
         self.lbl_current.config(text="（读取中…）")
-        self.app.bg.submit(lambda: NETCFG.show_config(name),
-                           on_done=self._config_done, on_error=self._failed)
+        self.app.bg.submit(lambda: NETCFG.show_config(name), on_done=self._config_done,
+                           on_error=self._failed)
 
     def _config_done(self, conf):
-        mode = {True: "自动获取 (DHCP)", False: "手动", None: "未知"}[conf.get("dhcp")]
-        lines = [
-            "模式    : %s" % mode,
-            "IP      : %s" % (conf.get("ip") or "（无）"),
-            "掩码    : %s" % (conf.get("mask") or "（无）"),
-            "网关    : %s" % (conf.get("gateway") or "（无）"),
-            "DNS     : %s" % (", ".join(conf.get("dns") or []) or "（无）"),
-        ]
-        self.lbl_current.config(text="\n".join(lines))
-        self.log.log("已读取 %s 的当前配置" % conf.get("adapter", ""), "info")
+        mode = {True: "DHCP", False: "手动", None: "未知"}[conf.get("dhcp")]
+        # 一行摘要，详情进日志（原来五行会把这个分组撑得很高）
+        brief = "%s · %s · 掩码 %s · 网关 %s" % (
+            mode, conf.get("ip") or "无", conf.get("mask") or "无",
+            conf.get("gateway") or "无")
+        self.lbl_current.config(text=brief)
+        self._log("当前配置：%s  DNS %s"
+                  % (brief, ", ".join(conf.get("dns") or []) or "无"), "info")
 
     # ------------------------------------------------------------ 推荐
     def _apply_seat(self):
         try:
             ip = NETPLAN.ip_for_seat(self.v_seat.get(), self.v_base.get())
         except ValueError as exc:
-            self.log.log(str(exc), "err")
+            self._log(str(exc), "err")
             return
         self.v_ip.set(ip)
-        self.log.log("座位号 %s -> IP %s" % (self.v_seat.get(), ip), "info")
+        self._log("座位号 %s -> IP %s" % (self.v_seat.get(), ip), "info")
         self._suggest()
 
     def _suggest(self):
@@ -230,14 +332,14 @@ class OtherTab(ttk.Frame):
         self.v_mask.set(plan["mask"])
         self.v_gateway.set(plan["gateway"])
         self.v_dns.set(", ".join(plan["dns"]))
-        self.lbl_plan.config(text=NETPLAN.describe(plan),
+        self.lbl_plan.config(text=_brief(NETPLAN.describe(plan)),
                              foreground="#b00020" if plan["problems"] else "#1e7b34")
         for note in plan["notes"]:
-            self.log.log("说明：%s" % note, "info")
+            self._log("说明：%s" % note, "info")
         for warn in plan["warnings"]:
-            self.log.log("注意：%s" % warn, "warn")
+            self._log("注意：%s" % warn, "warn")
         for prob in plan["problems"]:
-            self.log.log("错误：%s" % prob, "err")
+            self._log("错误：%s" % prob, "err")
 
     # ------------------------------------------------------------ 预览 / 应用
     def _current_commands(self, dhcp=False):
@@ -255,11 +357,11 @@ class OtherTab(ttk.Frame):
         try:
             cmds = self._current_commands()
         except ValueError as exc:
-            self.log.log(str(exc), "err")
+            self._log(str(exc), "err")
             return
-        self.log.log("将要执行的命令：", "info")
+        self._log("将要执行的命令：", "info")
         for line in NETCFG.format_commands(cmds):
-            self.log.log("  " + line, "info")
+            self._log("  " + line, "info")
 
     def _apply_static(self):
         try:
@@ -267,14 +369,14 @@ class OtherTab(ttk.Frame):
                                 gateway=self.v_gateway.get() or None,
                                 dns=self.v_dns.get() or None)
         except ValueError as exc:
-            self.log.log(str(exc), "err")
+            self._log(str(exc), "err")
             return
         if plan["problems"]:
             for prob in plan["problems"]:
-                self.log.log("错误：%s" % prob, "err")
+                self._log("错误：%s" % prob, "err")
             return
         for warn in plan["warnings"]:
-            self.log.log("注意：%s" % warn, "warn")
+            self._log("注意：%s" % warn, "warn")
         if not self.app.confirm("将把「%s」设为手动 IP：\n\n%s\n\n"
                                "应用后网络会短暂中断，确定继续？"
                                % (self.v_adapter.get(), NETPLAN.describe(plan))):
@@ -290,7 +392,7 @@ class OtherTab(ttk.Frame):
 
     def _run_commands(self, cmds):
         self._set_busy(True)
-        self.log.log("开始执行 %d 条命令…" % len(cmds), "info")
+        self._log("开始执行 %d 条命令…" % len(cmds), "info")
         self.app.bg.submit(lambda: NETCFG.apply_commands(cmds),
                            on_done=self._applied, on_error=self._failed)
 
@@ -298,20 +400,20 @@ class OtherTab(ttk.Frame):
         self._set_busy(False)
         for item in results:
             ok = item.get("code") == 0
-            self.log.log("%s %s" % ("成功" if ok else "失败", item.get("cmd")),
-                         "done" if ok else "err")
+            self._log("%s %s" % ("成功" if ok else "失败", item.get("cmd")),
+                      "done" if ok else "err")
             out = (item.get("out") or "").strip()
             if out and not ok:
-                self.log.log("  " + out.splitlines()[0][:200], "err")
+                self._log("  " + out.splitlines()[0][:200], "err")
         if all(item.get("code") == 0 for item in results):
-            self.log.log("配置已应用，正在重新读取当前配置…", "done")
+            self._log("配置已应用，正在重新读取当前配置…", "done")
             self._load_config()
         else:
-            self.log.log("有命令失败：请确认以管理员身份运行，且网卡名正确", "err")
+            self._log("有命令失败：请确认以管理员身份运行，且网卡名正确", "err")
 
     def _failed(self, exc):
         self._set_busy(False)
-        self.log.log("失败：%s" % exc, "err")
+        self._log("失败：%s" % exc, "err")
 
     def _set_busy(self, busy):
         state = "disabled" if busy else "normal"
@@ -320,14 +422,12 @@ class OtherTab(ttk.Frame):
                 btn.configure(state=state)
             except tk.TclError:
                 pass
-
     # ------------------------------------------------------------ 广播画面直连
     def _cast_options(self):
-        teacher = self.v_cast_teacher.get().strip()
+        teacher = self.picker.get() or self.v_cast_teacher.get().strip()
         if not teacher:
-            raise ValueError("先填教师机 IP")
-        group = self.v_cast_group.get().strip() or None
-        group = LIVECAST.group_for_teacher(teacher, group)
+            raise ValueError("先填教师机 IP（或点「自动获取」）")
+        group = LIVECAST.group_for_teacher(teacher, self.v_cast_group.get().strip() or None)
         try:
             udp = int(str(self.v_cast_udp.get()).strip() or LIVECAST.DEFAULT_UDP_PORT)
             http = int(str(self.v_cast_http.get()).strip() or LIVECAST.DEFAULT_HTTP_PORT)
@@ -340,69 +440,61 @@ class OtherTab(ttk.Frame):
             raise ValueError("UDP 与 HTTP 端口不能相同")
         return teacher, group, udp, http
 
-    def _cast_find_teacher(self):
-        """听 7777 的 teacherip 广播，把教师机 IP 填进来。"""
-        self.btn_cast_find.configure(state="disabled")
-        self.log.log("正在听 7777 广播识别教师机（最多 8 秒）…", "info")
+    def _resolve_ffmpeg(self):
+        return PLAYER.find_ffmpeg(explicit=self.v_cast_ffmpeg.get())
 
-        def done(result):
-            self.btn_cast_find.configure(state="normal")
-            if result is not None and getattr(result, "ok", False):
-                ip = getattr(result, "ip", "") or ""
-                if ip:
-                    self.v_cast_teacher.set(ip)
-                    self.log.log("识别到教师机 %s" % ip, "done")
-                    try:
-                        self.v_cast_group.set("")
-                        self.log.log("组播组将按 %s 推导"
-                                     % LIVECAST.group_for_teacher(ip), "info")
-                    except ValueError:
-                        pass
-                    return
-            detail = ""
-            if result is not None and hasattr(result, "describe"):
-                detail = result.describe()
-            self.log.log(detail or "没识别到教师机", "warn")
+    def _cast_browse_ffmpeg(self):
+        name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+        path = filedialog.askopenfilename(parent=self, title="选择播放器",
+                                         initialfile=name,
+                                         filetypes=[("播放器", "*.exe"), ("全部", "*")])
+        if path:
+            self.v_cast_ffmpeg.set(path)
+            self._refresh_player_hint()
 
-        def failed(exc):
-            self.btn_cast_find.configure(state="normal")
-            self.log.log("识别失败：%s" % exc, "err")
-
-        self.app.bg.submit(lambda: FINDER.find_teacher(timeout=8.0, require_lan=True),
-                           on_done=done, on_error=failed)
-
+    # ------------------------------------------------------------ 收流起停
     def _cast_start(self):
         if self.cast is not None and self.cast.running:
             return
         try:
             teacher, group, udp, http = self._cast_options()
         except ValueError as exc:
-            self.log.log(str(exc), "err")
+            self._log(str(exc), "err")
             return
         cast = LIVECAST.LiveCast(teacher, group=group, udp_port=udp, http_port=http,
                                  on_event=self._cast_event)
         try:
             url = cast.start()
         except OSError as exc:
-            self.log.log("启动失败：%s（端口被占用或没有加入组播的权限）" % exc, "err")
+            self._log("启动失败：%s（端口被占用或没有加入组播的权限）" % exc, "err")
             return
         self.cast = cast
+        self._last_frames = 0
+        self._last_progress = 0.0
+        self._reset_metrics()
         self.btn_cast_start.configure(state="disabled")
         self.btn_cast_stop.configure(state="normal")
-        self.v_cast_status.set("状态：收流中 · %s" % url)
-        self.log.log("收流已启动：%s" % url, "done")
+        self._teacher_changed()
+        self.v_cast_status.set("状态：等待画面 · %s（组播 %s）" % (url, group))
+        self._log("收流已启动：组播 %s:%d → %s" % (group, udp, url), "done")
+        if self.v_cast_auto.get():
+            self._start_watch()
+        else:
+            self._log("未勾选自动监听：请点「复制地址」自己用播放器打开", "info")
 
     def _cast_stop(self):
+        self._stop_watch()
+        self._stop_player("停止收流")
         if self.cast is None:
             return
         stats = self.cast.stats()
         self.cast.stop()
         self.cast = None
         self._cast_set_idle()
-        self.log.log("已停止：收包 %d，帧 %d（关键帧 %d），丢 %d，坏包 %d"
-                     % (stats.get("packets", 0), stats.get("frames", 0),
-                        stats.get("keyframes", 0), stats.get("lost", 0),
-                        stats.get("invalid", 0)), "head")
+        self._log("已停止：收包 %d，帧 %d（关键帧 %d），丢 %d，坏包 %d"
+                  % (stats.get("packets", 0), stats.get("frames", 0),
+                     stats.get("keyframes", 0), stats.get("lost", 0),
+                     stats.get("invalid", 0)), "head")
 
     def _cast_set_idle(self):
         try:
@@ -413,16 +505,84 @@ class OtherTab(ttk.Frame):
 
     def _cast_copy(self):
         if self.cast is None:
-            self.log.log("先点「开始收流」再复制地址", "warn")
+            self._log("先点「开始收流」才有地址可复制", "warn")
             return
         url = self.cast.url
         try:
             self.clipboard_clear()
             self.clipboard_append(url)
-            self.log.log("已复制 %s" % url, "done")
+            self._log("已复制 %s" % url, "done")
         except tk.TclError as exc:
-            self.log.log("复制失败：%s" % exc, "err")
+            self._log("复制失败：%s" % exc, "err")
 
+    # ------------------------------------------------------------ 播放器
+    def _launch_player(self):
+        """有画面时拉起播放器。主线程调用。"""
+        if self.cast is None or self.player is not None and self.player.alive():
+            return
+        exe = self._resolve_ffmpeg()
+        if not exe:
+            self._log("没找到 ffmpeg：请把学生端自带的 ffmpeg.exe 填到「播放器」里，"
+                      "或用「复制地址」自己播", "err")
+            self.lbl_cast_player.config(text="没找到 ffmpeg，可手工指定")
+            return
+        self.player = PLAYER.Player(exe, self.cast.url)
+        ok, msg = self.player.start()
+        if ok:
+            self._log("检测到广播画面，已拉起播放器：%s" % exe, "done")
+        else:
+            self._log(msg, "err")
+            self.player = None
+
+    def _stop_player(self, why):
+        if self.player is None:
+            return
+        player, self.player = self.player, None
+        if player.stop():
+            self._log("已关闭播放器（%s）" % why, "info")
+
+    def _player_alive(self):
+        if self.player is not None and not self.player.alive():
+            self.player = None
+        return self.player is not None
+
+    # ------------------------------------------------------------ 自动监听
+    def _start_watch(self):
+        self._stop_watch()
+        self._watch_stop = threading.Event()
+        self._watch_thread = threading.Thread(target=self._watch_loop,
+                                              name="cast-watch", daemon=True)
+        self._watch_thread.start()
+        self._log("自动监听已开启：出现画面就播放，画面停 %.0f 秒后自动关闭"
+                  % STALL_SECONDS, "info")
+
+    def _stop_watch(self):
+        self._watch_stop.set()
+        thread, self._watch_thread = self._watch_thread, None
+        if thread is not None and thread.is_alive():
+            thread.join(2.0)
+
+    def _watch_loop(self):
+        """后台轮询：帧数在涨就保活，停太久就关播放器。"""
+        while not self._watch_stop.wait(WATCH_INTERVAL):
+            cast = self.cast
+            if cast is None:
+                break
+            frames = cast.frames
+            now = time.time()
+            if frames != self._last_frames:
+                self._last_frames = frames
+                self._last_progress = now
+                if self.player is None:
+                    self.app.bg.post(self._launch_player)
+                continue
+            if not self._last_progress:
+                continue
+            idle = now - self._last_progress
+            if idle > STALL_SECONDS and self.player is not None:
+                self.app.bg.post(lambda: self._stop_player("画面已停 %.0f 秒" % idle))
+
+    # ------------------------------------------------------------ 事件回流
     def _cast_event(self, kind, data):
         """收流线程回调：统一搬回主线程再碰 Tk。"""
         self.app.bg.post(lambda k=kind, d=data: self._cast_handle(k, d))
@@ -430,14 +590,16 @@ class OtherTab(ttk.Frame):
     def _cast_handle(self, kind, data):
         if kind == "log":
             text, tag = data
-            self.log.log(text, tag)
+            self._log(text, tag)
             return
         if kind == "tick":
+            playing = "播放中" if self._player_alive() else "未播放"
             self.v_cast_status.set(
-                "状态：收流中 · 收包 %d，帧 %d（关键帧 %d，无关键帧 %d），丢 %d，播放端 %d"
+                "状态：收流中 · 收包 %d，帧 %d（关键帧 %d，无关键帧 %d），丢 %d，%s"
                 % (data.get("packets", 0), data.get("frames", 0),
                    data.get("keyframes", 0), data.get("keyless", 0),
-                   data.get("lost", 0), data.get("clients", 0)))
+                   data.get("lost", 0), playing))
+            self._update_metrics(data, playing)
             return
         if kind == "done":
             self.v_cast_status.set(
@@ -445,14 +607,56 @@ class OtherTab(ttk.Frame):
                 % (data.get("packets", 0), data.get("frames", 0), data.get("lost", 0)))
             self._cast_set_idle()
 
+    # ------------------------------------------------------------ 状态卡片
+    def _update_metrics(self, data, playing):
+        now = time.time()
+        frames = data.get("frames", 0)
+        if self._fps_t and now > self._fps_t:
+            delta = frames - self._fps_frames
+            dt = now - self._fps_t
+            if dt >= 0.3:
+                self._fps = delta / dt
+                self._fps_t, self._fps_frames = now, frames
+        else:
+            self._fps_t, self._fps_frames = now, frames
+        size = getattr(self.cast, "first_size", None) if self.cast else None
+        if size:
+            self.v_m_res.set("分辨率：%dx%d" % size)
+        else:
+            self.v_m_res.set("分辨率：—")
+        self.v_m_fps.set("帧率：%.1f fps" % self._fps if self._fps else "帧率：—")
+        self.v_m_count.set("累计：%d 帧 / %d 包，丢 %d"
+                           % (frames, data.get("packets", 0), data.get("lost", 0)))
+        self.v_m_player.set("播放器：%s" % playing)
+
+    def _reset_metrics(self):
+        self._fps = 0.0
+        self._fps_t = 0.0
+        self._fps_frames = 0
+        for var in (self.v_m_res, self.v_m_fps, self.v_m_count, self.v_m_player):
+            try:
+                var.set("—")
+            except tk.TclError:
+                pass
+        self.v_m_res.set("分辨率：—")
+        self.v_m_fps.set("帧率：—")
+        self.v_m_count.set("累计：0 帧 / 0 包")
+        self.v_m_player.set("播放器：未启动")
+
     # ------------------------------------------------------------ 生命周期
     def shutdown(self):
-        """退出钩子：停掉收流服务并恢复按钮状态。"""
+        """退出钩子：停监听、关播放器、停收流、恢复按钮状态。"""
+        self._stop_watch()
+        self._stop_player("程序退出")
         if self.cast is not None:
             try:
                 self.cast.stop()
             except Exception:
                 pass
             self.cast = None
+        try:
+            self.picker.shutdown()
+        except Exception:
+            pass
         self._cast_set_idle()
         self._set_busy(False)

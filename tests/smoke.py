@@ -2354,6 +2354,45 @@ def test_livecast_protocol():
     assert "log" in events or "tick" in events, events
 
 
+def test_player_module():
+    """播放器：命令拼装、ffmpeg 查找、起停（找不到可执行文件时必须安全失败）。"""
+    import os as _os
+    import shutil
+    from oseasy_toolkit.platform import player as PLAYER
+
+    cmd = PLAYER.build_command("ffmpeg", "http://127.0.0.1:17778/live.ts", "标题")
+    assert cmd[0] == "ffmpeg", cmd
+    assert "-i" in cmd and "http://127.0.0.1:17778/live.ts" in cmd, cmd
+    # 低延迟参数必须在 -i 之前（放在后面不生效）
+    assert cmd.index("-fflags") < cmd.index("-i"), cmd
+    assert cmd.index("-probesize") < cmd.index("-i"), cmd
+    plain = PLAYER.build_command("ffmpeg", "u", low_latency=False)
+    assert "-fflags" not in plain, plain
+    assert PLAYER.LOW_LATENCY_ARGS[0] == "-fflags"
+
+    # explicit 不存在时必须返回 None，而不是把路径原样返回
+    assert PLAYER.find_ffmpeg(explicit="/definitely/not/here") is None
+    bundled = PLAYER.find_bundled_ffmpeg()
+    assert bundled is None or _os.path.isfile(bundled), bundled
+
+    # 起停：可执行文件不存在 → 返回 False 并给说明
+    bad = PLAYER.Player("/definitely/not/here/ffmpeg", "http://127.0.0.1:1/live.ts")
+    ok, msg = bad.start()
+    assert ok is False and msg, (ok, msg)
+    assert bad.alive() is False
+    assert bad.stop() is False, "没跑起来的播放器 stop 应返回 False"
+
+    # 用一个立刻退出的程序验证 alive() 生命周期
+    exe = shutil.which("true") or "/bin/true"
+    if exe and _os.path.isfile(exe):
+        quick = PLAYER.Player(exe, "u")
+        ok, msg = quick.start()
+        assert ok is True, msg
+        deadline = time.time() + 5
+        while time.time() < deadline and quick.alive():
+            time.sleep(0.02)
+        assert quick.alive() is False, "立刻退出的进程应判定为不在运行"
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -2410,6 +2449,7 @@ def main():
     check("教师机 IP 发现(7777)", test_teacher_finder)
     check("解锁-键盘驱动与循环", test_unlock_driver_and_engine)
     check("其他-广播画面直连(收流/重组/TS)", test_livecast_protocol)
+    check("其他-播放器命令与起停", test_player_module)
     print()
     if failures:
         print("FAILED %d:" % len(failures))
