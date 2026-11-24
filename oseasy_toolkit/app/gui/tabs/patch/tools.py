@@ -8,11 +8,11 @@ from __future__ import annotations
 import os
 import time
 import tkinter as tk
-from tkinter import filedialog, simpledialog, ttk
+from tkinter import filedialog, ttk
 
 from oseasy_toolkit.features.patch import (broadcast, crypto, engine,
                                            shellcode, verify)
-from oseasy_toolkit.app.gui.widgets import labeled_entry
+from oseasy_toolkit.app.gui.widgets import ask_text, labeled_entry
 
 
 def _read_bytes(path):
@@ -191,8 +191,9 @@ class PasswordPage(ttk.Frame):
             self.log.log("读取失败: %s" % exc, "err")
 
     def set_pw(self):
-        new = simpledialog.askstring("设置密码", "新的退出密码（≤8 字节）", show="*",
-                                     parent=self.winfo_toplevel())
+        # 与 Agent 页共用同一套主题化输入框（simpledialog 的方角控件太扎眼）
+        new = ask_text(self.winfo_toplevel(), "设置密码",
+                       "新的退出密码（≤8 字节）", show="*")
         if not new:
             return
         pp, _src = self._pp()

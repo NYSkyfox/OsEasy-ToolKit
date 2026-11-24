@@ -302,6 +302,91 @@ def labeled_entry(parent, label, var, width=26, row=None, col=0):
     return e
 
 
+class TextPrompt(tk.Toplevel):
+    """单行文本输入对话框（替代 tkinter.simpledialog.askstring）。
+
+    simpledialog 用的是 1980 年代那套 tk 原生控件：没有图标、没有主题、
+    按钮是方角灰块，和本工具的其他窗口完全是两种风格。这里用 ttk 自己搭一个
+    小窗口：标题 / 说明 / 输入框 / 确定取消，Enter 提交、Esc 取消、
+    打开即全选，位置居中在父窗口上。
+    """
+
+    def __init__(self, parent, title, prompt, initial="", show=None, width=42):
+        tk.Toplevel.__init__(self, parent)
+        self.withdraw()
+        self.title(title)
+        self.resizable(True, False)
+        self.transient(parent.winfo_toplevel())
+        self.result = None
+        outer = ttk.Frame(self, padding=12)
+        outer.pack(fill="both", expand=True)
+        ttk.Label(outer, text=prompt or title, justify="left",
+                  wraplength=380).pack(anchor="w")
+        self.var = tk.StringVar(value="" if initial is None else str(initial))
+        self.entry = ttk.Entry(outer, textvariable=self.var, width=width,
+                               show=show or "")
+        self.entry.pack(fill="x", pady=(8, 0))
+        bar = ttk.Frame(outer)
+        bar.pack(fill="x", pady=(12, 0))
+        ttk.Button(bar, text="取消", width=8,
+                   command=self._cancel).pack(side="right")
+        self.btn_ok = ttk.Button(bar, text="确定", width=8, command=self._ok)
+        self.btn_ok.pack(side="right", padx=(0, 6))
+        self.entry.bind("<Return>", lambda _e: self._ok())
+        self.entry.bind("<Escape>", lambda _e: self._cancel())
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
+        self._place(parent)
+        self.deiconify()
+        self.entry.focus_set()
+        try:
+            self.entry.select_range(0, "end")
+            self.entry.icursor("end")
+        except tk.TclError:
+            pass
+        # 输入类对话框用局部 grab：只挡父窗口，不挡整个应用的其他顶层窗
+        try:
+            self.grab_set()
+        except tk.TclError:
+            pass
+
+    def _place(self, parent):
+        try:
+            self.update_idletasks()
+            w = max(320, self.winfo_reqwidth())
+            h = self.winfo_reqheight()
+            top = parent.winfo_toplevel()
+            x = top.winfo_rootx() + max(0, (top.winfo_width() - w) // 2)
+            y = top.winfo_rooty() + max(0, (top.winfo_height() - h) // 3)
+            self.geometry("%dx%d+%d+%d" % (w, h, x, y))
+        except tk.TclError:
+            pass
+
+    def _ok(self):
+        self.result = self.var.get()
+        self._close()
+
+    def _cancel(self):
+        self.result = None
+        self._close()
+
+    def _close(self):
+        try:
+            self.grab_release()
+        except tk.TclError:
+            pass
+        self.destroy()
+
+
+def ask_text(parent, title, prompt, initial="", show=None):
+    """弹出单行输入框并返回字符串；取消返回 None。"""
+    dlg = TextPrompt(parent, title, prompt, initial=initial, show=show)
+    try:
+        parent.wait_window(dlg)
+    except tk.TclError:
+        return None
+    return dlg.result
+
+
 class ContextMenu(object):
     """单行输入框 + 多行文本区的右键菜单。
 

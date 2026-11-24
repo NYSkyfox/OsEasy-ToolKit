@@ -41,6 +41,45 @@ class ToolKitApp(tk.Tk):
         self.entry_scroll = install_entry_drag_scroll(self)
         # 右键菜单：单行输入框 + 多行文本区（撤消/剪切/复制/粘贴/删除/全选/清空）
         self.ctx_menu = install_context_menus(self)
+        # 退出走 on_close（停服务/停泵再销毁）。此前没注册协议，点 X 是 Tk 默认
+        # 的硬销毁：残留的非守护线程会让进程变成「窗口没了但进程还在」。
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
+        # 模态 grab 看门狗：最小化时若还有子窗握着 grab，主窗口会彻底不响应
+        # （还原不了、任务栏关不掉）。这里兜底释放，还原后再交还。
+        self._grab_watch_id = None
+        self._grab_held_by_watch = False
+        self._watch_grab()
+
+    # ---- 模态 grab 看门狗 ----------------------------------------------
+    def _watch_grab(self):
+        """主窗口最小化时释放子窗的 grab，还原后交还。
+
+        正常的对话框（扫描、输入框）自己会在 Unmap/Map 上放/收 grab；这里是
+        最后一道保险：任何遗留的 grab 都不能把主窗口锁死。
+        """
+        self._grab_watch_id = None
+        try:
+            current = str(self.tk.call("grab", "current") or "")
+        except Exception:
+            current = ""
+        try:
+            iconic = self.state() == "iconic" or not self.winfo_ismapped()
+        except Exception:
+            iconic = False
+        try:
+            if iconic and current:
+                self.tk.call("grab", "release", current)
+                self._grab_held_by_watch = True
+            elif not iconic and self._grab_held_by_watch:
+                self._grab_held_by_watch = False
+                if current:
+                    self.tk.call("grab", "set", current)
+        except Exception:
+            self._grab_held_by_watch = False
+        try:
+            self._grab_watch_id = self.after(1500, self._watch_grab)
+        except tk.TclError:
+            pass
 
     def _build_menu(self):
         menubar = tk.Menu(self)
@@ -128,6 +167,12 @@ class ToolKitApp(tk.Tk):
             self.bg.stop()
         except Exception as exc:
             sys.stderr.write("停止后台任务泵失败: %s\n" % exc)
+        if self._grab_watch_id is not None:
+            try:
+                self.after_cancel(self._grab_watch_id)
+            except Exception:
+                pass
+            self._grab_watch_id = None
         self.destroy()
 
 

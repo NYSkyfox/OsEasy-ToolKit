@@ -363,9 +363,10 @@ CLI：
 
 | 列 | 含义 |
 |---|---|
+| 延迟ms | ICMP 往返时延；同网段常见 `<1`（原始输出就是 `<1ms`，不伪造成 0.0）；`-` 表示没测 ICMP |
 | 判定 | `Os-Easy 终端` / `在线（未识别）` / `仅 ARP` |
+| 置信度 | 协议应答=高；ICMP=中；仅 ARP=低（可点表头排序，一眼看出哪些行只是猜的） |
 | 依据 | 这次靠哪几种证据认定：`9030`、`8045`、`9003`、`ICMP`、`ARP` |
-| 置信度 | 协议应答=高；ICMP=中；仅 ARP=低 |
 | 详情 | 中文解释，例如 `9030 应答 non-vdi（本地桌面（非 VDI））`、`8045 应答 failed（LissHelper 在运行，但未加载 LISS SDK）`、`9003 可连接（教师端主通道）` |
 
 更完整的词表在扫描对话框顶栏「说明」里。
@@ -606,8 +607,18 @@ rva+anchor_off 处必须是 orig”。这类错误以后会被测试直接挡住
 | 截图 | 支持 | 支持（ctypes + GDI，标准库 zlib 编码 PNG） |
 | 适用 | 通用首选 | 学校机房等已预装 Python 的环境 |
 
-Python 模式的解释器可选 `auto / python / py -3 / python3`；`auto` 会拼成
-`python -c ... || py -3 -c ... || python3 -c ...`，命中任一即可，整条命令仍远小于 9030 单包 1023 B。
+Python 模式的解释器可选 `auto / python / py -3 / python3`。`auto` 拼成：
+
+    py -3 -c ... || python3 -c ... || python -c ... || powershell ... DownloadString('.../agent.ps1')
+
+**顺序为什么是 `py -3` 打头**：`py` 是 Windows 的 PEP 397 启动器，`-3` 只会拉起 Python 3；
+而 PATH 里的 `python` 可能是 Python 2（老教学镜像里很常见，`import urllib.request` 当场失败），
+也可能只是 Microsoft Store 的「应用执行别名」——跑起来什么也不干、退出码还是 0，`||` 不会再往下走。
+
+**末段是 PowerShell 兜底**：Python 模式会同时把 `/agent.py` 与 `/agent.ps1` 都挂到脚本服务上，
+目标机解释器全都不对时最后一条命令仍能用 PowerShell 版连回来，而不是「投放成功但永远等不到反连」。
+目标机实际下载了哪一份脚本会写进会话日志（`目标机已下载 /agent.ps1`），下发命令原文也会打印一行，
+排查时不用再猜链路上哪一段断了。整条命令仍远小于 9030 单包 1023 B（实测 537 B）。
 
     # GUI：目标端模式选 Python，解释器留 auto
     # CLI：
@@ -1100,3 +1111,22 @@ ScreenRender.exe 完全不参与。
 - ARP netns 三段实验（`arp lab`）没有中途停止入口，只能等它跑完；投毒循环可以停。
 - 扫描时若目标机只对个别探测无响应，失败原因经 `on_error` 以告警形式输出，
   不会把"发包失败"伪装成"主机不在网"。
+
+## 18. 本版修正（1.12.3）
+
+| 现象 | 根因 | 处理 |
+|---|---|---|
+| 扫描局域网报 `name 'cidr' is not defined` | `_start()` 用了未定义的局部名（1.12.2 已修，1.12.0 仍在） | 补上 `cidr = self.v_cidr.get().strip()`；`tools/check_undefined.py` 静态兜住同类问题 |
+| 扫描结果「延迟」全是 0.0、判定看着不准 | 中文 Windows 的 ping 输出是「时间<1ms」，旧正则写死 `time=`，永远匹配不到；「依据」列只有 112px，只能显示到 `804` | 正则改为只认 `<数字>ms` 且按首选编码解码；延迟列写 `<1`；依据列加宽到 172px；新增「置信度」列 |
+| 最小化后还原不了，任务栏关闭也无效 | 扫描对话框 `grab_set()` 是应用内模态，父窗最小化时 grab 仍在但已无窗口能接收点击；主窗口又没注册 `WM_DELETE_WINDOW`，点 X 是硬销毁，残留线程让进程变僵尸 | 对话框在父窗 `Unmap/Map` 上放/收 grab；主窗口注册 `on_close`；再加 1.5 s 一次的 grab 看门狗兜底 |
+| 9030 Agent 文件浏览的重命名对话框很老旧 | 用的是 `tkinter.simpledialog.askstring`（原生方角控件） | 新增 `widgets.ask_text`/`TextPrompt`：ttk 主题、居中对齐、Enter 提交、Esc 取消、打开即全选 |
+| 补丁页右上角有个不知用途的控件 | 动作栏右侧常驻的空进度条，空闲时就是一条凹陷空槽 | 进度区只在批处理期间出现，结束 2.5 s 后收回 |
+| SYSTEM Agent 的 Python 模式无效 | `auto` 链以 `python` 打头，常撞上 Python 2 或 Store 别名；失败后没有退路，也看不出取的是哪份脚本 | 链改为 `py -3 → python3 → python → PowerShell 兜底`；同时挂 `/agent.py` 与 `/agent.ps1`；下载与下发命令都进会话日志 |
+
+### 本版未能在本机验证的
+
+- **真实 Windows 上的最小化/还原行为**：grab 释放逻辑在 Xvfb 下用 `_release_grab_for_minimize/_restore_grab`
+  断言过状态机，但 Win32 窗口管理器与 Tk 的模态交互只能在真机上确认。若仍复现，请记录当时是否开着扫描/输入框。
+- **目标机 Python 解释器实际命中哪一个**：本机只验证了脚本本身可执行（loopback 端到端）、命令链形态与 9030 单包尺寸（537 B）；
+  `py -3` 在特定镜像上的可用性取决于目标机安装。会话日志里的「目标机已下载 …」可以反推。
+- **中文版 Windows 的真实 ping 文本**：用 GBK 字节构造样本验证了解析路径，未在真机抓取原文。

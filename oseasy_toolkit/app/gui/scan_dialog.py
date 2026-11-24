@@ -51,11 +51,35 @@ COLUMNS = (
     ("sel", "选", 34, "w"),
     ("ip", "IP", 118, "w"),
     ("mac", "MAC", 132, "w"),
-    ("rtt", "延迟", 62, "e"),
-    ("label", "判定", 108, "w"),
-    ("evidence", "依据", 112, "w"),
-    ("detail", "详情（中文解释）", 520, "w"),
+    ("rtt", "延迟ms", 66, "e"),
+    ("label", "判定", 122, "w"),
+    ("conf", "置信度", 62, "center"),
+    # 依据要能放下「ICMP、9030、9003、8045」这一整串：
+    # 原来 112px 只显示到「804」，看着就像判定依据不完整
+    ("evidence", "依据", 172, "w"),
+    ("detail", "详情（中文解释）", 470, "w"),
 )
+
+
+# 置信度排序权重：协议应答(高) > ICMP(中) > 仅 ARP(低)
+CONF_RANK = {"高": 0, "中": 1, "低": 2}
+
+
+def rtt_text(rtt):
+    """"延迟"列的文字。
+
+    同网段 ping 的原始输出是「<1ms」，解析出来是 0.0；直接印 0.0 会被当成
+    「没测到」。这里统一写成 "<1"，其余保留一位小数。
+    """
+    if rtt is None:
+        return "-"
+    try:
+        value = float(rtt)
+    except (TypeError, ValueError):
+        return "-"
+    if value < 1.0:
+        return "<1"
+    return "%.1f" % value
 
 
 class ScanDialog(tk.Toplevel):
@@ -65,7 +89,10 @@ class ScanDialog(tk.Toplevel):
         self.minsize(900, 520)
         self._center(parent, 1080, 660)
         self.transient(parent)
+        self._grab_state = "held"
+        self._parent_binds = []
         self.grab_set()
+        self._guard_grab(parent)
         self.on_use = on_use
         self.q = queue.Queue()
         self.stop_event = None
@@ -110,6 +137,72 @@ class ScanDialog(tk.Toplevel):
             self.geometry("%dx%d+%d+%d" % (w, h, x, y))
         except Exception:
             self.geometry("%dx%d" % (w, h))
+
+    # ---- 模态 grab 的护栏 ----------------------------------------------
+    # 本对话框是 grab_set() 的应用内模态。Windows 上「父窗口被最小化」时，
+    # transient 子窗一起被隐藏，但 Tk 的本地 grab 仍然生效且没有任何窗口能
+    # 接收点击 —— 表现就是主窗口既还原不了、任务栏关闭也无效，只能杀进程。
+    # 所以父窗口 Unmap 时主动放掉 grab，Map 回来再补上。
+    def _guard_grab(self, parent):
+        try:
+            self._parent_binds.append(
+                parent.bind("<Unmap>", self._on_parent_unmap, add="+"))
+            self._parent_binds.append(
+                parent.bind("<Map>", self._on_parent_map, add="+"))
+        except Exception:
+            pass
+
+    def _release_grab_for_minimize(self):
+        """放掉 grab 并把自己一起最小化（父窗被最小化时调用）。"""
+        if self._grab_state == "held":
+            try:
+                self.grab_release()
+            except Exception:
+                pass
+            self._grab_state = "released"
+        try:
+            self.iconify()
+        except Exception:
+            pass
+
+    def _restore_grab(self):
+        """父窗还原：把自己叫回来并重新握住 grab。"""
+        try:
+            if not self.winfo_exists():
+                return
+            self.deiconify()
+            if self._grab_state == "released":
+                self.grab_set()
+                self._grab_state = "held"
+        except Exception:
+            pass
+
+    def _on_parent_unmap(self, _event=None):
+        try:
+            iconic = self.master.winfo_toplevel().state() == "iconic"
+        except Exception:
+            iconic = True
+        if not iconic:
+            return
+        self._release_grab_for_minimize()
+
+    def _on_parent_map(self, _event=None):
+        try:
+            if self.master.winfo_toplevel().state() == "iconic":
+                return
+        except Exception:
+            return
+        self._restore_grab()
+
+    def _drop_grab_guard(self):
+        parent = self.master
+        for seq in self._parent_binds:
+            try:
+                parent.unbind("<Unmap>", seq)
+                parent.unbind("<Map>", seq)
+            except Exception:
+                pass
+        self._parent_binds = []
 
     def _build(self):
         top = ttk.Frame(self, padding=8)
@@ -281,10 +374,12 @@ class ScanDialog(tk.Toplevel):
                 self.after_cancel(self._poll_id)
             except Exception:
                 pass
+        self._drop_grab_guard()
         try:
             self.grab_release()
         except Exception:
             pass
+        self._grab_state = "released"
         self.destroy()
 
     # ---- 队列泵 --------------------------------------------------------
@@ -346,8 +441,9 @@ class ScanDialog(tk.Toplevel):
     def _values(self, rec):
         return ("[x]" if rec["ip"] in self.selected else "[ ]",
                 rec["ip"], rec.get("mac") or "-",
-                ("%.1f" % rec["rtt_ms"]) if rec.get("rtt_ms") is not None else "-",
+                rtt_text(rec.get("rtt_ms")),
                 rec.get("label") or "-",
+                rec.get("confidence") or "-",
                 D.evidence_text(rec) or "-",
                 rec.get("detail") or "")
 
@@ -364,6 +460,8 @@ class ScanDialog(tk.Toplevel):
             return (rec.get("mac") or "zz")
         if key == "label":
             return (rec.get("label") or "")
+        if key == "conf":
+            return (CONF_RANK.get(rec.get("confidence") or "", 9), _ip_int(rec["ip"]))
         if key == "evidence":
             return (D.evidence_text(rec),)
         return (_ip_int(rec["ip"]),)

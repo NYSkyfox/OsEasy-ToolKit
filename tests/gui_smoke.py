@@ -407,6 +407,51 @@ def main():
         assert len(dlg.rows) == 2, dlg.rows
         dlg._select_os_easy()
         assert dlg.selected == {"10.0.0.2"}, dlg.selected
+
+        # 延迟列：亚毫秒写 "<1"，不能显示成 0.0（中文 Windows 的输出解析）
+        assert dlg.tree.item("10.0.0.2", "values")[3] == "1.2", \
+            dlg.tree.item("10.0.0.2", "values")
+        dlg._add_row({"ip": "10.0.0.3", "rtt_ms": 0.0, "kind": "online"})
+        assert dlg.tree.item("10.0.0.3", "values")[3] == "<1", \
+            dlg.tree.item("10.0.0.3", "values")
+
+        # 模态 grab 护栏：父窗最小化必须放掉 grab，否则主窗点不动也关不掉
+        assert dlg._grab_state == "held", dlg._grab_state
+        dlg._release_grab_for_minimize()
+        pump(app, 0.1)
+        assert dlg._grab_state == "released", dlg._grab_state
+        dlg._restore_grab()
+        pump(app, 0.1)
+        assert dlg._grab_state == "held", dlg._grab_state
+        # 主窗口装了看门狗兜底（防止任何遗留 grab 把主窗锁死）
+        assert app._grab_watch_id is not None, "grab 看门狗未启动"
+        assert app.protocol("WM_DELETE_WINDOW"), "主窗口未注册退出协议"
+
+        # 主题化输入框：替代 simpledialog 的老式对话框
+        from oseasy_toolkit.app.gui.widgets import TextPrompt
+        _prompt = TextPrompt(app, "重命名", "新名称", initial="old.txt")
+        pump(app, 0.1)
+        assert _prompt.var.get() == "old.txt", _prompt.var.get()
+        _prompt.var.set("new.txt")
+        _prompt._ok()
+        pump(app, 0.1)
+        assert _prompt.result == "new.txt", _prompt.result
+        assert not _prompt.winfo_exists(), "输入框关闭后仍存在"
+
+        # 补丁页：进度条空闲时必须收起（原来那块空凹槽被当成不明控件）
+        assert app.patch._prog_visible is False, app.patch._prog_visible
+        assert not app.patch.prog.winfo_ismapped(), "空闲进度条仍然可见"
+        app.patch._prog_start("应用（2 项）", 2)
+        pump(app, 0.1)
+        assert app.patch._prog_visible is True, app.patch._prog_visible
+        app.patch._prog_finish("完成 2/2")
+        pump(app, 0.1)
+        assert app.patch.lbl_prog.cget("text") == "完成 2/2"
+        app.patch._prog_hide()
+        pump(app, 0.1)
+        assert app.patch._prog_visible is False, app.patch._prog_visible
+        assert not app.patch.prog.winfo_ismapped(), "进度条收不回去"
+
         dlg._use()
         pump(app, 0.1)
         assert used == ["10.0.0.2"], used

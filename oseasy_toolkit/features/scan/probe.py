@@ -2,6 +2,7 @@
 """探测原语与证据分级：ICMP/TCP/9030/8045 单点探测、ARP 缓存读取、结果派生字段与中文说明。"""
 from __future__ import annotations
 
+import locale
 import os
 import re
 import socket
@@ -18,8 +19,36 @@ DEFAULT_WORKERS = 64
 # --------------------------------------------------------------------------
 # 探测原语
 # --------------------------------------------------------------------------
+# RTT 取值：只认 "<数字>ms" 这个形状，不要求前面的英文单词。
+# 中文 Windows 的 ping 输出是「时间<1ms」「时间=2ms」，旧正则写死了 time=，
+# 于是永远匹配不到、延迟列恒为 0.0（用户报的「延迟不准」就是这个）。
+_RTT_RE = re.compile(r"([=<])\s*(\d+(?:\.\d+)?)\s*ms", re.I)
+_TTL_RE = re.compile(r"TTL[=:]\s*\d+", re.I)
+
+
+def _ping_text(raw):
+    """把 ping 的原始输出解成文本。
+
+    中文 Windows 的控制台输出是 cp936(GBK)，照 utf-8 硬解会把「时间」这两个字
+    变成替换符；虽然 rtt 取值已经不依赖中文，但留着乱码会误导排查，所以按
+    当前首选编码解码，失败再退回 GBK。
+    """
+    for enc in (locale.getpreferredencoding(False), "gbk", "utf-8"):
+        if not enc:
+            continue
+        try:
+            return raw.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return raw.decode("utf-8", "replace")
+
+
 def ping(host, timeout=DEFAULT_TIMEOUT):
-    """系统 ping，返回 RTT 毫秒或 None。"""
+    """系统 ping，返回 RTT 毫秒或 None。
+
+    "<1ms"（本机同网段最常见）按 0.0 返回，展示层会写成 "<1"，
+    不会伪造一个精确的亚毫秒数值。
+    """
     if os.name == "nt":
         cmd = ["ping", "-n", "1", "-w", str(max(200, int(timeout * 1000))), host]
     else:
@@ -31,14 +60,18 @@ def ping(host, timeout=DEFAULT_TIMEOUT):
         return None
     if p.returncode != 0:
         return None
-    text = p.stdout.decode("utf-8", "replace")
-    m = re.search(r"time[=<]\s*([\d.]+)\s*ms", text, re.I)
+    text = _ping_text(p.stdout or b"")
+    m = _RTT_RE.search(text)
     if m:
         try:
-            return float(m.group(1))
+            value = float(m.group(2))
         except ValueError:
-            pass
-    return 0.0 if re.search(r"TTL[=:]\s*\d+", text, re.I) else None
+            value = 0.0
+        # 「<1ms」是"小于 1 毫秒"，不是一个测出来的 1.0：按 0.0 返回，
+        # 展示层写成 "<1"，不要伪造位数。
+        return 0.0 if m.group(1) == "<" else value
+    # 拿不到具体数值：靠 TTL 判定确实有应答（部分精简版 ping 不打印时延）
+    return 0.0 if _TTL_RE.search(text) else None
 
 
 def tcp_open(host, port, timeout=0.4):

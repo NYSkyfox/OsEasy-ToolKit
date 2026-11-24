@@ -109,10 +109,11 @@ class PatchTab(ttk.Frame):
             btn = ttk.Button(bar, text=text, command=cmd)
             btn.pack(side="left", padx=(8, 2) if text == "应用选中" else 2)
             self._action_buttons.append(btn)
+        # 进度条/结果文字平时不显示：空闲时它只是一条空凹槽，看着像个
+        # 不明用途的控件（用户报的「右上角多出来的东西」就是它）。
         self.prog = ttk.Progressbar(bar, mode="determinate", maximum=100, length=120)
-        self.prog.pack(side="right", padx=(6, 0))
         self.lbl_prog = ttk.Label(bar, text="", foreground="#666666")
-        self.lbl_prog.pack(side="right")
+        self._prog_visible = False
 
     def _build_tools(self):
         tools = ttk.Notebook(self)
@@ -250,14 +251,50 @@ class PatchTab(ttk.Frame):
         self.backup.refresh(silent=True)
 
     # ================= 批量执行（进度 + 汇总） =================
+    def _prog_show(self, show=True):
+        """进度条只在真跑批处理时出现，结束后收回，不留空槽。"""
+        if show and not self._prog_visible:
+            self.prog.pack(side="right", padx=(6, 0))
+            self.lbl_prog.pack(side="right")
+            self._prog_visible = True
+        elif not show and self._prog_visible:
+            self.prog.pack_forget()
+            self.lbl_prog.pack_forget()
+            self._prog_visible = False
+
     def _prog_start(self, text, total):
+        self._prog_show(True)
         self.prog.configure(value=0, maximum=max(1, total))
         self.lbl_prog.config(text=text)
         self.log.log(text, "head")
 
+    def _prog_finish(self, text):
+        """批处理结束：显示最终结果，2.5 秒后把进度区整体收起。"""
+        self._prog_show(True)
+        self.lbl_prog.config(text=text)
+        self._cancel_prog_hide()
+        try:
+            self._prog_hide_id = self.after(2500, self._prog_hide)
+        except tk.TclError:
+            self._prog_hide_id = None
+
+    def _cancel_prog_hide(self):
+        hid = getattr(self, "_prog_hide_id", None)
+        if hid is not None:
+            try:
+                self.after_cancel(hid)
+            except Exception:
+                pass
+            self._prog_hide_id = None
+
+    def _prog_hide(self):
+        self._prog_hide_id = None
+        self.lbl_prog.config(text="")
+        self._prog_show(False)
+
     def _prog_text(self, text):
         """进度条右侧的最终结果文字（内存补丁等子页结束时写）。"""
-        self.lbl_prog.config(text=text)
+        self._prog_finish(text)
 
     def _batch_step(self, key, ok, msg, idx, total):
         self.prog.configure(value=idx + 1)
@@ -271,7 +308,7 @@ class PatchTab(ttk.Frame):
         ok_n = sum(1 for _k, ok, _m in results if ok)
         fail = [k for k, ok, _m in results if not ok]
         self.prog.configure(value=len(results), maximum=max(1, len(results)))
-        self.lbl_prog.config(text="完成 %d/%d" % (ok_n, len(results)))
+        self._prog_finish("完成 %d/%d" % (ok_n, len(results)))
         self.log.log("%s 完成：成功 %d，失败 %d%s"
                      % (title, ok_n, len(fail),
                         "（%s）" % ", ".join(fail) if fail else ""),
@@ -279,7 +316,7 @@ class PatchTab(ttk.Frame):
         self.refresh()
 
     def _batch_error(self, exc):
-        self.lbl_prog.config(text="失败")
+        self._prog_finish("失败")
         self.log.log("执行异常: %s" % exc, "err")
         self.refresh()
 
@@ -341,6 +378,7 @@ class PatchTab(ttk.Frame):
         """退出钩子（R36）：本页不持有长驻服务，只阻止后台结果再回写界面。"""
         self._closing = True
         self._refresh_pending = False
+        self._cancel_prog_hide()
         if self._refreshing:
             self.log.log("退出时仍有状态检测在后台运行，结果将被丢弃", "warn")
 

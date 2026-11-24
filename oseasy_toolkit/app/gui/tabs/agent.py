@@ -10,7 +10,8 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.features import agent_py as AP
 from oseasy_toolkit.features import mmpc9030 as S
-from oseasy_toolkit.app.gui.widgets import LogPanel, labeled_entry, trim_text
+from oseasy_toolkit.app.gui.widgets import (LogPanel, ask_text, labeled_entry,
+                                            trim_text)
 
 
 def _norm_remote(path):
@@ -197,7 +198,7 @@ class AgentPanel(ttk.Frame):
         self.cb_interp.configure(state="readonly" if py else "disabled")
         if py:
             self.lbl_mode_hint.config(
-                text="Python：不依赖执行策略；auto 依次尝试 python / py -3 / python3")
+                text="Python：不依赖执行策略；auto 依次尝试 py -3 / python3 / python，全都不行时回退 PowerShell")
         else:
             self.lbl_mode_hint.config(
                 text="PowerShell：IEX 内存执行，兼容性最好")
@@ -448,7 +449,11 @@ class AgentPanel(ttk.Frame):
                                   on_log=self._alog, on_agent=self._agent_ready,
                                   mode=mode, interp=interp)
             ports = sess.start(ip)
-            res = S.deploy_agent_cmd3(host, sess.cmd3(ip))
+            cmd3 = sess.cmd3(ip)
+            # 把真正下发的命令行写进日志：解释器/路径/兜底是否成型一眼可见，
+            # 不必再去翻代码猜「为什么等不到反连」。
+            self._alog("下发命令：%s" % cmd3, "dim")
+            res = S.deploy_agent_cmd3(host, cmd3)
             return sess, ports, res
 
         self.app.bg.submit(work, on_done=self._deploy_sent, on_error=self._deploy_failed)
@@ -811,9 +816,9 @@ class AgentPanel(ttk.Frame):
         self._append_out("[ok] %s\n" % text)
 
     def _ask(self, title, prompt, initial=""):
-        from tkinter import simpledialog
-        return simpledialog.askstring(title, prompt, initialvalue=initial,
-                                      parent=self.winfo_toplevel())
+        # 用自绘的 ttk 输入框：simpledialog 的老式方角控件与整页风格不搭。
+        # 返回值语义不变（取消时返回 None），调用点无需改动。
+        return ask_text(self.winfo_toplevel(), title, prompt, initial=initial)
 
     def _xfer_start(self, text):
         self._xfer_busy = True
