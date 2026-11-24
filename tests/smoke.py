@@ -2372,6 +2372,18 @@ def test_player_module():
 
     # explicit 不存在时必须返回 None，而不是把路径原样返回
     assert PLAYER.find_ffmpeg(explicit="/definitely/not/here") is None
+    assert PLAYER.find_ffmpeg_with_source(explicit="/definitely/not/here") == (None, None)
+
+    # 来源必须能区分：临时目录里放一个假 ffmpeg，报 bundled；显式指定报 explicit
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        fake = _os.path.join(tmp, PLAYER.FFMPEG_NAME)
+        open(fake, "wb").close()
+        path, source = PLAYER.find_ffmpeg_with_source(extra_dirs=(tmp,))
+        assert path == fake and source == "bundled", (path, source)
+        path, source = PLAYER.find_ffmpeg_with_source(explicit=fake)
+        assert path == fake and source == "explicit", (path, source)
+        assert PLAYER.find_ffmpeg(extra_dirs=(tmp,)) == fake
     bundled = PLAYER.find_bundled_ffmpeg()
     assert bundled is None or _os.path.isfile(bundled), bundled
 
@@ -2433,6 +2445,17 @@ def test_package_scope():
     # 精简包必须真的比完整包小（防止白名单被放宽成全部）
     assert len(core) < len(full), (len(core), len(full))
 
+def test_no_undefined_globals():
+    """静态检查：模块里不能有「用了但没定义」的全局名（专抓漏 import）。
+
+    这条是真出过事：OtherTab 重写时漏了 `import time`，自动监听线程第一次循环就
+    NameError 死掉，播放器永远拉不起来，界面上只留一行「内部错误」。
+    """
+    res = subprocess.run([sys.executable,
+                          os.path.join(ROOT, "tools", "check_undefined.py")],
+                         capture_output=True, text=True)
+    assert res.returncode == 0, (res.stdout or "") + (res.stderr or "")
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -2491,6 +2514,7 @@ def main():
     check("其他-广播画面直连(收流/重组/TS)", test_livecast_protocol)
     check("其他-播放器命令与起停", test_player_module)
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
+    check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:
         print("FAILED %d:" % len(failures))

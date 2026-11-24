@@ -240,8 +240,9 @@ class ScanDialog(tk.Toplevel):
         if timeout <= 0 or workers <= 0:
             messagebox.showerror("参数错误", "超时/并发必须大于 0。", parent=self)
             return
+        cidr = self.v_cidr.get().strip()
         try:
-            targets = D.scan_targets(cidr=self.v_cidr.get().strip())
+            targets = D.scan_targets(cidr=cidr)
         except Exception as exc:
             messagebox.showerror("网段错误", str(exc), parent=self)
             return

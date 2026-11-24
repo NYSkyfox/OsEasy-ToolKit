@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import shutil
+import socket
 import sys
 import tempfile
 import threading
@@ -687,6 +689,49 @@ def main():
         assert not app.other.btn_cast_start.instate(["disabled"]), "开始按钮应恢复可用"
         app.other.v_cast_udp.set("7778")
         app.other.v_cast_http.set("17778")
+
+        # 状态卡片：tick 回调必须真的跑通（曾因缺 import time 静默抛 NameError）
+        app.other._update_metrics({"frames": 3, "packets": 9, "lost": 0}, "未播放")
+        assert "3 帧" in app.other.v_m_count.get(), app.other.v_m_count.get()
+        assert "9 包" in app.other.v_m_count.get(), app.other.v_m_count.get()
+        app.other._reset_metrics()
+        assert app.other.v_m_count.get() == "累计：0 帧 / 0 包", app.other.v_m_count.get()
+
+        # 自动监听：喂一帧真分片，必须自己把播放器拉起来（用 /bin/true 冒充 ffmpeg）
+        _true = shutil.which("true")
+        if _true:
+            import struct as _struct
+            app.other.v_cast_udp.set("17799")
+            app.other.v_cast_http.set("17798")
+            app.other.v_cast_auto.set(True)
+            app.other.v_cast_ffmpeg.set(_true)
+            # 收流端按「源 IP == 教师机 IP」过滤，所以这里把教师机设成回环地址
+            app.other.picker.set_ip("127.0.0.1")
+            app.other.log.clear()
+            app.other._cast_start()
+            _sps = b"\x00\x00\x00\x01\x67\x42\x00\x1e"
+            _pps = b"\x00\x00\x00\x01\x68\xce\x3c\x80"
+            _idr = b"\x00\x00\x00\x01\x65" + bytes(range(64)) * 8
+            _frame = _sps + _pps + _idr
+            _hdr = _struct.pack("<8H", 0xFFFF, 0, 1, 640, 480, 1, 640, 480)
+            _tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                _deadline = time.time() + 20
+                while time.time() < _deadline:
+                    _tx.sendto(_hdr + _frame, ("127.0.0.1", 17799))
+                    if "已拉起播放器" in app.other.log.dump():
+                        break
+                    pump(app, 0.2)
+            finally:
+                _tx.close()
+            _dump = app.other.log.dump()
+            assert "已拉起播放器" in _dump, _dump[-600:]
+            assert "NameError" not in _dump, _dump[-600:]
+            app.other._cast_stop()
+            app.other.v_cast_ffmpeg.set("")
+            app.other.v_cast_udp.set("7778")
+            app.other.v_cast_http.set("17778")
+            app.other.picker.set_ip("192.168.1.200")
 
         # ---- 本轮审查修复项的回归断言 ----
         # R36：每个页签都必须实现 shutdown()，退出流程按表调用而不是 hasattr 探测

@@ -30,11 +30,15 @@ LOW_LATENCY_ARGS = ("-fflags", "nobuffer",
 DEFAULT_TITLE = "OsEasy 屏幕广播"
 
 
-def find_ffmpeg(extra_dirs=(), explicit=""):
-    """找一个可用的 ffmpeg。explicit 优先，其次安装目录，最后 PATH。都没有返回 None。"""
+def find_ffmpeg_with_source(explicit="", extra_dirs=()):
+    """找 ffmpeg 并说明来源。返回 (路径, 来源)，找不到返回 (None, None)。
+
+    来源取值："explicit"（用户手工指定）/ "bundled"（学生端自带）/ "path"（系统 PATH）。
+    界面靠它显示「学生端自带」还是「系统 PATH」——比事后比较字符串可靠。
+    """
     explicit = (explicit or "").strip()
     if explicit:
-        return explicit if os.path.isfile(explicit) else None
+        return (explicit, "explicit") if os.path.isfile(explicit) else (None, None)
     seen = []
     for folder in list(extra_dirs) + list(INSTALL_DIRS):
         if not folder or folder in seen:
@@ -42,8 +46,14 @@ def find_ffmpeg(extra_dirs=(), explicit=""):
         seen.append(folder)
         candidate = os.path.join(folder, FFMPEG_NAME)
         if os.path.isfile(candidate):
-            return candidate
-    return shutil.which("ffmpeg")
+            return candidate, "bundled"
+    which = shutil.which("ffmpeg")
+    return (which, "path") if which else (None, None)
+
+
+def find_ffmpeg(extra_dirs=(), explicit=""):
+    """找一个可用的 ffmpeg。explicit 优先，其次安装目录，最后 PATH。都没有返回 None。"""
+    return find_ffmpeg_with_source(explicit=explicit, extra_dirs=extra_dirs)[0]
 
 
 def find_bundled_ffmpeg(extra_dirs=()):

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 import tkinter as tk
 from tkinter import filedialog, ttk
 
@@ -249,12 +250,12 @@ class OtherTab(ttk.Frame):
             self._log("已以管理员身份运行，可以直接应用 IP 设置", "info")
 
     def _refresh_player_hint(self):
-        exe = self._resolve_ffmpeg()
+        exe, source = PLAYER.find_ffmpeg_with_source(explicit=self.v_cast_ffmpeg.get())
         if exe:
-            bundled = PLAYER.find_bundled_ffmpeg()
-            self.lbl_cast_player.config(
-                text="已找到：%s%s" % (os.path.basename(exe),
-                                       "（学生端自带）" if exe == bundled else "（系统 PATH）"))
+            label = {"bundled": "学生端自带", "path": "系统 PATH",
+                     "explicit": "手工指定"}.get(source, "")
+            self.lbl_cast_player.config(text="已找到：%s（%s）"
+                                             % (os.path.basename(exe), label))
         else:
             self.lbl_cast_player.config(text="没找到 ffmpeg，可手工指定")
 
