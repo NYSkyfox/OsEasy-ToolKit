@@ -555,6 +555,37 @@ def test_agent_python_mode():
     one = AP.build_py_cmd3("10.13.0.200", 8080, interp="py -3")
     assert one.startswith('py -3 -c "') and "||" not in one
 
+    # 绝对路径模式：SYSTEM 的 PATH 里常有不到 python（机房 python 多装在某个
+    # 用户的 LocalAppData 下），此时必须用带引号的绝对路径，命令里不能再出现裸
+    # 的 python/py 名字。
+    exe = r"C:\Users\jszx\AppData\Local\Programs\Python\Python39\python.exe"
+    by_exe = AP.build_py_cmd3("10.13.0.200", 8080, "python", "/agent.py", exe=exe)
+    assert by_exe.startswith('"%s" -c "' % exe), by_exe[:60]
+    assert "py -3" not in by_exe and " python " not in by_exe, by_exe
+    assert "/agent.py" in by_exe
+    # 已经带引号的路径不会被包成两层引号
+    quoted = AP.build_py_cmd3("10.13.0.200", 8080, "python", "/agent.py",
+                              exe='"%s"' % exe)
+    assert quoted == by_exe, quoted[:60]
+    # 显式路径 + PS 兜底也塞得进 9030 单包
+    both = AP.build_py_cmd3("10.13.0.200", 8080, "python", "/agent.py",
+                            ps_path="/agent.ps1", exe=exe)
+    assert "DownloadString" in both
+    _p = _json.dumps({"type": "killallproc", "cmd1": "", "cmd3": both},
+                     separators=(",", ":"))
+    assert len(_p.encode("utf-8")) <= 1023, len(_p)
+
+    # 探测命令：单行、cmd 内建、写盘标记，且远小于 9030 上限
+    probe = AP.build_py_probe_cmd3()
+    assert AP.PY_PROBE_MARKER in probe, probe
+    for token in ("whoami", "where python", "where py", "python -V", "py -3 -V"):
+        assert token in probe, (token, probe)
+    _pp = _json.dumps({"type": "killallproc", "cmd1": "", "cmd3": probe},
+                      separators=(",", ":"))
+    assert len(_pp.encode("utf-8")) <= 1023, len(_pp)
+    # 自定义落地路径也生效
+    assert "D:\\tmp\\p.txt" in AP.build_py_probe_cmd3(marker="D:\\tmp\\p.txt")
+
     # 服务端确实按 /agent.py 提供脚本
     sess = A.AgentSession(bind="127.0.0.1", accept_timeout=8, mode="python")
     ports = sess.start("127.0.0.1")
@@ -565,7 +596,9 @@ def test_agent_python_mode():
         assert sess.script_path == "/agent.py", sess.script_path
         assert b"def main()" in body, body[:80]
         cmd = sess.cmd3("127.0.0.1")
-        assert "/agent.py" in cmd and "/agent.ps1" in cmd, cmd
+        assert "/agent.py" in cmd, cmd
+        # 默认不带 PowerShell 兜底（避免把杀软拦截点请回来），但脚本仍挂着
+        assert "powershell" not in cmd, cmd
         # Python 模式也必须能取到 PS 脚本，否则兜底命令只会拿到 404
         ps = urllib.request.urlopen(
             "http://127.0.0.1:%d/agent.ps1" % sess.http_port, timeout=5).read()
@@ -2497,6 +2530,60 @@ def test_agent_script_routes():
     finally:
         srv.stop()
 
+def test_prefs_and_pysession():
+    """界面偏好往返 + AgentSession 把 python 绝对路径带进 cmd3。"""
+    import stat as _stat
+    import tempfile as _tmp
+    from oseasy_toolkit.features import prefs
+    from oseasy_toolkit.features import agent as A
+
+    old_dir = os.environ.get("OSEASY_CACHE_DIR")
+    root = _tmp.mkdtemp()
+    os.environ["OSEASY_CACHE_DIR"] = root
+    try:
+        assert prefs.load() == {}, prefs.load()
+        assert prefs.put("py_exe", r"C:\Python39\python.exe") is True
+        assert prefs.get("py_exe") == r"C:\Python39\python.exe", prefs.get("py_exe")
+        assert prefs.get("missing", "dflt") == "dflt"
+        # 显式要求回退时才拼 PowerShell
+        sess2 = A.AgentSession(bind="127.0.0.1", accept_timeout=5,
+                               mode="python", py_exe=r"C:\Python39\python.exe",
+                               ps_fallback=True)
+        sess2.start("127.0.0.1")
+        try:
+            assert "DownloadString" in sess2.cmd3("127.0.0.1")
+        finally:
+            sess2.stop()
+
+        # 文件坏掉时静默降级，不抛
+        with open(prefs.pref_path(), "w", encoding="utf-8") as fh:
+            fh.write("{not json")
+        assert prefs.load() == {}, prefs.load()
+        assert prefs.put("py_exe", "x") is True
+
+        sess = A.AgentSession(bind="127.0.0.1", accept_timeout=5,
+                              mode="python", interp="auto",
+                              py_exe=r"C:\Python39\python.exe")
+        ports = sess.start("127.0.0.1")
+        try:
+            cmd = sess.cmd3("127.0.0.1")
+            assert cmd.startswith('"C:\\Python39\\python.exe" -c "'), cmd[:60]
+            # 默认不引入 powershell：用户换 Python 模式往往正是为了躲开
+            # SysWOW64\WindowsPowerShell 的杀软拦截
+            assert "DownloadString" not in cmd and "powershell" not in cmd, cmd
+            # 反连端口注入在脚本体里（命令里只有脚本 HTTP 端口），不能丢
+            import urllib.request
+            body = urllib.request.urlopen(
+                "http://127.0.0.1:%d/agent.py" % ports["http"], timeout=5).read()
+            assert ("PORT = %d" % ports["rev"]).encode() in body, body[:200]
+        finally:
+            sess.stop()
+    finally:
+        if old_dir is None:
+            os.environ.pop("OSEASY_CACHE_DIR", None)
+        else:
+            os.environ["OSEASY_CACHE_DIR"] = old_dir
+
 def test_package_scope():
     """打包脚本的收录范围：latest 只含运行代码，不带 docs/tests/截图。"""
     import importlib.util
@@ -2607,6 +2694,7 @@ def main():
     check("其他-播放器命令与起停", test_player_module)
     check("中文 ping 延迟解析", test_ping_rtt_parsing)
     check("脚本分发双路径(py/ps1)", test_agent_script_routes)
+    check("界面偏好与 python 绝对路径", test_prefs_and_pysession)
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()

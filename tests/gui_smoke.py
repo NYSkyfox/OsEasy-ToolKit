@@ -379,9 +379,47 @@ def main():
         assert atab._mode() == "python", atab._mode()
         assert str(atab.cb_interp.cget("state")) == "readonly"
         assert "Python" in atab.lbl_mode_hint.cget("text")
+
+        # 解释器路径：Python 模式下可编辑；填了绝对路径就不再提示「去探测」
+        assert str(atab.e_py_exe.cget("state")) == "normal"
+        atab.v_py_exe.set(r"C:\Python39\python.exe")
+        atab._mode_changed()
+        assert atab._py_exe() == r"C:\Python39\python.exe", atab._py_exe()
+        assert atab.lbl_exe_hint.cget("text") == "", atab.lbl_exe_hint.cget("text")
+        atab.v_py_exe.set("")
+        atab._mode_changed()
+        assert "探测" in atab.lbl_exe_hint.cget("text"), atab.lbl_exe_hint.cget("text")
+
+        # 「探测」必须真的下发探测命令（桩掉 UDP 发送，不依赖真实目标机）
+        from oseasy_toolkit.features import mmpc9030 as _S9030
+        _cap = {}
+
+        def _fake_deploy(host, cmd3, **kw):
+            _cap["host"] = host
+            _cap["cmd3"] = cmd3
+            return {"sent": True, "error": None}
+
+        _orig_deploy = _S9030.deploy_agent_cmd3
+        _S9030.deploy_agent_cmd3 = _fake_deploy
+        try:
+            atab.v_auth.set(True)
+            atab.v_ahost.set("127.0.0.1")
+            atab.probe_python()
+            pump(app, 0.2)
+        finally:
+            _S9030.deploy_agent_cmd3 = _orig_deploy
+        assert _cap.get("host") == "127.0.0.1", _cap
+        assert "oe_pyprobe.txt" in _cap.get("cmd3", ""), _cap.get("cmd3")
+        assert "where python" in _cap.get("cmd3", ""), _cap.get("cmd3")
+
         atab.v_mode.set("PowerShell")
         atab._mode_changed()
         assert atab._mode() == "powershell"
+        assert str(atab.e_py_exe.cget("state")) == "disabled"
+        assert str(atab.btn_probe.cget("state")) == "disabled"
+        assert str(atab.chk_ps_fallback.cget("state")) == "disabled"
+        # 回退开关默认关：Python 模式的意义就是绕开 powershell 报毒
+        assert atab.v_ps_fallback.get() is False, atab.v_ps_fallback.get()
 
         # 断开
         atab.disconnect()

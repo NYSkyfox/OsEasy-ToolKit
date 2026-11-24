@@ -26,7 +26,9 @@ def cmd_agent(args):
                           http_port=0 if auto else args.http_port,
                           rev_port=0 if auto else args.rev_port,
                           accept_timeout=args.wait, on_log=_log,
-                          mode=args.mode, interp=args.interp)
+                          mode=args.mode, interp=args.interp,
+                          py_exe=getattr(args, "py_exe", ""),
+                          ps_fallback=getattr(args, "ps_fallback", False))
     try:
         ports = sess.start(ip)
         _log("本机 %s；端口 脚本 %d / 反连 %d；模式 %s"

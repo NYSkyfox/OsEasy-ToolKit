@@ -222,6 +222,13 @@ class Mmpc9030Tab(ttk.Frame):
     v_interp = property(lambda self: self.agent_panel.v_interp)
     cb_interp = property(lambda self: self.agent_panel.cb_interp)
     lbl_mode_hint = property(lambda self: self.agent_panel.lbl_mode_hint)
+    # 目标机 python 的绝对路径与探测（PY 模式在 SYSTEM 里常找不到 PATH 上的 python）
+    v_py_exe = property(lambda self: self.agent_panel.v_py_exe)
+    e_py_exe = property(lambda self: self.agent_panel.e_py_exe)
+    btn_probe = property(lambda self: self.agent_panel.btn_probe)
+    lbl_exe_hint = property(lambda self: self.agent_panel.lbl_exe_hint)
+    v_ps_fallback = property(lambda self: self.agent_panel.v_ps_fallback)
+    chk_ps_fallback = property(lambda self: self.agent_panel.chk_ps_fallback)
     v_auto_port = property(lambda self: self.agent_panel.v_auto_port)
     v_http = property(lambda self: self.agent_panel.v_http)
     v_rev = property(lambda self: self.agent_panel.v_rev)
@@ -367,6 +374,14 @@ class Mmpc9030Tab(ttk.Frame):
     def _mode_changed(self, *args, **kwargs):
         """目标端模式切换后的界面联动。"""
         return self.agent_panel._mode_changed(*args, **kwargs)
+
+    def _py_exe(self, *args, **kwargs):
+        """目标机 python 的绝对路径（空 = 按解释器名走 PATH）。"""
+        return self.agent_panel._py_exe(*args, **kwargs)
+
+    def probe_python(self, *args, **kwargs):
+        """下发「探测目标机 python」把结果写到目标机文本文件。"""
+        return self.agent_panel.probe_python(*args, **kwargs)
 
     def _agent_ready(self, *args, **kwargs):
         """Agent 反连成功（投放线程回调，转主线程）。"""

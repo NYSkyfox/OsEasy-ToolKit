@@ -144,6 +144,11 @@ def build_parser():
                     help="目标端脚本模式")
     ag.add_argument("--interp", default="auto", choices=["auto", "python", "py -3", "python3"],
                     help="python 模式下使用的解释器")
+    ag.add_argument("--py-exe", dest="py_exe", default="",
+                    metavar="PATH",
+                    help="目标机 python 的绝对路径（SYSTEM 的 PATH 里通常没有 python）")
+    ag.add_argument("--ps-fallback", dest="ps_fallback", action="store_true",
+                    help="python 模式失败后回退 PowerShell（默认关：会引入 powershell 进程）")
     ag.add_argument("--info", action="store_true", help="打印目标身份信息")
     ag.add_argument("--exec", dest="exec_cmd", action="append", metavar="CMD")
     ag.add_argument("--ls", default=None, metavar="PATH")

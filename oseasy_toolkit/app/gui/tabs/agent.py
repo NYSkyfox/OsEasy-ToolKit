@@ -10,6 +10,7 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.features import agent_py as AP
 from oseasy_toolkit.features import mmpc9030 as S
+from oseasy_toolkit.features import prefs
 from oseasy_toolkit.app.gui.widgets import (LogPanel, ask_text, labeled_entry,
                                             trim_text)
 
@@ -175,6 +176,31 @@ class AgentPanel(ttk.Frame):
             foreground="#666666")
         self.lbl_mode_hint.grid(row=2, column=5, columnspan=5,
                                 sticky="w", padx=(8, 0), pady=(4, 0))
+
+        # 目标机 python 的绝对路径。PY 模式在 SYSTEM 里解析不到 PATH 上的
+        # python 时（机房里 python 常装在某个用户的 LocalAppData 下），
+        # 填一次绝对路径即可，所有配置相同的机器通用。
+        ttk.Label(adv, text="解释器路径").grid(row=3, column=0, sticky="w", pady=(4, 0))
+        self.v_py_exe = tk.StringVar(value=str(prefs.get("py_exe", "") or ""))
+        self.e_py_exe = ttk.Entry(adv, textvariable=self.v_py_exe, width=48)
+        self.e_py_exe.grid(row=3, column=1, columnspan=3, sticky="we",
+                           padx=(0, 4), pady=(4, 0))
+        self.btn_probe = ttk.Button(adv, text="探测", width=6,
+                                    command=self.probe_python)
+        self.btn_probe.grid(row=3, column=4, sticky="w", pady=(4, 0))
+        self.lbl_exe_hint = ttk.Label(
+            adv, text="", foreground="#666666")
+        self.lbl_exe_hint.grid(row=3, column=5, columnspan=4, sticky="w",
+                               padx=(8, 0), pady=(4, 0))
+
+        # 默认关：换 Python 模式就是为了绕开 powershell 报毒，兜底里带 powershell
+        # 会把同样的拦截请回来。需要时再手动勾。
+        self.v_ps_fallback = tk.BooleanVar(value=bool(prefs.get("ps_fallback", False)))
+        self.chk_ps_fallback = ttk.Checkbutton(
+            adv, text="失败时回退 PowerShell（会重新引入 powershell 进程，可能被杀软拦截）",
+            variable=self.v_ps_fallback)
+        self.chk_ps_fallback.grid(row=4, column=0, columnspan=8, sticky="w",
+                                  pady=(2, 0))
         self._toggle_ports()
         self._mode_changed()
 
@@ -196,12 +222,51 @@ class AgentPanel(ttk.Frame):
     def _mode_changed(self, _evt=None):
         py = self.v_mode.get() == "Python"
         self.cb_interp.configure(state="readonly" if py else "disabled")
+        for w in (getattr(self, "e_py_exe", None), getattr(self, "btn_probe", None),
+                  getattr(self, "chk_ps_fallback", None)):
+            if w is not None:
+                try:
+                    w.configure(state="normal" if py else "disabled")
+                except tk.TclError:
+                    pass
         if py:
             self.lbl_mode_hint.config(
                 text="Python：不依赖执行策略；auto 依次尝试 py -3 / python3 / python，全都不行时回退 PowerShell")
+            tip = ("SYSTEM 的 PATH 里没有 python 时，填目标机的 python.exe 绝对路径"
+                   "（可先点「探测」看结果）") if not self.v_py_exe.get().strip() else ""
+            self.lbl_exe_hint.config(text=tip, foreground="#b26a00")
         else:
             self.lbl_mode_hint.config(
                 text="PowerShell：IEX 内存执行，兼容性最好")
+            self.lbl_exe_hint.config(text="", foreground="#666666")
+
+    def _py_exe(self):
+        return self.v_py_exe.get().strip()
+
+    def probe_python(self):
+        """把 SYSTEM 视角的 python 探测结果写到目标机的一个文本文件。
+
+        交互式 cmd 里 python 能用 ≠ SYSTEM 能用：kill3.bat 以 SYSTEM 执行，
+        用的是系统 PATH。这个按钮把 whoami / where 结果 / 常见目录一次性落盘，
+        用户打开文件就能判断是「没装」「只在用户 PATH」还是「Store 别名」。
+        """
+        if not self.v_auth.get():
+            self.log.log("探测目标机需勾选「已获授权」", "err")
+            return
+        host = self.v_ahost.get().strip()
+        if not host:
+            self.log.log("请先填写目标 IP", "err")
+            return
+        cmd = AP.build_py_probe_cmd3()
+        marker = AP.PY_PROBE_MARKER
+        self._alog("探测命令：%s" % cmd, "dim")
+        res = S.deploy_agent_cmd3(host, cmd)
+        if res.get("sent"):
+            self._alog("已下发探测，结果将写入目标机 %s" % marker, "done")
+            self.log.log("探测已下发：到目标机打开 %s 查看 whoami / where python 等结果"
+                         % marker, "done")
+        else:
+            self._alog("探测下发失败: %s" % (res.get("error") or "UDP 发送失败"), "err")
 
     def _mode(self):
         return "python" if self.v_mode.get() == "Python" else "powershell"
@@ -430,8 +495,15 @@ class AgentPanel(ttk.Frame):
 
         mode = self._mode()
         interp = self.v_interp.get() or "auto"
-        self._alog("目标端模式：%s%s" % (mode, "（解释器 %s）" % interp if mode == "python" else ""),
-                   "info")
+        py_exe = self._py_exe()
+        if mode == "python":
+            self._alog("目标端模式：%s（解释器 %s%s）"
+                       % (mode, py_exe or interp,
+                          "，绝对路径" if py_exe else ""), "info")
+            prefs.put("py_exe", py_exe)
+            prefs.put("ps_fallback", bool(self.v_ps_fallback.get()))
+        else:
+            self._alog("目标端模式：%s" % mode, "info")
 
         # R37：旧会话在主线程取出后交给 worker 关，避免主线程阻塞、也避免
         # 投放线程与「断开」交叉写 self.session
@@ -447,7 +519,8 @@ class AgentPanel(ttk.Frame):
             sess = S.AgentSession(bind="0.0.0.0", http_port=http, rev_port=rev,
                                   accept_timeout=wait,
                                   on_log=self._alog, on_agent=self._agent_ready,
-                                  mode=mode, interp=interp)
+                                  mode=mode, interp=interp, py_exe=py_exe,
+                                  ps_fallback=bool(self.v_ps_fallback.get()))
             ports = sess.start(ip)
             cmd3 = sess.cmd3(ip)
             # 把真正下发的命令行写进日志：解释器/路径/兜底是否成型一眼可见，
