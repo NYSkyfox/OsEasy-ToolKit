@@ -34,7 +34,7 @@ def free_port(prefer=0, bind="0.0.0.0", span=64):
 def pick_ports(prefer_http=8080, prefer_rev=4444, bind="0.0.0.0"):
     """一次挑齐两处端口：脚本 HTTP 与反连 TCP。
 
-    "exfil" 键必须保留（恒为 0）：cli.py 与 gui/tabs_net.py 仍在读
+    "exfil" 键必须保留（恒为 0）：cli.py 与 gui/pages/mmpc9030/agent/ 仍在读
     ports["exfil"] 显示端口信息，删键会让它们 KeyError。回传 HTTP 端口
     已废弃——目标端脚本从不往它 POST，属于没有生产者的幽灵功能。
     """
@@ -48,7 +48,7 @@ def _decode_greeting(raw):
 
     PowerShell 版直接发 "HELLO user|sid|host"（ASCII 流），Python 版因为
     用户名/机器名可能是中文，改成发 "HELLO64 <base64>"；这里统一还原成以
-    "HELLO " 开头的可读文本，上层（gui/tabs_net.py、cli.py）无需改解析。
+    "HELLO " 开头的可读文本，上层（gui/pages/mmpc9030/agent/、cli.py）无需改解析。
     """
     text = raw.decode("utf-8", "replace").strip()
     if not text.startswith("HELLO64 "):

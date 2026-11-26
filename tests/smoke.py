@@ -75,8 +75,8 @@ def test_protocol():
 def test_catalogs():
     from oseasy_toolkit.domain.commands import lisshelper8045 as L
     from oseasy_toolkit.domain.commands import mmpc9030 as M
-    from oseasy_toolkit.features import lisshelper as LS
-    from oseasy_toolkit.features import mmpc9030 as S
+    from oseasy_toolkit.features.udp import lisshelper as LS
+    from oseasy_toolkit.features.udp import mmpc9030 as S
     assert len(M.COMMANDS) == 19 and len(L.COMMANDS) == 6
     allowed = ("str", "int", "bool", "choice")
     for cmd in M.COMMANDS:
@@ -143,8 +143,8 @@ def test_broadcast_table():
 
 def test_9003_loopback():
     from oseasy_toolkit.core import protocol as P
-    from oseasy_toolkit.features import student as S
-    from oseasy_toolkit.features import teacher as T
+    from oseasy_toolkit.features.proto9003 import student as S
+    from oseasy_toolkit.features.proto9003 import teacher as T
     events = {"in": [], "out": []}
     srv = T.TeacherServer(
         T.TeacherOptions(listen="127.0.0.1:0", handshake=True, handshake_gap=0.0,
@@ -232,7 +232,7 @@ def _udp_echo(port, reply, host="127.0.0.1"):
 
 
 def test_9030_loopback():
-    from oseasy_toolkit.features import mmpc9030 as S
+    from oseasy_toolkit.features.udp import mmpc9030 as S
     seen, th = _udp_echo(19030, b"non-vdi")
     res = S.send_one("127.0.0.1", 19030, {"type": "desktop-type"}, timeout=2, want_reply=True)
     th.join(6)
@@ -242,7 +242,7 @@ def test_9030_loopback():
 
 
 def test_8045_loopback():
-    from oseasy_toolkit.features import lisshelper as LS
+    from oseasy_toolkit.features.udp import lisshelper as LS
     seen, th = _udp_echo(19045, b"success")
     res = LS.send_one("127.0.0.1", 19045, {"type": "check-liss-sdk"}, timeout=2, want_reply=True)
     th.join(6)
@@ -258,7 +258,7 @@ def test_batch_targets():
     assert parse_targets("pc-01 10.0.0.1") == ["pc-01", "10.0.0.1"]
     assert parse_targets("10.0.0.1,10.0.0.1") == ["10.0.0.1"]
 
-    from oseasy_toolkit.features import mmpc9030 as S
+    from oseasy_toolkit.features.udp import mmpc9030 as S
     ok1, _t1 = _udp_echo(19031, b"ok", host="127.0.0.1")
     ok2, _t2 = _udp_echo(19031, b"ok", host="127.0.0.2")
     rows = S.send_targets(["127.0.0.1", "127.0.0.2"], {"type": "desktop-type"},
@@ -281,7 +281,7 @@ def test_batch_targets():
 
 
 def test_discovery():
-    from oseasy_toolkit.features import discovery as D
+    from oseasy_toolkit.features.discovery import facade as D
     assert D.expand_cidr("192.168.9.0/30") == ["192.168.9.1", "192.168.9.2"]
     try:
         D.expand_cidr("10.0.0.0/16")
@@ -300,7 +300,7 @@ def test_discovery():
 
 def test_presets():
     from oseasy_toolkit.domain.commands import mmpc9030 as M
-    from oseasy_toolkit.features import mmpc9030 as S
+    from oseasy_toolkit.features.udp import mmpc9030 as S
     assert len(M.PRESETS) == 5
     keys = [p["key"] for p in M.PRESETS]
     assert keys == ["probe", "exit-student", "restore", "verify-system", "stop-net-control"]
@@ -529,7 +529,7 @@ def test_agent_python_mode():
     import subprocess as _sp
     import tempfile as _tmp
     from oseasy_toolkit.features import agent as A
-    from oseasy_toolkit.features import agent_py as AP
+    from oseasy_toolkit.features.agent import templates_py as AP
 
     src = AP.build_py_script("127.0.0.1", 4444)
     ast.parse(src.decode("utf-8"), feature_version=(3, 8))
@@ -954,7 +954,7 @@ def test_relocation_aware_patch():
 def test_scan_cache():
     import shutil
     import tempfile
-    from oseasy_toolkit.features import scan_cache
+    from oseasy_toolkit.features.discovery import scan_cache
 
     old = os.environ.get("OSEASY_CACHE_DIR")
     tmp = tempfile.mkdtemp(prefix="oseasy_cache_")
@@ -992,7 +992,7 @@ def test_scan_cache():
 
 def test_scan_modes():
     """9030/8045 单探测模式：只靠协议应答判定在线，且详情可读。"""
-    from oseasy_toolkit.features import discovery as D
+    from oseasy_toolkit.features.discovery import facade as D
 
     assert "udp9030" in D.MODES and "udp8045" in D.MODES
     assert D.explain_mmpc("vdi") == "9030 应答 vdi（VDI 虚拟桌面）"
@@ -1024,7 +1024,7 @@ def test_scan_modes():
 
 def test_batch_concurrency():
     """并发批量：结果顺序与输入一致，同一目标内步骤仍严格按序。"""
-    from oseasy_toolkit.features import mmpc9030 as S
+    from oseasy_toolkit.features.udp import mmpc9030 as S
 
     hosts = ["127.0.0.1", "127.0.0.2", "127.0.0.3"]
     for h in hosts:
@@ -1050,7 +1050,7 @@ def test_batch_concurrency():
 
 
 def test_preset_concurrency():
-    from oseasy_toolkit.features import mmpc9030 as S
+    from oseasy_toolkit.features.udp import mmpc9030 as S
 
     preset = {"key": "t", "name": "t", "risk": "低", "gap": 0.0,
               "steps": [{"type": "desktop-type"}, {"type": "terminal-mac"}]}
@@ -1075,7 +1075,7 @@ def test_preset_concurrency():
 
 def test_reply_early_break():
     """收到回包后不应再空等满超时（旧实现要等满 timeout，GUI 会假死）。"""
-    from oseasy_toolkit.features import mmpc9030 as S
+    from oseasy_toolkit.features.udp import mmpc9030 as S
 
     ok, _th = _udp_echo(19038, b"vdi", host="127.0.0.1")
     t0 = time.time()
@@ -1178,7 +1178,7 @@ def test_scan_cache_clear_semantics():
     import shutil
     import tempfile
 
-    from oseasy_toolkit.features import scan_cache
+    from oseasy_toolkit.features.discovery import scan_cache
 
     old = os.environ.get("OSEASY_CACHE_DIR")
     tmp = tempfile.mkdtemp(prefix="oseasy_cache_")
@@ -1201,7 +1201,7 @@ def test_scan_cache_clear_semantics():
 def test_8045_no_wait_when_no_reply():
     """R51：8045 不收回包时必须立即返回，不能再固定空等 0.35 秒。"""
     from oseasy_toolkit.domain.commands import lisshelper8045 as L
-    from oseasy_toolkit.features import lisshelper as LS
+    from oseasy_toolkit.features.udp import lisshelper as LS
 
     sink = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sink.bind(("127.0.0.1", 0))
@@ -1220,7 +1220,7 @@ def test_8045_no_wait_when_no_reply():
 def test_payload_limits_single_source():
     """报文上限只有一份定义（core/limits.py），且 9030/8045 仍是各自的协议值。"""
     from oseasy_toolkit.core import limits
-    from oseasy_toolkit.features import lisshelper as LS, mmpc9030 as M
+    from oseasy_toolkit.features.udp import lisshelper as LS, mmpc9030 as M
     from oseasy_toolkit.regress import runner
 
     assert limits.MMPC9030_MAX_PAYLOAD == 1023
@@ -1242,7 +1242,7 @@ def test_liss_build_payload_matches_legacy():
     """8045 构造器统一到 domain.payloads 后，除"纯空白 str 视为未填"外与旧实现等价。"""
     import itertools
     from oseasy_toolkit.domain.commands import lisshelper8045 as L
-    from oseasy_toolkit.features import lisshelper as LS
+    from oseasy_toolkit.features.udp import lisshelper as LS
 
     def legacy(cmd, values):
         def as_bool(raw, name):
@@ -1314,7 +1314,7 @@ def test_liss_build_payload_matches_legacy():
 
 def test_scan_custom_teacher_port():
     """教师端端口可配置：证据链与说明里的端口号必须跟着参数走，不能写死 9003。"""
-    from oseasy_toolkit.features import discovery as D
+    from oseasy_toolkit.features.discovery import facade as D
 
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -2078,7 +2078,7 @@ def test_teacher_finder():
     import tempfile
     import threading as _t
     import time as _time
-    from oseasy_toolkit.platform import teacher_finder as F
+    from oseasy_toolkit.features.discovery import teacher_finder as F
 
     ok = '{"channel":8,"checksum":1,"msg_id":"teacherip","teacher_ip":"192.168.1.200"}'
     assert F.parse_teacherip(ok)["teacher_ip"] == "192.168.1.200"
@@ -2163,7 +2163,7 @@ def test_unlock_driver_and_engine():
     from oseasy_toolkit.features.unlock import (MAX_CONSECUTIVE_FAILURES,
                                                 MAX_INTERVAL_MS, MIN_INTERVAL_MS,
                                                 KeyboardUnlocker, UnlockOptions)
-    from oseasy_toolkit.platform.win import kbdunlock
+    from oseasy_toolkit.platform.win import keyboard_unlock as kbdunlock
 
     # 常量必须与 KbFilter.sys 的分发表一致
     assert kbdunlock.IOCTL_RELEASE == 0x000B2008
@@ -2248,7 +2248,7 @@ def test_livecast_protocol():
     import struct
     import urllib.request
     from oseasy_toolkit.domain import castproto
-    from oseasy_toolkit.platform import livecast
+    from oseasy_toolkit.features.screencast import live as livecast
 
     # 组播组推导与校验
     assert livecast.group_for_teacher("192.168.1.200") == "229.1.1.200"
@@ -2406,7 +2406,7 @@ def test_player_module():
     """播放器：命令拼装、ffmpeg 查找、起停（找不到可执行文件时必须安全失败）。"""
     import os as _os
     import shutil
-    from oseasy_toolkit.platform import player as PLAYER
+    from oseasy_toolkit.features.screencast import player as PLAYER
 
     cmd = PLAYER.build_command("ffmpeg", "http://127.0.0.1:17778/live.ts", "标题")
     assert cmd[0] == "ffmpeg", cmd
@@ -2499,7 +2499,7 @@ def test_ping_rtt_parsing():
         P.subprocess.run = orig_run
         P.os.name = orig_name
     # 展示层：亚毫秒写 "<1"，未知写 "-"
-    from oseasy_toolkit.app.gui.scan_dialog import rtt_text
+    from oseasy_toolkit.app.gui.dialog.scan import rtt_text
     assert rtt_text(0.0) == "<1" and rtt_text(None) == "-"
     assert rtt_text(3.0) == "3.0" and rtt_text(0.4) == "<1"
 
@@ -2524,9 +2524,19 @@ def test_agent_script_routes():
             assert exc.code == 404, exc.code
         else:
             raise AssertionError("未知路径没有返回 404")
-        text = " | ".join(t for _tag, t in logs)
-        assert "/agent.py" in text and "/agent.ps1" in text, logs
-        assert "404" in text, logs
+        # 日志由 HTTP 处理线程写，客户端拿满 Content-Length 就返回了，
+        # 可能在处理线程追加日志之前 —— 轮询等待，别把竞态当产品缺陷。
+        def _wait_log(*needles, timeout=3.0):
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                blob = " | ".join(t for _tag, t in logs)
+                if all(n in blob for n in needles):
+                    return blob
+                time.sleep(0.02)
+            raise AssertionError("%r 未出现在日志里：%r" % (needles, logs))
+
+        _wait_log("/agent.py", "/agent.ps1")
+        _wait_log("404")
     finally:
         srv.stop()
 
@@ -2534,7 +2544,7 @@ def test_prefs_and_pysession():
     """界面偏好往返 + AgentSession 把 python 绝对路径带进 cmd3。"""
     import stat as _stat
     import tempfile as _tmp
-    from oseasy_toolkit.features import prefs
+    from oseasy_toolkit.features.preferences import settings as prefs
     from oseasy_toolkit.features import agent as A
 
     old_dir = os.environ.get("OSEASY_CACHE_DIR")
@@ -2614,11 +2624,13 @@ def test_package_scope():
 
     # 关键运行模块一个都不能少
     for must in ("oseasy_toolkit/app/gui/app.py",
-                 "oseasy_toolkit/platform/player.py",
-                 "oseasy_toolkit/platform/livecast.py",
+                 "oseasy_toolkit/app/gui/shell/window.py",
+                 "oseasy_toolkit/app/gui/dialog/scan.py",
+                 "oseasy_toolkit/features/screencast/player.py",
+                 "oseasy_toolkit/features/screencast/live.py",
                  "oseasy_toolkit/domain/castproto.py",
                  "oseasy_toolkit/features/unlock/engine.py",
-                 "oseasy_toolkit/platform/win/kbdunlock.py"):
+                 "oseasy_toolkit/platform/win/keyboard_unlock.py"):
         assert must in core, must
 
     # 精简包必须真的比完整包小（防止白名单被放宽成全部）

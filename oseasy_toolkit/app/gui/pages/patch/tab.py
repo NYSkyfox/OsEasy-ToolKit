@@ -1,0 +1,485 @@
+# -*- coding: utf-8 -*-
+"""补丁页外壳：安装目录、体检表、详情/日志、后台刷新调度与工具子页装配。"""
+from __future__ import annotations
+
+import json
+import os
+import tkinter as tk
+from tkinter import filedialog, ttk
+
+from oseasy_toolkit.features.patch import tables, verify
+from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.app.gui.pages.patch.files import FILTERS, FilesPage
+from oseasy_toolkit.app.gui.pages.patch.memory import MemoryPage
+from oseasy_toolkit.app.gui.pages.patch.tools import (BackupPage, BroadcastPage,
+                                                    FakeScreenPage, PasswordPage)
+
+
+class PatchTab(ttk.Frame):
+    """补丁页：体检表（勾选/筛选/详情）、应用与还原（进度+汇总）、备份管理、运行时工具。
+
+    本类是外壳：建顶部目录栏与体检表、右侧详情/日志、下方工具子页的 Notebook，并持有
+    体检后台任务的生命周期（refresh / 过期结果丢弃重跑 / shutdown）。
+    行模型与勾选在 FilesPage，内存补丁在 MemoryPage，运行时工具在 tools/ 的四个子页
+    （backup / password / fake_screen / broadcast，一个页面对应一个文件）；
+    本层只按旧路径转发它们的公开属性/方法（外部脚本按 app.patch.xxx 访问）。
+    """
+
+    def __init__(self, parent, app):
+        ttk.Frame.__init__(self, parent, padding=4)
+        self.app = app
+        self._report = None
+        # 体检是后台任务（R32）：记录在跑/待办状态，避免重复排队
+        self._refreshing = False
+        self._refresh_pending = False
+        self._refreshing_dir = None
+        self._closing = False
+        self._action_buttons = []
+        self._build()
+
+    def _build(self):
+        self._build_dir()
+        # 先建体检表与右侧详情/日志，动作栏要用文件方案页的筛选/搜索变量
+        self._build_main()
+        self._build_actions()
+        self._build_tools()
+        self.rowconfigure(2, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.refresh()
+
+    def _build_dir(self):
+        top = ttk.LabelFrame(self, text="安装目录", padding=4)
+        top.grid(row=0, column=0, sticky="we")
+        self.v_dir = tk.StringVar(value=self._guess_dir())
+        labeled_entry(top, "目录", self.v_dir, width=58, row=0)
+        ttk.Button(top, text="浏览…", command=self._browse).grid(row=0, column=2, padx=4)
+        ttk.Button(top, text="打开", command=self._open_dir).grid(row=0, column=3)
+        self.btn_check = ttk.Button(top, text="检测状态", command=self.refresh)
+        self.btn_check.grid(row=0, column=4, padx=4)
+        self.lbl_summary = ttk.Label(top, text="", foreground="#666666")
+        self.lbl_summary.grid(row=1, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        self.v_dir.trace_add("write", self._sync_paths)
+
+    def _build_main(self):
+        paned = ttk.Panedwindow(self, orient="horizontal")
+        paned.grid(row=2, column=0, sticky="nsew", pady=4)
+        # 先建右侧「详情 / 日志」（文件方案页要拿 detail 写行详情），
+        # 再按「左 → 右」的顺序加进 paned，保证子页顺序与拆分前一致。
+        right = ttk.Panedwindow(paned, orient="vertical")
+        det = ttk.LabelFrame(right, text="详情", padding=4)
+        right.add(det, weight=2)
+        self.detail = tk.Text(det, height=9, wrap="word", font=("Consolas", 9),
+                              background="#fbfbfb")
+        dbar = ttk.Scrollbar(det, orient="vertical", command=self.detail.yview)
+        self.detail.configure(yscrollcommand=dbar.set, state="disabled")
+        self.detail.grid(row=0, column=0, sticky="nsew")
+        dbar.grid(row=0, column=1, sticky="ns")
+        det.rowconfigure(0, weight=1)
+        det.columnconfigure(0, weight=1)
+        logf = ttk.LabelFrame(right, text="日志", padding=4)
+        right.add(logf, weight=3)
+        self.log = LogPanel(logf, height=10)
+        self.log.pack(fill="both", expand=True)
+        btns = ttk.Frame(logf)
+        btns.pack(fill="x", pady=(2, 0))
+        ttk.Button(btns, text="清空", command=self.log.clear).pack(side="right")
+        ttk.Button(btns, text="保存", command=self._save_log).pack(side="right", padx=4)
+        self.files = FilesPage(paned, self.app, self.v_dir, self.log, self.detail,
+                               self._log_cb, self._run_batch)
+        paned.add(self.files, weight=3)
+        paned.add(right, weight=2)
+
+    def _build_actions(self):
+        bar = ttk.Frame(self)
+        bar.grid(row=1, column=0, sticky="we", pady=(4, 0))
+        ttk.Label(bar, text="筛选").pack(side="left")
+        cb = ttk.Combobox(bar, textvariable=self._filter, values=FILTERS,
+                          state="readonly", width=9)
+        cb.pack(side="left", padx=(2, 8))
+        cb.bind("<<ComboboxSelected>>", lambda _e: self._render())
+        ttk.Label(bar, text="搜索").pack(side="left")
+        ent = ttk.Entry(bar, textvariable=self._search, width=16)
+        ent.pack(side="left", padx=(2, 8))
+        self._search.trace_add("write", lambda *_a: self._render())
+        for text, cmd in (("全选可应用", self._select_applicable),
+                          ("全不选", lambda: self._select_all(False)),
+                          ("应用选中", self.apply_selected),
+                          ("还原选中", self.restore_selected),
+                          ("备份全部回滚", self.rollback_all),
+                          ("导出报告", self.export_report)):
+            btn = ttk.Button(bar, text=text, command=cmd)
+            btn.pack(side="left", padx=(8, 2) if text == "应用选中" else 2)
+            self._action_buttons.append(btn)
+        # 进度条/结果文字平时不显示：空闲时它只是一条空凹槽，看着像个
+        # 不明用途的控件（用户报的「右上角多出来的东西」就是它）。
+        self.prog = ttk.Progressbar(bar, mode="determinate", maximum=100, length=120)
+        self.lbl_prog = ttk.Label(bar, text="", foreground="#666666")
+        self._prog_visible = False
+
+    def _build_tools(self):
+        tools = ttk.Notebook(self)
+        tools.grid(row=3, column=0, sticky="nsew")
+        self.tools = tools
+        # 子页自己 add 进 Notebook（顺序 = 拆分前的页签顺序）
+        self.memory = MemoryPage(tools, self.app, self.log, self._log_cb,
+                                 self._prog_start, self._batch_step,
+                                 self._batch_error, self._prog_text)
+        self.backup = BackupPage(tools, self.app, self.log, self.v_dir,
+                                 self._prog_start, self._batch_error, self._run_batch)
+        self.password = PasswordPage(tools, self.log, self.v_dir)
+        self.fake_screen = FakeScreenPage(tools, self.app, self.log,
+                                          self._log_cb, self.v_dir)
+        self.broadcast = BroadcastPage(tools, self.app, self.log, self.v_dir)
+
+    def _guess_dir(self):
+        for d in tables.DEFAULT_DIRS:
+            if os.path.isdir(d):
+                return d
+        return os.getcwd()
+
+    def _browse(self):
+        d = filedialog.askdirectory()
+        if d:
+            self.v_dir.set(d)
+
+    def _open_dir(self):
+        d = self.v_dir.get()
+        if not os.path.isdir(d):
+            self.log.log("目录不存在: %s" % d, "err")
+            return
+        try:
+            if os.name == "nt":
+                os.startfile(d)
+            else:
+                import subprocess
+                subprocess.Popen(["xdg-open", d])
+        except Exception as exc:
+            self.log.log("打开目录失败: %s" % exc, "warn")
+
+    def _log_cb(self, text, tag="info"):
+        """工作线程写日志的统一入口（切回主线程）。"""
+        self.app.bg.post(lambda: self.log.log(text, tag))
+
+    def _save_log(self):
+        path = filedialog.asksaveasfilename(defaultextension=".txt",
+                                            initialfile="patch_log.txt")
+        if not path:
+            return
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(self.log.dump())
+        self.log.log("日志已保存 %s" % path, "done")
+
+    def _sync_paths(self, *_args):
+        """安装目录变化时同步各子页默认路径（修掉此前路径不跟随的问题）。"""
+        # 子页在 _build_tools 里建好；_build_dir 只登记 trace，不会在装配中途触发。
+        self.password.sync_paths()
+        self.broadcast.sync_paths()
+
+    # ================= 报告与渲染 =================
+    def refresh(self, sync=False):
+        """重新检测状态（verify 带缓存，文件未变时几乎不耗磁盘）。
+
+        R32：未命中缓存时要逐个目标读几十 MB 算 MD5，放主线程会让界面白屏一下，
+        所以默认丢到后台线程；sync=True 保留同步语义，供 --dir 启动分支与
+        自动化测试使用（那种场景没有人盯着界面）。
+        """
+        if self._closing:
+            return
+        d = self.v_dir.get()
+        if not os.path.isdir(d):
+            self.log.log("目录不存在: %s" % d, "err")
+            self.lbl_summary.config(text="目录不存在", foreground="#b00020")
+            return
+        if sync:
+            try:
+                self._apply_report(verify.report(d))
+            except Exception as exc:
+                self._refresh_error(exc)
+            return
+        if self._refreshing:
+            # 已有一次检测在跑：只记一个待办，等它结束再补一次，不排队几十次
+            self._refresh_pending = True
+            return
+        self._refreshing = True
+        self._refreshing_dir = d
+        self._set_refbusy(True)
+        self.lbl_summary.config(text="正在检测状态…", foreground="#666666")
+        self.app.bg.submit(lambda: verify.report(d),
+                           on_done=self._refresh_done,
+                           on_error=self._refresh_error)
+
+    def _set_refbusy(self, busy):
+        """检测期间禁用相关按钮，避免重复点（按钮本身也是防重入的一层）。"""
+        state = "disabled" if busy else "normal"
+        for btn in [self.btn_check] + list(self._action_buttons):
+            try:
+                btn.configure(state=state)
+            except tk.TclError:
+                pass
+
+    def _refresh_done(self, rep):
+        self._refreshing = False
+        self._set_refbusy(False)
+        _pending, self._refresh_pending = self._refresh_pending, False
+        # 期间换过目录：这份结果已经过期，直接丢掉重跑。
+        # 若照旧渲染，会先闪一屏"文件缺失"再纠正（启动时默认目录的那次检测最常撞上）。
+        if not self._closing and self.v_dir.get() != self._refreshing_dir:
+            self.refresh()
+            return
+        self._apply_report(rep)
+
+    def _refresh_error(self, exc):
+        self._refreshing = False
+        self._refresh_pending = False
+        self._set_refbusy(False)
+        self.lbl_summary.config(text="状态检测失败", foreground="#b00020")
+        self.log.log("状态检测失败: %s" % exc, "err")
+
+    def _apply_report(self, rep):
+        """把一份体检报告渲染到界面（主线程调用）。"""
+        self._report = rep
+        self.files.build_rows(rep)
+        self.files.render()
+        stat = verify.summary(rep)
+        self.lbl_summary.config(
+            text="共 %d 项 · 可应用 %d · 已修改 %d · 文件缺失 %d · 异常 %d"
+                 % (stat["total"], stat["apply"], stat["applied"],
+                    stat["missing"], stat["bad"]),
+            foreground="#666666")
+        self.log.log("状态检测完成：%d 项（可应用 %d）"
+                     % (stat["total"], stat["apply"]), "info")
+        self.memory.fill(rep)
+        self.backup.refresh(silent=True)
+
+    # ================= 批量执行（进度 + 汇总） =================
+    def _prog_show(self, show=True):
+        """进度条只在真跑批处理时出现，结束后收回，不留空槽。"""
+        if show and not self._prog_visible:
+            self.prog.pack(side="right", padx=(6, 0))
+            self.lbl_prog.pack(side="right")
+            self._prog_visible = True
+        elif not show and self._prog_visible:
+            self.prog.pack_forget()
+            self.lbl_prog.pack_forget()
+            self._prog_visible = False
+
+    def _prog_start(self, text, total):
+        self._prog_show(True)
+        self.prog.configure(value=0, maximum=max(1, total))
+        self.lbl_prog.config(text=text)
+        self.log.log(text, "head")
+
+    def _prog_finish(self, text):
+        """批处理结束：显示最终结果，2.5 秒后把进度区整体收起。"""
+        self._prog_show(True)
+        self.lbl_prog.config(text=text)
+        self._cancel_prog_hide()
+        try:
+            self._prog_hide_id = self.after(2500, self._prog_hide)
+        except tk.TclError:
+            self._prog_hide_id = None
+
+    def _cancel_prog_hide(self):
+        hid = getattr(self, "_prog_hide_id", None)
+        if hid is not None:
+            try:
+                self.after_cancel(hid)
+            except Exception:
+                pass
+            self._prog_hide_id = None
+
+    def _prog_hide(self):
+        self._prog_hide_id = None
+        self.lbl_prog.config(text="")
+        self._prog_show(False)
+
+    def _prog_text(self, text):
+        """进度条右侧的最终结果文字（内存补丁等子页结束时写）。"""
+        self._prog_finish(text)
+
+    def _batch_step(self, key, ok, msg, idx, total):
+        self.prog.configure(value=idx + 1)
+        self.lbl_prog.config(text="%d/%d" % (idx + 1, total))
+        self.files.mark_row(key, state="已修改" if ok else "失败",
+                            tag="done" if ok else "err")
+        self.log.log("%s: %s %s" % (key, "OK" if ok else "FAIL", msg),
+                     "done" if ok else "err")
+
+    def _batch_done(self, results, title):
+        ok_n = sum(1 for _k, ok, _m in results if ok)
+        fail = [k for k, ok, _m in results if not ok]
+        self.prog.configure(value=len(results), maximum=max(1, len(results)))
+        self._prog_finish("完成 %d/%d" % (ok_n, len(results)))
+        self.log.log("%s 完成：成功 %d，失败 %d%s"
+                     % (title, ok_n, len(fail),
+                        "（%s）" % ", ".join(fail) if fail else ""),
+                     "done" if not fail else "warn")
+        self.refresh()
+
+    def _batch_error(self, exc):
+        self._prog_finish("失败")
+        self.log.log("执行异常: %s" % exc, "err")
+        self.refresh()
+
+    def _run_batch(self, items, title):
+        total = len(items)
+        self._prog_start("%s（%d 项）" % (title, total), total)
+
+        def work():
+            results = []
+            for idx, (key, fn) in enumerate(items):
+                try:
+                    ok, msg = fn()
+                except Exception as exc:
+                    ok, msg = False, "%s: %s" % (type(exc).__name__, exc)
+                results.append((key, ok, msg))
+                self.app.bg.post(lambda k=key, o=ok, m=msg, i=idx:
+                                 self._batch_step(k, o, m, i, total))
+            return results
+        self.app.bg.submit(work, on_done=lambda res: self._batch_done(res, title),
+                           on_error=self._batch_error)
+
+    # ================= 导出报告 =================
+    def export_report(self):
+        rep = self._report
+        if rep is None:
+            # 体检已改后台线程：无报告时不要在导出按钮里同步跑一遍（R32）
+            self.log.log("状态检测尚未完成，请稍候再导出", "warn")
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".json", initialfile="patch_report.json",
+            filetypes=[("JSON", "*.json"), ("Markdown", "*.md")])
+        if not path:
+            return
+        try:
+            if path.lower().endswith(".md"):
+                fence = chr(96) * 3
+                lines = ["# 补丁体检报告", "", "目录: %s" % self.v_dir.get(), "",
+                         fence, verify.format_report(rep), fence, ""]
+                for row in self.rows:
+                    lines.append("## %s（%s）" % (row["name"], row["kind"]))
+                    lines.append("")
+                    lines.append("- 状态: %s" % row["state"])
+                    lines.append("- 文件: %s" % ", ".join(row["files"]))
+                    lines.append("- 说明: %s" % (row["desc"] or "-"))
+                    lines.append("")
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write("\n".join(lines))
+            else:
+                with open(path, "w", encoding="utf-8") as fh:
+                    json.dump({"dir": self.v_dir.get(),
+                               "summary": verify.summary(rep),
+                               "report": rep}, fh, ensure_ascii=False,
+                              indent=1, default=str)
+            self.log.log("报告已导出 %s" % path, "done")
+        except Exception as exc:
+            self.log.log("导出失败: %s" % exc, "err")
+
+    def shutdown(self):
+        """退出钩子（R36）：本页不持有长驻服务，只阻止后台结果再回写界面。"""
+        self._closing = True
+        self._refresh_pending = False
+        self._cancel_prog_hide()
+        if self._refreshing:
+            self.log.log("退出时仍有状态检测在后台运行，结果将被丢弃", "warn")
+
+    # ================= 文件方案页的公开路径（转发到 FilesPage） =================
+    tree = property(lambda self: self.files.tree)
+    rows = property(lambda self: self.files.rows)
+    _filter = property(lambda self: self.files.filter_var)
+    _search = property(lambda self: self.files.search_var)
+
+    @property
+    def selected(self):
+        """已勾选的目标 key 集合（行状态在文件方案页里）。"""
+        return self.files.selected
+
+    @selected.setter
+    def selected(self, value):
+        self.files.selected = value
+
+    def _render(self):
+        """按筛选/搜索条件重画表格。"""
+        return self.files.render()
+
+    def _toggle_key(self, key):
+        """切换单个目标的勾选状态。"""
+        return self.files.toggle_key(key)
+
+    def _toggle_current(self):
+        """切换当前选中行的勾选状态。"""
+        return self.files.toggle_current()
+
+    def _select_all(self, on):
+        """全选 / 全不选（受筛选影响）。"""
+        return self.files.select_all(on)
+
+    def _select_applicable(self):
+        """选中所有「未修改且无异常」的可应用目标。"""
+        return self.files.select_applicable()
+
+    def _apply_items(self, keys):
+        """把勾选的 key 变成批量任务列表。"""
+        return self.files.apply_items(keys)
+
+    def apply_selected(self):
+        """应用选中的文件方案。"""
+        return self.files.apply_selected()
+
+    def restore_selected(self):
+        """从 .bak 还原选中的文件方案。"""
+        return self.files.restore_selected()
+
+    def rollback_all(self):
+        """把目录下所有 .bak 全部回滚。"""
+        return self.files.rollback_all()
+
+    # ================= 内存 / 备份 / 密码 / 广播子页的公开路径 =================
+    mem_tree = property(lambda self: self.memory.mem_tree)
+    mem_selected = property(lambda self: self.memory.mem_selected)
+    lbl_mem = property(lambda self: self.memory.lbl_mem)
+    bak_tree = property(lambda self: self.backup.bak_tree)
+    lbl_bak = property(lambda self: self.backup.lbl_bak)
+    lbl_hint = property(lambda self: self.files.lbl_hint)
+    v_conf = property(lambda self: self.password.v_conf)
+    v_stu = property(lambda self: self.password.v_stu)
+    v_bmp = property(lambda self: self.fake_screen.v_bmp)
+    v_bin = property(lambda self: self.broadcast.v_bin)
+    v_bout = property(lambda self: self.broadcast.v_bout)
+    v_scheme = property(lambda self: self.broadcast.v_scheme)
+
+    def _mem_fill(self):
+        """按最近一次体检报告重填内存补丁表。"""
+        return self.memory.fill(self._report)
+
+    def _mem_select_all(self, on):
+        """内存补丁表全选 / 全不选。"""
+        return self.memory.select_all(on)
+
+    def _mem_run(self, enable):
+        """批量启用 / 还原勾选的内存补丁。"""
+        return self.memory.run(enable)
+
+    def _backup_refresh(self, silent=False):
+        """刷新备份列表。"""
+        return self.backup.refresh(silent=silent)
+
+    def read_pw(self):
+        """读取 core.conf 里的明文密码。"""
+        return self.password.read_pw()
+
+    def set_pw(self):
+        """设置新的退出密码（写回 core.conf 并重算签名）。"""
+        return self.password.set_pw()
+
+    def _bc_apply(self):
+        """对 MultiClient.exe 应用广播窗口化方案。"""
+        return self.broadcast.apply()
+
+    def _bc_dry(self):
+        """只校验广播窗口化方案，不写文件。"""
+        return self.broadcast.dry()
+
+    def _bc_revert(self):
+        """与原始样本对比，校验回滚。"""
+        return self.broadcast.revert()

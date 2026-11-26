@@ -18,53 +18,70 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     ├── pyproject.toml             # 打包/入口点（oseasy, oseasy-gui）
     ├── oseasy_toolkit/
     │   ├── app/                   # 装配层：唯一允许 print / tkinter 的层
-    │   │   ├── cli/               #   parser / net / teacher9003 / patch / agent / capture / misc / shared
+    │   │   ├── cli/               #   parser / net / netcfg / teacher9003 / teacherfind
+    │   │   │                      #   / patch / agent / capture / common / shared
     │   │   ├── gui/
-    │   │   │   ├── app.py         #   主窗口 / 菜单 / 状态栏
-    │   │   │   ├── theme.py       #   vista → clam 回退
-    │   │   │   ├── widgets.py     #   日志面板、动态表单、命令表、后台队列
-    │   │   │   ├── scan_dialog.py #   扫描对话框
-    │   │   │   ├── tabs_9003.py   #   教师/学生（facade）
-    │   │   │   ├── tabs_net.py    #   9030/8045/ARP（facade）
-    │   │   │   ├── tabs_patch.py  #   补丁总控（facade）
-    │   │   │   ├── tabs_tools.py  #   实时抓包
-    │   │   │   └── tabs/          #   base_udp / mmpc9030 / agent / liss8045 / arp / other
-    │   │   │       └── patch/     #     tab / files / memory / tools
+    │   │   │   ├── app.py         #   应用外壳（组装下面五个子包）
+    │   │   │   ├── constants.py   #   界面常量（标题、尺寸、标签）
+    │   │   │   ├── shell/         #   window(窗口) / notebook(页签装配) / menu / statusbar
+    │   │   │   │                  #   actions / launch(启动参数) / shutdown(退出) / watchdog(grab 看门狗)
+    │   │   │   ├── style/theme.py #   vista → clam 回退
+    │   │   │   ├── common/        #   widgets(日志面板/表单/后台队列/TextPrompt)
+    │   │   │   │                  #   popup_menu(Win32 原生右键菜单) / picker(教师机 IP 选择)
+    │   │   │   ├── dialog/scan.py #   局域网扫描对话框
+    │   │   │   └── pages/         #   每个功能页一个模块
+    │   │   │       ├── teacher.py student.py base_udp.py liss8045.py arp.py
+    │   │   │       ├── capture.py advanced.py unlock.py other.py
+    │   │   │       ├── mmpc9030/  #     tab(9030 页) / pane(命令页) / agent/(Agent 面板)
+    │   │   │       │                #     agent/tab(外壳) cmd(命令终端) files(文件浏览) log(会话日志)
+    │   │   │       └── patch/     #     tab(总控) / files(文件方案) / memory(内存补丁)
+    │   │   │                      #     tools/ backup broadcast fake_screen files_io password
     │   │   └── selftest.py        #   CLI 与 GUI 共用的结构自检
     │   ├── features/              # 功能域：会话对象与流程（回调日志，不碰 tkinter）
-    │   │   ├── teacher.py student.py zero_file.py
-    │   │   ├── mmpc9030.py        # 9030 发送/批量/预设/Agent 投放桥
-    │   │   ├── lisshelper.py      # 8045 发送/判定/探针
-    │   │   ├── agent.py agent_py.py   # Agent 通道 + 目标端 Python 模板
-    │   │   ├── discovery.py       # 局域网发现（facade）
+    │   │   │                      # **按需导入**：本包不做 eager import，请写
+    │   │   │                      #   from oseasy_toolkit.features.<包> import <模块>
+    │   │   ├── proto9003/         #   teacher / student / zero_file（9003 协议族）
+    │   │   ├── udp/               #   mmpc9030 / lisshelper（UDP 命令族）
+    │   │   ├── discovery/         #   facade(旧入口 re-export) / arp / arp_lab
+    │   │   │                      #   / teacher_finder(7777) / scan_cache(扫描缓存)
     │   │   ├── scan/              #   networks(网段识别) / probe(探测) / scan(编排)
-    │   │   ├── scan_cache.py      # 扫描结果缓存
-    │   │   ├── capture/           #   live(抓包引擎: raw/listen + pcap 写盘) / decoders(载荷识别)
-    │   │   ├── arp.py arp_lab.py
-    │   │   └── patch/             # tables(数据) pe crypto engine verify broadcast runtime_unlock
-    │   │                          # memory_patch(流程) fake_screen(假截图) + memory/shellcode(facade)
+    │   │   ├── screencast/        #   live(组播收流 + 本地 HTTP) / player(ffmpeg 起停)
+    │   │   ├── agent/             #   session(生命周期) / listener / script_server / client
+    │   │   │                      #   / templates(PS) / templates_py(Python) / paths
+    │   │   ├── preferences/       #   settings：跨会话偏好（py_exe / ps_fallback）
+    │   │   ├── capture/           #   live(抓包引擎 raw/listen + pcap 写盘) / decoders / uploader
+    │   │   ├── crash/             #   崩溃/稳定性实验引擎
+    │   │   ├── patch/             #   tables pe crypto engine verify broadcast runtime_unlock
+    │   │   │                      #   memory_patch fake_screen + memory/shellcode(门面) / winapi(兼容层)
+    │   │   └── unlock/            #   锁屏解锁引擎
     │   ├── domain/                # 业务模型：纯逻辑，无 IO
     │   │   ├── commands/          #   mmpc9030(19 命令) / lisshelper8045(6 命令) / commands9003
-    │   │   └── payloads.py        #   字段转换/报文构造/校验（9030 与后续 8045 共用）
+    │   │   ├── castproto.py       #   组播分片解析 / 重组 / MPEG-TS 封装
+    │   │   ├── crashpayload.py    #   崩溃载荷构造
+    │   │   ├── netplan.py         #   本机 IP 变更方案
+    │   │   └── payloads.py        #   字段转换/报文构造/校验（9030 与 8045 共用）
     │   ├── core/                  # 纯函数与传输
     │   │   ├── protocol.py        #   9003 帧/payload/TLV（含协议库构造器）
     │   │   ├── net.py             #   目标与网段解析
     │   │   ├── transport.py       #   UDP 总线（单发/并发/回包早退/广播）
+    │   │   ├── ports.py           #   Os-Easy 端口表（唯一来源）
     │   │   ├── limits.py          #   单包上限（9030=1023 / 8045=1024，唯一来源）
     │   │   └── x86/emitter.py     #   x86 机器码发射器
-    │   ├── platform/win/process.py  # Windows 原语：进程/镜像枚举、内存读写包装
+    │   ├── platform/win/          # Windows 原语：process(进程/镜像) netcfg(网卡) keyboard_unlock(键盘驱动)
     │   ├── reporting/             # 表现辅助：log(回调日志) / tables(表格渲染)
     │   ├── regress/               # runner(编排) / observers(Win32 观测) / cases(步骤与判定)
     │   └── version.py
     ├── tests/
-    │   ├── smoke.py               # 41 项端到端自检（含分层守卫）
+    │   ├── smoke.py               # 63 项端到端自检（含静态检查与分层守卫）
     │   ├── gui_smoke.py           # GUI 交互冒烟（需 DISPLAY）
     │   └── fixtures/fake_agent.py # 假 Agent 测试替身
     ├── tools/
     │   ├── arch_check.py          # 分层/循环依赖守卫（自检里跑 --strict）
+    │   ├── check_undefined.py     # 「用了但没定义」的全局名（专抓漏 import）
     │   ├── ci_mem_patch_check.py  # Windows CI 内存补丁校验
     │   ├── export_ci_spec.py      # 导出 CI 规格
     │   └── dev/shot_*.py          # 开发用截图脚本
+    ├── scripts/package.py         # 双包打包（latest 仅运行代码 / 带版本号完整包）
     └── docs/
 
 分层与解耦规则（由 tools/arch_check.py 强制，smoke 里跑 --strict）：
@@ -85,8 +102,14 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
    regress/observers.py 的 procs()/image_paths() 只是委托，回归与补丁共用同一份绑定。
 9. 探测参数（端口等）不得写进证据键：端口号从结果里的 ports 取，
    避免换个端口就让证据链/说明文字失效。
+10. `features/` 各子包**不做 package 级 eager import**（见 features/__init__.py 的说明）：
+    一次 eager 导入会把 ctypes/winapi 全拉起来。调用方写 `from ...features.<包> import <模块>`；
+    旧路径（`features.mmpc9030` 等）已迁移，1.12.5 起的对应关系见 §20。
 
 ## 2. 功能与迁移对照
+
+> 本节记录的是「ghidra/ 下的原始脚本 → 本项目模块」的最初迁移，路径按当时的位置书写。
+> 1.12.5 做过一次目录重构，部分模块换了位置，新路径见 §20 的对照表。
 
 | 原文件 | 现位置 | 说明 |
 |---|---|---|
@@ -1191,3 +1214,49 @@ ScreenRender.exe 完全不参与。
   探测命令的字节数与落盘路径都验证过，但 `where python` 在真机 SYSTEM 上下文里的输出只能由你在目标机确认。
 - **探测命令的 cmd 语法**：`set/where/dir/2^>^&1` 都是内建写法，按 bat 语义（`%%` 双写）没有用到 `for` 循环；
   未在真实 Win10 上跑过这条命令，若 marker 文件里出现语法报错，把原文发我即可修。
+
+## 20. 本版修正（1.12.5：目录重构后的验收）
+
+这一版是以重构后的目录结构为新基底，做完一轮完整验收后发布的。
+
+### 修掉的 bug
+
+| 位置 | 现象 | 根因 | 处理 |
+|---|---|---|---|
+| `app/gui/pages/mmpc9030/tab.py` | 9030 页的 `_refresh / _up_dir / _open_selected / _upload / _mkdir / _delete / _shot / _exec / _hist_up / _hist_down / _preset_pick` 全部 `AttributeError` | 重构把文件与命令操作拆进了 `agent/files.py`、`agent/cmd.py`，但这个兼容门面仍转发给 `AgentPanel`，而 `AgentPanel` 上已经没有这些方法 | 逐条改指真正持有实现的子页；并补齐同类缺失的 `_download / _rename / _copy_to / _copy_remote` |
+| `app/cli/teacherfind.py` | 文档字符串仍写「调 platform.teacher_finder」 | 该模块已迁到 `features/discovery/` | 同步注释 |
+
+### 目录迁移对照（1.12.4 → 1.12.5）
+
+| 旧路径 | 新路径 |
+|---|---|
+| `features/mmpc9030.py` | `features/udp/mmpc9030.py` |
+| `features/lisshelper.py` | `features/udp/lisshelper.py` |
+| `features/teacher.py` `student.py` `zero_file.py` | `features/proto9003/…` |
+| `features/discovery.py`（门面） | `features/discovery/facade.py` |
+| `features/scan_cache.py` `arp.py` `arp_lab.py` `teacher_finder.py` | `features/discovery/…` |
+| `features/agent_py.py` | `features/agent/templates_py.py` |
+| `features/prefs.py` | `features/preferences/settings.py` |
+| `platform/livecast.py` `player.py` | `features/screencast/live.py` `player.py` |
+| `platform/teacher_finder.py` | `features/discovery/teacher_finder.py` |
+| `platform/win/kbdunlock.py` | `platform/win/keyboard_unlock.py` |
+| `app/gui/tabs_*.py` + `app/gui/tabs/` | `app/gui/pages/`（每页一个模块，子页进子包） |
+| `app/gui/widgets.py` `theme.py` `scan_dialog.py` | `app/gui/common/widgets.py` `style/theme.py` `dialog/scan.py` |
+| `app/gui/app.py`（窗口+页签+菜单+状态栏+退出） | `app/gui/app.py` + `app/gui/shell/*` |
+
+### 验收结果
+
+| 门禁 | 结果 |
+|---|---|
+| `main.py --selftest` | OK |
+| `tools/arch_check.py --strict` | 146 模块，0 违规 |
+| `tools/check_undefined.py` | 146 模块，0 问题 |
+| `tests/smoke.py` | 63 项全部通过 |
+| `tests/gui_smoke.py` | 通过（含 Agent 文件/命令/传输、扫描对话框、广播收流） |
+| 10 个页签截图 | 与 1.12.4 逐像素一致（差异仅日志时间戳） |
+
+### 本版未能在本机验证的
+
+- **真 Windows 上的 Win32 原生右键菜单**：`popup_menu.py` 走 `CreatePopupMenu + TrackPopupMenu`，
+  是重构新增的实现；Linux/Xvfb 只验证了回退分支（`tk.Menu`）。原生分支需要在目标机上点一次右键确认。
+- **1.12.4 遗留未验项依旧未验**：SYSTEM 上下文里 python 的解析结果、最小化/还原的真实行为。

@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from oseasy_toolkit.app.gui.app import ToolKitApp
-from oseasy_toolkit.features import student as S
+from oseasy_toolkit.features.proto9003 import student as S
 
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
 
@@ -189,6 +189,15 @@ def main():
         pump(app, 0.1)
         _m = app.ctx_menu
 
+        def _tkmenu(ctx):
+            """取到底层 tk.Menu。
+
+            重构后 ContextMenu.menu 是 PopupMenu 门面：Windows 走系统原生菜单
+            （不受 Tk 管理），其它平台才持有一个 tk.Menu（_tk_menu）。
+            Xvfb 下走的是后者，断言照旧看这个对象。
+            """
+            return getattr(getattr(ctx, "menu", None), "_tk_menu", None) or ctx.menu
+
         def _labels_of(menu):
             return [menu.entrycget(_i, "label")
                     for _i in range(menu.index("end") + 1)
@@ -203,18 +212,18 @@ def main():
         # 单行输入框：Windows 顺序 剪切/复制/粘贴/删除 → 全选
         _m.post(_e, _e.winfo_rootx() + 8, _e.winfo_rooty() + 8)
         pump(app, 0.15)
-        assert _m.menu.winfo_ismapped(), "右键菜单没有弹出"
-        assert _labels_of(_m.menu) == ["剪切", "复制", "粘贴", "删除", "全选"], _labels_of(_m.menu)
-        assert _m.menu.entrycget(_idx_of(_m.menu, "剪切"), "state") == "disabled", "无选区时“剪切”应置灰"
-        assert _m.menu.entrycget(_idx_of(_m.menu, "粘贴"), "state") == "normal", "“粘贴”应可用"
+        assert _tkmenu(_m).winfo_ismapped(), "右键菜单没有弹出"
+        assert _labels_of(_tkmenu(_m)) == ["剪切", "复制", "粘贴", "删除", "全选"], _labels_of(_tkmenu(_m))
+        assert _tkmenu(_m).entrycget(_idx_of(_tkmenu(_m), "剪切"), "state") == "disabled", "无选区时“剪切”应置灰"
+        assert _tkmenu(_m).entrycget(_idx_of(_tkmenu(_m), "粘贴"), "state") == "normal", "“粘贴”应可用"
         _e.selection_range(0, "end")
         pump(app, 0.05)
         _m.post(_e, _e.winfo_rootx() + 8, _e.winfo_rooty() + 8)
         pump(app, 0.1)
-        assert _m.menu.entrycget(_idx_of(_m.menu, "剪切"), "state") == "normal", "有选区时“剪切”应可用"
+        assert _tkmenu(_m).entrycget(_idx_of(_tkmenu(_m), "剪切"), "state") == "normal", "有选区时“剪切”应可用"
         _m._fire("<<Copy>>")
         pump(app, 0.1)
-        _m.menu.unpost()
+        _tkmenu(_m).unpost()
         pump(app, 0.05)
         assert app.clipboard_get() == "menu-probe", app.clipboard_get()
 
@@ -222,8 +231,8 @@ def main():
         _txt = app.mmpc.v_preview
         _m.post(_txt, _txt.winfo_rootx() + 8, _txt.winfo_rooty() + 8)
         pump(app, 0.12)
-        assert _labels_of(_m.menu) == ["剪切", "复制", "粘贴", "删除", "全选"], _labels_of(_m.menu)
-        _m.menu.unpost()
+        assert _labels_of(_tkmenu(_m)) == ["剪切", "复制", "粘贴", "删除", "全选"], _labels_of(_tkmenu(_m))
+        _tkmenu(_m).unpost()
         pump(app, 0.05)
 
         # 多行文本区（只读：日志）→ 复制/全选/清空，且可真正清空
@@ -234,9 +243,9 @@ def main():
         _logw.tag_add("sel", "1.0", "1.5")
         _m.post(_logw, _logw.winfo_rootx() + 8, _logw.winfo_rooty() + 8)
         pump(app, 0.12)
-        assert _labels_of(_m.menu) == ["复制", "全选", "清空"], _labels_of(_m.menu)
-        _m.menu.unpost()
-        _m.menu.invoke(_idx_of(_m.menu, "清空"))
+        assert _labels_of(_tkmenu(_m)) == ["复制", "全选", "清空"], _labels_of(_tkmenu(_m))
+        _tkmenu(_m).unpost()
+        _tkmenu(_m).invoke(_idx_of(_tkmenu(_m), "清空"))
         pump(app, 0.1)
         assert app.mmpc.log.dump().strip() == "", repr(app.mmpc.log.dump()[:80])
         app.mmpc.v_target.set("127.0.0.1")
@@ -282,7 +291,9 @@ def main():
         # ---- Agent 页：假 Agent 连入后走与真实投放相同的回调 ----
         from fixtures.fake_agent import FakeAgent
         from oseasy_toolkit.features import agent as A
-        import oseasy_toolkit.app.gui.tabs_net as TN
+        # 只为了拿 filedialog：直接从 tkinter 取，不依赖任何页签模块的内部结构
+        import tkinter as _tkmod
+        TN = type("TN", (), {"filedialog": _tkmod.filedialog})
 
         aroot = tempfile.mkdtemp()
         with open(os.path.join(aroot, "hello.txt"), "wb") as fh:
@@ -391,7 +402,7 @@ def main():
         assert "探测" in atab.lbl_exe_hint.cget("text"), atab.lbl_exe_hint.cget("text")
 
         # 「探测」必须真的下发探测命令（桩掉 UDP 发送，不依赖真实目标机）
-        from oseasy_toolkit.features import mmpc9030 as _S9030
+        from oseasy_toolkit.features.udp import mmpc9030 as _S9030
         _cap = {}
 
         def _fake_deploy(host, cmd3, **kw):
@@ -429,7 +440,7 @@ def main():
         fake.stop()
 
         # 扫描对话框：合成结果 + 仅 Os-Easy + 回填
-        from oseasy_toolkit.app.gui.scan_dialog import ScanDialog
+        from oseasy_toolkit.app.gui.dialog.scan import ScanDialog
         used = []
         dlg = ScanDialog(app, on_use=lambda hosts: used.extend(hosts),
                          title="selftest", defaults={"demo_rows": []})
@@ -462,11 +473,13 @@ def main():
         pump(app, 0.1)
         assert dlg._grab_state == "held", dlg._grab_state
         # 主窗口装了看门狗兜底（防止任何遗留 grab 把主窗锁死）
-        assert app._grab_watch_id is not None, "grab 看门狗未启动"
+        # 重构后看门狗独立成 shell/watchdog.py 的 GrabWatchdog，定时器 id 在它身上
+        assert getattr(app, "grab_watch", None) is not None, "grab 看门狗未装配"
+        assert app.grab_watch.after_id is not None, "grab 看门狗未启动"
         assert app.protocol("WM_DELETE_WINDOW"), "主窗口未注册退出协议"
 
         # 主题化输入框：替代 simpledialog 的老式对话框
-        from oseasy_toolkit.app.gui.widgets import TextPrompt
+        from oseasy_toolkit.app.gui.common.widgets import TextPrompt
         _prompt = TextPrompt(app, "重命名", "新名称", initial="old.txt")
         pump(app, 0.1)
         assert _prompt.var.get() == "old.txt", _prompt.var.get()
@@ -497,7 +510,7 @@ def main():
         # 9030 页「安全探测」必须立刻返回：旧实现主线程连发 3 次、每次等满 1.5 s，
         # 界面会整段假死约 4.5 s（用户报告的"突然卡死几秒"）。
         import socket as _socket
-        from oseasy_toolkit.features import mmpc9030 as _M9030
+        from oseasy_toolkit.features.udp import mmpc9030 as _M9030
         _srv = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
         _srv.bind(("127.0.0.1", 19044))
         _stop = threading.Event()
@@ -830,12 +843,12 @@ def main():
             if _out is not None:
                 _m2 = app.ctx_menu
                 _m2._on_right_click(type("E", (), {"widget": _out})())
-                assert "清空" in _labels_of(_m2.menu), _labels_of(_m2.menu)
-                _m2.menu.unpost()
+                assert "清空" in _labels_of(_tkmenu(_m2)), _labels_of(_tkmenu(_m2))
+                _tkmenu(_m2).unpost()
 
         # R35：日志/终端共用的裁剪函数可用，且超限后会裁到上限以内
         import tkinter as _tk
-        from oseasy_toolkit.app.gui import widgets as _w
+        from oseasy_toolkit.app.gui.common import widgets as _w
         _probe = _tk.Text(app)
         _probe.insert("1.0", "\n".join("line %d" % i for i in range(120)))
         _lines_before = int(_probe.index("end-1c").split(".")[0])

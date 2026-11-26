@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """CLI：从 7777 教师端广播里取教师机 IP（全局能力的命令行入口）。
 
-GUI 侧对应 app/gui/teacher_picker.py；两者都只调 platform.teacher_finder，
-不重复实现协议。
+GUI 侧对应 app/gui/common/picker.py；两者都只调
+features/discovery/teacher_finder，不重复实现协议。
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from oseasy_toolkit.app.cli.shared import _log
 
 
 def cmd_find_teacher(args):
-    from oseasy_toolkit.platform import teacher_finder as F
+    from oseasy_toolkit.features.discovery import teacher_finder as F
 
     mode = args.channel
     if mode == "auto":

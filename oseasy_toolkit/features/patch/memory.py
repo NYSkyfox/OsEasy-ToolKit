@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """运行时内存 patch 门面：平台原语在 platform/win/process.py，补丁流程在 memory_patch.py。
 
-保留本模块路径（含全部旧名字）是为了让 gui/tabs_patch、app/cli/patch、tools/
+保留本模块路径（含全部旧名字）是为了让 gui/pages/patch、app/cli/patch、tools/
 等既有调用点完全不用改。注意：平台层的 kernel32 缓存 _K32_DLL 是可变状态，
 只存在于 platform/win/process.py，这里不再复制一份（复制会让人误以为改这里能重绑）。
 """

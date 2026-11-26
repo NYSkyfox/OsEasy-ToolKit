@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """假截图 shellcode 门面：字节发射器在 core/x86/emitter.py，流程在 fake_screen.py。
 
-保留本模块路径（含全部旧名字）是为了让 gui/tabs_patch、app/cli/patch、tests 等
+保留本模块路径（含全部旧名字）是为了让 gui/pages/patch、app/cli/patch、tests 等
 既有调用点完全不用改。
 """
 from __future__ import annotations

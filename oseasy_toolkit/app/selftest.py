@@ -6,13 +6,16 @@ import importlib
 
 # 页签模块 → 必须存在且实现 shutdown() 的类（R36 退出契约）
 TAB_CLASSES = (
-    ("tabs_9003", ("TeacherTab", "StudentTab")),
-    ("tabs_net", ("Mmpc9030Tab", "Liss8045Tab", "ArpTab")),
-    ("tabs_patch", ("PatchTab",)),
-    ("tabs_tools", ("CaptureTab",)),
-    ("tabs.advanced", ("AdvancedTab",)),
-    ("tabs.unlock", ("UnlockTab",)),
-    ("tabs.other", ("OtherTab",)),
+    ("pages.teacher", ("TeacherTab",)),
+    ("pages.student", ("StudentTab",)),
+    ("pages.mmpc9030", ("Mmpc9030Tab",)),
+    ("pages.liss8045", ("Liss8045Tab",)),
+    ("pages.arp", ("ArpTab",)),
+    ("pages.patch", ("PatchTab",)),
+    ("pages.capture", ("CaptureTab",)),
+    ("pages.advanced", ("AdvancedTab",)),
+    ("pages.unlock", ("UnlockTab",)),
+    ("pages.other", ("OtherTab",)),
 )
 
 
@@ -70,7 +73,7 @@ def _check_tables(tables):
 
 
 def _check_tabs():
-    """页签自检：importlib 导入 app.gui.tabs_*，无 GUI 环境时只提示并跳过。
+    """页签自检：importlib 导入 app.gui.pages.*，无 GUI 环境时只提示并跳过。
 
     这里不直接 import tkinter，也不从 app.gui.app 取类，避免自检本身依赖 GUI。
     """

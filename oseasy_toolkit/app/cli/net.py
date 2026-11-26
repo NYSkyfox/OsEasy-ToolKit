@@ -12,7 +12,7 @@ from oseasy_toolkit.app.cli.shared import (_log, _parse_fields, _send_to_targets
 def cmd_mmpc(args):
     from oseasy_toolkit.domain.commands import mmpc9030 as M
     from oseasy_toolkit.core import net as NET
-    from oseasy_toolkit.features import mmpc9030 as S
+    from oseasy_toolkit.features.udp import mmpc9030 as S
 
     if args.list_presets:
         _log("key                风险   步骤  名称")
@@ -86,7 +86,7 @@ def cmd_mmpc(args):
 def cmd_liss(args):
     from oseasy_toolkit.domain.commands import lisshelper8045 as L
     from oseasy_toolkit.core import net as NET
-    from oseasy_toolkit.features import lisshelper as LS
+    from oseasy_toolkit.features.udp import lisshelper as LS
 
     if args.probe:
         if args.targets:
@@ -115,7 +115,7 @@ def cmd_liss(args):
 
 def cmd_scan(args):
     from oseasy_toolkit.core import net as NET
-    from oseasy_toolkit.features import discovery as D
+    from oseasy_toolkit.features.discovery import facade as D
 
     if not args.yes:
         if sys.stdin.isatty():

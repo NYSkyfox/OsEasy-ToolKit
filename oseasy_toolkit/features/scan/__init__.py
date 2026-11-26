@@ -27,8 +27,8 @@ from oseasy_toolkit.features.scan.scan import (MODE_HINTS, MODE_LABELS, MODES,
 from oseasy_toolkit.reporting.tables import (EVIDENCE_LABEL, evidence_text,
                                              format_table)
 # —— 兼容：原 features.discovery 曾以别名导入这两个协议模块 ——
-from oseasy_toolkit.features import lisshelper as LISS
-from oseasy_toolkit.features import mmpc9030 as MMPC
+from oseasy_toolkit.features.udp import lisshelper as LISS
+from oseasy_toolkit.features.udp import mmpc9030 as MMPC
 
 __all__ = [
     # 网段

@@ -8,10 +8,10 @@ from oseasy_toolkit.app.cli.shared import _log, _write_bytes
 
 
 def cmd_agent(args):
-    """投放 SYSTEM Agent 并执行一次性命令（CLI 与 GUI 共用 services/agent.py）。"""
+    """投放 SYSTEM Agent 并执行一次性命令（CLI 与 GUI 共用 features/agent/）。"""
     from oseasy_toolkit.core.protocol import local_ip
     from oseasy_toolkit.features import agent as A
-    from oseasy_toolkit.features import mmpc9030 as S
+    from oseasy_toolkit.features.udp import mmpc9030 as S
 
     if not args.yes:
         _log("投放 Agent 属高风险动作：确认目标已获授权后加 --yes 再执行", "err")

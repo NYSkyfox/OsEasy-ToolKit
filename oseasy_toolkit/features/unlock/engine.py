@@ -6,7 +6,7 @@
     release_once()      -> (ok: bool, msg: str)   下发一次放行
     clear_spec_mask()   -> (ok: bool, msg: str)   清空特殊键掩码（可选调用）
 
-这样 GUI 用 platform.win.kbdunlock，测试用假后端，两边都不碰 ctypes。
+这样 GUI 用 platform.win.keyboard_unlock，测试用假后端，两边都不碰 ctypes。
 """
 from __future__ import annotations
 

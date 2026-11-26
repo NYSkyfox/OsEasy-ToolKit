@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 from oseasy_toolkit.app.cli.agent import cmd_agent
-from oseasy_toolkit.app.cli.misc import cmd_arp, cmd_gui, cmd_regress, cmd_selftest
+from oseasy_toolkit.app.cli.common import cmd_arp, cmd_gui, cmd_regress, cmd_selftest
 from oseasy_toolkit.app.cli.net import cmd_liss, cmd_mmpc, cmd_scan
 from oseasy_toolkit.app.cli.netcfg import cmd_netcfg
 from oseasy_toolkit.app.cli.patch import cmd_patch

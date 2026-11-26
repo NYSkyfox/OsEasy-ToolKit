@@ -7,7 +7,7 @@ from oseasy_toolkit.app.cli.shared import _log
 
 def cmd_teacher(args):
     from oseasy_toolkit.core.protocol import frame_line
-    from oseasy_toolkit.features import teacher as T
+    from oseasy_toolkit.features.proto9003 import teacher as T
 
     def on_frame(direction, cmd, f1, f2, f3, payload, note=""):
         _log(frame_line(">>" if direction == "out" else "<<", cmd, f1, f2, f3, payload))
@@ -35,7 +35,7 @@ def cmd_teacher(args):
 
 def cmd_student(args):
     from oseasy_toolkit.core.protocol import frame_line
-    from oseasy_toolkit.features import student as S
+    from oseasy_toolkit.features.proto9003 import student as S
 
     def on_frame(direction, cmd, f1, f2, f3, payload, note=""):
         _log(frame_line("<<", cmd, f1, f2, f3, payload))
@@ -55,7 +55,7 @@ def cmd_student(args):
 
 
 def cmd_zero(args):
-    from oseasy_toolkit.features import zero_file as Z
+    from oseasy_toolkit.features.proto9003 import zero_file as Z
 
     opts = Z.ZeroFileOptions(listen=args.listen, teacher_ip=args.teacher_ip,
                              exfil=args.exfil, http_bind=args.http_bind,

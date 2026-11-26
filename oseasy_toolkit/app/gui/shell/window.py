@@ -1,0 +1,56 @@
+# -*- coding: utf-8 -*-
+"""主窗口类：只负责把各装配步骤串起来，具体实现在 shell 各文件与 pages 中。"""
+from __future__ import annotations
+
+import tkinter as tk
+
+from oseasy_toolkit.app.gui import style
+from oseasy_toolkit.app.gui.common.widgets import (Background,
+                                                   install_context_menus,
+                                                   install_entry_drag_scroll)
+from oseasy_toolkit.app.gui.constants import MIN_SIZE, TAB_ATTRS, TITLE, WINDOW_SIZE
+from oseasy_toolkit.app.gui.shell import actions, menu, notebook, shutdown, statusbar
+from oseasy_toolkit.app.gui.shell.watchdog import GrabWatchdog
+
+
+class ToolKitApp(tk.Tk):
+    """主窗口。构造后即完成菜单/页签/状态栏/看门狗装配。"""
+
+    def __init__(self):
+        tk.Tk.__init__(self)
+        self.title(TITLE)
+        self.geometry(WINDOW_SIZE)
+        self.minsize(*MIN_SIZE)
+        self.theme_name, self.style = style.setup(self)
+        # 回调自身的异常交给 report_internal_error（状态栏 + 日志 + stderr），不再静默
+        self.bg = Background(self, on_internal_error=self._on_internal_error)
+        menu.build_menu(self)
+        notebook.build_tabs(self)
+        statusbar.build_status(self)
+        # 单行输入框拖选到边界后的自动滚动（ttk 默认 300ms/100ms 才滚 2 字符，很顿）
+        self.entry_scroll = install_entry_drag_scroll(self)
+        # 右键菜单：单行输入框 + 多行文本区（撤消/剪切/复制/粘贴/删除/全选/清空）
+        self.ctx_menu = install_context_menus(self)
+        # 退出走 on_close（停服务/停泵再销毁）。此前没注册协议，点 X 是 Tk 默认
+        # 的硬销毁：残留的非守护线程会让进程变成「窗口没了但进程还在」。
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
+        # 模态 grab 看门狗：最小化时若还有子窗握着 grab，主窗口会彻底不响应
+        self.grab_watch = GrabWatchdog(self)
+        self.grab_watch.start()
+
+    # ---- 公共动作（转发到 shell.actions） ------------------------------
+    def confirm(self, text):
+        return actions.confirm(self, text)
+
+    @staticmethod
+    def local_ip():
+        return actions.local_ip()
+
+    def _on_internal_error(self, exc):
+        actions.report_internal_error(self, exc)
+
+    def on_close(self):
+        shutdown.on_close(self)
+
+
+__all__ = ["ToolKitApp", "TAB_ATTRS"]

@@ -9,8 +9,8 @@ import socket
 import subprocess
 import time
 
-from oseasy_toolkit.features import lisshelper as LISS
-from oseasy_toolkit.features import mmpc9030 as MMPC
+from oseasy_toolkit.features.udp import lisshelper as LISS
+from oseasy_toolkit.features.udp import mmpc9030 as MMPC
 
 DEFAULT_TIMEOUT = 0.7
 DEFAULT_WORKERS = 64

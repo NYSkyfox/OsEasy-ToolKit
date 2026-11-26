@@ -96,7 +96,7 @@ class AgentSession(object):
             raise AgentError(self.error)
         self.on_log("服务就绪：脚本 HTTP %d / 反连 %d"
                     % (self.http_port, self.rev_port), "info")
-        # "exfil" 键保留恒为 0：cli.py 与 gui/tabs_net.py 仍在读它
+        # "exfil" 键保留恒为 0：cli.py 与 gui/pages/mmpc9030/agent/ 仍在读它
         return {"http": self.http_port, "exfil": 0, "rev": self.rev_port}
 
     def cmd3(self, srv_ip):

@@ -345,7 +345,7 @@ PY_AUTO_ORDER = ("py -3", "python3", "python")
 
 def build_py_cmd3(http_host, http_port, interp="auto", path="/agent.py",
                   ps_path=None, exe=""):
-    """构造在目标机拉起 Python 版 Agent 的 cmd3（单行，适配 kill3.bat）。
+    r"""构造在目标机拉起 Python 版 Agent 的 cmd3（单行，适配 kill3.bat）。
 
     interp=auto 时按 PY_AUTO_ORDER 依次尝试，命中即执行（cmd 的 || 只在
     上一条失败时才继续）。
