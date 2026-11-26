@@ -663,35 +663,44 @@ PS 模式不受这三条影响，是因为 `powershell.exe` 永远在 `System32`
 另有一种情形：`where python` 能找到、`python -V` 却报「拒绝访问」，那是 AppLocker/WDAC
 把 `python.exe` 按发布者或路径策略拦了——这种只能换目录或让管理员放行。
 
-### 探测：一次把上面几种情形分开
+### 探测：结果自动回传，不用去目标机翻文件
 
-GUI：目标端模式选 Python → 点「探测」。命令把结果写入目标机 `C:\Windows\Temp\oe_pyprobe.txt`
-（单行 518 字节、payload 585 字节，**纯 ASCII**，避免 GBK 控制台下乱码）：
+GUI：目标端模式选 Python → 点「探测」。过程是：
 
-    set "F=C:\Windows\Temp\oe_pyprobe.txt" & (whoami & echo PF=%ProgramFiles% PF64=%ProgramW6432%
-        ARCH=%PROCESSOR_ARCHITECTURE% WOW=%PROCESSOR_ARCHITEW6432% & where python & where py
-        & python -V & py -3 -V & dir /b "%ProgramW6432%\Python*" "C:\Python*"
-        & reg query "HKLM\SOFTWARE\Python\PythonCore" /s /v InstallPath
-        & echo --- ENV PATH (inherited by service) --- & set PATH
-        & echo --- REG PATH (current system PATH) ---
-        & reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v Path
-        ) > "%F%" 2>&1
+1. 本机起两个临时服务：脚本分发（HTTP）与报告收集（HTTP）；
+2. 通过 9030 `killallproc` 让目标机用 PowerShell 拉取并执行探测脚本（与 PS 模式同一条链路，**不写任何文件到目标机磁盘**）；
+3. 探测脚本在 SYSTEM 上下文里采集事实，base64 后 **POST 回本机收集端口**；
+4. 本机收到后自动判读，弹出结论窗口（结论在上、原始报告在下，「复制报告」可整段带走）。
 
-打开这个文件，按下面顺序读：
+探测脚本是**纯 ASCII**（校方要求：bat/脚本里中文必然乱码），内容：
 
-| 文件里看到 | 结论 | 处理 |
+    WHOAMI / IS64PROC / OS64 / ARCH / ARCHWOW
+    PF / PF64                    当前进程视图 与 真实 64 位目录
+    WHERE_PYTHON / WHERE_PY / PY_V / PY3_V
+    DIR_PF64 / DIR_C             按 %ProgramW6432% 与 C:\ 列 python 目录
+    REG_INSTALL                  HKLM\SOFTWARE\Python\PythonCore 的 InstallPath
+    ENV_PATH                     服务继承的 PATH（快照）
+    REG_PATH                     注册表里的当前系统 PATH
+
+自动判读的七种结论：
+
+| code | 含义 | 处理 |
 |---|---|---|
-| `whoami` 不是 `nt authority\system` | 9030 服务身份异常 | 先排查服务本身 |
-| `REG PATH` 含 Python 目录、`ENV PATH` 不含 | **情形① PATH 快照过期** | 重启目标机的 9030 服务（或整机），无需改任何配置 |
-| `ARCH=x86`、`WOW=AMD64`，且 `PF` ≠ `PF64` | **情形② 32 位 WOW64 视图** | 换 32 位 python，或把 `%ProgramW6432%` 下（即真实 64 位目录）的 `python.exe` 绝对路径填进「解释器路径」 |
-| `where python` 指向 `%LOCALAPPDATA%` 或 `WindowsApps` | **情形③ per-user / Store** | 填该 `python.exe` 绝对路径；机房建议改装 per-machine 版 |
-| `where python` 有路径、`python -V` 报「拒绝访问」 | **AppLocker/WDAC 拦截** | 换安装目录，或让管理员按发布者放行 |
-| `where python` 无输出、注册表也无 `PythonCore` | 真的没装 | 装 per-machine 版（安装时选 Install for all users） |
-| `python -V` 正常、日志里也有「目标机已下载 /agent.py」 | 解释器没问题，是本机端口/防火墙 | 检查目标机能否访问本机脚本 HTTP 端口 |
+| `stale_path` | 注册表 PATH 有 python，服务继承的 PATH 没有 | 重启 9030 服务/整机 |
+| `wow64` | 32 位会话，`C:\Program Files` 被重定向 | 填 `%ProgramW6432%` 下 python.exe 绝对路径 |
+| `user_path` | 只在某个用户目录（%LOCALAPPDATA%） | 填绝对路径；机房建议 per-machine 安装 |
+| `store` | PATH 里是 Store 应用别名 | 同上，或改装 python.org 版 |
+| `blocked` | 能找到但执行被拒（AppLocker/WDAC/杀软） | 管理员放行，或继续用 PS 模式 |
+| `not_installed` | 完全没找到 | 装 per-machine 版后重启服务 |
+| `ok` | SYSTEM 下 python 可执行 | 检查本机端口/防火墙与反连端口 |
 
-无论哪种情形，**填「解释器路径」都能绕开 PATH**：命令变成 `"C:\...\python.exe" -c "..."`，
-路径会记住（`~/.oseasy_toolkit/prefs.json`），配置相同的机器可一直复用。
-CLI 等价参数：`--py-exe "C:\...\python.exe"`。
+没收到回传时，会话日志会区分两种情况：
+
+- **目标机没下载探测脚本** → PowerShell 链路没跑起来（ExecutionPolicy / 杀软拦 IEX / 目标机访问不到本机 HTTP 端口）；
+- **下载了但没回传** → 脚本执行了，但本机收集端口不通或被拦（脚本已显式 `Proxy = $null`，避免机房代理吃掉回连）。
+
+填「解释器路径」可绕开 PATH：命令变成 `"C:\...\python.exe" -c "..."`，
+路径记在 `~/.oseasy_toolkit/prefs.json`，配置相同的机器可复用。CLI 等价参数 `--py-exe`。
 
 
 ### 关于杀软
@@ -1305,3 +1314,39 @@ ScreenRender.exe 完全不参与。
 
 - 探测命令只在本机验证了生成结果、ASCII 纯净性与包大小；`reg query` 与 `%ProgramW6432%`
   在真实 Win10 SYSTEM 上下文下的输出需要你在目标机跑一次确认。
+
+## 22. 本版修正（1.12.7：诊断结果自动回传 + 全 ASCII）
+
+### 两个问题的修正
+
+| 问题 | 处理 |
+|---|---|
+| 上一版的探测把结果写在目标机 `C:\Windows\Temp\oe_pyprobe.txt`，机房里不可能逐台去翻 | 改为**自动回传**：本机起脚本分发 + 报告收集两个服务，目标机用 PowerShell 拉取探测脚本、执行后 base64 POST 回本机；本机自动判读并弹结论窗（结论 + 原始报告 + 复制） |
+| bat 里中文必然乱码 | 全部命令与脚本强制**纯 ASCII**，并加了回归测试 `test_all_cmd3_are_ascii`：PS Agent / Python auto / Python 绝对路径 / PowerShell 兜底 / 探测，五种 cmd3 形态逐一断言 |
+
+顺带加固：探测脚本显式 `$wc.Proxy = $null`（机房常配系统代理，回连不能走代理）；
+回传时长上限 8 KB（超限返回 400 并丢弃）；失败时会话日志区分「脚本没被下载」与「下载了但没回传」。
+
+### 实现位置
+
+    features/agent/probe.py          探测脚本模板 / PyProbe（脚本分发 + 报告收集）/ interpret 判读
+    app/gui/dialog/probe.py          结论对话框（结论 + 原始报告 + 复制）
+    app/gui/pages/mmpc9030/agent/tab.py   「探测」按钮：后台执行，不阻塞界面
+
+### 验收
+
+| 门禁 | 结果 |
+|---|---|
+| `main.py --selftest` | OK |
+| `tools/arch_check.py --strict` | 148 模块，0 违规 |
+| `tools/check_undefined.py` | 148 模块，0 问题 |
+| `tests/smoke.py` | 66 项全部通过（新增「cmd3 全 ASCII」「诊断报告自动回传」「诊断判读表」） |
+| `tests/gui_smoke.py` | 通过（新增：探测自动弹结论窗、复制报告内容校验） |
+
+### 本版未能在本机验证的
+
+- **探测脚本本身未在真实 PowerShell 里执行过**：本机没有 pwsh/powershell，只验证了脚本生成、
+  纯 ASCII、注入的 URL、以及「目标端 POST → 本机收到 → 判读」的闭环（用本机 socket 模拟目标端）。
+  首次在 Windows 上使用时，若回传为空，请看会话日志里有没有「目标机已下载 /pyprobe.ps1」：
+  有下载说明分发与 PS 执行正常，问题在回连；没有下载说明 PS 那条命令没跑起来。
+- 代理变量已置空，但企业级 TLS 拦截/终端防护对回连端口的拦截无法在本机模拟。

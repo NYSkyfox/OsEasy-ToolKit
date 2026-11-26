@@ -22,6 +22,7 @@ from oseasy_toolkit.app.gui.pages.mmpc9030.agent.cmd import PRESETS, CmdPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import FilesPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.log import LogPage
 from oseasy_toolkit.features.agent import templates_py as AP
+from oseasy_toolkit.features.agent.probe import PyProbe, interpret
 from oseasy_toolkit.features.udp import mmpc9030 as S
 from oseasy_toolkit.features.preferences import settings as prefs
 
@@ -277,17 +278,15 @@ class AgentPanel(ttk.Frame):
             w.configure(state=state)
 
     def probe_python(self):
-        """把 SYSTEM 视角的 python 探测结果写到目标机的一个文本文件。
+        """诊断目标机的 python 环境，**结果自动回传**并给出判读。
 
-        交互式 cmd 里 python 能用 ≠ SYSTEM 能用。即使 python 装在
-        C:\\Program Files 并写进了系统 PATH，也可能因为下面三条之一而找不到：
+        为什么不用脚本写文件：机房里不可能去每台机器上翻 txt。
+        这里由本机 HTTP 分发一段 PowerShell 探测脚本（复用 ScriptServer），
+        目标机执行完把 KEY=value 报告 base64 后 POST 回本机的收集端口，
+        本机转成结论弹窗显示，会话日志里也留一份。
 
-          1. 服务的 PATH 是它启动那一刻的快照——python 装得比服务晚就看不见；
-          2. 32 位进程访问 C:\\Program Files 会被 WOW64 重定向到 (x86)；
-          3. 装成了 per-user（Install Now 的默认）或 Store 版，只在用户 PATH 里。
-
-        这条探测把「服务继承的 PATH」与「注册表里的当前系统 PATH」并排落盘，
-        再附上进程位数视图与注册表安装记录，一眼就能定位是哪一条。
+        探测用 PowerShell 而不是 python：要查的正是 python 为什么跑不起来，
+        不能依赖它；而 PS 模式在这些机器上已验证可用。
         """
         if not self.v_auth.get():
             self.log.log("探测目标机需勾选「已获授权」", "err")
@@ -296,16 +295,64 @@ class AgentPanel(ttk.Frame):
         if not host:
             self.log.log("请先填写目标 IP", "err")
             return
-        cmd = AP.build_py_probe_cmd3()
-        marker = AP.PY_PROBE_MARKER
-        self.alog("探测命令：%s" % cmd, "dim")
-        res = S.deploy_agent_cmd3(host, cmd)
-        if res.get("sent"):
-            self.alog("已下发探测，结果将写入目标机 %s" % marker, "done")
-            self.log.log("探测已下发：到目标机打开 %s，对照 ENV PATH 与 REG PATH "
-                         "两节即可判断原因" % marker, "done")
-        else:
-            self.alog("探测下发失败: %s" % (res.get("error") or "UDP 发送失败"), "err")
+        ip = self.app.local_ip()
+        self.btn_probe.configure(state="disabled")
+        self.alog("开始诊断目标机 python（%s）…" % host, "info")
+
+        def work():
+            probe = PyProbe(bind="0.0.0.0", on_log=self.alog)
+            try:
+                probe.start(ip)
+                cmd3 = probe.cmd3(ip)
+                self.alog("诊断命令：%s" % cmd3, "dim")
+                res = S.deploy_agent_cmd3(host, cmd3)
+                if not res.get("sent"):
+                    return {"ok": False, "host": host, "report": "",
+                            "error": res.get("error") or "UDP 发送失败"}
+                got = probe.wait()
+                return {"ok": got, "host": host,
+                        "report": probe.report or "",
+                        "error": "" if got else "等待目标机回传超时",
+                        "hint": "" if got else probe.failure_hint()}
+            finally:
+                probe.stop()
+
+        self.app.bg.submit(work, on_done=self._probe_done,
+                           on_error=self._probe_failed)
+
+    def _probe_restore_button(self):
+        try:
+            self.btn_probe.configure(
+                state="normal" if self._mode() == "python" else "disabled")
+        except tk.TclError:
+            pass
+
+    def _probe_done(self, payload):
+        self._probe_restore_button()
+        host = payload.get("host") or ""
+        if not payload.get("ok"):
+            self.alog("诊断失败：%s" % (payload.get("error") or "未知原因"), "err")
+            hint = payload.get("hint") or ""
+            if hint:
+                self.alog(hint, "warn")
+            self.log.log("诊断未收到回传：%s" % (hint or "检查本机端口与目标机是否可达"),
+                         "err")
+            return
+        report = payload.get("report") or ""
+        findings = interpret(report)
+        for item in findings:
+            self.alog("判读：%s" % item.get("title", ""), "done")
+            if item.get("advice"):
+                self.alog("建议：%s" % item["advice"], "info")
+        try:
+            from oseasy_toolkit.app.gui.dialog.probe import ProbeReportDialog
+            ProbeReportDialog(self.winfo_toplevel(), report, findings, target=host)
+        except Exception as exc:
+            self.alog("打开诊断结果窗口失败：%s" % exc, "err")
+
+    def _probe_failed(self, exc):
+        self._probe_restore_button()
+        self.alog("诊断异常：%s" % exc, "err")
 
     # ============================================================ 投放与连接
     def _agent_state(self, text, color="#666666"):

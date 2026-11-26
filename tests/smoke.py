@@ -575,27 +575,7 @@ def test_agent_python_mode():
                      separators=(",", ":"))
     assert len(_p.encode("utf-8")) <= 1023, len(_p)
 
-    # 探测命令：单行、cmd 内建、写盘标记，且远小于 9030 上限
-    probe = AP.build_py_probe_cmd3()
-    assert AP.PY_PROBE_MARKER in probe, probe
-    for token in ("whoami", "where python", "where py", "python -V", "py -3 -V"):
-        assert token in probe, (token, probe)
-    # 必须能区分三种「装在 Program Files 也用不了」的原因：
-    #   ① 服务 PATH 快照过期 → 并排打印 env PATH 与注册表 PATH
-    #   ② 32 位进程的 WOW64 重定向 → 必须用 %ProgramW6432% 看真实 64 位目录
-    #   ③ per-machine 安装记录 → HKLM\SOFTWARE\Python\PythonCore
-    assert "ProgramW6432" in probe, probe
-    assert AP.PROBE_ENV_HEAD in probe and AP.PROBE_REG_HEAD in probe, probe
-    assert "Session Manager" in probe and "/v Path" in probe, probe
-    assert "PythonCore" in probe, probe
-    # 整个 cmd3 必须纯 ASCII：它会被写进 .bat 由 SYSTEM 的 GBK 控制台执行，
-    # 中文字节在那种场合既会乱码也可能破坏解析
-    assert probe.isascii(), [ch for ch in probe if ord(ch) > 127][:5]
-    _pp = _json.dumps({"type": "killallproc", "cmd1": "", "cmd3": probe},
-                      separators=(",", ":"))
-    assert len(_pp.encode("utf-8")) <= 1023, len(_pp)
-    # 自定义落地路径也生效
-    assert "D:\\tmp\\p.txt" in AP.build_py_probe_cmd3(marker="D:\\tmp\\p.txt")
+    # 诊断能力已迁到 features/agent/probe.py（结果自动回传，见后面的测试）
 
     # 服务端确实按 /agent.py 提供脚本
     sess = A.AgentSession(bind="127.0.0.1", accept_timeout=8, mode="python")
@@ -2551,6 +2531,138 @@ def test_agent_script_routes():
     finally:
         srv.stop()
 
+def test_all_cmd3_are_ascii():
+    """凡是要写进 kill3.bat 的命令必须**纯 ASCII**。
+
+    学校机器的控制台是 GBK，bat 里无论如何改编码中文都会乱码（校方要求全英文）。
+    这里把工具箱能生成的所有 cmd3 形态过一遍，防止以后有人往命令里加中文提示。
+    """
+    from oseasy_toolkit.features.agent import probe as PR
+    from oseasy_toolkit.features.agent import templates as PT
+    from oseasy_toolkit.features.agent import templates_py as AP
+
+    exe = r"C:\Program Files\Python39\python.exe"
+    candidates = [
+        ("ps-agent", PT.build_agent_cmd3("10.13.0.57", 8080)),
+        ("py-auto", AP.build_py_cmd3("10.13.0.57", 8080)),
+        ("py-exe", AP.build_py_cmd3("10.13.0.57", 8080, "python", "/agent.py", exe=exe)),
+        ("py-fallback", AP.build_py_cmd3("10.13.0.57", 8080, "python", "/agent.py",
+                                         ps_path="/agent.ps1")),
+        ("probe", PR.build_probe_cmd3("10.13.0.57", 8080)),
+    ]
+    for name, cmd3 in candidates:
+        bad = [ch for ch in cmd3 if ord(ch) > 127]
+        assert not bad, "%s 的 cmd3 含非 ASCII 字符: %r" % (name, bad[:5])
+    script = PR.build_probe_script("http://10.13.0.57:9000/pyprobe/report")
+    assert script.isascii(), [b for b in script if b > 127][:5]
+
+
+def test_py_probe_roundtrip():
+    """诊断报告必须自动回传本机，并在本机判读出结论。
+
+    闭环：本机起脚本服务 + 收集端口 → 目标端取脚本 → POST base64 报告
+    → 本机收到原文 → interpret() 判读。旧实现把结果写在目标机 txt 里，
+    机房里没人会去逐台翻文件，那不算可用。
+    """
+    import base64
+    import json as _json
+    import urllib.error
+    import urllib.request
+    from oseasy_toolkit.features.agent import probe as PR
+
+    script = PR.build_probe_script("http://10.13.0.57:9000" + PR.REPORT_PATH)
+    assert PR.REPORT_PATH.encode() in script
+    assert b"UploadString" in script and b"WHERE_PYTHON" in script, script[:200]
+    cmd3 = PR.build_probe_cmd3("10.13.0.57", 8080)
+    assert PR.PROBE_SCRIPT_PATH in cmd3, cmd3
+    payload = _json.dumps({"type": "killallproc", "cmd1": "", "cmd3": cmd3},
+                          separators=(",", ":"))
+    assert len(payload.encode("utf-8")) <= 1023, len(payload)
+
+    probe = PR.PyProbe(bind="127.0.0.1", timeout=8.0)
+    try:
+        ports = probe.start("127.0.0.1")
+        body = urllib.request.urlopen(
+            "http://127.0.0.1:%d%s" % (ports["http"], PR.PROBE_SCRIPT_PATH),
+            timeout=5).read()
+        assert b"UploadString" in body, body[:120]
+        report = "\r\n".join([
+            "WHOAMI=nt authority\\system",
+            "IS64PROC=True",
+            "PF=C:\\Program Files",
+            "PF64=C:\\Program Files",
+            "WHERE_PYTHON=",
+            "PY_V=",
+            "ENV_PATH=C:\\Windows\\system32",
+            "REG_PATH=C:\\Windows\\system32;C:\\Program Files\\Python39",
+            "DIR_PF64=Python39",
+            "REG_INSTALL=3.9=C:\\Program Files\\Python39",
+        ])
+        data = base64.b64encode(report.encode("utf-8"))
+        req = urllib.request.Request(
+            "http://127.0.0.1:%d%s" % (ports["report"], PR.REPORT_PATH),
+            data=data, method="POST")
+        assert urllib.request.urlopen(req, timeout=5).read() == b"OK"
+        assert probe.wait(5), "本机没有收到回传"
+        assert "REG_PATH" in probe.report, probe.report[:120]
+        codes = [f["code"] for f in PR.interpret(probe.report)]
+        assert "stale_path" in codes, codes
+    finally:
+        probe.stop()
+
+    probe2 = PR.PyProbe(bind="127.0.0.1", timeout=1.0)
+    try:
+        ports = probe2.start("127.0.0.1")
+        big = base64.b64encode(b"X" * (PR.MAX_REPORT_BYTES + 100))
+        try:
+            urllib.request.urlopen(
+                "http://127.0.0.1:%d%s" % (ports["report"], PR.REPORT_PATH),
+                data=big, timeout=5)
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 400, exc.code
+        assert probe2.report is None, "超长回传应被丢弃"
+    finally:
+        probe2.stop()
+
+
+def test_probe_interpret():
+    """判读表：七种情形都要认得（纯函数，喂合成报告）。"""
+    from oseasy_toolkit.features.agent.probe import interpret
+
+    base = {
+        "WHOAMI": "nt authority\\system", "IS64PROC": "True",
+        "PF": "C:\\Program Files", "PF64": "C:\\Program Files",
+        "WHERE_PYTHON": "", "PY_V": "",
+        "ENV_PATH": "C:\\Windows\\system32",
+        "REG_PATH": "C:\\Windows\\system32",
+        "DIR_PF64": "", "DIR_C": "", "REG_INSTALL": "",
+    }
+    pydir = "C:\\Program Files\\Python39"
+
+    def rep(**kw):
+        d = dict(base)
+        d.update(kw)
+        return "\r\n".join("%s=%s" % (k, v) for k, v in d.items())
+
+    cases = [
+        ("stale_path", rep(REG_PATH="C:\\Windows\\system32;" + pydir,
+                           DIR_PF64="Python39", REG_INSTALL="3.9=" + pydir)),
+        ("wow64", rep(IS64PROC="False", PF="C:\\Program Files (x86)",
+                      PF64="C:\\Program Files", DIR_PF64="Python39")),
+        ("store", rep(WHERE_PYTHON="C:\\Users\\a\\AppData\\Local\\Microsoft"
+                                  "\\WindowsApps\\python.exe")),
+        ("user_path", rep(WHERE_PYTHON="C:\\Users\\x\\AppData\\Local\\Programs"
+                                     "\\Python\\Python39\\python.exe")),
+        ("blocked", rep(WHERE_PYTHON=pydir + "\\python.exe",
+                        PY_V="Access is denied.")),
+        ("ok", rep(WHERE_PYTHON=pydir + "\\python.exe", PY_V="Python 3.9.13")),
+        ("not_installed", rep()),
+    ]
+    for want, text in cases:
+        codes = [f["code"] for f in interpret(text)]
+        assert want in codes, (want, codes)
+    assert interpret("")[0]["code"] == "empty"
+
 def test_prefs_and_pysession():
     """界面偏好往返 + AgentSession 把 python 绝对路径带进 cmd3。"""
     import stat as _stat
@@ -2718,6 +2830,9 @@ def main():
     check("中文 ping 延迟解析", test_ping_rtt_parsing)
     check("脚本分发双路径(py/ps1)", test_agent_script_routes)
     check("界面偏好与 python 绝对路径", test_prefs_and_pysession)
+    check("cmd3 全 ASCII(bat 不能有中文)", test_all_cmd3_are_ascii)
+    check("诊断报告自动回传", test_py_probe_roundtrip)
+    check("诊断判读表(七种情形)", test_probe_interpret)
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()

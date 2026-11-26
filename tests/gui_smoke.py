@@ -402,7 +402,10 @@ def main():
         assert "探测" in atab.lbl_exe_hint.cget("text"), atab.lbl_exe_hint.cget("text")
 
         # 「探测」必须真的下发探测命令（桩掉 UDP 发送，不依赖真实目标机）
+        # 「探测」不再往目标机写文件：本机起收集端口，目标机回传报告后直接弹结论窗
         from oseasy_toolkit.features.udp import mmpc9030 as _S9030
+        from oseasy_toolkit.app.gui.pages.mmpc9030.agent import tab as _atabmod
+        from oseasy_toolkit.app.gui.dialog.probe import ProbeReportDialog
         _cap = {}
 
         def _fake_deploy(host, cmd3, **kw):
@@ -410,18 +413,60 @@ def main():
             _cap["cmd3"] = cmd3
             return {"sent": True, "error": None}
 
+        _REPORT = "\r\n".join([
+            "WHOAMI=nt authority\\system",
+            "IS64PROC=False",
+            "PF=C:\\Program Files (x86)",
+            "PF64=C:\\Program Files",
+            "WHERE_PYTHON=",
+            "PY_V=",
+            "ENV_PATH=C:\\Windows\\system32",
+            "REG_PATH=C:\\Windows\\system32",
+            "DIR_PF64=Python39",
+            "REG_INSTALL=",
+        ])
+
+        class _FakeProbe(object):
+            """替身：立刻「收到」一份报告，避免测试真的等 25 秒。"""
+
+            def __init__(self, *a, **k):
+                self.report = _REPORT
+
+            def start(self, ip):
+                return {"http": 1, "report": 2}
+
+            def cmd3(self, ip):
+                return "pwsh-probe-cmd"
+
+            def wait(self, timeout=None):
+                return True
+
+            def stop(self):
+                pass
+
         _orig_deploy = _S9030.deploy_agent_cmd3
+        _orig_probe = _atabmod.PyProbe
         _S9030.deploy_agent_cmd3 = _fake_deploy
+        _atabmod.PyProbe = _FakeProbe
         try:
             atab.v_auth.set(True)
             atab.v_ahost.set("127.0.0.1")
             atab.probe_python()
-            pump(app, 0.2)
+            pump(app, 0.6)
         finally:
             _S9030.deploy_agent_cmd3 = _orig_deploy
+            _atabmod.PyProbe = _orig_probe
         assert _cap.get("host") == "127.0.0.1", _cap
-        assert "oe_pyprobe.txt" in _cap.get("cmd3", ""), _cap.get("cmd3")
-        assert "where python" in _cap.get("cmd3", ""), _cap.get("cmd3")
+        assert _cap.get("cmd3") == "pwsh-probe-cmd", _cap
+        _dlgs = [w for w in app.winfo_children() if isinstance(w, ProbeReportDialog)]
+        assert _dlgs, "诊断结果窗口没有自动弹出"
+        _dlg = _dlgs[0]
+        assert "32 位" in _dlg.summary_text(), _dlg.summary_text()[:200]
+        _dlg._copy()
+        pump(app, 0.1)
+        assert "PF64" in app.clipboard_get(), "复制报告没带上原文"
+        _dlg._close()
+        pump(app, 0.2)
 
         atab.v_mode.set("PowerShell")
         atab._mode_changed()

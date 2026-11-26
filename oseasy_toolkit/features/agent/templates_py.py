@@ -383,49 +383,5 @@ def build_py_launcher(http_host, http_port, path="/agent.py"):
                                              % (http_host, int(http_port), path)))
 
 
-#: 探测结果落盘位置（SYSTEM 可写；用户到目标机打开这个文件即可）
-PY_PROBE_MARKER = "C:\\Windows\\Temp\\oe_pyprobe.txt"
-
-
-#: 探测脚本里打印的分节标题，必须是纯 ASCII：这个文件由 SYSTEM 的 cmd 以 GBK
-#: 代码页执行，中文标签在 .bat 里很容易乱码，甚至破坏整行解析。
-PROBE_ENV_HEAD = "--- ENV PATH (inherited by service) ---"
-PROBE_REG_HEAD = "--- REG PATH (current system PATH) ---"
-
-
-def build_py_probe_cmd3(marker=PY_PROBE_MARKER):
-    """构造「探测目标机 Python」的 cmd3：把 SYSTEM 视角的事实写进一个文本文件。
-
-    为什么需要它：交互式 cmd 里 `python` 能用，不代表 SYSTEM 能用。
-    kill3.bat 以 SYSTEM 执行，与交互式 cmd 至少有三处不同，这条命令一次全查：
-
-    1. **PATH 快照**：服务进程的环境块在它启动那一刻就固定了。如果 Python 是在
-       服务启动**之后**才装的，服务及其子 cmd 看不到新增的 PATH —— 即使 python
-       规规矩矩装在 C:\\Program Files 并写进了系统 PATH。文件里会把「服务继承的
-       PATH」和「注册表里的当前系统 PATH」并排列出，两者不一致即可确诊。
-    2. **WOW64 重定向**：32 位进程访问 C:\\Program Files 会被重定向到
-       C:\\Program Files (x86)。所以这里同时打印 %ProgramFiles%（当前进程视图）
-       与 %ProgramW6432%（真实 64 位目录），并用后者去列目录。
-    3. **其它**：whoami（确认是 SYSTEM）、where python/py（PATH 里到底有没有）、
-       python -V（能跑起来还是被策略拦）、注册表 InstallPath（per-machine 安装记录）。
-
-    单行、只用 cmd 内建命令与 reg query，payload 约 640 字节，小于 9030 的 1023。
-    """
-    mark = str(marker or PY_PROBE_MARKER)
-    # 重定向放在括号外面：语义无歧义，也不需要 ^ 转义（括号内的 2^>^&1
-    # 只有在给组内单条命令单独重定向时才需要，写错就整行语法错）
-    steps = ('whoami',
-             'echo PF=%ProgramFiles% PF64=%ProgramW6432%'
-             ' ARCH=%PROCESSOR_ARCHITECTURE% WOW=%PROCESSOR_ARCHITEW6432%',
-             'where python',
-             'where py',
-             'python -V',
-             'py -3 -V',
-             'dir /b "%ProgramW6432%\\Python*" "C:\\Python*"',
-             'reg query "HKLM\\SOFTWARE\\Python\\PythonCore" /s /v InstallPath',
-             'echo ' + PROBE_ENV_HEAD,
-             'set PATH',
-             'echo ' + PROBE_REG_HEAD,
-             'reg query "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment"'
-             ' /v Path')
-    return 'set "F=' + mark + '" & (' + ' & '.join(steps) + ') > "%F%" 2>&1'
+# 诊断 python 环境的能力已搬到 features/agent/probe.py：那里的目标端脚本把结果
+# **回传**本机并由界面直接判读，不再要求人工去目标机翻文本文件。
