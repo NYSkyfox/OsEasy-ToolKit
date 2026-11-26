@@ -580,6 +580,17 @@ def test_agent_python_mode():
     assert AP.PY_PROBE_MARKER in probe, probe
     for token in ("whoami", "where python", "where py", "python -V", "py -3 -V"):
         assert token in probe, (token, probe)
+    # 必须能区分三种「装在 Program Files 也用不了」的原因：
+    #   ① 服务 PATH 快照过期 → 并排打印 env PATH 与注册表 PATH
+    #   ② 32 位进程的 WOW64 重定向 → 必须用 %ProgramW6432% 看真实 64 位目录
+    #   ③ per-machine 安装记录 → HKLM\SOFTWARE\Python\PythonCore
+    assert "ProgramW6432" in probe, probe
+    assert AP.PROBE_ENV_HEAD in probe and AP.PROBE_REG_HEAD in probe, probe
+    assert "Session Manager" in probe and "/v Path" in probe, probe
+    assert "PythonCore" in probe, probe
+    # 整个 cmd3 必须纯 ASCII：它会被写进 .bat 由 SYSTEM 的 GBK 控制台执行，
+    # 中文字节在那种场合既会乱码也可能破坏解析
+    assert probe.isascii(), [ch for ch in probe if ord(ch) > 127][:5]
     _pp = _json.dumps({"type": "killallproc", "cmd1": "", "cmd3": probe},
                       separators=(",", ":"))
     assert len(_pp.encode("utf-8")) <= 1023, len(_pp)

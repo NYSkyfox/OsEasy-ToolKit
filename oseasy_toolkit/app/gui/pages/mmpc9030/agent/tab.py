@@ -257,8 +257,8 @@ class AgentPanel(ttk.Frame):
             self.lbl_mode_hint.config(
                 text="Python：不依赖执行策略；auto 依次尝试 py -3 / python3 / python，"
                      "全都不行时回退 PowerShell")
-            tip = ("SYSTEM 的 PATH 里没有 python 时，填目标机的 python.exe 绝对路径"
-                   "（可先点「探测」看结果）") if not self.v_py_exe.get().strip() else ""
+            tip = ("SYSTEM 找不到 python 时先点「探测」；仍不行就填 python.exe "
+                   "的绝对路径") if not self.v_py_exe.get().strip() else ""
             self.lbl_exe_hint.config(text=tip, foreground="#b26a00")
         else:
             self.lbl_mode_hint.config(
@@ -279,9 +279,15 @@ class AgentPanel(ttk.Frame):
     def probe_python(self):
         """把 SYSTEM 视角的 python 探测结果写到目标机的一个文本文件。
 
-        交互式 cmd 里 python 能用 ≠ SYSTEM 能用：kill3.bat 以 SYSTEM 执行，
-        用的是系统 PATH。这个按钮把 whoami / where 结果 / 常见目录一次性落盘，
-        用户打开文件就能判断是「没装」「只在用户 PATH」还是「Store 别名」。
+        交互式 cmd 里 python 能用 ≠ SYSTEM 能用。即使 python 装在
+        C:\\Program Files 并写进了系统 PATH，也可能因为下面三条之一而找不到：
+
+          1. 服务的 PATH 是它启动那一刻的快照——python 装得比服务晚就看不见；
+          2. 32 位进程访问 C:\\Program Files 会被 WOW64 重定向到 (x86)；
+          3. 装成了 per-user（Install Now 的默认）或 Store 版，只在用户 PATH 里。
+
+        这条探测把「服务继承的 PATH」与「注册表里的当前系统 PATH」并排落盘，
+        再附上进程位数视图与注册表安装记录，一眼就能定位是哪一条。
         """
         if not self.v_auth.get():
             self.log.log("探测目标机需勾选「已获授权」", "err")
@@ -296,8 +302,8 @@ class AgentPanel(ttk.Frame):
         res = S.deploy_agent_cmd3(host, cmd)
         if res.get("sent"):
             self.alog("已下发探测，结果将写入目标机 %s" % marker, "done")
-            self.log.log("探测已下发：到目标机打开 %s 查看 whoami / where python 等结果"
-                         % marker, "done")
+            self.log.log("探测已下发：到目标机打开 %s，对照 ENV PATH 与 REG PATH "
+                         "两节即可判断原因" % marker, "done")
         else:
             self.alog("探测下发失败: %s" % (res.get("error") or "UDP 发送失败"), "err")
 

@@ -643,34 +643,56 @@ Python 模式的解释器可选 `auto / python / py -3 / python3`。`auto` 拼�
 目标机实际下载了哪一份脚本会写进会话日志（`目标机已下载 /agent.ps1`），下发命令原文也会打印一行，
 排查时不用再猜链路上哪一段断了。整条命令仍远小于 9030 单包 1023 B（实测 537 B）。
 
-### Python 模式连不上：SYSTEM 看不到用户 PATH
+### Python 模式连不上：为什么「装在 Program Files」也可能无效
 
 **现象**：交互式 cmd 里敲 `python` 能进 REPL，但 Python 模式投放到同一台机器毫无反应；
-换成 PowerShell 模式立刻就能反连。机房所有机器表现一致。
+换成 PowerShell 模式立刻就能反连，且机房所有机器表现一致。
 
-**原因**：`kill3.bat` 是 **9030 服务以 SYSTEM 身份**执行的，用的是「系统 PATH」和 SYSTEM 的用户目录。
-而机房里 python 常常装在某个用户的 `%LOCALAPPDATA%\Programs\Python\Python3xx\` 下，
-只写进了**那个用户**的 PATH —— 于是你（普通用户）能用，SYSTEM 解析不到 `python` 这个名字，
-整条命令链一声不响地失败。PS 模式之所以能用，是因为 `powershell` 永远在 `System32` 里。
+**先说结论**：这不只是「装在 `%LOCALAPPDATA%` 所以 SYSTEM 看不到」那一种情况。
+即使 python 规规矩矩装在 `C:\Program Files\Python3xx` 并写进了**系统** PATH，
+仍然可能失败。`kill3.bat` 由 **9030 服务以 SYSTEM 身份**执行，与你在桌面开的 cmd 至少有三处不同：
 
-**先探测，再填路径**（GUI：目标端模式选 Python → 点「探测」）：
+| # | 机制 | 为什么装在 Program Files 也躲不过 | 怎么确认 |
+|---|---|---|---|
+| ① | **PATH 是服务启动时的快照** | 服务进程的环境块在它启动那一刻就固定了。python 是在服务启动**之后**装的 → 系统 PATH 里有，但服务（及其子 cmd）那份副本里没有 | 文件里 `ENV PATH` 段没有 Python 目录，而 `REG PATH` 段有 |
+| ② | **WOW64 重定向** | 9030 服务若是 32 位进程，它拉起的 `cmd.exe` 也是 32 位；32 位进程访问 `C:\Program Files` 会被重定向到 `C:\Program Files (x86)`，PATH 里那条 64 位路径就找不到文件 | `PF=` 与 `PF64=` 不同且 `ARCH=x86 / WOW=AMD64`；`dir` 用 `%ProgramW6432%` 才看得到真实目录 |
+| ③ | **per-user 安装（含 Store 版）** | python.org 安装器「Install Now」默认就装到当前用户的 `%LOCALAPPDATA%\Programs\Python\Python3xx`，只写用户 PATH；Store 版是 `WindowsApps` 别名，按用户注册 | `where python` 指向 `%LOCALAPPDATA%\...` 或 `...\WindowsApps\python.exe` |
 
-    探测命令把结果写入目标机 C:\Windows\Temp\oe_pyprobe.txt（单行 221 字节，payload 283 字节）
-    set "F=C:\Windows\Temp\oe_pyprobe.txt" & (whoami & where python & where py & python -V
-        & py -3 -V & dir /b "%ProgramFiles%\Python*" ...) > "%F%" 2>&1
+PS 模式不受这三条影响，是因为 `powershell.exe` 永远在 `System32` 里，与 PATH 无关。
 
-到目标机打开这个文件，按结果处理：
+另有一种情形：`where python` 能找到、`python -V` 却报「拒绝访问」，那是 AppLocker/WDAC
+把 `python.exe` 按发布者或路径策略拦了——这种只能换目录或让管理员放行。
 
-| 文件里看到 | 含义 | 处理 |
+### 探测：一次把上面几种情形分开
+
+GUI：目标端模式选 Python → 点「探测」。命令把结果写入目标机 `C:\Windows\Temp\oe_pyprobe.txt`
+（单行 518 字节、payload 585 字节，**纯 ASCII**，避免 GBK 控制台下乱码）：
+
+    set "F=C:\Windows\Temp\oe_pyprobe.txt" & (whoami & echo PF=%ProgramFiles% PF64=%ProgramW6432%
+        ARCH=%PROCESSOR_ARCHITECTURE% WOW=%PROCESSOR_ARCHITEW6432% & where python & where py
+        & python -V & py -3 -V & dir /b "%ProgramW6432%\Python*" "C:\Python*"
+        & reg query "HKLM\SOFTWARE\Python\PythonCore" /s /v InstallPath
+        & echo --- ENV PATH (inherited by service) --- & set PATH
+        & echo --- REG PATH (current system PATH) ---
+        & reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v Path
+        ) > "%F%" 2>&1
+
+打开这个文件，按下面顺序读：
+
+| 文件里看到 | 结论 | 处理 |
 |---|---|---|
-| `where python` 无输出，但 `dir` 列出 `C:\Users\xxx\AppData\Local\Programs\Python\Python39` | python 只在用户 PATH | 把该目录下的 `python.exe` **绝对路径**填进「解释器路径」 |
-| `where python` 指向 `...\WindowsApps\python.exe` | Microsoft Store 版（应用执行别名，按用户注册） | SYSTEM 下不可用；改装 python.org 的 per-machine 安装，或继续用 PS 模式 |
 | `whoami` 不是 `nt authority\system` | 9030 服务身份异常 | 先排查服务本身 |
-| `python -V` 有输出 | PATH 正常，问题不在解释器 | 检查目标机能否访问本机脚本端口（防火墙） |
+| `REG PATH` 含 Python 目录、`ENV PATH` 不含 | **情形① PATH 快照过期** | 重启目标机的 9030 服务（或整机），无需改任何配置 |
+| `ARCH=x86`、`WOW=AMD64`，且 `PF` ≠ `PF64` | **情形② 32 位 WOW64 视图** | 换 32 位 python，或把 `%ProgramW6432%` 下（即真实 64 位目录）的 `python.exe` 绝对路径填进「解释器路径」 |
+| `where python` 指向 `%LOCALAPPDATA%` 或 `WindowsApps` | **情形③ per-user / Store** | 填该 `python.exe` 绝对路径；机房建议改装 per-machine 版 |
+| `where python` 有路径、`python -V` 报「拒绝访问」 | **AppLocker/WDAC 拦截** | 换安装目录，或让管理员按发布者放行 |
+| `where python` 无输出、注册表也无 `PythonCore` | 真的没装 | 装 per-machine 版（安装时选 Install for all users） |
+| `python -V` 正常、日志里也有「目标机已下载 /agent.py」 | 解释器没问题，是本机端口/防火墙 | 检查目标机能否访问本机脚本 HTTP 端口 |
 
-填进「解释器路径」后命令变成 `"C:\...\python.exe" -c "..."`，完全绕开 PATH；
-该路径会记住（`~/.oseasy_toolkit/prefs.json`），配置相同的机器可以一直复用。
+无论哪种情形，**填「解释器路径」都能绕开 PATH**：命令变成 `"C:\...\python.exe" -c "..."`，
+路径会记住（`~/.oseasy_toolkit/prefs.json`），配置相同的机器可一直复用。
 CLI 等价参数：`--py-exe "C:\...\python.exe"`。
+
 
 ### 关于杀软
 
@@ -1260,3 +1282,26 @@ ScreenRender.exe 完全不参与。
 - **真 Windows 上的 Win32 原生右键菜单**：`popup_menu.py` 走 `CreatePopupMenu + TrackPopupMenu`，
   是重构新增的实现；Linux/Xvfb 只验证了回退分支（`tk.Menu`）。原生分支需要在目标机上点一次右键确认。
 - **1.12.4 遗留未验项依旧未验**：SYSTEM 上下文里 python 的解析结果、最小化/还原的真实行为。
+
+## 21. 本版修正（1.12.6：Python 模式诊断加强）
+
+上一版把「SYSTEM 找不到 python」写成了单一原因（装在 `%LOCALAPPDATA%`），这个说法不完整：
+**即使 python 装在 `C:\Program Files` 并写进系统 PATH，也同样可能失败**。本版按实际机制拆成三条，
+并把探测命令升级到能一次区分它们。
+
+| 机制 | 判据（探测文件里） |
+|---|---|
+| ① 服务 PATH 是启动时的快照，python 装得比服务晚 | `REG PATH` 有 Python 目录、`ENV PATH` 没有 |
+| ② 32 位进程的 WOW64 重定向（`C:\Program Files` → `(x86)`） | `ARCH=x86`、`WOW=AMD64`、`PF` ≠ `PF64` |
+| ③ per-user / Store 版安装，只在用户 PATH | `where python` 指向 `%LOCALAPPDATA%` 或 `WindowsApps` |
+| ④ AppLocker / WDAC 拦 python.exe | `where python` 有输出，`python -V` 报「拒绝访问」 |
+
+探测命令变化：新增 `PF/PF64/ARCH/WOW` 位数视图、`dir` 改用 `%ProgramW6432%`（真实 64 位目录）、
+注册表 `HKLM\SOFTWARE\Python\PythonCore` 安装记录、以及 `ENV PATH` 与 `REG PATH` 两段对照。
+整条命令 **518 字节 / payload 585 字节**，仍远小于 9030 单包 1023；并强制**纯 ASCII**
+（它会被写进 `.bat` 由 SYSTEM 的 GBK 控制台执行，中文标签有乱码甚至破坏解析的风险）。
+
+### 本版未能在本机验证的
+
+- 探测命令只在本机验证了生成结果、ASCII 纯净性与包大小；`reg query` 与 `%ProgramW6432%`
+  在真实 Win10 SYSTEM 上下文下的输出需要你在目标机跑一次确认。
