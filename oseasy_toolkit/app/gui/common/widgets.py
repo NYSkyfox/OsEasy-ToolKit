@@ -218,7 +218,13 @@ class Background(object):
         self.q = queue.Queue()
         self.on_internal_error = on_internal_error
         self._stopped = False
-        self._pump_id = self.root.after(120, self._pump)
+        self._pump_id = self.root.after(self._pump_ms(), self._pump)
+
+    @staticmethod
+    def _pump_ms():
+        """回调检查间隔（毫秒）：可在「间隔设置」里改，改完下一轮就生效。"""
+        from oseasy_toolkit.features.preferences import timing
+        return timing.get_int("pump.tick_ms")
 
     def post(self, fn):
         """从任意线程把一个无参回调排到主线程执行。"""
@@ -292,7 +298,7 @@ class Background(object):
                 self._report_internal(exc)
         if not self._stopped:
             try:
-                self._pump_id = self.root.after(120, self._pump)
+                self._pump_id = self.root.after(self._pump_ms(), self._pump)
             except tk.TclError:
                 self._stopped = True
 

@@ -407,7 +407,8 @@ class ScanDialog(tk.Toplevel):
         except queue.Empty:
             pass
         try:
-            self._poll_id = self.after(120, self._poll)
+            from oseasy_toolkit.features.preferences import timing
+            self._poll_id = self.after(timing.get_int("scan.ui_poll_ms"), self._poll)
         except Exception:
             pass
 

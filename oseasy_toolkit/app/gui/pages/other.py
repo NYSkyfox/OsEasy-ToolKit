@@ -16,13 +16,14 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.app.gui.common.picker import TeacherIpPicker
+from oseasy_toolkit.app.gui.common.interval import IntervalField
 from oseasy_toolkit.app.gui.common.widgets import LogPanel
 from oseasy_toolkit.domain import netplan as NETPLAN
 from oseasy_toolkit.features.screencast import live as LIVECAST
 from oseasy_toolkit.features.screencast import player as PLAYER
 from oseasy_toolkit.platform.win import netcfg as NETCFG
 
-# 画面停多久算「广播结束」（秒）
+# 画面停多久算「广播结束」（秒）——兜底值，实际取「间隔设置」里的 cast.stall_s
 STALL_SECONDS = 8.0
 
 
@@ -37,8 +38,17 @@ def _brief(text, lines=2, width=110):
         if len(kept) >= lines:
             break
     return "\n".join(kept) or "（无）"
-# 自动监听轮询间隔（秒）
+# 自动监听轮询间隔（秒）——兜底值，实际取「间隔设置」里的 cast.watch_s
 WATCH_INTERVAL = 1.0
+
+
+def _cast_timing(key, fallback):
+    """读「可调间隔」；配置坏了就用兜底常数，保证广播直连仍能跑。"""
+    try:
+        from oseasy_toolkit.features.preferences import timing
+        return timing.get(key)
+    except Exception:            # noqa: BLE001
+        return fallback
 
 
 class OtherTab(ttk.Frame):
@@ -73,6 +83,7 @@ class OtherTab(ttk.Frame):
         bar.pack(fill="x")
         ttk.Button(bar, text="清空", command=self.log.clear).pack(side="right")
         ttk.Button(bar, text="保存", command=self._save_log).pack(side="right", padx=4)
+
 
         self.columnconfigure(0, weight=3)
         self.columnconfigure(1, weight=2)
@@ -118,8 +129,18 @@ class OtherTab(ttk.Frame):
         ttk.Checkbutton(ops, text="自动监听（出现画面就自动播放，停了自动关）",
                         variable=self.v_cast_auto).pack(side="left")
 
+        # 自动监听自己的两个间隔：单独一行，免得和上面那排按钮抢宽度被挤出可视区
+        tune = ttk.Frame(cast)
+        tune.grid(row=3, column=0, sticky="we", pady=(4, 0))
+        ttk.Label(tune, text="轮询间隔", foreground="#666666").pack(side="left")
+        IntervalField(tune, "cast.watch_s", label="", width=5,
+                      on_error=lambda m: self._log(m, "warn")).pack(side="left", padx=(4, 12))
+        ttk.Label(tune, text="画面停多久算结束", foreground="#666666").pack(side="left")
+        IntervalField(tune, "cast.stall_s", label="", width=5,
+                      on_error=lambda m: self._log(m, "warn")).pack(side="left", padx=(4, 0))
+
         prow = ttk.Frame(cast)
-        prow.grid(row=3, column=0, sticky="we", pady=(6, 0))
+        prow.grid(row=4, column=0, sticky="we", pady=(6, 0))
         ttk.Label(prow, text="播放器").pack(side="left")
         self.v_cast_ffmpeg = tk.StringVar(value="")
         self.e_cast_ffmpeg = ttk.Entry(prow, textvariable=self.v_cast_ffmpeg)
@@ -130,7 +151,7 @@ class OtherTab(ttk.Frame):
 
         self.v_cast_status = tk.StringVar(value="状态：未启动")
         ttk.Label(cast, textvariable=self.v_cast_status, justify="left").grid(
-            row=4, column=0, sticky="w", pady=(8, 0))
+            row=5, column=0, sticky="w", pady=(8, 0))
 
         notes = (
             "自己做「加组播 → 重组分片 → 封 MPEG-TS」，在 http://127.0.0.1:HTTP端口/live.ts 出一路直播，",
@@ -140,11 +161,11 @@ class OtherTab(ttk.Frame):
         )
         for offset, text in enumerate(notes):
             ttk.Label(cast, text=text, justify="left", foreground="#666666").grid(
-                row=5 + offset, column=0, sticky="w",
+                row=6 + offset, column=0, sticky="w",
                 pady=(6, 0) if offset == 0 else (0, 0))
         # 剩余空间做成实时状态卡片（免得留一大片空白）
         live = ttk.LabelFrame(cast, text="运行状态", padding=8)
-        live.grid(row=5 + len(notes), column=0, sticky="nsew", pady=(8, 0))
+        live.grid(row=6 + len(notes), column=0, sticky="nsew", pady=(8, 0))
         self.v_m_res = tk.StringVar(value="分辨率：—")
         self.v_m_fps = tk.StringVar(value="帧率：—")
         self.v_m_count = tk.StringVar(value="累计：0 帧 / 0 包")
@@ -565,7 +586,7 @@ class OtherTab(ttk.Frame):
 
     def _watch_loop(self):
         """后台轮询：帧数在涨就保活，停太久就关播放器。"""
-        while not self._watch_stop.wait(WATCH_INTERVAL):
+        while not self._watch_stop.wait(_cast_timing("cast.watch_s", WATCH_INTERVAL)):
             cast = self.cast
             if cast is None:
                 break
@@ -580,7 +601,7 @@ class OtherTab(ttk.Frame):
             if not self._last_progress:
                 continue
             idle = now - self._last_progress
-            if idle > STALL_SECONDS and self.player is not None:
+            if idle > _cast_timing("cast.stall_s", STALL_SECONDS) and self.player is not None:
                 self.app.bg.post(lambda: self._stop_player("画面已停 %.0f 秒" % idle))
 
     # ------------------------------------------------------------ 事件回流

@@ -1581,3 +1581,49 @@ GUI 侧由 `PatchTab` 的看门狗每 2 秒驱动一次（`WATCH_MS = 2000`）�
 | `tests/smoke.py::test_dongle_patch_sites` | 新增断言：内存方案 RVA 必须等于文件锚点所在偏移换算出的 RVA；锚点必须只到 push 操作码 |
 | `tests/smoke.py::test_mem_site_rva_matches_anchor` | 全部 12 条（含新条目）RVA→文件偏移处的字节与 anchor/orig 一致 |
 | 其余门禁 | arch 150 模块 0 违规、undef 0 问题、selftest OK、smoke ALL PASS、GUI smoke OK |
+
+## 28. 本版特性（1.14.0：所有「自动/周期」的间隔就地可调）
+
+### 原则：间隔放在它控制的那个功能旁边
+
+不做统一设置页 —— 跑到某个功能上去改它自己的节奏才直观。存储与校验仍然集中在一处
+（`features/preferences/timing.py` 的 17 项登记表 + `prefs.json` 的 timing 段），
+所以换个页面、下次启动都还记着。
+
+| 功能位置 | 输入框 | 键 | 默认 | 取值范围 |
+|---|---|---|---|---|
+| 补丁页 · 内存 patch 工具条 | 刷新间隔 | `patch.watch_ms` | 2000 ms | 200–60000 |
+| 其他页 · 广播画面直连 | 轮询间隔 | `cast.watch_s` | 1 s | 0.1–30 |
+| 其他页 · 广播画面直连 | 画面停多久算结束 | `cast.stall_s` | 8 s | 1–120 |
+| 学生端页 · 接收按钮旁 | 重连 | `student.reconnect_ms` | 600 ms | 100–60000 |
+| 解锁页 · 运行时解锁 | 步骤等待 | `patch.unlock_step_ms` | 500 ms | 50–30000 |
+| 解锁页 · 键盘解锁 | 循环周期(毫秒)（原有输入框） | `unlock.interval_ms` | 400 ms | 50–60000 |
+| 9003 教师页 | 心跳秒 / 握手间隔 / 广播间隔（原有输入框） | `fake9003.heartbeat_s` / `.handshake_s` / `.broadcast_s` | 5 / 0.05 / 3 | 见表内校验 |
+| 抓包页 · 上传 | 间隔(秒)（原有输入框） | `capture.upload_s` | 5 s | 0.2–300 |
+| ARP 页 | 间隔秒（原有输入框） | `arp.send_s` | 2 s | 0.05–60 |
+
+后四行原本就是可见的输入框，本版把它们**接进了登记表**：打开页面时显示上次用的值，
+确认开跑时把当前值存回去 —— 以前每次都要重填。
+
+### 只有内部节奏、没有界面按钮的几项
+
+任务泵 `pump.tick_ms`(120)、扫描进度 `scan.ui_poll_ms`(120)、抓包刷新
+`capture.ui_flush_ms`(200)、找教师 recv `teacher_finder.poll_s`(0.4)、
+假教师回放 `fake9003.replay_s`(0.5)、进度条隐藏 `patch.progress_hide_ms`(2500)。
+这些是界面内部的节流，摆按钮只会增加噪音；仍可在 `prefs.json` 的 timing 段手工改，
+消费方读的就是它。
+
+### 输入框的行为
+
+* 回车或失焦即保存，立刻生效（补丁页的轮询、广播直连的监听都是每轮重新读）；
+* 非数字 / 越界：输入框标红 + 页面日志给一句原因，**不弹模态框**，生效值不变；
+* 存储被写坏（手改坏了 prefs.json）：一律回退默认值，不抛异常；
+* 新增控件 `app/gui/common/interval.py::IntervalField`，一行搞定「标签 + 输入 + 单位 + 校验」。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `tests/smoke.py::test_timing_settings` | 17 项登记自洽（键名单位后缀一致、默认值在范围内）、校验/回退/持久化、6 个消费方实测读到新值 |
+| `tests/gui_smoke.py` | 四个页面都找得到就地输入框；补丁页改 900 后 `_watch_ms()` 立刻变 900；非法值只标红不改值 |
+| 其余门禁 | arch 152 模块 0 违规、undef 0 问题、selftest OK、smoke ALL PASS、GUI smoke OK |

@@ -78,7 +78,7 @@ def build_url(url, name):
 class BatchUploader(object):
     """攒批上传器：enqueue() 只入队，后台线程按间隔把整批 POST 出去。"""
 
-    def __init__(self, url, name=None, interval=5.0, max_records=MAX_BATCH_RECORDS,
+    def __init__(self, url, name=None, interval=None, max_records=MAX_BATCH_RECORDS,
                  max_bytes=MAX_BATCH_BYTES, timeout=8.0, on_event=None,
                  local_ip=None):
         if not url:
@@ -87,6 +87,13 @@ class BatchUploader(object):
             raise ValueError("上传地址必须是 http(s):// 开头：%r" % (url,))
         self.url = url
         self.name = name or default_name(local_ip)
+        # 未显式指定时取「间隔设置」里的 capture.upload_s
+        if interval is None:
+            try:
+                from oseasy_toolkit.features.preferences import timing
+                interval = timing.get("capture.upload_s")
+            except Exception:            # noqa: BLE001
+                interval = 5.0
         self.interval = max(0.2, float(interval))
         self.max_records = max(1, int(max_records))
         self.max_bytes = max(1024, int(max_bytes))

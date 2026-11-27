@@ -24,7 +24,10 @@ class ArpTab(ttk.Frame):
         self.v_vmac = tk.StringVar(value="02:00:00:00:00:0b")
         self.v_tip = tk.StringVar(value="10.13.0.200")
         self.v_tmac = tk.StringVar(value="02:00:00:00:00:0c")
-        self.v_int = tk.StringVar(value="2")
+        from oseasy_toolkit.features.preferences import timing
+        from oseasy_toolkit.app.gui.common.interval import fmt_interval
+        self._timing = timing
+        self.v_int = tk.StringVar(value=fmt_interval(timing.get("arp.send_s")))
         self.v_count = tk.StringVar(value="10")
         for i, (label, var) in enumerate([("接口", self.v_iface), ("受害 IP", self.v_vip),
                                           ("受害 MAC", self.v_vmac), ("教师 IP", self.v_tip),
@@ -75,6 +78,7 @@ class ArpTab(ttk.Frame):
         tip = self.v_tip.get()
         try:
             interval = float(self.v_int.get() or 2)
+            self._timing.set_value("arp.send_s", interval)  # 记住这次用的间隔
             count = int(self.v_count.get() or 0)
         except ValueError:
             self.log.log("间隔/次数必须是数字，已按 2s 且持续发送处理", "warn")

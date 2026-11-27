@@ -10,6 +10,22 @@ import time
 
 from oseasy_toolkit.features.patch.winapi import wintypes
 
+#: 解锁步骤等待的兜底值（秒）；实际取「间隔设置」里的 patch.unlock_step_ms
+_STEP_FALLBACK = 0.5
+
+
+def _step_seconds(multiplier=1):
+    """一步之间的等待秒数：patch.unlock_step_ms / 1000 × multiplier。
+
+    multiplier 用来表达"这一步比基准长一倍"（原来是 0.5s / 1s 两档）。
+    """
+    try:
+        from oseasy_toolkit.features.preferences import timing
+        return timing.get("patch.unlock_step_ms") / 1000.0 * multiplier
+    except Exception:            # noqa: BLE001 - 配置坏了也要能解锁
+        return _STEP_FALLBACK * multiplier
+
+
 # ==================== USB 解锁（运行时解除，不修改任何文件） ====================
 # 原理：easyusbflt.sys 内核 USB 过滤器驱动，唯一拦截开关 DAT_00014420。
 #   StopWorking (IOCTL 0x9C412410) → DAT_00014420 = 0 → 驱动不再拦截。
@@ -156,8 +172,8 @@ def usb_unlock_full(log_func):
         return False
     log_func("  [OK] %s" % msg, "done")
 
-    # Step 2: 验证
-    time.sleep(0.5)
+    # Step 2: 验证（步骤等待可在「间隔设置」里调）
+    time.sleep(_step_seconds())
     ok2, state, msg2 = _usb_is_working()
     if not ok2:
         log_func("  [警告] 状态查询失败：%s（Stop 可能已生效）" % msg2, "err")
@@ -165,18 +181,18 @@ def usb_unlock_full(log_func):
         log_func("  [OK] 驱动状态 = 0（已停止拦截）", "done")
     else:
         log_func("  [异常] 驱动状态 = %d，重试一次…" % state, "err")
-        time.sleep(1)
+        time.sleep(_step_seconds(2))
         ok3, msg3 = _usb_stop_working()
         if ok3:
             log_func("  [OK] 重试 StopWorking 成功", "done")
-            time.sleep(0.5)
+            time.sleep(_step_seconds())
             ok4, state2, _ = _usb_is_working()
             log_func("  驱动状态 = %s" % ("0（已停止）" if ok4 and state2 == 0 else "仍非 0"),
                      "done" if ok4 and state2 == 0 else "err")
 
     # Step 3: 重枚举 USBSTOR 设备（处理"设备已死"的情况）
     log_func("  → 正在重新枚举 USB 存储设备…", "info")
-    time.sleep(1)
+    time.sleep(_step_seconds(2))
     n, msg4 = _usb_reenumerate_storage()
     if n > 0:
         log_func("  [OK] 已重新枚举 %d 个 USB 存储设备节点" % n, "done")
@@ -263,7 +279,7 @@ def net_enable_full(log_func):
     log_func("  [OK] 已清除 disableInternet / disableNet 并回写", "done")
 
     # Step 4: 回读验证
-    time.sleep(0.5)
+    time.sleep(_step_seconds())
     h2 = _net_open()
     if h2 is not None:
         chk = _net_get_speed(h2)

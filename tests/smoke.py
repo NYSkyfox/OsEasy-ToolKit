@@ -178,6 +178,87 @@ def _tables():
     return tables
 
 
+def test_timing_settings():
+    """可调间隔：登记表自洽、存取/校验/回退正确，且各消费方真的读它。"""
+    import tempfile
+    from oseasy_toolkit.features.preferences import settings, timing
+
+    keys = [s.key for s in timing.all_specs()]
+    assert len(keys) >= 12, keys
+    assert len(keys) == len(set(keys)), "间隔键有重复"
+    for spec in timing.all_specs():
+        assert spec.unit in ("ms", "s"), spec
+        assert spec.lo < spec.default < spec.hi, (spec.key, spec.lo, spec.default, spec.hi)
+        # 键名单位后缀必须和 unit 一致，避免 ms/s 混用
+        assert spec.key.endswith("_ms") == (spec.unit == "ms"), spec.key
+
+    old = os.environ.get("OSEASY_CACHE_DIR")
+    tmp = tempfile.mkdtemp()
+    os.environ["OSEASY_CACHE_DIR"] = tmp
+    try:
+        timing.reset_all()
+        assert timing.get("patch.watch_ms") == 2000, timing.get("patch.watch_ms")
+        # 合法值：立刻生效并落盘
+        ok, _msg = timing.set_value("patch.watch_ms", 750)
+        assert ok and timing.get("patch.watch_ms") == 750, timing.get("patch.watch_ms")
+        assert settings.load().get("timing", {}).get("patch.watch_ms") == 750.0
+        # 越界 / 非数字 / 布尔：一律拒绝，且不破坏原值
+        for bad in (10, 999999, "abc", None, True):
+            ok, msg = timing.set_value("patch.watch_ms", bad)
+            assert not ok and msg, (bad, ok, msg)
+            assert timing.get("patch.watch_ms") == 750
+        # 存档被写坏时回退默认值，不抛异常
+        settings.put("timing", {"patch.watch_ms": 999999, "cast.watch_s": "x"})
+        assert timing.get("patch.watch_ms") == 2000
+        assert timing.get("cast.watch_s") == 1.0
+        # 恢复单条 / 全部
+        timing.set_value("patch.watch_ms", 900)
+        assert timing.reset("patch.watch_ms") == 2000
+        timing.set_value("cast.watch_s", 2.5)
+        timing.reset_all()
+        assert timing.get("cast.watch_s") == 1.0
+        assert set(timing.snapshot()) == set(keys)
+        assert timing.get_int("pump.tick_ms") == int(round(timing.get("pump.tick_ms")))
+
+        # ---- 消费方必须真的读登记值（改了就生效）----
+        from oseasy_toolkit.app.gui.pages.patch.tab import PatchTab
+        timing.set_value("patch.watch_ms", 1234)
+        assert PatchTab._watch_ms() == 1234, PatchTab._watch_ms()
+
+        from oseasy_toolkit.app.gui.common.widgets import Background
+        timing.set_value("pump.tick_ms", 77)
+        assert Background._pump_ms() == 77
+
+        from oseasy_toolkit.features.discovery import teacher_finder
+        timing.set_value("teacher_finder.poll_s", 0.25)
+        assert abs(teacher_finder._poll_timeout() - 0.25) < 1e-9
+
+        from oseasy_toolkit.app.gui.pages import other as other_page
+        timing.set_value("cast.watch_s", 3.5)
+        assert abs(other_page._cast_timing("cast.watch_s", 1.0) - 3.5) < 1e-9
+
+        from oseasy_toolkit.features.proto9003 import teacher as t9003
+        timing.set_value("fake9003.broadcast_s", 7.0)
+        timing.set_value("fake9003.heartbeat_s", 11.0)
+        opts = t9003.TeacherOptions(listen="127.0.0.1:0")
+        assert abs(opts.broadcast_interval - 7.0) < 1e-9, opts.broadcast_interval
+        assert abs(opts.heartbeat - 11.0) < 1e-9, opts.heartbeat
+        # 显式传参优先于登记值
+        opts2 = t9003.TeacherOptions(listen="127.0.0.1:0", broadcast_interval=1.5)
+        assert abs(opts2.broadcast_interval - 1.5) < 1e-9
+
+        from oseasy_toolkit.features.capture.uploader import BatchUploader
+        timing.set_value("capture.upload_s", 9.0)
+        up = BatchUploader("http://127.0.0.1:1/up")
+        assert abs(up.interval - 9.0) < 1e-9, up.interval
+        up.close()
+    finally:
+        timing.reset_all()
+        if old is None:
+            os.environ.pop("OSEASY_CACHE_DIR", None)
+        else:
+            os.environ["OSEASY_CACHE_DIR"] = old
+
 def test_crypto():
     from oseasy_toolkit.features.patch.crypto import Des, decrypt, encrypt
     ct = Des(bytes.fromhex("133457799BBCDFF1")).ecb(bytes.fromhex("0123456789ABCDEF"))
@@ -3007,6 +3088,7 @@ def main():
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
     check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
     check("内存 patch 自动状态机(进程启停)", test_procwatch_plan)
+    check("可调间隔(登记/校验/消费方生效)", test_timing_settings)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)

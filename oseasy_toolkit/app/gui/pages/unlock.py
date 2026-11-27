@@ -44,7 +44,10 @@ class UnlockTab(ttk.Frame):
         row = ttk.Frame(kbd)
         row.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
         ttk.Label(row, text="循环周期(毫秒)").pack(side="left")
-        self.v_interval = tk.StringVar(value=str(DEFAULT_INTERVAL_MS))
+        from oseasy_toolkit.features.preferences import timing
+        self._timing = timing
+        self.v_interval = tk.StringVar(
+            value=str(timing.get_int("unlock.interval_ms")))
         ttk.Entry(row, textvariable=self.v_interval, width=8).pack(side="left", padx=6)
         ttk.Label(row, text="（默认 400；广播开始后会重新锁上，靠它顶回去）",
                   foreground="#666666").pack(side="left")
@@ -74,6 +77,12 @@ class UnlockTab(ttk.Frame):
                    ).pack(anchor="w", pady=3)
         ttk.Button(run, text="解除 OeNetLimit 网络限制",
                    command=lambda: self._bg(runtime_unlock.net_enable_full)).pack(anchor="w")
+        from oseasy_toolkit.app.gui.common.interval import IntervalField
+        # 每一步之间等多久：只影响上面两条运行时解锁
+        step_row = ttk.Frame(run)
+        step_row.pack(anchor="w", pady=(6, 0))
+        IntervalField(step_row, "patch.unlock_step_ms", label="步骤等待",
+                      on_error=lambda m: self.log.log(m, "warn")).pack(side="left")
         ttk.Label(run, text="需 Windows + 管理员；结果写在右侧日志。",
                   foreground="#666666").pack(anchor="w", pady=(6, 0))
 
@@ -138,7 +147,10 @@ class UnlockTab(ttk.Frame):
 
     # ------------------------------------------------------------ 键盘解锁
     def _unlock_options(self):
-        return UnlockOptions(interval_ms=self.v_interval.get().strip() or DEFAULT_INTERVAL_MS,
+        raw = self.v_interval.get().strip() or DEFAULT_INTERVAL_MS
+        # 顺手记成默认值：下次打开还是这个间隔
+        self._timing.set_value("unlock.interval_ms", raw)
+        return UnlockOptions(interval_ms=raw,
                              clear_spec=self.v_spec.get()).validated()
 
     def once(self):

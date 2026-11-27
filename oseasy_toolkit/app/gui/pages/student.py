@@ -82,6 +82,10 @@ class StudentTab(ttk.Frame):
         self.btn_rx_stop = ttk.Button(rx_bar, text="停止接收", command=self.stop_receiver,
                                       state="disabled")
         self.btn_rx_stop.pack(side="left", padx=4)
+        # 自动重连的等待时间：就摆在接收按钮旁边
+        from oseasy_toolkit.app.gui.common.interval import IntervalField
+        IntervalField(rx_bar, "student.reconnect_ms", label="重连",
+                      on_error=lambda m: self.log.log(m, "warn")).pack(side="left", padx=(8, 0))
 
         mid = ttk.LabelFrame(self, text="状态", padding=6)
         mid.grid(row=0, column=1, sticky="nsew", padx=(0, 6))
@@ -227,7 +231,9 @@ class StudentTab(ttk.Frame):
             # 这段时间端口仍被占。自动重试一次，用户「停止→立刻启动」不会直接报错。
             if retry:
                 self.log.log("9100 尚未释放（%s），0.6s 后自动重试一次" % exc, "warn")
-                self.after(600, lambda: self.start_receiver(retry=False))
+                from oseasy_toolkit.features.preferences import timing
+                self.after(timing.get_int("student.reconnect_ms"),
+                           lambda: self.start_receiver(retry=False))
                 return
             self.log.log("9100 启动失败: %s" % exc, "err")
             return

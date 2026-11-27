@@ -142,6 +142,48 @@ def main():
         app.patch.memory.toggle(num0)
         pump(app, 0.1)
         assert num0 not in app.patch.mem_selected, app.patch.mem_selected
+
+        # 间隔就地可调：每个功能旁边一个输入框，改完立刻生效
+        from oseasy_toolkit.app.gui.common.interval import IntervalField
+        from oseasy_toolkit.features.preferences import timing as _timing
+
+        def count_fields(widget):
+            n = 1 if isinstance(widget, IntervalField) else 0
+            for child in widget.winfo_children():
+                n += count_fields(child)
+            return n
+
+        assert count_fields(app.patch.memory) >= 1, "补丁页缺刷新间隔输入框"
+        assert count_fields(app.other) >= 2, "广播直连缺轮询/结束判定输入框"
+        assert count_fields(app.student) >= 1, "学生端缺重连间隔输入框"
+        assert count_fields(app.unlock) >= 1, "解锁页缺步骤等待输入框"
+
+        old_cache = os.environ.get("OSEASY_CACHE_DIR")
+        tmp_cache = tempfile.mkdtemp()
+        os.environ["OSEASY_CACHE_DIR"] = tmp_cache
+        try:
+            fld = app.patch.memory.fld_watch
+            fld.var.set("900")
+            assert fld.commit() is True
+            pump(app, 0.1)
+            assert _timing.get("patch.watch_ms") == 900, _timing.get("patch.watch_ms")
+            assert app.patch._watch_ms() == 900, app.patch._watch_ms()
+            # 非法值：只标红，不改变生效值
+            fld.var.set("1")
+            assert fld.commit() is False
+            assert _timing.get("patch.watch_ms") == 900, _timing.get("patch.watch_ms")
+            assert str(fld.entry.cget("foreground")) not in ("", "black"), \
+                fld.entry.cget("foreground")
+            assert fld.apply_value(2000) is True
+            assert _timing.get("patch.watch_ms") == 2000
+            assert str(fld.entry.cget("foreground")) in ("", "black"), \
+                fld.entry.cget("foreground")
+        finally:
+            _timing.reset_all()
+            if old_cache is None:
+                os.environ.pop("OSEASY_CACHE_DIR", None)
+            else:
+                os.environ["OSEASY_CACHE_DIR"] = old_cache
         assert num0 not in app.patch.mem_auto, app.patch.mem_auto
         assert "☐" in app.patch.mem_tree.item(num0, "values")[0]
         app.patch._mem_select_all(True)

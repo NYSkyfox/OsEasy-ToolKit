@@ -82,7 +82,11 @@ class CaptureTab(ttk.Frame):
         labeled_entry(up_box, "会话名", self.v_upload_name, width=30, row=2)
         ttk.Label(up_box, text="（空=自动 <本机IP>_<时间>_<随机>）",
                   foreground="#666666").grid(row=3, column=0, columnspan=2, sticky="w")
-        self.v_upload_interval = tk.StringVar(value="5")
+        from oseasy_toolkit.features.preferences import timing
+        from oseasy_toolkit.app.gui.common.interval import fmt_interval
+        self._timing = timing
+        self.v_upload_interval = tk.StringVar(
+            value=fmt_interval(timing.get("capture.upload_s")))
         labeled_entry(up_box, "间隔(秒)", self.v_upload_interval, width=8, row=4)
 
         btns = ttk.Frame(left)
@@ -197,6 +201,7 @@ class CaptureTab(ttk.Frame):
             self.v_upload_url.set(upload_url)
         try:
             interval = float(self.v_upload_interval.get() or 5)
+            self._timing.set_value("capture.upload_s", interval)  # 记住这次用的间隔
         except ValueError:
             interval = 5.0
         try:
@@ -275,7 +280,8 @@ class CaptureTab(ttk.Frame):
 
     def _schedule_flush(self):
         try:
-            self._flush_id = self.after(200, self._tick)
+            from oseasy_toolkit.features.preferences import timing
+            self._flush_id = self.after(timing.get_int("capture.ui_flush_ms"), self._tick)
         except tk.TclError:
             self._flush_id = None
 

@@ -120,7 +120,13 @@ class PatchTab(ttk.Frame):
         self._prog_visible = False
 
     # ---- 进程看门狗 -----------------------------------------------------
+    #: 兜底值；实际每轮都从「可调间隔」里读，改完立刻生效
     WATCH_MS = 2000
+
+    @staticmethod
+    def _watch_ms():
+        from oseasy_toolkit.features.preferences import timing
+        return timing.get_int("patch.watch_ms")
 
     def _watch_start(self):
         """启动进程状态轮询：驱动「进程」列与自动 Patch。"""
@@ -140,7 +146,7 @@ class PatchTab(ttk.Frame):
             if self._watch_err <= 3:
                 self.log.log("进程状态刷新失败：%s" % exc, "warn")
         if not self._closing:
-            self._watch_id = self.after(self.WATCH_MS, self._watch_tick)
+            self._watch_id = self.after(self._watch_ms(), self._watch_tick)
 
     def _watch_stop(self):
         if self._watch_id is not None:
@@ -313,7 +319,9 @@ class PatchTab(ttk.Frame):
         self.lbl_prog.config(text=text)
         self._cancel_prog_hide()
         try:
-            self._prog_hide_id = self.after(2500, self._prog_hide)
+            from oseasy_toolkit.features.preferences import timing
+            self._prog_hide_id = self.after(
+                timing.get_int("patch.progress_hide_ms"), self._prog_hide)
         except tk.TclError:
             self._prog_hide_id = None
 

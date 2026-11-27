@@ -31,7 +31,16 @@ from oseasy_toolkit.core import ospaths as OSPATHS
 PORT = 7777
 MSG_ID = "teacherip"
 RECV_BUFFER = 4096
-_POLL = 0.4                      # 单次 recv 超时，决定 stop_evt 的响应速度
+_POLL = 0.4                      # 单次 recv 超时的兜底值（实际取「可调间隔」）
+
+
+def _poll_timeout():
+    """单次 recv 超时（秒），决定 stop_evt 的响应速度；可在「间隔设置」里改。"""
+    try:
+        from oseasy_toolkit.features.preferences import timing
+        return timing.get("teacher_finder.poll_s")
+    except Exception:            # noqa: BLE001 - 配置坏了也不该让监听起不来
+        return _POLL
 
 # 学生端默认安装位置（core.conf 在 <安装目录>/skin/ 下）
 INSTALL_DIRS = OSPATHS.DEFAULT_INSTALL_DIRS
@@ -224,7 +233,7 @@ def find_teacher(timeout=8.0, port=PORT, expected_channel=None, stop_evt=None,
             left = deadline - time.time()
             if left <= 0:
                 break
-            sock.settimeout(min(_POLL, max(0.05, left)))
+            sock.settimeout(min(_poll_timeout(), max(0.05, left)))
             try:
                 data, addr = sock.recvfrom(RECV_BUFFER)
             except socket.timeout:

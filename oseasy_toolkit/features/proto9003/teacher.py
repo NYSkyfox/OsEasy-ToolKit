@@ -11,16 +11,25 @@ import time
 from oseasy_toolkit.core import protocol as P
 
 
+def _timing(key, fallback):
+    """读「间隔设置」里的值；配置坏了就用兜底常数，不能让伪教师起不来。"""
+    try:
+        from oseasy_toolkit.features.preferences import timing
+        return timing.get(key)
+    except Exception:            # noqa: BLE001
+        return fallback
+
+
 class TeacherOptions(object):
     def __init__(self,
                  listen="0.0.0.0:9003", handshake=False, handshake_gap=0.05,
                  teacher_ip=None, student_ip=None, student_name=None,
                  controller_port=8040, policy="none", policy_file=None,
                  ctrlcode=-1140850671, script=None, replay=None,
-                 replay_interval=0.5, replay_timed=False, replay_speed=1.0,
-                 heartbeat=5.0, duration=0.0, once=False,
+                 replay_interval=None, replay_timed=False, replay_speed=1.0,
+                 heartbeat=None, duration=0.0, once=False,
                  broadcast_channel=0, broadcast_ip=None, broadcast_port=7777,
-                 broadcast_interval=3.0):
+                 broadcast_interval=None):
         self.listen = listen
         self.handshake = handshake
         self.handshake_gap = handshake_gap
@@ -33,10 +42,13 @@ class TeacherOptions(object):
         self.ctrlcode = int(ctrlcode)
         self.script = script
         self.replay = replay
-        self.replay_interval = replay_interval
+        # 三个周期都可在「间隔设置」里调；显式传参优先，否则用登记值
+        self.replay_interval = replay_interval if replay_interval is not None \
+            else _timing("fake9003.replay_s", 0.5)
         self.replay_timed = replay_timed
         self.replay_speed = replay_speed
-        self.heartbeat = float(heartbeat)
+        self.heartbeat = float(heartbeat if heartbeat is not None
+                                else _timing("fake9003.heartbeat_s", 5.0))
         self.duration = float(duration)
         self.once = once
         self.broadcast_channel = int(broadcast_channel)
@@ -44,7 +56,8 @@ class TeacherOptions(object):
         #（历史命名如此，改名会波及 cli/zero_file，保守保留）
         self.broadcast_ip = broadcast_ip
         self.broadcast_port = int(broadcast_port)
-        self.broadcast_interval = float(broadcast_interval)
+        self.broadcast_interval = float(broadcast_interval if broadcast_interval is not None
+                                        else _timing("fake9003.broadcast_s", 3.0))
 
 
 # --------------------------------------------------------------------------

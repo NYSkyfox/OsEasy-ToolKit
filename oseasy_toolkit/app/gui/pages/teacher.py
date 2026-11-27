@@ -48,11 +48,16 @@ class TeacherTab(ttk.Frame):
         self.v_sip = tk.StringVar(value="0.0.0.0")
         self.v_sname = tk.StringVar(value="student")
         self.v_port = tk.StringVar(value="8040")
-        self.v_hb = tk.StringVar(value="5")
+        # 三个周期都从「上次用的值」起（存于 prefs.json 的 timing 段）
+        from oseasy_toolkit.features.preferences import timing
+        self._timing = timing
+        from oseasy_toolkit.app.gui.common.interval import fmt_interval
+        self._fmt = fmt_interval
+        self.v_hb = tk.StringVar(value=fmt_interval(timing.get("fake9003.heartbeat_s")))
         self.v_dur = tk.StringVar(value="0")
-        self.v_gap = tk.StringVar(value="0.05")
+        self.v_gap = tk.StringVar(value=fmt_interval(timing.get("fake9003.handshake_s")))
         self.v_bch = tk.StringVar(value="0")
-        self.v_bint = tk.StringVar(value="3")
+        self.v_bint = tk.StringVar(value=fmt_interval(timing.get("fake9003.broadcast_s")))
         rows = [("监听", self.v_listen), ("教师 IP", self.v_tip), ("学生 IP", self.v_sip),
                 ("学生名", self.v_sname), ("控制端口", self.v_port),
                 ("心跳秒", self.v_hb), ("持续秒(0=不限)", self.v_dur),
@@ -137,6 +142,10 @@ class TeacherTab(ttk.Frame):
                 broadcast_channel=_num(self.v_bch, int, 0, "广播频道"),
                 broadcast_interval=_num(self.v_bint, float, 3, "广播间隔"),
             )
+            # 记成默认值：下次打开这一页还是同样的周期
+            self._timing.set_value("fake9003.heartbeat_s", opts.heartbeat)
+            self._timing.set_value("fake9003.handshake_s", opts.handshake_gap)
+            self._timing.set_value("fake9003.broadcast_s", opts.broadcast_interval)
         except ValueError as exc:
             self.log.log("参数错误: %s" % exc, "err")
             return
