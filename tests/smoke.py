@@ -259,6 +259,23 @@ def test_timing_settings():
         else:
             os.environ["OSEASY_CACHE_DIR"] = old
 
+def test_no_cross_mark_checkboxes():
+    """勾选符号统一：GUI 里不允许再用 "[x]"/"[ ]"（看着像叉），必须 ☑/☐。"""
+    import glob
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "oseasy_toolkit", "app", "gui")
+    bad = []
+    for path in glob.glob(os.path.join(root, "**", "*.py"), recursive=True):
+        text = open(path, encoding="utf-8").read()
+        for token in ("[x]", "[X]", "[ ]"):
+            if token in text:
+                bad.append((os.path.relpath(path, root), token))
+    assert not bad, "仍在用方括号勾选（看着像叉）: %s" % bad
+
+    from oseasy_toolkit.app.gui.dialog import scan as SCAN
+    assert SCAN.SEL_ON == "\u2611" and SCAN.SEL_OFF == "\u2610", (SCAN.SEL_ON, SCAN.SEL_OFF)
+    assert SCAN.SEL_ON != SCAN.SEL_OFF
+
 def test_crypto():
     from oseasy_toolkit.features.patch.crypto import Des, decrypt, encrypt
     ct = Des(bytes.fromhex("133457799BBCDFF1")).ecb(bytes.fromhex("0123456789ABCDEF"))
@@ -3089,6 +3106,7 @@ def main():
     check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
     check("内存 patch 自动状态机(进程启停)", test_procwatch_plan)
     check("可调间隔(登记/校验/消费方生效)", test_timing_settings)
+    check("勾选符号统一(不用[x])", test_no_cross_mark_checkboxes)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)

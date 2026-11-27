@@ -47,8 +47,14 @@ LEGEND = (
     "  · 扫描结果会自动缓存，下次打开直接显示；只有点「开始扫描」才会重新扫。"
 )
 
+#: 勾选列的显示符号（与补丁页一致：☑/☐）。
+#: 早先用的是方括号包一个字母 x 的写法，在列表里看着就是个叉，
+#: 容易被读成"未选中"或"已排除"，因此统一改成真正的勾选框符号。
+SEL_ON = "☑"
+SEL_OFF = "☐"
+
 COLUMNS = (
-    ("sel", "选", 34, "w"),
+    ("sel", "选", 34, "center"),
     ("ip", "IP", 118, "w"),
     ("mac", "MAC", 132, "w"),
     ("rtt", "延迟ms", 66, "e"),
@@ -440,7 +446,7 @@ class ScanDialog(tk.Toplevel):
             self.tree.insert("", "end", iid=ip, values=self._values(rec))
 
     def _values(self, rec):
-        return ("[x]" if rec["ip"] in self.selected else "[ ]",
+        return (SEL_ON if rec["ip"] in self.selected else SEL_OFF,
                 rec["ip"], rec.get("mac") or "-",
                 rtt_text(rec.get("rtt_ms")),
                 rec.get("label") or "-",
