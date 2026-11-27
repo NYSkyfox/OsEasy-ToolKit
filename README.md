@@ -2172,3 +2172,44 @@ import 时并入 19 条命令（`senders` / `trigger` 两个键）。9030 页选
   要闭合得追 `FUN_00493a80`(51 KB)/`FUN_10076160`(110 KB)/`FUN_10083d20`(53 KB) 的消息绑定。
 - `MultiClient.exe!0x42d9e0` 到底是裸 UDP 9030 还是 `ws://127.0.0.1:9030` 未定论（不影响 19 条结论）。
 
+## 37. 本版修正（1.18.2：三项残余未知闭合 + 两处自纠）
+
+### 三项全部闭合，其中两项推翻旧判断
+
+| 项 | 旧判断 | 新结论 |
+|---|---|---|
+| `MultiMediaConfig.exe` 第三处 `TeaSide` 写入（`0x41e5ca`） | 写，值未定 | **是读**：IAT `0x4a7170` = `GetPrivateProfileIntW`（默认 `0`），`push "TeaSide"/"Flag"/0`；值存 `[ebp-0x94]`，在 `0x41e65c` 与 1 比较后**分流两套界面**（按「是否教师端」选 UI）。真正的写入只有 `0x43c654` 写 `"1"`、`0x43c692` 写 `"0"`，判据是局部字节（`0x43bc41` 置 0 / `0x43bfbb` 置 1），前置 `FUN_00417ef0() != 0` |
+| 发送方 UI 事件名 | 只到函数级 | `multi-config` = 关窗口(X) →「安全退出」对话框 → 确认（控件 `MainWnd.h_SafeExit`，`res.config:368`）；`start-teacher` = **教师加密狗连接成功回调**（`FUN_004b1680` → `FUN_004a5950`）；`killallproc` = **学生端弹出菜单项**（`FUN_00493a80` 在 `FUN_0049d230` 的 `0x49ec03` 登记） |
+| `MultiClient!0x42d9e0` 传输层 | WebSocket 客户端 | **裸 UDP**（判定 b）：函数体自证 `push "idv-terminal-mac"` → `push "type"` → `push 0x2346` → `push "127.0.0.1"`；可达集里 socket 层只有 `0x41b200`，调 `WSASocketW`/`bind`/`recvfrom`/`sendto`/`select`，**不可达** `connect`/`WSASend`/`WSARecv`/`listen`；全二进制无 `ws://` 字面量，`Sec-WebSocket-Key` 的唯一引用点仍在可达集外 |
+
+因此「WebSocket 与 UDP 抢 9030」的 4 个假设**全部作废**——`MultiClient` 里那套 WS 实现属于另一条无关链路。19 条命令的结论未变。
+
+### 我自己复核时抓到的两个真 bug
+
+**① `pe.image_base()` 在 PE32 上算错 4 字节。** ImageBase 在 PE32 可选头 `+28`（PE32+ 才在 `+24`，因为 PE32 多一个 `BaseOfData`），旧实现一律按 `+24` 读，于是读到 `BaseOfData` 的值：样本上表现为 `0xA7000`/`0xEB000` 这类假基址，连带 `pe_va_to_offset()`（`loc_type="va"` 的补丁）对整个 PE32 全算错。已修，并加 `test_pe_image_base` 锁住：四个样本基址必须都是 `0x400000`、`VA 0x46B79C → 偏移 0x6AB9C = b"vdi\x00"`。
+
+> 顺带说明：分析报告里的地址是按 `0x400000` 给的（Ghidra 加载基址），与 PE 头声明值不同是正常的；真正错的是我们的换算函数。
+
+**② 截图指纹覆盖不全。** 9030/8045 页的「命令表 + 触发条件」是**渲染 `domain/commands/*.py` 的文字**，而指纹只哈希 `app/gui` —— 改了命令目录、截图没重拍也能过门禁。已把 `oseasy_toolkit/domain/commands` 加进 `scripts/shots.py` 的 `FINGERPRINT_DIRS`（本版就是靠它抓到截图过期的）。
+
+### 同步改了什么
+
+- `domain/commands/mmpc9030.py` 的 `SENDERS` 触发条件细化到函数/控件级（7 条改动）；9030 页详情里直接可见。
+- 报告：`reports/mmpc/05_9030_COMMAND_COVERAGE.md` 新增 §7（344 → 512 行），§6 三项标「✅ 已闭合 → 见 7.x」，§5 勘误补 **E9/E10**（现 E1–E10）；`01_FULL_REVERSE.md` §3.4 勘误注扩为 E5/E6/E10；`reports/README.md` 行数与日期已更新。
+- 规格：`docs/analysis/mmpc9030-command-matrix.md` 7 条 `trigger` 改可追证据，新增「命令 → UI 动作」表与 `ui_evidence` 字段（字段名不变、19 条齐全、JSON 自检通过）。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `test_pe_image_base` | 四个 PE32 样本基址均 `0x400000`；`VA 0x46B79C → 0x6AB9C` 命中 `vdi\0` |
+| `test_mmpc_command_senders` | 19 条均有发送方/触发；`quit` = MMPC 自连；无 Teacher/MainLogic；无写 `Flag=0` 的命令 |
+| smoke / gui_smoke | ALL PASS / OK |
+| arch / undef / selftest | 159 模块 0 违规、0 问题、OK |
+| 截图 | 19 张重拍（`domain/commands` 已进入指纹） |
+
+### 仍未闭合
+
+- `killallproc` 的具体**菜单项名称**：已定位到处理函数与登记点，但菜单项文本要解析 `StudentPopuoMenu-*.xml` 与 `res.config` 的绑定，未展开。
+- `MultiMediaConfig.exe` 里 `Limit` 分支是否另有副作用：本版只确认了「读 Flag 选界面」与「两处写 0/1」，`Limit` 处理链未逐行读完。
+

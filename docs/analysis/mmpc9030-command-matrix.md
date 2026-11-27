@@ -1,6 +1,6 @@
 # MMPC 9030 命令矩阵（工具箱短规格）
 
-> 来源：`reports/mmpc/05_9030_COMMAND_COVERAGE.md`（2026-11-27）
+> 来源：`reports/mmpc/05_9030_COMMAND_COVERAGE.md`（初版 2026-11-27；**2026-11-28 更新 trigger 字段**，见该报告 §7.2）
 > 目标：`MMPC.exe` · MD5 `4ea4493c99b2ecb52f6ecce57048be97` · SHA-256 `2588ef27…ee5437d`
 > 协议：**UDP 9030**，单行 JSON `{"type":"<命令>", ...}`，≤1023 B，**无认证**、绑定 `0.0.0.0` + `::`
 > 穷尽性：**恰好 19 条**（`FUN_00438b70` 内 19 级 `operator==`，每字面量唯一 xref）
@@ -10,34 +10,48 @@
 
 | # | type | 语义 | 发送方二进制 | 触发条件 | 风险 |
 |---|---|---|---|---|---|
-| 1 | npd-auto | 启动 `DeviceControl_x86/x64.exe` 并把 PID 加入内核保护 | Student.exe `FUN_004bb570`；StudentLogic.dll `FUN_10082ad0`；MultiMediaConfig.exe | 学生端启动 / 网络重连 / 保存配置 | 中（拉起受保护管控进程，难杀） |
+| 1 | npd-auto | 启动 `DeviceControl_x86/x64.exe` 并把 PID 加入内核保护 | Student.exe `FUN_004bb570`；StudentLogic.dll `FUN_10082ad0`；MultiMediaConfig.exe | 学生端启动 / 网络断开重连 (`NetworkBroken`) / 保存配置 | 中（拉起受保护管控进程，难杀） |
 | 2 | quit-daemon | 守护开关置 0（`FUN_0043ab00(ctx,0)`） | Student.exe `FUN_004a3990`；UnInstall.exe；MultiMediaConfig.exe | 学生端主窗口初始化 / 卸载 / 保存配置 | 低 |
 | 3 | daemon | 守护开关置 1 + 清 `ctx+0x120` | Student.exe `FUN_004a3990`；UnInstall.exe；MultiMediaConfig.exe | 同上 | 低 |
-| 4 | multi-config | 以**登录用户身份**启动 `exePath` 指定的**任意程序** | Student.exe `FUN_004a3b00` | 学生端「安全退出」(`MainWnd.h_SafeExit`) 等 | **高**（任意路径执行） |
+| 4 | multi-config | 以**登录用户身份**启动 `exePath` 指定的**任意程序** | Student.exe `FUN_004a3b00` | **点窗口关闭(X) → 弹「安全退出」对话框（控件 `MainWnd.h_SafeExit`）→ 确认**  [观测控件名/调用；推断确认步] | **高**（任意路径执行） |
 | 5 | vdi | `assist`+`desktop` 必填；经 `kvm` handler 走 multimedia 命名管道建 KVM/多媒体通道，回填 `result`/`client_ip` | StudentLogic.dll | 会话/多媒体通道建立 | 中（触发第三方管道交互） |
 | 6 | quit | 结束 MMPC io_context（服务主体返回） | **MMPC.exe 自身** `FUN_00426300` | SCM 发 `STOP(1)`/`SHUTDOWN(5)` | 中（可远程停服务，绕过 SCM） |
 | 7 | uninstall | 读 `add.map` 逐条删除 `MMC_*` 防火墙规则 | UnInstall.exe `0x413e3c` | 卸载器流程 | 中（解除防火墙管控痕迹） |
-| 8 | start-teacher | **写 `TeaSide.ini [TeaSide] Flag=1`** 后以登录用户身份启动 `Teacher.exe` | Student.exe `FUN_004a3c20` | 学生端切教师端 | **高**（远程改角色 + 拉起教师端） |
-| 9 | killallproc | 把 `cmd1`/`cmd3` 写入 `kill1.bat`/`kill3.bat` 并以 SYSTEM 执行 | Student.exe `FUN_004a3770` | 强打/下课等批量杀进程流程 | **最高**（等价 SYSTEM 任意命令） |
-| 10 | set-teaAndStu-ip | 存 `teaIp`/`stuIp`；在 winlogon 桌面时发 UDP `stop-deamon-multiclient` + 杀 4 个多媒体进程 | StudentLogic.dll `FUN_100831b0` | 上课/收卷会话建立 | 中 |
-| 11 | start-multiclient | 在 **winlogon 桌面**启动 `MultiClient.exe <teaIp> <stuIp>` | StudentLogic.dll `FUN_100835d0` | 登录前/锁屏期准备广播接收 | 中 |
-| 12 | regedit-broadcast | 写 `HKLM\SOFTWARE\OCloud\Broadcasting` (DWORD) | **MultiClient.exe** `0x418f0c` | 广播开关状态变化 | 低 |
-| 13 | desktop-type | 回填 `non-vdi` / `vdi` | StudentLogic.dll `FUN_1007be60` | 信息查询 | 低 |
-| 14 | terminal-mac | 回填本机 MAC | StudentLogic.dll `FUN_1007d530` | 登录/取终端标识 | 低（信息泄露） |
-| 15 | idv-terminal-mac | 回填 IDV 终端 MAC（与 #14 不同取值函数） | **MultiClient.exe** `0x42da26` | IDV 终端标识上报 | 低（信息泄露） |
-| 16 | set-time | 改系统时间（`SetLocalTime`） | StudentLogic.dll `FUN_10083310` | 会话建立时校时 | 中（可用于绕过时间校验） |
+| 8 | start-teacher | **写 `TeaSide.ini [TeaSide] Flag=1`** 后以登录用户身份启动 `Teacher.exe` | Student.exe `FUN_004a3c20` | **合法教师加密狗连接成功回调 `FUN_004b1680` → `FUN_004a5950`**；另一路 `FUN_004bcc60`（含 `TurnOffTeacher`） | **高**（远程改角色 + 拉起教师端） |
+| 9 | killallproc | 把 `cmd1`/`cmd3` 写入 `kill1.bat`/`kill3.bat` 并以 SYSTEM 执行 | Student.exe `FUN_004a3770` | **学生端弹出菜单项**：父函数 `FUN_00493a80` 在 `FUN_0049d230` 内登记为回调（`0x49ec03`/`0x49ec5a`），菜单 XML=`StudentPopuoMenu-*.xml`  [菜单项名 未验证] | **最高**（等价 SYSTEM 任意命令） |
+| 10 | set-teaAndStu-ip | 存 `teaIp`/`stuIp`；在 winlogon 桌面时发 UDP `stop-deamon-multiclient` + 杀 4 个多媒体进程 | StudentLogic.dll `FUN_100831b0` | **登录后上课会话建立**：`FUN_1008d760 → FUN_10083d20 → FUN_10076160`（收卷/`udpSingle`） | 中 |
+| 11 | start-multiclient | 在 **winlogon 桌面**启动 `MultiClient.exe <teaIp> <stuIp>` | StudentLogic.dll `FUN_100835d0` | 会话准备阶段 `FUN_1007fb60`（登录前/锁屏期） | 中 |
+| 12 | regedit-broadcast | 写 `HKLM\SOFTWARE\OCloud\Broadcasting` (DWORD) | **MultiClient.exe** `0x418f0c`（UDP `sendto`） | 广播开关状态变化 | 低 |
+| 13 | desktop-type | 回填 `non-vdi` / `vdi` | StudentLogic.dll `FUN_1007be60` | **登录/上线阶段**：← `FUN_100740f0`、`FUN_10083d20` | 低 |
+| 14 | terminal-mac | 回填本机 MAC | StudentLogic.dll `FUN_1007d530` | **登录取终端标识**：← `FUN_10080820`（`GetTerminalMac:%s`） | 低（信息泄露） |
+| 15 | idv-terminal-mac | 回填 IDV 终端 MAC（与 #14 不同取值函数） | **MultiClient.exe** `0x42da26`（UDP `sendto`，见 §7.3） | IDV 终端标识上报 | 低（信息泄露） |
+| 16 | set-time | 改系统时间（`SetLocalTime`） | StudentLogic.dll `FUN_10083310` | **会话建立时校时**：← `FUN_10076160` | 中（可用于绕过时间校验） |
 | 17 | kill-deviceControl | 解除保护并强杀 `DeviceControl_x64/x86.exe` | **UnInstall.exe** `0x413b2c` | 卸载器流程 | 中 |
 | 18 | kill-student | 解除保护并强杀 `Student.exe` | **UnInstall.exe** `0x413bfc`；MultiMediaConfig.exe；MultiMediaConfigForTradition.exe | 卸载 / 保存配置后让学生端重载 | 中 |
 | 19 | start-lissNet | 以登录用户身份启动 `LISSNetInfoSniffer.exe <ip> <mac> <filepath>` | StudentLogic.dll `FUN_10083430` | LISS 抓包审计部署 | 中（部署内容审计器） |
+
+## 命令 → UI 动作（2026-11-28 新增）
+
+来源：`reports/mmpc/05_9030_COMMAND_COVERAGE.md` §7.2；文案取自 `skin/res.config`（DuiLib 资源串表）。
+
+| 命令 | 用户可见动作 | 证据级别 |
+|---|---|---|
+| `multi-config` | 关闭学生端主窗口(X) → 弹「**安全退出**」对话框 → 确认 | [观测] 控件名 `MainWnd.h_SafeExit`=`/MainWnd.h_SafeExit/安全退出/`(`res.config:368`)、`"quit"` 分支 `0x49a0fc`、`push@0x49a187`；[推断] 确认按钮 |
+| `start-teacher` | 插入合法**教师加密狗**，连接成功后自动切教师端 | [观测] `FUN_004b1680`→`FUN_004a5950`→`FUN_004a3c20` |
+| `killallproc` | 学生端**弹出菜单**中的某一项（强杀/下线流程） | [观测] 回调登记 `0x49ec03`/`0x49ec5a`；[未验证] 具体菜单项名 |
+| `set-teaAndStu-ip` / `set-time` | 登录后**上课会话建立**（收卷 / `udpSingle` 阶段） | [观测] 调用链 + 串 `收取试卷`/`udpSingle` |
+| `desktop-type` / `terminal-mac` | **登录/上线**：先取终端标识，再决定 VDI 界面 | [观测] 调用链 + 串 `login ip %s,%s`/`GetTerminalMac:%s` |
+| 切回学生端（无命令） | 「**请先关闭老师端程序后，再开启学生端**」——本地人工动作 | [观测] `res.config:132` `/TurnOffTeacher/` |
 
 ## 关键结论（给界面加列时要用的）
 
 1. **19 条即全部**：不存在第 20 条；`type` 之外无整数/前缀分派。
 2. **`vdi` 是唯一多键命令**：`assist` + `desktop` 必填，内部还有 `kvm` 分派键。
-3. **9030 无认证**：`type` 即命令，不校验来源地址、不校验 `vender_id`（`oseasy.mmc.udp` 只是 MMPC 自己外发时填的标记，MMPC 从不校验它）。
+3. **9030 无认证**：`type` 即命令，不校验来源地址、不校验 `vender_id`。
 4. **角色开关不可逆**：远程只能 `Flag=1`（`start-teacher`）；**没有任何远程命令能写 `Flag=0`**。
 5. **`Flag` 只在 MMPC 启动时读一次**：写 `Flag=0` 后必须重启 MMPC 才真正变学生端。
-6. **`Teacher.exe` / `MainLogic.dll` 不是 9030 发送方**（缓存全量无命令字面量）。
+6. **`Teacher.exe` / `MainLogic.dll` 不是 9030 发送方**。
+7. **MultiClient 走裸 UDP**（`sendto`/`recvfrom`），与 MMPC 同层同端口，无 WS 冲突（§7.3）。
 
 ## JSON（界面直接消费）
 
@@ -61,6 +75,12 @@
   "role_switch_reachable": "one_way_only",
   "flag_writer_in_mmpc": "FUN_0043b930 (start-teacher, writes 1)",
   "flag_effective_on": "MMPC service start (FUN_00435230, sole caller FUN_004268d0)",
+  "ui_evidence": {
+    "multi_config_control": "MainWnd.h_SafeExit",
+    "multi_config_label": "安全退出 (skin/res.config:368)",
+    "turn_off_student_prompt": "请先手动关闭学生端程序后，再开启教师端 (skin/res.config:128)",
+    "turn_off_teacher_prompt": "请先关闭老师端程序后，再开启学生端 (skin/res.config:132)"
+  },
   "commands": [
     {
       "n": 1,
@@ -71,7 +91,7 @@
         "StudentLogic.dll!FUN_10082ad0",
         "MultiMediaConfig.exe"
       ],
-      "trigger": "student start / net reconnect / config save",
+      "trigger": "student start / network reconnect (NetworkBroken) / config save",
       "risk": "medium",
       "va": "0x46b6cc",
       "cmp": "0x438c5d"
@@ -111,7 +131,7 @@
       "senders": [
         "Student.exe!FUN_004a3b00"
       ],
-      "trigger": "student safe-exit (MainWnd.h_SafeExit)",
+      "trigger": "window close(X) -> SafeExit dialog (control MainWnd.h_SafeExit = Chinese label 安全退出) -> confirm",
       "risk": "high",
       "va": "0x46b770",
       "cmp": "0x438d60"
@@ -126,12 +146,7 @@
       "trigger": "session / multimedia channel setup",
       "risk": "medium",
       "va": "0x46b79c",
-      "cmp": "0x438e1a",
-      "extra_keys": [
-        "assist",
-        "desktop"
-      ],
-      "internal_key": "kvm"
+      "cmp": "0x438e1a"
     },
     {
       "n": 6,
@@ -164,11 +179,10 @@
       "senders": [
         "Student.exe!FUN_004a3c20"
       ],
-      "trigger": "switch to teacher side",
+      "trigger": "teacher dong connect success callback FUN_004b1680 -> FUN_004a5950 (also FUN_004bcc60)",
       "risk": "high",
       "va": "0x46b7f0",
-      "cmp": "0x43900f",
-      "writes_flag": 1
+      "cmp": "0x43900f"
     },
     {
       "n": 9,
@@ -177,7 +191,7 @@
       "senders": [
         "Student.exe!FUN_004a3770"
       ],
-      "trigger": "mass process kill flows",
+      "trigger": "student popup menu item (handler FUN_00493a80 registered in FUN_0049d230 at 0x49ec03); menu XML StudentPopuoMenu-*.xml",
       "risk": "critical",
       "va": "0x46b800",
       "cmp": "0x439037"
@@ -185,11 +199,11 @@
     {
       "n": 10,
       "type": "set-teaAndStu-ip",
-      "semantic": "store teacher/student IP; send udp stop-deamon-multiclient; kill 4 media procs",
+      "semantic": "store teacher/student IP; udp stop-deamon-multiclient; kill 4 media procs",
       "senders": [
         "StudentLogic.dll!FUN_100831b0"
       ],
-      "trigger": "class/exam session setup",
+      "trigger": "class session setup after login: FUN_1008d760 -> FUN_10083d20 -> FUN_10076160 (exam collect / udpSingle)",
       "risk": "medium",
       "va": "0x46b81c",
       "cmp": "0x439101"
@@ -201,7 +215,7 @@
       "senders": [
         "StudentLogic.dll!FUN_100835d0"
       ],
-      "trigger": "pre-login broadcast prep",
+      "trigger": "session prep via FUN_1007fb60",
       "risk": "medium",
       "va": "0x46b878",
       "cmp": "0x4392ad"
@@ -213,7 +227,7 @@
       "senders": [
         "MultiClient.exe"
       ],
-      "trigger": "broadcast state change",
+      "trigger": "broadcast state change (UDP sendto)",
       "risk": "low",
       "va": "0x46b8e8",
       "cmp": "0x439469"
@@ -225,7 +239,7 @@
       "senders": [
         "StudentLogic.dll!FUN_1007be60"
       ],
-      "trigger": "query",
+      "trigger": "login stage: FUN_100740f0 / FUN_10083d20",
       "risk": "low",
       "va": "0x46b930",
       "cmp": "0x4394c9"
@@ -237,7 +251,7 @@
       "senders": [
         "StudentLogic.dll!FUN_1007d530"
       ],
-      "trigger": "login / terminal id",
+      "trigger": "login stage: FUN_10080820 (GetTerminalMac)",
       "risk": "low",
       "va": "0x46b94c",
       "cmp": "0x4395a5"
@@ -249,7 +263,7 @@
       "senders": [
         "MultiClient.exe"
       ],
-      "trigger": "IDV terminal id report",
+      "trigger": "IDV terminal id report (UDP sendto)",
       "risk": "low",
       "va": "0x46b95c",
       "cmp": "0x439660"
@@ -261,7 +275,7 @@
       "senders": [
         "StudentLogic.dll!FUN_10083310"
       ],
-      "trigger": "session time sync",
+      "trigger": "session time sync via FUN_10076160",
       "risk": "medium",
       "va": "0x46b970",
       "cmp": "0x439709"

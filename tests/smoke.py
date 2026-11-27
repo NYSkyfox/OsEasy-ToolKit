@@ -1108,6 +1108,25 @@ def test_osconfig_teaside():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_pe_image_base():
+    """PE32 的 ImageBase 在可选头 +28（PE32+ 才在 +24）：算错会让 VA→偏移全错。"""
+    import struct
+
+    from oseasy_toolkit.features.patch import pe
+
+    for name in ("MMPC.exe", "MultiClient.exe", "Student.exe"):
+        path = os.path.join(SAMPLE, name)
+        data = open(path, "rb").read()
+        magic = struct.unpack_from("<H", data,
+                                   struct.unpack_from("<I", data, 0x3C)[0] + 24)[0]
+        assert magic == 0x10B, "%s 不是 PE32 样本" % name
+        assert pe.image_base(data) == 0x400000, (name, hex(pe.image_base(data)))
+    # VA 映射回归：已知命令字面量的 VA → 文件偏移
+    mmpc = open(os.path.join(SAMPLE, "MMPC.exe"), "rb").read()
+    assert pe.pe_va_to_offset(mmpc, 0x46B79C) == 0x6AB9C
+    assert mmpc[0x6AB9C:0x6ABA0] == b"vdi\x00"
+
+
 def test_core_conf_model():
     """core.conf 键值模型：往返逐字节一致、改一个键只动那行、未知键与 CRLF 都要保住。"""
     import shutil
@@ -3317,6 +3336,7 @@ def main():
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
     check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
     check("core.conf 定位(skin/ 优先)", test_core_conf_path)
+    check("PE32 ImageBase 偏移(VA 映射)", test_pe_image_base)
     check("core.conf 键值模型(往返/最小改动/重签)", test_core_conf_model)
     check("9030 命令目录带发送方/触发条件", test_mmpc_command_senders)
     check("OsEasy 配置键表(11 键/校验/门控/排序)", test_osconfig_schema)

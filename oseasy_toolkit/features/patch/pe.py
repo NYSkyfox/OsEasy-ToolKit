@@ -44,9 +44,16 @@ def is_pe(data):
 
 
 def image_base(data):
+    """可选头里的 ImageBase。
+
+    PE32 与 PE32+ 的字段布局不同：PE32 多一个 BaseOfData(4)，所以 ImageBase 在
+    可选头 +28；PE32+ 没有 BaseOfData，在 +24。旧实现一律按 +24 读，PE32 会读到
+    BaseOfData 的值（样本上表现为 0xA7000/0xEB000 这类假基址），
+    连带 pe_va_to_offset() 对整个 PE32 都算错。
+    """
     e = struct.unpack_from("<I", data, 0x3C)[0]
     magic = struct.unpack_from("<H", data, e + 24)[0]
-    off = e + 24 + 24
+    off = e + 24 + (28 if magic == 0x10B else 24)
     return struct.unpack_from("<Q" if magic == 0x20B else "<I", data, off)[0]
 
 

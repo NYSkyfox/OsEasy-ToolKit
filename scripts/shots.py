@@ -60,7 +60,9 @@ SHOTS = (
 )
 
 #: 参与指纹的路径（相对仓库根）
-FINGERPRINT_DIRS = ("oseasy_toolkit/app/gui",)
+#: 9030/8045 页的「命令表 + 触发条件」直接渲染 domain/commands 里的文字，
+#: 只哈希 app/gui 会让「改了命令目录、截图没重拍」逃过门禁。
+FINGERPRINT_DIRS = ("oseasy_toolkit/app/gui", "oseasy_toolkit/domain/commands")
 FINGERPRINT_GLOBS = ("tools/dev",)
 
 
