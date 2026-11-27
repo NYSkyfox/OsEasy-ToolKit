@@ -197,8 +197,8 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 
 | 产物 | 内容 | 用途 |
 |---|---|---|
-| `OsEasy-ToolKit-v<版本>-<时间戳>.zip` | 源码 + 文档 + 测试 + 工具脚本（约 1.8 MB） | 归档、交付留痕、给别人看实现 |
-| `OsEasy-ToolKit-latest.zip` | **只放运行所需代码**：`oseasy_toolkit/` + `main.py` + `run_gui.py` + `pyproject.toml` + `BUILD-INFO.txt`（约 330 KB） | 日常拷到机器上直接跑 |
+| `OsEasy-ToolKit-v<版本>-<时间戳>.zip` | 源码 + 文档 + 测试 + 工具脚本（约 1.9 MB） | 归档、交付留痕、给别人看实现 |
+| `OsEasy-ToolKit-latest.zip` | **只放运行所需代码**：`oseasy_toolkit/` + `main.py` + `run_gui.py` + `pyproject.toml` + `BUILD-INFO.txt`（约 390 KB） | 日常拷到机器上直接跑 |
 | `*.zip.sha256` | SHA256 校验文件（`sha256sum -c` 可直接验） | 校验 |
 
 `latest` 刻意不含 `docs/`（截图很占地方）、`tests/`、`tools/`、`scripts/`、`README.md`；
@@ -207,7 +207,11 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 
 ## 4. 界面预览
 
-9003 教师页（Linux clam 主题；Windows 自动使用 vista）：
+> 以下截图全部由 `tools/dev/shot_*.py` 在 xvfb 下按当前版本重新生成
+> （`SHOT_OUT` / `SHOT_OUT_FILES` 可改输出路径），不是历史遗留图。
+> 主题为 Linux clam；Windows 上自动使用 vista，控件布局一致。
+
+9003 教师页（服务端参数 + 快捷命令 + 自定义帧；心跳/握手/广播三个间隔会在启动时记住）：
 
 ![9003 教师](docs/screenshot-teacher.png)
 
@@ -223,7 +227,8 @@ SYSTEM Agent 页（投放条 + 命令终端 / 文件浏览 / 会话日志）：
 
 ![Agent 文件浏览](docs/screenshot-agent-files.png)
 
-补丁页（可勾选体检表 + 筛选/搜索 + 详情面板 + 应用进度 + 备份管理 + 内存 patch 等工具页）：
+补丁页（可勾选体检表 + 「进程状态」列 + 详情面板 + 应用进度 + 备份管理；
+下方「内存 patch」勾选即启用、取消即还原，工具条右侧是「刷新间隔」与全局「自动 Patch」）：
 
 ![补丁](docs/screenshot-patch.png)
 
@@ -231,7 +236,8 @@ SYSTEM Agent 页（投放条 + 命令终端 / 文件浏览 / 会话日志）：
 
 ![8045](docs/screenshot-8045.png)
 
-其他页（座位号 23 → 自动填好掩码/网关/DNS，并给出解释与命令预览）：
+其他页（座位号 23 → 自动填好掩码/网关/DNS，并给出解释与命令预览；
+「自动监听」下方是它自己的轮询间隔与「画面停多久算结束」）：
 
 ![其他](docs/screenshot-other.png)
 
@@ -1627,3 +1633,36 @@ GUI 侧由 `PatchTab` 的看门狗每 2 秒驱动一次（`WATCH_MS = 2000`）�
 | `tests/smoke.py::test_timing_settings` | 17 项登记自洽（键名单位后缀一致、默认值在范围内）、校验/回退/持久化、6 个消费方实测读到新值 |
 | `tests/gui_smoke.py` | 四个页面都找得到就地输入框；补丁页改 900 后 `_watch_ms()` 立刻变 900；非法值只标红不改值 |
 | 其余门禁 | arch 152 模块 0 违规、undef 0 问题、selftest OK、smoke ALL PASS、GUI smoke OK |
+
+## 29. 本版修正（1.14.1：全部界面截图重拍）
+
+### 为什么要重拍
+
+`docs/` 里的 11 张图是不同时期截的，最老的一张停在 11 月 17 日 —— 那时候页签还是
+「分析/REA」，现在早就是「高级 / 解锁 / 其他」；补丁页也还没有「进程状态」列、
+「刷新间隔」和全局「自动 Patch」。图上和程序对不上，比没有图更糟。
+
+### 做了什么
+
+| 项 | 说明 |
+|---|---|
+| 补齐缺失的生成脚本 | 新增 `tools/dev/shot_pages.py`（9003 教师 / 9030 命令 / 8045 三页，选一条命令让参数与报文正文有内容） |
+| 修两个过期脚本 | `shot_scan.py` 的导入路径（`scan_dialog` → `dialog.scan`）、以及它一直只写 `/tmp` 不写 `docs/` 的 bug；顺带改成只截对话框区域，不再把主窗口带进来 |
+| 统一画幅 | 全部在 `xvfb-run -s '-screen 0 1500x950x24'` 下生成，尺寸一致 |
+| 全部重拍 | teacher / 9030 / 8045 / agent / agent-files / patch / other / capture / scan / advanced / unlock 共 11 张 |
+
+### 截出来的新东西（图上能直接看到的改动）
+
+* 补丁页：文件表多了「进程状态」列；工具条是「全选/反选 | 应用选中 | 还原选中 | 备份全部回滚 | 导出报告」；
+  内存 patch 表 9 列（无编号列），底部是「刷新间隔 [2000] ms」与「自动 Patch（全部内存补丁）」；
+* 其他页：「自动监听」下一行是「轮询间隔」与「画面停多久算结束」两个就地输入框；
+* 解锁页：运行时解锁下面多了「步骤等待 [500] ms」；
+* 顶栏页签：`9003 教师 / 9003 学生 / 9030 命令·Agent / 8045 LissHelper / ARP 二层 / 补丁 / 抓包 / 高级 / 解锁 / 其他`。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| 图片时间戳 | 11 张全部为本次生成（`ls -la docs/*.png`） |
+| 与程序一致 | 逐张对照当前界面勾选/列/按钮，无历史遗留控件 |
+| 生成可复现 | `xvfb-run -a -s '-screen 0 1500x950x24' python3 tools/dev/shot_pages.py` 一条命令重出三张 |

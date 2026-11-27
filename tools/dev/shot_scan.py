@@ -9,7 +9,10 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from oseasy_toolkit.app.gui.app import ToolKitApp
-from oseasy_toolkit.app.gui.scan_dialog import ScanDialog
+from oseasy_toolkit.app.gui.dialog.scan import ScanDialog
+
+OUT = os.environ.get(
+    "SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-scan.png"))
 
 app = ToolKitApp()
 app.update()
@@ -35,8 +38,11 @@ for _ in range(20):
     time.sleep(0.05)
 try:
     from PIL import ImageGrab
-    ImageGrab.grab().save("/tmp/scan_dialog.png")
-    print("saved /tmp/scan_dialog.png")
+    dlg.update_idletasks()
+    x, y = dlg.winfo_rootx(), dlg.winfo_rooty()
+    w, h = dlg.winfo_width(), dlg.winfo_height()
+    ImageGrab.grab(bbox=(x, y, x + w, y + h)).save(OUT)  # 只截对话框本身
+    print("saved", OUT)
 except Exception as exc:
     print("screenshot failed:", exc)
 app.destroy()
