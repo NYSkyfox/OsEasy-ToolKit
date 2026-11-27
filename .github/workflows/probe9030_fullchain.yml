@@ -6,7 +6,7 @@
 #                        Python 环境诊断」整条链，并且**只做判定与留证**，失败时给出
 #                        分段结论（服务没起来 / 9030 不应答 / 脚本没下载 / 回连失败）。
 #
-# 工具箱来源：本仓库 releases 里的 toolkit-ci-1.12.7 资产（由 gh 拉取）。
+# 工具箱来源：本仓库 releases 里的 toolkit-ci-1.12.9 资产（由 gh 拉取）。
 name: probe9030_fullchain
 
 on:
@@ -15,7 +15,7 @@ on:
       toolkit_tag:
         description: '工具箱 release tag'
         required: false
-        default: 'toolkit-ci-1.12.7'
+        default: 'toolkit-ci-1.12.9'
       wait_seconds:
         description: '等待 Agent 回连秒数'
         required: false
