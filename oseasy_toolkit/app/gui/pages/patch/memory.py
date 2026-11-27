@@ -3,34 +3,34 @@
 
 交互约定（1.13.0 起）
 --------------------
-* **勾选列 = 启用开关**：勾上立刻打，取消立刻还原，不再有「启用选中」按钮。
-* **自动列 = 跨启停保持**：进程跑过又退出时，没勾自动的行会被撤销勾选（避免下次
-  悄悄改一个用户已经不在意的进程）；勾了自动的行会一直保持，进程每次启动都重新打，
-  直到用户自己取消勾选。
-* **进程列**：每 2 秒刷新一次运行状态（由 PatchTab 的看门狗统一驱动，本页只消费快照）。
+* 勾选列 = 启用开关：勾上立刻打，取消立刻还原，不再有「启用选中」按钮。
+* 自动 Patch（全局勾选框）：放在「刷新状态」右边，勾上即对所有内存补丁生效。
+  作用只有一个——进程跑过又退出后，勾选不会被撤销，进程每次启动都重新打，
+  直到用户自己取消勾选；没勾时进程退出即撤销勾选（避免下次悄悄改一个你已经不在意
+  的进程）。
+* 进程状态列：每 2 秒刷新一次（由 PatchTab 的看门狗统一驱动，本页只消费快照）。
 """
 from __future__ import annotations
 
 import sys
-
+import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.features.patch import memory, procwatch, tables
 
-#: 表格列（编号列已移除；proc = 进程名，pstate = 进程是否在跑，auto = 自动 Patch）
-COLS = ("sel", "title", "proc", "pstate", "auto", "module", "offset", "anchor",
-        "state", "run")
-COL_SPEC = (("sel", "☑", 30), ("title", "名称", 196), ("proc", "进程", 104),
-            ("pstate", "进程状态", 76), ("auto", "自动", 44), ("module", "模块", 124),
-            ("offset", "文件偏移", 84), ("anchor", "锚点命中", 72), ("state", "状态", 96),
-            ("run", "补丁", 116))
+#: 表格列（编号列已移除；proc = 进程名，pstate = 进程是否在跑，run = 运行时状态）
+COLS = ("sel", "title", "proc", "pstate", "module", "offset", "anchor", "state", "run")
+COL_SPEC = (("sel", "☑", 30), ("title", "名称", 208), ("proc", "进程", 104),
+            ("pstate", "进程状态", 82), ("module", "模块", 128),
+            ("offset", "文件偏移", 84), ("anchor", "锚点命中", 74),
+            ("state", "状态", 96), ("run", "补丁", 120))
 
-USE_HINT = ("勾选即启用、取消即还原；勾「自动」可在进程退出再启动后继续自动 Patch。"
+USE_HINT = ("勾选即启用、取消即还原；勾「自动 Patch」可在进程退出再启动后继续自动 Patch。"
             "需 Windows + 管理员。")
 
 
 class MemoryPage(ttk.Frame):
-    """内存补丁子页：表格 + 进程状态 + 勾选即生效。
+    """内存补丁子页：表格 + 进程状态 + 勾选即生效 + 全局自动 Patch。
 
     依赖由 PatchTab 装配时注入：
       app              后台任务泵与确认框
@@ -54,19 +54,40 @@ class MemoryPage(ttk.Frame):
         self._batch_error = batch_error
         self._prog_text = prog_text
         self.mem_selected = set()      # 勾选 = 启用意图
-        self.mem_auto = set()          # 自动 Patch 意图（跨启停保持）
+        self.v_auto = tk.BooleanVar(value=False)   # 全局「自动 Patch」开关
         self._applied = set()          # 当前确实已写进内存的
         self._seen = set()             # 历次快照里见过运行过的
         self._busy = set()             # 后台处理中的编号（防重入）
-        self._run_text = {}            # 编号 -> 「补丁」列文字（已启用/未启用/待启动…）
+        self._run_text = {}            # 编号 -> 「补丁」列文字
         self._procs = {}
         self._build()
         self.fill(None)
 
+    # ---- 自动 Patch（全局）---------------------------------------------
+    @property
+    def mem_auto(self):
+        """自动 Patch 生效的集合：全局勾选时 = 全部方案，否则为空。
+
+        只影响一件事——进程退出后要不要保住勾选。逐条的『要不要打』仍由
+        mem_selected 决定，所以这里不需要（也不允许）逐条登记。
+        """
+        if not self.v_auto.get():
+            return set()
+        return set(spec["num"] for spec in tables.MEM_PATCHES)
+
+    def _on_auto(self):
+        """全局自动 Patch 勾选框回调：只记日志并立刻推进一次状态机。"""
+        if self.v_auto.get():
+            self.log.log("已开启「自动 Patch」：所有内存补丁在进程退出后仍保留勾选，"
+                         "进程每次启动都会自动应用，直到取消勾选", "info")
+        else:
+            self.log.log("已关闭「自动 Patch」：进程退出后对应行的勾选会被撤销", "info")
+        self.tick(self._procs)
+
     # ---- 构建 ----------------------------------------------------------
     def _build(self):
         ttk.Label(self, text=USE_HINT, foreground="#666666",
-                  wraplength=760, justify="left").grid(
+                  wraplength=780, justify="left").grid(
             row=0, column=0, columnspan=3, sticky="w")
         self.mem_tree = ttk.Treeview(self, columns=COLS, show="headings", height=7)
         for col, title, width in COL_SPEC:
@@ -87,8 +108,12 @@ class MemoryPage(ttk.Frame):
         ttk.Button(side, text="全选/反选", command=self.toggle_all).pack(side="left")
         ttk.Button(side, text="全部还原", command=self.restore_all).pack(side="left", padx=4)
         ttk.Button(side, text="刷新状态", command=self.refresh_status).pack(side="left")
+        # 全局自动 Patch：放在「刷新状态」右边，勾上 = 对所有内存补丁生效
+        self.chk_auto = ttk.Checkbutton(side, text="自动 Patch（全部内存补丁）",
+                                        variable=self.v_auto, command=self._on_auto)
+        self.chk_auto.pack(side="left", padx=(10, 2))
         self.lbl_mem = ttk.Label(self, text="", foreground="#666666",
-                                 wraplength=760, justify="left")
+                                 wraplength=780, justify="left")
         self.lbl_mem.grid(row=3, column=0, columnspan=3, sticky="w")
         self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1)
@@ -102,7 +127,6 @@ class MemoryPage(ttk.Frame):
         live = set(row.get("num") for row in rep.get("mem", []))
         # 报告里没有的方案：勾选状态留着没意义，清掉意图
         self.mem_selected &= live
-        self.mem_auto &= live
         self._applied &= live
         for row in rep.get("mem", []):
             num = row["num"]
@@ -117,15 +141,13 @@ class MemoryPage(ttk.Frame):
                 "已启用" if num in self._applied else "未启用")
             self.mem_tree.insert("", "end", iid=num, values=(
                 "☑" if num in self.mem_selected else "☐",
-                row["title"], proc, pstate,
-                "☑" if num in self.mem_auto else "☐",
-                row["module"],
+                row["title"], proc, pstate, row["module"],
                 ("0x%X" % offset) if offset is not None else "-",
                 ("%d 次" % anchors) if anchors is not None else "-",
                 loc_state, run_state),
-                tags=self._tags(num, pstate, loc_state))
+                tags=self._tags(num, loc_state))
 
-    def _tags(self, num, pstate, loc_state):
+    def _tags(self, num, loc_state):
         """行颜色：定位/执行失败=红，已启用=绿，其余按可定位=蓝。"""
         run_state = self._run_text.get(num) or ""
         if loc_state.startswith(("不可", "模块")) or run_state.startswith("失败"):
@@ -179,11 +201,10 @@ class MemoryPage(ttk.Frame):
             self._set_state(num, "进程已退出, patch 已失效")
         for num in dropped:
             self.mem_selected.discard(num)
-            self.mem_auto.discard(num)
             self._mark(num)
             self._set_state(num, "进程未运行, 已撤销勾选")
-            self.log.log("内存 patch「%s」：进程已退出且未勾自动，撤销勾选" % self._title(num),
-                         "info")
+            self.log.log("内存 patch「%s」：进程已退出且未开自动 Patch，撤销勾选"
+                         % self._title(num), "info")
         for num in to_apply:
             self._submit(num, True)
         for num in to_restore:
@@ -196,13 +217,9 @@ class MemoryPage(ttk.Frame):
         row = self.mem_tree.identify_row(event.y)
         if not row:
             return
-        col = self.mem_tree.identify_column(event.x)
-        if col == "#1":
-            self.toggle(row)
-        elif col == "#5":
-            self.toggle_auto(row)
-        else:
+        if self.mem_tree.identify_column(event.x) != "#1":
             return
+        self.toggle(row)
         return "break"
 
     def toggle(self, num):
@@ -211,24 +228,6 @@ class MemoryPage(ttk.Frame):
             self._disable(num)
         else:
             self._enable(num)
-
-    def toggle_auto(self, num):
-        """自动列：登记/取消「跨启停保持」。"""
-        if num in self.mem_auto:
-            self.mem_auto.discard(num)
-            self.log.log("已取消自动 Patch：「%s」退出后不再自动重打" % self._title(num), "info")
-            self._mark(num)
-            return
-        self.mem_auto.add(num)
-        self.mem_selected.add(num)
-        self._mark(num)
-        self.log.log("已登记自动 Patch：「%s」进程启动后自动应用，直到取消勾选"
-                     % self._title(num), "info")
-        proc = self._proc(num)
-        if procwatch.status_of(proc, self._procs)[0] == procwatch.RUNNING:
-            self._submit(num, True)
-        else:
-            self._set_state(num, "待进程启动")
 
     def _enable(self, num):
         self.mem_selected.add(num)
@@ -243,11 +242,11 @@ class MemoryPage(ttk.Frame):
         else:
             self._set_state(num, "待进程启动")
             self.log.log("「%s」进程未运行（%s）：已登记，进程启动后自动 Patch；"
-                         "勾「自动」可跨多次启停保持" % (self._title(num), proc), "warn")
+                         "勾「自动 Patch」可跨多次启停保持"
+                         % (self._title(num), proc), "warn")
 
     def _disable(self, num):
         self.mem_selected.discard(num)
-        self.mem_auto.discard(num)
         self._mark(num)
         if num in self._applied:
             self._submit(num, False)
@@ -255,14 +254,12 @@ class MemoryPage(ttk.Frame):
             self._set_state(num, "未启用")
 
     def _mark(self, num):
-        """刷新勾选列与自动列。"""
+        """刷新勾选列。"""
         if self.mem_tree.exists(num):
             values = list(self.mem_tree.item(num, "values"))
             values[0] = "☑" if num in self.mem_selected else "☐"
-            values[4] = "☑" if num in self.mem_auto else "☐"
             self.mem_tree.item(num, values=values)
-            self.mem_tree.item(num, tags=self._tags(
-                num, values[3], values[8]))  # 3=进程状态 8=定位状态
+            self.mem_tree.item(num, tags=self._tags(num, values[7]))
 
     def _set_cell(self, num, index, text):
         if not self.mem_tree.exists(num):
@@ -272,14 +269,13 @@ class MemoryPage(ttk.Frame):
             return
         values[index] = text
         self.mem_tree.item(num, values=values)
+        if index == 3:
+            self.mem_tree.item(num, tags=self._tags(num, values[7]))
 
     def _set_state(self, num, text):
         """写「补丁」列（最后一列）的运行状态。"""
         self._run_text[num] = text
-        self._set_cell(num, 9, text)
-        if self.mem_tree.exists(num):
-            values = list(self.mem_tree.item(num, "values"))
-            self.mem_tree.item(num, tags=self._tags(num, values[3], values[8]))
+        self._set_cell(num, 8, text)
 
     # ---- 批量 ----------------------------------------------------------
     def toggle_all(self):
@@ -311,14 +307,14 @@ class MemoryPage(ttk.Frame):
                 self._disable(num)
 
     def restore_all(self):
-        """全部还原（同时清掉自动意图）。"""
-        n = len(self.mem_selected) + len(self.mem_auto)
+        """全部还原（勾选全部取消）。"""
+        n = len(self.mem_selected)
         for spec in tables.MEM_PATCHES:
             num = spec["num"]
-            if num in self.mem_selected or num in self.mem_auto:
+            if num in self.mem_selected:
                 self._disable(num)
         if n:
-            self.log.log("已取消全部内存 patch 勾选与自动意图", "info")
+            self.log.log("已取消全部内存 patch 勾选（%d 项）" % n, "info")
 
     def _specs(self):
         return dict((s["num"], s) for s in tables.MEM_PATCHES)
@@ -382,10 +378,7 @@ class MemoryPage(ttk.Frame):
     # ---- 兼容旧入口：批量启用/还原 --------------------------------------
     def run(self, enable):
         """批量启用 / 还原（旧入口，等价于逐行切换；保留给脚本调用）。"""
-        if enable:
-            self.select_all(True)
-        else:
-            self.select_all(False)
+        self.select_all(bool(enable))
 
     def done(self, results, verb):
         """旧批量流程的收尾回调（现在单条执行自带收尾，这里只做汇总日志）。"""

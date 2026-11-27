@@ -481,6 +481,7 @@ class PatchTab(ttk.Frame):
     mem_tree = property(lambda self: self.memory.mem_tree)
     mem_selected = property(lambda self: self.memory.mem_selected)
     mem_auto = property(lambda self: self.memory.mem_auto)
+    v_auto = property(lambda self: self.memory.v_auto)
     mem_applied = property(lambda self: self.memory._applied)
     lbl_mem = property(lambda self: self.memory.lbl_mem)
     bak_tree = property(lambda self: self.backup.bak_tree)

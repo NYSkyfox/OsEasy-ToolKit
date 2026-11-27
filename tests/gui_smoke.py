@@ -115,26 +115,30 @@ def main():
         cols = tuple(cols) if not isinstance(cols, str) else tuple(cols.split())
         assert cols[2] == "pstate", cols
         assert app.patch.tree.heading("pstate")["text"] == "进程状态"
-        # 内存 patch 表：编号列已移除，新增「进程状态」与「自动」
+        # 内存 patch 表：编号列已移除，新增「进程状态」；自动 Patch 是全局勾选框不是列
         mem_cols = app.patch.mem_tree["columns"]
         mem_cols = tuple(mem_cols) if not isinstance(mem_cols, str) else tuple(mem_cols.split())
         assert "num" not in mem_cols, mem_cols
-        assert "pstate" in mem_cols and "auto" in mem_cols, mem_cols
+        assert "auto" not in mem_cols, mem_cols
+        assert "pstate" in mem_cols, mem_cols
         assert app.patch.mem_tree.heading("pstate")["text"] == "进程状态"
-        assert app.patch.mem_tree.heading("auto")["text"] == "自动"
         assert len(app.patch.mem_tree.get_children()) == len(_pt2.MEM_PATCHES)
-        # 勾选即启用 / 取消即还原；自动列单独切换（Linux 打不上包，但意图与显示要正确）
+        # 全局自动 Patch：勾选框在「刷新状态」右边，勾上 = 对所有内存补丁生效
+        chk = app.patch.memory.chk_auto
+        assert "自动 Patch" in chk.cget("text"), chk.cget("text")
+        app.patch.memory.v_auto.set(True)
+        app.patch.memory._on_auto()
+        assert len(app.patch.mem_auto) == len(_pt2.MEM_PATCHES), app.patch.mem_auto
+        app.patch.memory.v_auto.set(False)
+        app.patch.memory._on_auto()
+        assert not app.patch.mem_auto, app.patch.mem_auto
+        # 勾选即启用 / 取消即还原（Linux 打不上包，但意图与显示要正确）
         num0 = _pt2.MEM_PATCHES[0]["num"]
         app.patch.mem_tree.selection_set(num0)
         app.patch.memory.toggle(num0)
         pump(app, 0.1)
         assert num0 in app.patch.mem_selected, app.patch.mem_selected
         assert "☑" in app.patch.mem_tree.item(num0, "values")[0]
-        app.patch.memory.toggle_auto(num0)
-        pump(app, 0.1)
-        assert num0 in app.patch.mem_auto, app.patch.mem_auto
-        assert "☑" in app.patch.mem_tree.item(num0, "values")[4]
-        app.patch.memory.toggle_auto(num0)
         app.patch.memory.toggle(num0)
         pump(app, 0.1)
         assert num0 not in app.patch.mem_selected, app.patch.mem_selected
