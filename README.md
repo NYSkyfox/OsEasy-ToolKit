@@ -1433,3 +1433,59 @@ PowerShell 解析这段直接失败，而 `IEX` 的报错被 cmd 的 stdout 吞�
 顺带证实了 1.12.4 的一个推断：**python 装在哪不是关键，SYSTEM 能不能解析到才是**——
 runner 上的 python 在 `C:\hostedtoolcache\...`（既不在 Program Files 也不在用户 PATH），
 用 `--py-exe` 给绝对路径后 Python 模式一次成功。
+
+## 25. 本版修正（1.12.10：默认安装目录统一为 Program Files (x86)）
+
+### 事实先摆正
+
+教学系统的服务端/客户端**全是 32 位程序**，默认安装在
+
+```
+C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system
+```
+
+运维口语里说的「装在 Program Files」指的就是这个目录 —— 32 位进程看到的
+`Program Files` 本来就是 `(x86)`。此前程序里把候选目录（64 位路径、`D:` 盘路径）
+分别写在三个模块里，默认值的口径不统一，现场容易先命中错误目录。
+
+### 改法：安装位置只留一个定义
+
+新增 `oseasy_toolkit/core/ospaths.py`（core 层，零依赖），作为安装位置的**唯一来源**：
+
+| 常量 / 函数 | 含义 |
+|---|---|
+| `DEFAULT_INSTALL_DIRS` | 候选目录，顺序即优先级，`(x86)` 在第一位 |
+| `PREFERRED_INSTALL_DIR` | 默认目录（= 首选项） |
+| `existing_install_dir()` | 现场探测：返回第一个真实存在的；都不存在返回空串 |
+| `default_install_dir()` | 界面预填用：永不返回空 |
+
+三个原有消费方全部改为引用同一份对象（不再是三份字面量）：
+`features/patch/tables.DEFAULT_DIRS`、`features/discovery/teacher_finder.INSTALL_DIRS`、
+`features/screencast/player.INSTALL_DIRS`。
+
+### 界面行为变化
+
+| 场景 | 改前 | 改后 |
+|---|---|---|
+| 目录存在 | 探测到的第一个候选 | 不变 |
+| 目录不存在（Windows） | 回退到**当前工作目录**（看起来像有效目录，其实没有 `Student.exe`） | 预填 `C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system` |
+| 非 Windows（开发机） | 当前工作目录 | 不变（保持「打开就能用」） |
+
+### 防回归
+
+`tests/smoke.py::test_default_install_dir` 钉死四条：
+
+1. 首选项必须以 `C:\Program Files (x86)\` 开头；
+2. 64 位路径只能排在它后面；
+3. 三个消费方与 `ospaths.DEFAULT_INSTALL_DIRS` 必须是**同一个对象**（再写回字面量就红）；
+4. `existing_install_dir()` 用注入的 `isdir` 做确定性验证（空 / 命中第二个 / 命中第三个）。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `tools/arch_check.py --strict` | 149 模块，0 违规 |
+| `tools/check_undefined.py` | 149 模块，0 问题 |
+| `python3 main.py --selftest` | OK |
+| `python3 tests/smoke.py` | ALL PASS（含新增用例） |
+| `tests/gui_smoke.py` | OK（补丁页/9030/内存补丁/Agent/抓包全过） |
