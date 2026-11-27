@@ -115,6 +115,27 @@ MEM_PATCHES.append({
     "note": "运行时生效；仅作为兜底，优先用 ⑱",
 })
 
+# ⑮ 与文件方案「消除未找到加密狗弹窗」（SOLUTIONS 里的 nodog_dialog）等价的运行时版本：
+#    同一个函数头，磁盘上改成 return 0 是永久生效，内存里改是打上就生效、Teacher 重启后消失。
+#    锚点只取到 push 操作码为止（558bec6aff68）——后面的 imm32 是 SEH 处理器地址，
+#    加载时会被重定位改写，整段拿来比对在真机上必然「锚点不匹配」（见下方 ASLR 修正）。
+MEM_PATCHES.append({
+    "key": "nodog_dialog_mem", "num": "⑮", "group": "tch",
+    "btn": "⑮ 狗弹窗(Teacher·内存)",
+    "title": "消除「未找到加密狗」弹窗（运行时）",
+    "proc": "Teacher.exe", "module": "Teacher.exe",
+    "rva": 0x15A900,
+    "anchor": bytes.fromhex("558bec6aff68"), "anchor_off": 0,
+    "orig": bytes.fromhex("558bec"), "new": bytes.fromhex("31c0c3"),
+    "label": "Teacher 狗状态弹窗分发",
+    "effect": "启动时按狗状态弹窗的分发函数直接返回 0：不再弹「未找到加密狗」，"
+              "主界面照常可用；不解除连接数限制（要治本用 ⑦）",
+    "miss": "教师端未运行？",
+    "note": ("运行时生效，Teacher 重启后需重新应用（可勾「自动 Patch」常驻）。"
+             "弹窗发生在启动期：进程已在跑时打上只影响之后的判定；"
+             "若弹窗已经出现，关掉即可，不会再次弹出。要彻底不弹请用文件方案（改盘上字节）。"),
+})
+
 # ---------------------------------------------------------------------------
 # 修正：以下 4 条内存补丁的单点 rva 原本写错（把文件偏移当 RVA，或取成了锚点内部的
 # jnz 地址），导致运行时"锚点不匹配"，这些内存补丁从未真正生效过。
@@ -160,6 +181,10 @@ def _need(index, key, table):
         raise ValueError("%s 中不存在 key=%s（数据表被改名了？）" % (table, key))
     return item
 
+
+# ⓪ 展示顺序：按编号排（⑥…⑳ 的字符码点连续），避免后追加的条目跑到列表末尾。
+#    只影响界面/报告的排列，不改变任何补丁行为；非编号形式的 num 排到最后。
+MEM_PATCHES.sort(key=lambda s: (len(str(s.get("num", ""))), str(s.get("num", ""))))
 
 _MEM_BY_KEY = _index_by_key(MEM_PATCHES, "MEM_PATCHES")
 _SOLUTION_BY_KEY = _index_by_key(SOLUTIONS, "SOLUTIONS")

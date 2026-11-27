@@ -917,6 +917,27 @@ def test_dongle_patch_sites():
         o3 = site["anchor_off"]
         assert teacher[at3 + o3:at3 + o3 + len(site["orig"])] == site["orig"]
 
+    # ⑮ 消除狗弹窗：内存方案必须和文件方案指向同一个函数头
+    nodog = by_key["nodog_dialog"]
+    memnodog = mem["nodog_dialog_mem"]
+    file_at = teacher.find(nodog["anchor"])
+    assert file_at >= 0, "文件方案的狗弹窗锚点找不到"
+    assert teacher.count(nodog["anchor"]) == 1, "狗弹窗锚点在样本里不唯一"
+
+    def off2rva(off):
+        for va, vsize, rawptr, rawsize in secs:
+            if rawptr <= off < rawptr + rawsize:
+                return va + (off - rawptr)
+        return None
+
+    msite = memory.sites_of(memnodog)[0]
+    assert msite["rva"] == off2rva(file_at), (hex(msite["rva"]), hex(off2rva(file_at) or 0))
+    # 内存锚点必须避开 SEH 立即数（imm32 会被重定位改写），只取到 push 操作码
+    assert msite["anchor"] == b"\x55\x8b\xec\x6a\xff\x68", msite["anchor"].hex()
+    assert teacher[file_at:file_at + len(msite["anchor"])] == msite["anchor"]
+    assert msite["orig"] == nodog["orig"] and msite["new"] == nodog["new"], \
+        (msite["orig"], nodog["orig"], msite["new"], nodog["new"])
+
     rep = verify.report(SAMPLE)
     assert len(rep["mem"]) == len(tables.MEM_PATCHES)
 
