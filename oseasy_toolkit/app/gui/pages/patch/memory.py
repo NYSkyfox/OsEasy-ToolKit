@@ -17,6 +17,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.app.gui.common.interval import IntervalField
+from oseasy_toolkit.app.gui.common.widgets import LogPanel
 from oseasy_toolkit.features.patch import memory, procwatch, tables
 
 #: 表格列（编号列已移除；proc = 进程名，pstate = 进程是否在跑，run = 运行时状态）
@@ -44,7 +45,7 @@ class MemoryPage(ttk.Frame):
     """
 
     def __init__(self, parent, app, log, log_cb,
-                 prog_start, batch_step, batch_error, prog_text):
+                 prog_start, batch_step, batch_error, prog_text, save_log=None):
         ttk.Frame.__init__(self, parent, padding=4)
         parent.add(self, text="内存 patch")
         self.app = app
@@ -54,6 +55,9 @@ class MemoryPage(ttk.Frame):
         self._batch_step = batch_step
         self._batch_error = batch_error
         self._prog_text = prog_text
+        self._save_log = save_log      # 与文件页同一个「保存日志」动作
+        self.detail = None             # 右侧详情（_build 里建）
+        self.log_panel = None          # 本页自己的日志面板
         self.mem_selected = set()      # 勾选 = 启用意图
         self.v_auto = tk.BooleanVar(value=False)   # 全局「自动 Patch」开关
         self._applied = set()          # 当前确实已写进内存的
@@ -87,25 +91,36 @@ class MemoryPage(ttk.Frame):
 
     # ---- 构建 ----------------------------------------------------------
     def _build(self):
-        ttk.Label(self, text=USE_HINT, foreground="#666666",
-                  wraplength=780, justify="left").grid(
-            row=0, column=0, columnspan=3, sticky="w")
-        self.mem_tree = ttk.Treeview(self, columns=COLS, show="headings", height=7)
+        # 版面与「文件 patch」对齐：左边表格 + 工具条，右边「详情 / 日志」。
+        # （拆分页签时这里曾只剩一张裸表，日志和详情都留在文件页，用起来很割裂。）
+        self.columnconfigure(0, weight=3)
+        self.columnconfigure(1, weight=2)
+        self.rowconfigure(0, weight=1)
+
+        left = ttk.Frame(self)
+        left.grid(row=0, column=0, sticky="nsew")
+        left.rowconfigure(1, weight=1)
+        left.columnconfigure(0, weight=1)
+
+        ttk.Label(left, text=USE_HINT, foreground="#666666",
+                  wraplength=700, justify="left").grid(
+            row=0, column=0, columnspan=2, sticky="w")
+        self.mem_tree = ttk.Treeview(left, columns=COLS, show="headings", height=9)
         for col, title, width in COL_SPEC:
             self.mem_tree.heading(col, text=title)
             self.mem_tree.column(col, width=width, anchor="w",
                                  stretch=(col in ("title", "module")))
-        self.mem_tree.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=4)
-        mbar = ttk.Scrollbar(self, orient="vertical", command=self.mem_tree.yview)
-        mbar.grid(row=1, column=2, sticky="ns")
+        self.mem_tree.grid(row=1, column=0, sticky="nsew", pady=4)
+        mbar = ttk.Scrollbar(left, orient="vertical", command=self.mem_tree.yview)
+        mbar.grid(row=1, column=1, sticky="ns")
         self.mem_tree.configure(yscrollcommand=mbar.set)
         self.mem_tree.tag_configure("ok", foreground="#1f4e79")
         self.mem_tree.tag_configure("err", foreground="#b00020")
         self.mem_tree.tag_configure("on", foreground="#1e7b34")
         self.mem_tree.bind("<Button-1>", self._on_click)
         self.mem_tree.bind("<<TreeviewSelect>>", self._on_select)
-        side = ttk.Frame(self)
-        side.grid(row=2, column=0, columnspan=3, sticky="we")
+        side = ttk.Frame(left)
+        side.grid(row=2, column=0, columnspan=2, sticky="we")
         # 左组：勾选类；右组：刷新/间隔/自动。两类不再挤成一排
         ttk.Button(side, text="全选/反选", command=self.toggle_all).pack(side="left")
         ttk.Button(side, text="全部还原", command=self.restore_all).pack(side="left", padx=4)
@@ -117,11 +132,32 @@ class MemoryPage(ttk.Frame):
                                        on_error=lambda m: self.log.log(m, "warn"))
         self.fld_watch.pack(side="right", padx=(0, 12))
         ttk.Button(side, text="刷新状态", command=self.refresh_status).pack(side="right")
-        self.lbl_mem = ttk.Label(self, text="", foreground="#666666",
-                                 wraplength=780, justify="left")
-        self.lbl_mem.grid(row=3, column=0, columnspan=3, sticky="w")
-        self.rowconfigure(1, weight=1)
-        self.columnconfigure(0, weight=1)
+        self.lbl_mem = ttk.Label(left, text="", foreground="#666666",
+                                 wraplength=700, justify="left")
+        self.lbl_mem.grid(row=3, column=0, columnspan=2, sticky="w")
+
+        right = ttk.Panedwindow(self, orient="vertical")
+        right.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        det = ttk.LabelFrame(right, text="详情", padding=4)
+        right.add(det, weight=1)
+        self.detail = tk.Text(det, height=9, wrap="word", font=("Consolas", 9),
+                              background="#fbfbfb")
+        dbar = ttk.Scrollbar(det, orient="vertical", command=self.detail.yview)
+        self.detail.configure(yscrollcommand=dbar.set, state="disabled")
+        self.detail.grid(row=0, column=0, sticky="nsew")
+        dbar.grid(row=0, column=1, sticky="ns")
+        det.rowconfigure(0, weight=1)
+        det.columnconfigure(0, weight=1)
+
+        logf = ttk.LabelFrame(right, text="日志", padding=4)
+        right.add(logf, weight=2)
+        btns = ttk.Frame(logf)
+        btns.pack(side="bottom", fill="x", pady=(2, 0))
+        ttk.Button(btns, text="清空", command=self._clear_log).pack(side="right")
+        if self._save_log is not None:
+            ttk.Button(btns, text="保存", command=self._save_log).pack(side="right", padx=4)
+        self.log_panel = LogPanel(logf, height=8)
+        self.log_panel.pack(fill="both", expand=True)
 
     # ---- 填充 ----------------------------------------------------------
     def fill(self, rep):
@@ -392,18 +428,66 @@ class MemoryPage(ttk.Frame):
         self.log.log("内存 patch %s：成功 %d / %d" % (verb, ok_n, len(results)),
                      "done" if ok_n == len(results) else "warn")
 
-    # ---- 详情 ----------------------------------------------------------
+    # ---- 详情 / 日志 ----------------------------------------------------
+    def _clear_log(self):
+        """清空日志：有共享日志就一起清，保证两页内容始终一致。"""
+        target = self.log if hasattr(self.log, "clear") else self.log_panel
+        try:
+            target.clear()
+        except Exception:            # noqa: BLE001 - 清日志失败不该影响操作
+            pass
+
+    def _set_detail(self, text):
+        if self.detail is None:
+            return
+        self.detail.configure(state="normal")
+        self.detail.delete("1.0", "end")
+        self.detail.insert("1.0", text)
+        self.detail.configure(state="disabled")
+
+    def _show_detail(self, num):
+        """右侧详情：把这条内存补丁的写入点、字节、效果、当前状态摊开。"""
+        spec = self._spec(num)
+        if not spec:
+            self._set_detail("（未选中）")
+            return
+        proc = procwatch.proc_of_spec(spec)
+        state, pids = procwatch.status_of(proc, self._procs)
+        sites = memory.sites_of(spec)
+        lines = [
+            "名称: %s" % spec["title"],
+            "进程: %s（%s%s）" % (proc, state, ("，PID " + ",".join(str(p) for p in pids))
+                                if pids else ""),
+            "模块: %s" % spec["module"],
+            "编号: %s" % spec.get("num", "-"),
+            "当前: %s%s" % (self._run_text.get(num) or "未启用",
+                          "（自动 Patch 已开）" if num in self.mem_auto else ""),
+            "",
+            "写入点 %d 处：" % len(sites),
+        ]
+        for site in sites:
+            lines.append("  RVA 0x%06X  %s" % (site["rva"], site["label"]))
+            lines.append("      原字节 %s → 新字节 %s"
+                         % (site["orig"].hex(" "), site["new"].hex(" ")))
+        lines.append("")
+        lines.append("效果: %s" % (spec.get("effect") or "-"))
+        lines.append("注意: %s" % (spec.get("note") or "-"))
+        if spec.get("miss"):
+            lines.append("失败时: %s" % spec["miss"])
+        self._set_detail(chr(10).join(lines))
+
     def _on_select(self, _event=None):
         sel = self.mem_tree.selection()
         if not sel:
             return
         num = sel[0]
         spec = self._spec(num)
+        self._show_detail(num)
         if spec:
             sites = memory.sites_of(spec)
             where = "；".join("0x%X %s" % (s["rva"], s["label"]) for s in sites)
             self.lbl_mem.config(
-                text="%s · %s · 进程 %s（%s）· 写入点 %d 处：%s · 效果: %s"
+                text="%s · %s · 进程 %s（%s）· 写入点 %d 处：%s"
                      % (spec["title"], spec["module"], self._proc(num),
                         procwatch.status_of(self._proc(num), self._procs)[0],
-                        len(sites), where, spec.get("effect", "")))
+                        len(sites), where))

@@ -26,6 +26,8 @@ try:
     app.nb.select(app.patch)
     app.patch.v_dir.set(SAMPLE)
     app.patch.refresh(sync=True)
+    # 子页 Notebook 已在顶部；截「文件 patch」这一页（表格 + 详情 + 动作栏最完整）
+    app.patch.nb.select(app.patch.files_frame)
     pump(app, 1.0)
     rows = app.patch.tree.get_children()
     if rows:

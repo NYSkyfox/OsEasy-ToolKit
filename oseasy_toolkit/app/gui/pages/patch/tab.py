@@ -9,7 +9,7 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.core import ospaths as OSPATHS
 from oseasy_toolkit.features.patch import procwatch, tables, verify
-from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.app.gui.common.widgets import LogFanout, LogPanel, labeled_entry
 from oseasy_toolkit.app.gui.pages.patch.files import FILTERS, FilesPage
 from oseasy_toolkit.app.gui.pages.patch.memory import MemoryPage
 from oseasy_toolkit.app.gui.pages.patch.tools import (BackupPage, BroadcastPage,
@@ -42,13 +42,30 @@ class PatchTab(ttk.Frame):
         self._watch_start()
 
     def _build(self):
+        # 一份日志投到所有子页的日志格（内存页/文件页各一格，内容始终一致）
+        self.log = LogFanout()
         self._build_dir()
-        # 先建体检表与右侧详情/日志，动作栏要用文件方案页的筛选/搜索变量
+        # 子页 Notebook 挪到顶部：原来它在最底下，和文件表抢纵向空间。
+        # 顺序：内存 patch（默认打开）→ 文件 patch → 备份/密码/假截图/广播窗口化
+        self.nb = ttk.Notebook(self)
+        self.nb.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        self.tools = self.nb
+        # 文件 patch 页内：第 0 行动作栏，第 1 行是「表格 | 详情+日志」
+        self.files_frame = ttk.Frame(self.nb, padding=2)
+        self.nb.add(self.files_frame, text="文件 patch")
         self._build_main()
         self._build_actions()
         self._build_tools()
-        self.rowconfigure(2, weight=1)
+        # 内存页要用到 self.log，只能等文件页建好再加；加完前置成第一个页签
+        self.memory = MemoryPage(self.nb, self.app, self.log, self._log_cb,
+                                 self._prog_start, self._batch_step,
+                                 self._batch_error, self._prog_text,
+                                 save_log=self._save_log)
+        self.log.add(self.memory.log_panel)   # 内存页也有自己的日志格
+        self.nb.insert(0, self.memory)
+        self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1)
+        self.nb.select(self.memory)
         self._sync_actions()
         self.refresh()
 
@@ -94,8 +111,10 @@ class PatchTab(ttk.Frame):
         self.v_dir.trace_add("write", self._sync_paths)
 
     def _build_main(self):
-        paned = ttk.Panedwindow(self, orient="horizontal")
-        paned.grid(row=2, column=0, sticky="nsew", pady=4)
+        paned = ttk.Panedwindow(self.files_frame, orient="horizontal")
+        paned.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        self.files_frame.rowconfigure(1, weight=1)
+        self.files_frame.columnconfigure(0, weight=1)
         # 先建右侧「详情 / 日志」（文件方案页要拿 detail 写行详情），
         # 再按「左 → 右」的顺序加进 paned，保证子页顺序与拆分前一致。
         right = ttk.Panedwindow(paned, orient="vertical")
@@ -124,8 +143,8 @@ class PatchTab(ttk.Frame):
         right.add(logf, weight=2)
         btns = ttk.Frame(logf)
         btns.pack(side="bottom", fill="x", pady=(2, 0))   # 先占住底部，日志再吃剩余高度
-        self.log = LogPanel(logf, height=8)
-        self.log.pack(fill="both", expand=True)
+        self.log_panel = self.log.add(LogPanel(logf, height=8))
+        self.log_panel.pack(fill="both", expand=True)
         ttk.Button(btns, text="清空", command=self.log.clear).pack(side="right")
         ttk.Button(btns, text="保存", command=self._save_log).pack(side="right", padx=4)
         self.files = FilesPage(paned, self.app, self.v_dir, self.log, self.detail,
@@ -135,8 +154,8 @@ class PatchTab(ttk.Frame):
         paned.add(right, weight=4)
 
     def _build_actions(self):
-        bar = ttk.Frame(self)
-        bar.grid(row=1, column=0, sticky="we", pady=(4, 0))
+        bar = ttk.Frame(self.files_frame)
+        bar.grid(row=0, column=0, sticky="we")
         ttk.Label(bar, text="筛选").pack(side="left")
         cb = ttk.Combobox(bar, textvariable=self._filter, values=FILTERS,
                           state="readonly", width=9)
@@ -204,13 +223,8 @@ class PatchTab(ttk.Frame):
             self._watch_id = None
 
     def _build_tools(self):
-        tools = ttk.Notebook(self)
-        tools.grid(row=3, column=0, sticky="nsew")
-        self.tools = tools
-        # 子页自己 add 进 Notebook（顺序 = 拆分前的页签顺序）
-        self.memory = MemoryPage(tools, self.app, self.log, self._log_cb,
-                                 self._prog_start, self._batch_step,
-                                 self._batch_error, self._prog_text)
+        # 子页自己 add 进顶部那个 Notebook（内存页在 _build 里已建好并前置）
+        tools = self.nb
         self.backup = BackupPage(tools, self.app, self.log, self.v_dir,
                                  self._prog_start, self._batch_error, self._run_batch)
         self.password = PasswordPage(tools, self.log, self.v_dir)

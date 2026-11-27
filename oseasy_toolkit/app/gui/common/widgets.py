@@ -85,6 +85,40 @@ class LogPanel(ttk.Frame):
         return self.text.get("1.0", "end")
 
 
+class LogFanout(object):
+    """一份日志投到多个面板：各子页都能看到同一串消息，而不用把面板搬来搬去。
+
+    典型用途：补丁页拆成「内存 patch / 文件 patch」两个页签后，两个页都要有日志格。
+    面板可以晚于对象创建（`add`），所以先建 LogFanout 再建页面是安全的。
+    """
+
+    def __init__(self, *panels):
+        self.panels = [p for p in panels if p is not None]
+
+    def add(self, panel):
+        """登记一个面板；重复登记无害。"""
+        if panel is not None and panel not in self.panels:
+            self.panels.append(panel)
+        return panel
+
+    def log(self, text, tag="info"):
+        for panel in list(self.panels):
+            try:
+                panel.log(text, tag)
+            except Exception:        # noqa: BLE001 - 某一块面板坏了不能拖垮日志
+                pass
+
+    def clear(self):
+        for panel in list(self.panels):
+            try:
+                panel.clear()
+            except Exception:        # noqa: BLE001
+                pass
+
+    def dump(self):
+        return self.panels[0].dump() if self.panels else ""
+
+
 class FormBuilder(ttk.Frame):
     """按字段描述生成表单（C2：fields 为 dict 列表，过渡期兼容旧四元组）。
 
