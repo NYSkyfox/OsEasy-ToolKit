@@ -173,7 +173,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     python3 -m oseasy_toolkit mmpc-regress ./regress_out      # 仅 Windows
 
     # 补丁：先看状态，再应用/还原
-    python3 -m oseasy_toolkit patch --dir "C:\Program Files\Os-Easy" --verify
+    python3 -m oseasy_toolkit patch --dir "C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system" --verify
     python3 -m oseasy_toolkit patch --dir ... --apply max_connect,stu_exit_pwd
     python3 -m oseasy_toolkit patch --dir ... --restore max_connect
     python3 -m oseasy_toolkit patch --dir ... --crypto-read --conf .../core.conf
@@ -644,6 +644,11 @@ Python 模式的解释器可选 `auto / python / py -3 / python3`。`auto` 拼�
 排查时不用再猜链路上哪一段断了。整条命令仍远小于 9030 单包 1023 B（实测 537 B）。
 
 ### Python 模式连不上：为什么「装在 Program Files」也可能无效
+
+> **安装目录默认值**：`C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system`。
+> 教学系统全是 32 位程序，运维口中的「装在 Program Files」实际就是这个 `(x86)` 目录；
+> 界面目录框在探测不到时会预填它，64 位安装与 `D:` 盘安装只作后备候选（见 `core/ospaths.py`）。
+
 
 **现象**：交互式 cmd 里敲 `python` 能进 REPL，但 Python 模式投放到同一台机器毫无反应；
 换成 PowerShell 模式立刻就能反连，且机房所有机器表现一致。

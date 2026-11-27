@@ -2,7 +2,9 @@
 """补丁数据表（由既有工具导出，勿手改；新增补丁请改本文件或提供 JSON）。"""
 from __future__ import annotations
 
-DEFAULT_DIRS = ('C:\\Program Files (x86)\\Os-Easy\\os-easy multicast teaching system', 'C:\\Program Files\\Os-Easy\\os-easy multicast teaching system', 'D:\\Os-Easy\\os-easy multicast teaching system')
+from oseasy_toolkit.core import ospaths as OSPATHS
+
+DEFAULT_DIRS = OSPATHS.DEFAULT_INSTALL_DIRS  # 默认 C:\Program Files (x86)\Os-Easy\...
 
 SOLUTIONS = [{'key': 'max_connect', 'name': '解除学生机连接数上限', 'tag': '[治本·推荐]', 'target': 'MainLogic.dll', 'loc_type': 'anchor', 'anchor': bytes.fromhex("3b91b00000000f8da6000000"), 'anchor_off': 6, 'orig': bytes.fromhex("0f8da6000000"), 'new': bytes.fromhex("909090909090"), 'md5': '022b8f1be58b9c02a0d4f0022d038f0f', 'size': 1684480, 'desc': 'NOP 掉 MainLogic.dll 中『当前连接数 ≥ 授权点数则拒绝』的判定（NodeManager m_nCurConnectsOnline 判定）。直接命中『无狗最多 5 台』的根因，学生机可连任意多台，且独立于加密狗逻辑。'}, {'key': 'nodog_dialog', 'name': '消除“未找到加密狗”启动弹窗', 'tag': '[Teacher.exe]', 'target': 'Teacher.exe', 'loc_type': 'anchor', 'anchor': bytes.fromhex("558bec6aff687f18"), 'anchor_off': 0, 'orig': bytes.fromhex("558bec"), 'new': bytes.fromhex("31c0c3"), 'md5': '7b999b972ea50b540c44800be1e4e465', 'size': 3732480, 'desc': 'NOP 掉启动时按狗状态弹窗的分发函数。仅消除弹窗表象，不解除点数限制，建议配合方案1使用。'}, {'key': 'stu_exit_pwd', 'name': '学生端退出密码恒通过', 'tag': '[Student.exe]', 'target': 'Student.exe', 'loc_type': 'multi', 'md5': '326a77edb4b5d03eaeeb7dafa2d9e08e', 'size': 2161152, 'desc': '【学生端】托盘/主页『退出』时要求输入密码（与 core.conf 里 Crypto++ 加密的密文比对）。本 patch 把总校验函数 FUN_004b5460 改为恒返回『密码正确』，随便输什么都能退出。锚点含该函数独有 SEH 地址，全文件唯一。', 'patches': [{'label': '退出密码恒正确', 'anchor': bytes.fromhex("558bec6aff681caf5600"), 'anchor_off': 0, 'orig': bytes.fromhex("558bec6aff68"), 'new': bytes.fromhex("b801000000c3")}]}]
 

@@ -7,6 +7,7 @@ import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from oseasy_toolkit.core import ospaths as OSPATHS
 from oseasy_toolkit.features.patch import tables, verify
 from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
 from oseasy_toolkit.app.gui.pages.patch.files import FILTERS, FilesPage
@@ -132,9 +133,13 @@ class PatchTab(ttk.Frame):
         self.broadcast = BroadcastPage(tools, self.app, self.log, self.v_dir)
 
     def _guess_dir(self):
-        for d in tables.DEFAULT_DIRS:
-            if os.path.isdir(d):
-                return d
+        found = OSPATHS.existing_install_dir()
+        if found:
+            return found
+        # 探测不到时：Windows 上预填真实默认目录（C:\\Program Files (x86)\\Os-Easy\\...），
+        # 免得空着让人填错；其它平台退回工作目录，保持「打开就能用」。
+        if os.name == "nt":
+            return OSPATHS.default_install_dir()
         return os.getcwd()
 
     def _browse(self):

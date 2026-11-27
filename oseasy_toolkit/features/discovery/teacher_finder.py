@@ -26,17 +26,15 @@ import re
 import socket
 import time
 
+from oseasy_toolkit.core import ospaths as OSPATHS
+
 PORT = 7777
 MSG_ID = "teacherip"
 RECV_BUFFER = 4096
 _POLL = 0.4                      # 单次 recv 超时，决定 stop_evt 的响应速度
 
 # 学生端默认安装位置（core.conf 在 <安装目录>/skin/ 下）
-INSTALL_DIRS = (
-    r"C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system",
-    r"C:\Program Files\Os-Easy\os-easy multicast teaching system",
-    r"D:\Os-Easy\os-easy multicast teaching system",
-)
+INSTALL_DIRS = OSPATHS.DEFAULT_INSTALL_DIRS
 CHANNEL_RE = re.compile(r"/channel/(\d+)/")
 
 # find_teacher 的 reason 取值

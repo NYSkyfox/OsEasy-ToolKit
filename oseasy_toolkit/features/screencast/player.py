@@ -14,14 +14,12 @@ import shutil
 import subprocess
 import sys
 
+from oseasy_toolkit.core import ospaths as OSPATHS
+
 FFMPEG_NAME = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
 
 # 学生端安装目录（与补丁页认定的路径一致）
-INSTALL_DIRS = (
-    r"C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system",
-    r"C:\Program Files\Os-Easy\os-easy multicast teaching system",
-    r"D:\Os-Easy\os-easy multicast teaching system",
-)
+INSTALL_DIRS = OSPATHS.DEFAULT_INSTALL_DIRS
 
 # 低延迟起播参数。实测：默认参数 6.5 s 才出窗，这组约 1.3 s。
 LOW_LATENCY_ARGS = ("-fflags", "nobuffer",

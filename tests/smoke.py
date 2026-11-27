@@ -116,6 +116,30 @@ def test_patch_tables():
         assert row["state"] != "文件缺失", row
 
 
+def test_default_install_dir():
+    """默认安装目录：32 位程序装在 Program Files (x86)，且全仓只有一份定义。"""
+    from oseasy_toolkit.core import ospaths
+    from oseasy_toolkit.features.patch import tables
+    from oseasy_toolkit.features.discovery import teacher_finder
+    from oseasy_toolkit.features.screencast import player
+
+    dirs = ospaths.DEFAULT_INSTALL_DIRS
+    assert dirs[0].startswith("C:\\Program Files (x86)\\"), "首选必须是 Program Files (x86)：%r" % dirs[0]
+    assert dirs[0].endswith("os-easy multicast teaching system"), dirs[0]
+    assert ospaths.PREFERRED_INSTALL_DIR == dirs[0]
+    assert ospaths.default_install_dir() == dirs[0], "默认目录不能返回空"
+    # 64 位安装只能是后备候选
+    assert dirs.index("C:\\Program Files\\Os-Easy\\os-easy multicast teaching system") > 0
+    # 三个消费方必须是同一份对象，防止再写回字面量
+    assert tables.DEFAULT_DIRS is dirs, "tables.DEFAULT_DIRS 又写成了字面量"
+    assert teacher_finder.INSTALL_DIRS is dirs, "teacher_finder.INSTALL_DIRS 又写成了字面量"
+    assert player.INSTALL_DIRS is dirs, "player.INSTALL_DIRS 又写成了字面量"
+    # 探测：注入 isdir 才有确定性
+    assert ospaths.existing_install_dir(isdir=lambda p: False) == ""
+    assert ospaths.existing_install_dir(isdir=lambda p: p == dirs[2]) == dirs[2]
+    assert ospaths.existing_install_dir(isdir=lambda p: p == dirs[1]) == dirs[1]
+
+
 def test_crypto():
     from oseasy_toolkit.features.patch.crypto import Des, decrypt, encrypt
     ct = Des(bytes.fromhex("133457799BBCDFF1")).ecb(bytes.fromhex("0123456789ABCDEF"))
@@ -2922,6 +2946,7 @@ def main():
     check("诊断报告自动回传", test_py_probe_roundtrip)
     check("诊断判读表(七种情形)", test_probe_interpret)
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
+    check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
