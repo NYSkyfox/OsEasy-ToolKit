@@ -126,7 +126,13 @@ class AgentSession(object):
         ok = self.listener.wait(timeout)
         if not ok:
             self.error = self.listener.error or "等待反连超时"
-        return ok
+            return False
+        # 双保险：即使某个 provider 的回调顺序反了，也不要让调用方拿到 None
+        if self.agent is None and self.listener is not None:
+            self.agent = self.listener.agent
+            if self.agent is not None:
+                self.state = SESSION_ONLINE
+        return True
 
     def stop(self, close_agent=True):
         if close_agent and self.agent is not None:

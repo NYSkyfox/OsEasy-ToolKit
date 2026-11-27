@@ -2759,6 +2759,89 @@ def test_package_scope():
     # 精简包必须真的比完整包小（防止白名单被放宽成全部）
     assert len(core) < len(full), (len(core), len(full))
 
+def test_agent_ready_after_wait():
+    """wait() 返回 True 时 session.agent 必须已经可用。
+
+    真实炸过：listener 先 set(_accepted) 再回调 on_agent，于是 CLI 等到 True 后
+    立刻读 sess.agent 得到 None，崩在 `NoneType has no attribute greeting`。
+    GitHub Actions 的真实 Windows runner 上复现，本地因为是回环、时序凑巧没暴露。
+    """
+    import socket as _socket
+    from oseasy_toolkit.features.agent import AgentSession
+
+    sess = AgentSession(bind="127.0.0.1", accept_timeout=5,
+                        on_log=lambda *a, **k: None)
+    ports = sess.start("127.0.0.1")
+    conn = None
+    try:
+        conn = _socket.create_connection(("127.0.0.1", ports["rev"]), timeout=5)
+        conn.sendall(b"HELLO 1|2|host\n")
+        assert sess.wait(5), "没等到反连"
+        assert sess.agent is not None, "wait() 返回后 agent 仍为 None（时序竞态回归）"
+        assert "HELLO" in (sess.agent.greeting or ""), sess.agent.greeting
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except OSError:
+                pass
+        sess.stop()
+
+def test_ci_assets():
+    """CI 资产自检：工作流能解析、只用 pwsh、脚本无 BOM 隐患。
+
+    这份工作流要在别人的私有仓库里跑，本机验不了 GitHub 侧行为，
+    所以至少把「文件结构 + YAML 可解析 + shell 是 pwsh」钉死：
+    pwsh 默认按 UTF-8 读 .ps1，脚本里的中文才不会乱码（Windows PowerShell
+    5.1 无 BOM 时按 ANSI 读，中文匹配会失效）。
+    """
+    import json
+
+    wf = os.path.join(ROOT, ".github", "workflows", "mmpc-e2e-probe.yml")
+    assert os.path.isfile(wf), wf
+    text = open(wf, encoding="utf-8").read()
+    try:
+        import yaml
+    except ImportError:
+        yaml = None
+    if yaml is not None:
+        doc = yaml.safe_load(text)
+        assert doc["jobs"], doc
+        job = doc["jobs"]["probe"]
+        assert job["runs-on"].startswith("windows"), job["runs-on"]
+        assert job["defaults"]["run"]["shell"] == "pwsh", job["defaults"]
+        names = [s.get("name", "") for s in job["steps"]]
+        assert any("端到端探测" in n for n in names), names
+    # 关键约定（不依赖 yaml 也能查）
+    for must in ("workflow_dispatch", "scripts/ci/mmpc_e2e.ps1", "actions/upload-artifact"):
+        assert must in text, must
+    assert "shell: pwsh" in text
+
+    script = os.path.join(ROOT, "scripts", "ci", "mmpc_e2e.ps1")
+    assert os.path.isfile(script), script
+    body = open(script, "rb").read()
+    assert not body.startswith(b"\xef\xbb\xbf"), "ps1 不要带 BOM：由 pwsh 按 UTF-8 读"
+    raw = body.decode("utf-8")
+    for must in ("sc.exe create", "Get-NetUDPEndpoint", "--probe",
+                 "--py-exe", "GITHUB_STEP_SUMMARY", "AllowServiceFailure"):
+        assert must in raw, must
+    # 端口范围必须加引号，否则 PowerShell 会把 8000-9100 当减法算
+    assert '-LocalPort "8000-9100"' in raw
+    # $args 是 PowerShell 的保留自动变量，脚本里不能用作自己的变量名
+    assert "$args =" not in raw
+
+    fake = os.path.join(ROOT, "scripts", "ci", "fake_target.py")
+    assert os.path.isfile(fake), fake
+    ast.parse(open(fake, encoding="utf-8").read(), feature_version=(3, 8))
+
+    push = os.path.join(ROOT, "scripts", "ci", "push_workflow.sh")
+    assert os.path.isfile(push), push
+    sh = open(push, encoding="utf-8").read()
+    # 令牌只能从环境变量来，不能硬编码；也不能出现在命令行参数里
+    assert "GITHUB_TOKEN" in sh
+    assert "ghp_" not in sh and "github_pat_" not in sh
+    assert "http.extraheader" in sh
+
 def test_no_undefined_globals():
     """静态检查：模块里不能有「用了但没定义」的全局名（专抓漏 import）。
 
@@ -2834,6 +2917,8 @@ def main():
     check("诊断报告自动回传", test_py_probe_roundtrip)
     check("诊断判读表(七种情形)", test_probe_interpret)
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
+    check("CI 资产(工作流/脚本/推送)", test_ci_assets)
+    check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:

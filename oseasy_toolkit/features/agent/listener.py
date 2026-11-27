@@ -107,10 +107,14 @@ class AgentListener(object):
             self.agent = Agent(conn)
             self.agent.greeting = _decode_greeting(greeting)
             self.peer = peer
-            self._accepted.set()
             self.on_log("Agent 已连入 %s:%d  %s"
                         % (peer[0], peer[1], self.agent.greeting), "done")
+            # 先回调、再开闸：wait() 一旦返回 True，调用方就应当能安全地读
+            # session.agent。反过来的话（先 set 再回调）存在一个窗口：
+            # wait() 返回了但 on_agent 还没跑，调用方看到 agent 仍是 None——
+            # CI 上就是这样炸的（'NoneType' object has no attribute 'greeting'）。
             self.on_agent(self.agent)
+            self._accepted.set()
             return
         if not self._stop.is_set():
             self.error = "等待反连超时（%.0fs）" % self.accept_timeout

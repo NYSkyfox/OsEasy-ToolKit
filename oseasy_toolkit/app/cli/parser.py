@@ -149,6 +149,13 @@ def build_parser():
                     help="目标机 python 的绝对路径（SYSTEM 的 PATH 里通常没有 python）")
     ag.add_argument("--ps-fallback", dest="ps_fallback", action="store_true",
                     help="python 模式失败后回退 PowerShell（默认关：会引入 powershell 进程）")
+    ag.add_argument("--probe", action="store_true",
+                    help="只诊断目标机 python 环境：结果自动回传并判读，不投放 Agent")
+    ag.add_argument("--probe-report", dest="probe_report", default="",
+                    metavar="PATH", help="把诊断原始报告写到该文件（CI 留档用）")
+    ag.add_argument("--probe-require-ok", dest="probe_require_ok",
+                    action="store_true",
+                    help="判读结论不含 ok 时以退出码 3 结束（给 CI 断言用）")
     ag.add_argument("--info", action="store_true", help="打印目标身份信息")
     ag.add_argument("--exec", dest="exec_cmd", action="append", metavar="CMD")
     ag.add_argument("--ls", default=None, metavar="PATH")

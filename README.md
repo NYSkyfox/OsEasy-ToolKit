@@ -1350,3 +1350,46 @@ ScreenRender.exe 完全不参与。
   首次在 Windows 上使用时，若回传为空，请看会话日志里有没有「目标机已下载 /pyprobe.ps1」：
   有下载说明分发与 PS 执行正常，问题在回连；没有下载说明 PS 那条命令没跑起来。
 - 代理变量已置空，但企业级 TLS 拦截/终端防护对回连端口的拦截无法在本机模拟。
+
+## 23. 本版修正（1.12.8：真实 Windows 全链路验收 + 竞态修复）
+
+这一版的结果不是本机推演，而是在 **GitHub Actions 的真实 Windows runner + 真实 MMPC 服务**上跑出来的：
+
+| 阶段 | 结果 | 证据 |
+|---|---|---|
+| 安装并启动 MMPC 服务 | **通过** | `9030 已监听（2s）`，服务方式启动成功 |
+| 9030 寻呼（desktop-type） | **通过** | 回包含 `vdi`，总线可用 |
+| PowerShell Agent 全链路 | **通过** | 下载脚本 → 回连 → `whoami` 输出正常 |
+| Python 环境诊断 | 首轮失败 | 运行的是旧资产（不含 `--probe`），已更新资产重跑 |
+| Python Agent | 首轮失败 → 已修复 | `'NoneType' object has no attribute 'greeting'`，见下 |
+
+### 修掉的 bug：反连后 agent 可能是 None
+
+`listener` 里的顺序原来是「先 `_accepted.set()`，再 `on_agent(...)`」：
+
+    self._accepted.set()        # ← wait() 在这里返回
+    self.on_agent(self.agent)   # ← session.agent 才被赋值
+
+于是 `wait()` 返回 True 之后，调用方立刻读 `session.agent` 会拿到 `None`。
+本地回环因为时序凑巧没暴露，真实 Windows runner 上一跑就炸。
+
+修法三层：listener **先回调再开闸**（`wait()` 的语义变成「agent 已就绪」）、
+`AgentSession.wait()` 兜底从 `listener.agent` 补齐、CLI 取不到时给可读错误而不是 AttributeError。
+回归测试：`tests/smoke.py::test_agent_ready_after_wait`。
+
+### 新增 CI 资产（只新增，不改动既有工作流）
+
+| 文件 | 作用 |
+|---|---|
+| `.github/workflows/probe9030_fullchain.yml` | 新工作流：拉工具箱 release → 装/启 MMPC → 9030 寻呼 → 诊断 → PS/PY Agent → 汇总/留证/清理 |
+| `scripts/ci/mmpc_e2e.ps1` | 本地/自建 runner 用的同款编排（分段结论 + 诊断） |
+| `scripts/ci/fake_target.py` | 拿不到 MMPC 时的替身：在 9030 上收包并**真的**执行 cmd3 |
+| `scripts/ci/push_workflow.sh` | 用环境变量里的令牌推送并可选触发工作流（令牌不进命令行） |
+
+工作流拉取的工具箱来自仓库 release 资产，因此 **CLI 必须先有对应能力**：
+本版新增 `agent --probe / --probe-report / --probe-require-ok`，CI 才能在无界面下做诊断。
+
+### 本版未能在本机验证的
+
+- 工作流本身只能在 GitHub 侧验证：本机没有 Windows 与 MMPC，一轮轮跑 Actions 才是唯一途径。
+- Python 模式在**真实 SYSTEM + 真实 MMPC** 下的最终结论，取决于重跑结果；本版只修了暴露出来的时序 bug。

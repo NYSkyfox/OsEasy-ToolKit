@@ -1,0 +1,126 @@
+# OsEasy-ToolKit 端到端探测（新增工作流，不动仓库里已有的任何工作流）
+#
+# 目的：在真实的 Windows runner 上把整条链路跑一遍 ——
+#   安装/启动 MMPC 服务 → 9030 下发 killallproc → 目标端执行 cmd3 → Agent 回连 → 执行命令
+# 并在最后给出一个「哪一段通、哪一段不通」的表格（同时写入 Job Summary）。
+#
+# 三种用法：
+#   1. 仓库里已有 MMPC 安装目录 → 直接 Run workflow（脚本会自动搜 MMPC.exe）
+#   2. 有安装包 zip（release / artifact 直链） → 填 mmpc_zip_url（可选 sha256）
+#   3. 什么都没有 → 仍然可以跑：服务段跳过，链路段用 scripts/ci/fake_target.py
+#      冒充 9030 把 cmd3 真的执行掉，用来验证工具箱本身是否可用
+name: MMPC 端到端探测
+
+on:
+  workflow_dispatch:
+    inputs:
+      mmpc_zip_url:
+        description: "MMPC 安装目录的 zip 直链（可留空：留空则自动在仓库里找 MMPC.exe）"
+        required: false
+        default: ""
+      mmpc_zip_sha256:
+        description: "上面 zip 的 SHA256（可留空）"
+        required: false
+        default: ""
+      toolkit_zip_url:
+        description: "工具包 zip 直链（仅当本仓库不含 oseasy_toolkit 时填）"
+        required: false
+        default: ""
+      probe_wait:
+        description: "诊断等待回传的秒数"
+        required: false
+        default: "40"
+      allow_service_failure:
+        description: "服务段失败也判定为成功（只想知道工具链行不行时勾上）"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mmpc-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: Windows 端到端
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+
+    env:
+      INPUT_MMPC_ZIP_URL: ${{ inputs.mmpc_zip_url }}
+      INPUT_MMPC_ZIP_SHA256: ${{ inputs.mmpc_zip_sha256 }}
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 可选：下载工具包（本仓库不含 oseasy_toolkit 时）
+        if: ${{ inputs.toolkit_zip_url != '' }}
+        run: |
+          $dst = Join-Path $env:GITHUB_WORKSPACE 'toolkit'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          $zip = Join-Path $env:RUNNER_TEMP 'toolkit.zip'
+          Invoke-WebRequest -Uri '${{ inputs.toolkit_zip_url }}' -OutFile $zip -UseBasicParsing
+          Expand-Archive -Path $zip -DestinationPath $dst -Force
+          Write-Host "工具包已解压到 $dst"
+
+      - name: 确定工具箱目录
+        id: locate
+        run: |
+          $dir = $env:GITHUB_WORKSPACE
+          if (-not (Test-Path (Join-Path $dir 'main.py'))) {
+            $alt = Join-Path $env:GITHUB_WORKSPACE 'toolkit'
+            if (Test-Path (Join-Path $alt 'main.py')) { $dir = $alt }
+            else {
+              $hit = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Recurse -Filter 'main.py' -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($hit) { $dir = $hit.Directory.FullName }
+            }
+          }
+          Write-Host "ToolkitDir=$dir"
+          "dir=$dir" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: 端到端探测
+        run: |
+          # 注意：$args 是 PowerShell 的保留自动变量，这里必须换个名字
+          $scriptArgs = @(
+            '-ToolkitDir', '${{ steps.locate.outputs.dir }}',
+            '-ProbeWait', '${{ inputs.probe_wait }}'
+          )
+          if ('${{ inputs.allow_service_failure }}' -eq 'true') { $scriptArgs += '-AllowServiceFailure' }
+          & pwsh -NoProfile -File ./scripts/ci/mmpc_e2e.ps1 @scriptArgs
+          exit $LASTEXITCODE
+
+      - name: 收集日志与报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mmpc-e2e-${{ github.run_id }}
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/probe_report.txt
+            ${{ runner.temp }}/fake_target.log
+            ${{ runner.temp }}/mmpc.zip
+
+      - name: 失败时的环境快照
+        if: failure()
+        run: |
+          Write-Host '--- 端口占用 ---'
+          netstat -ano | Select-String ':9030'
+          Write-Host '--- 进程 ---'
+          Get-Process | Where-Object { $_.ProcessName -match 'MMPC|python|powershell' } |
+            Select-Object Id, ProcessName, Path | Format-Table -AutoSize | Out-String | Write-Host
+          Write-Host '--- 服务 ---'
+          Get-Service | Where-Object { $_.Name -match 'MMPC|Oe' } | Format-Table -AutoSize | Out-String | Write-Host
