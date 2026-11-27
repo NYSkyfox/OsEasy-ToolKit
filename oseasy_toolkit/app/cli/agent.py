@@ -67,6 +67,14 @@ def cmd_agent(args):
         _log("缺少 --host", "err")
         return 2
     ip = args.local_ip or local_ip()
+    if getattr(args, "probe_script", ""):
+        # 只导出脚本供语法自检：URL 用占位端口，不影响脚本结构
+        from oseasy_toolkit.features.agent import probe as PR
+        text = PR.build_probe_script("http://127.0.0.1:1" + PR.REPORT_PATH)
+        _write_bytes(args.probe_script, text)
+        _log("已导出探测脚本 %s（%d 字节，纯 ASCII=%s）"
+             % (args.probe_script, len(text), text.isascii()))
+        return 0
     if getattr(args, "probe", False):
         return _cmd_probe(args, host, ip)
     auto = not args.no_auto_port

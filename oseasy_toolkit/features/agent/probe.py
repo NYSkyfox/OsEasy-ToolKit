@@ -57,9 +57,9 @@ A 'WHERE_PYTHON' (cmd /c "where python 2>&1")
 A 'WHERE_PY'     (cmd /c "where py 2>&1")
 A 'PY_V'         (cmd /c "python -V 2>&1")
 A 'PY3_V'        (cmd /c "py -3 -V 2>&1")
-A 'DIR_PF64'     (((Get-ChildItem -Path ($env:ProgramW6432 + '\Python*') -Name) -join ';"))
-A 'DIR_C'        (((Get-ChildItem -Path 'C:\Python*' -Name) -join ';"))
-A 'REG_INSTALL'  (((Get-ChildItem 'HKLM:\SOFTWARE\Python\PythonCore' | ForEach-Object { $_.PSChildName + '=' + (Get-ItemProperty ($_.PSPath + '\InstallPath')).'(default)' }) -join ';"))
+A 'DIR_PF64'     (((Get-ChildItem -Path ($env:ProgramW6432 + '\Python*') -Name) -join ';'))
+A 'DIR_C'        (((Get-ChildItem -Path 'C:\Python*' -Name) -join ';'))
+A 'REG_INSTALL'  (((Get-ChildItem 'HKLM:\SOFTWARE\Python\PythonCore' | ForEach-Object { $_.PSChildName + '=' + (Get-ItemProperty ($_.PSPath + '\InstallPath')).'(default)' }) -join ';'))
 A 'ENV_PATH'     $env:PATH
 A 'REG_PATH'     ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').Path)
 

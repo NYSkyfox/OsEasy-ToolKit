@@ -1393,3 +1393,38 @@ ScreenRender.exe 完全不参与。
 
 - 工作流本身只能在 GitHub 侧验证：本机没有 Windows 与 MMPC，一轮轮跑 Actions 才是唯一途径。
 - Python 模式在**真实 SYSTEM + 真实 MMPC** 下的最终结论，取决于重跑结果；本版只修了暴露出来的时序 bug。
+
+## 24. 本版修正（1.12.9：探测脚本语法错误 + CI 语法自检）
+
+### 真实原因：探测脚本里有未闭合的字符串
+
+CI 上 `/pyprobe.ps1` **已经被下载**（1444 字节），却一条结果都不回传。
+根因不在网络、不在代理，而是脚本自己：拼接目录列表分隔符时多写了一个双引号——
+
+    -join ';"))      # 实际生成的样子：单引号字符串没闭合
+    -join ';'))       # 正确
+
+PowerShell 解析这段直接失败，而 `IEX` 的报错被 cmd 的 stdout 吞掉，
+表现为「脚本下发了、什么都没回来」，极难从日志反推。
+
+修法：改正三处分隔符（`DIR_PF64` / `DIR_C` / `REG_INSTALL`），并加两道防护：
+
+| 防护 | 位置 |
+|---|---|
+| 断言生成脚本不含 `';"`、单引号数量必须成对 | `tests/smoke.py::test_py_probe_roundtrip` |
+| `agent --probe-script PATH` 导出脚本 + 工作流用 **PowerShell 官方 Parser** 做语法自检 | CLI + `.github/workflows/probe9030_fullchain.yml` |
+
+以后同类错误在 CI 第一步就会红，不会等到「链路跑完却没结果」。
+
+### 同批验证到的结论（真实 Windows runner + 真实 MMPC）
+
+| 阶段 | 结果 |
+|---|---|
+| 安装并启动 MMPC 服务 | **通过**，2 秒内 UDP 9030 在听 |
+| 9030 寻呼（desktop-type） | **通过**，回包含 vdi |
+| PowerShell Agent | **通过**，`HELLO nt authority\system`（确为 SYSTEM） |
+| Python Agent（绝对路径解释器） | **通过**，`HELLO runnervmbpeip$` |
+
+顺带证实了 1.12.4 的一个推断：**python 装在哪不是关键，SYSTEM 能不能解析到才是**——
+runner 上的 python 在 `C:\hostedtoolcache\...`（既不在 Program Files 也不在用户 PATH），
+用 `--py-exe` 给绝对路径后 Python 模式一次成功。

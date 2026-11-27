@@ -153,6 +153,9 @@ def build_parser():
                     help="只诊断目标机 python 环境：结果自动回传并判读，不投放 Agent")
     ag.add_argument("--probe-report", dest="probe_report", default="",
                     metavar="PATH", help="把诊断原始报告写到该文件（CI 留档用）")
+    ag.add_argument("--probe-script", dest="probe_script", default="",
+                    metavar="PATH",
+                    help="只导出目标端探测脚本（占位 URL），供 CI 做 PowerShell 语法自检")
     ag.add_argument("--probe-require-ok", dest="probe_require_ok",
                     action="store_true",
                     help="判读结论不含 ok 时以退出码 3 结束（给 CI 断言用）")

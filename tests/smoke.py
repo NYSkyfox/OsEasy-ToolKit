@@ -2555,6 +2555,11 @@ def test_all_cmd3_are_ascii():
         assert not bad, "%s 的 cmd3 含非 ASCII 字符: %r" % (name, bad[:5])
     script = PR.build_probe_script("http://10.13.0.57:9000/pyprobe/report")
     assert script.isascii(), [b for b in script if b > 127][:5]
+    # 真实炸过：拼接分隔符时多写了一个双引号，PowerShell 解析整段失败——
+    # 脚本照常被下载、却一条结果都不回传，排查成本极高。
+    text = script.decode("ascii")
+    assert "';\"" not in text, "单引号字符串里混进了双引号"
+    assert text.count("'") % 2 == 0, "单引号数量不是偶数，说明有未闭合字符串"
 
 
 def test_py_probe_roundtrip():
