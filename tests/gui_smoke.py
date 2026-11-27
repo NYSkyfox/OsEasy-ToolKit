@@ -158,15 +158,44 @@ def main():
         assert count_fields(app.student) >= 1, "学生端缺重连间隔输入框"
         assert count_fields(app.unlock) >= 1, "解锁页缺步骤等待输入框"
 
-        # 密码页默认路径必须指向 <安装目录>/skin/core.conf（根目录那份不存在）
-        from oseasy_toolkit.core import ospaths as _OSP
-        modal = os.path.basename(app.patch.password.v_conf.get())
-        assert modal == "core.conf", app.patch.password.v_conf.get()
-        assert "skin" in app.patch.password.v_conf.get().replace("\\", "/"), \
-            app.patch.password.v_conf.get()
-        # 四个工具子页都要有自己的日志格（否则操作结果只能去别的页签找）
-        for name in ("backup", "password", "fake_screen", "broadcast"):
+        # 退出密码已搬到「OsEasy 配置」页；默认路径必须指向 <安装目录>/skin/core.conf
+        pw = app.osconfig.password
+        modal = os.path.basename(pw.v_conf.get())
+        assert modal == "core.conf", pw.v_conf.get()
+        assert "skin" in pw.v_conf.get().replace("\\", "/"), pw.v_conf.get()
+        # 补丁页的工具子页各有日志格（否则操作结果只能去别的页签找）
+        for name in ("backup", "fake_screen", "broadcast"):
             assert hasattr(getattr(app.patch, name), "log_panel"), name
+        # OsEasy 配置页有自己的日志；退出密码不再是补丁页子页签
+        assert app.osconfig.log is not None
+        assert app.patch.password is pw
+
+        # OsEasy 配置：11 个键都渲染出控件，且已从样本读出当前值
+        from oseasy_toolkit.features.osconfig import CoreConf
+        app.osconfig.v_dir.set(SAMPLE)
+        pump(app, 0.6)                       # 等目录防抖 reload
+        off = {f.key for form in app.osconfig.forms for f in form.fields}
+        assert len(off) == 11, off
+        assert app.osconfig._field_values()["channel"] == "2"
+
+        # 保存回环（临时拷贝，不动样本）：改 channel → 保存 → 回读 + 签名
+        import shutil as _shutil          # main() 里别处有局部 import shutil，换个名字
+        tmp_cfg = tempfile.mkdtemp()
+        try:
+            dst = os.path.join(tmp_cfg, "core.conf")
+            _shutil.copy2(os.path.join(SAMPLE, "skin", "core.conf"), dst)
+            app.osconfig.v_dir.set(tmp_cfg)
+            pump(app, 0.6)
+            for form in app.osconfig.forms:
+                if "channel" in form.vars:
+                    form.vars["channel"].set("9")
+            app.osconfig.save()
+            pump(app, 0.2)
+            saved = CoreConf.load(dst)
+            assert saved.get("channel") == "9", saved.get("channel")
+            assert os.path.exists(dst + ".bak")
+        finally:
+            _shutil.rmtree(tmp_cfg, ignore_errors=True)
 
         old_cache = os.environ.get("OSEASY_CACHE_DIR")
         tmp_cache = tempfile.mkdtemp()

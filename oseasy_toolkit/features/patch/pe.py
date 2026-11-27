@@ -30,7 +30,10 @@ def recompute_conf_sig(text):
                 parts.append(b)
         else:
             parts.append(s)
-    return sig_encode(hashlib.md5("".join(parts).encode("gbk", "replace")).hexdigest())
+    # 用 surrogateescape 而不是 replace：与 core.conf 的读写（GBK + surrogateescape
+    # 往返）保持一致 —— 遇到非 GBK 字节时，"replace" 会把它们洗成 "?"，
+    # 于是签名算的是 "?" 而文件里留着原字节，两边对不上。纯 GBK 文本结果不变。
+    return sig_encode(hashlib.md5("".join(parts).encode("gbk", "surrogateescape")).hexdigest())
 
 
 def is_pe(data):

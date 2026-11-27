@@ -17,6 +17,7 @@ def _tab_classes():
         "Liss8045Tab": pages.Liss8045Tab,
         "ArpTab": pages.ArpTab,
         "PatchTab": pages.PatchTab,
+        "OsConfigTab": pages.OsConfigTab,
         "CaptureTab": pages.CaptureTab,
         "AdvancedTab": pages.AdvancedTab,
         "UnlockTab": pages.UnlockTab,

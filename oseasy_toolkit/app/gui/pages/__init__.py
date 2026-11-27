@@ -16,6 +16,8 @@ from oseasy_toolkit.app.gui.pages.unlock import UnlockTab
 from oseasy_toolkit.app.gui.pages.other import OtherTab
 from oseasy_toolkit.app.gui.pages.mmpc9030 import Mmpc9030Tab
 from oseasy_toolkit.app.gui.pages.patch import PatchTab
+from oseasy_toolkit.app.gui.pages.osconfig import OsConfigTab
 
 __all__ = ["TeacherTab", "StudentTab", "Mmpc9030Tab", "Liss8045Tab", "ArpTab",
-           "PatchTab", "CaptureTab", "AdvancedTab", "UnlockTab", "OtherTab"]
+           "PatchTab", "OsConfigTab", "CaptureTab", "AdvancedTab", "UnlockTab",
+           "OtherTab"]

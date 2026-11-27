@@ -46,7 +46,8 @@ SHOTS = (
     ("patch-memory", "shot_memory.py", "screenshot-patch-memory.png"),
     ("patch", "shot_patch.py", "screenshot-patch.png"),
     ("patch-backup", "shot_patch_backup.py", "screenshot-patch-backup.png"),
-    ("patch-password", "shot_patch_password.py", "screenshot-patch-password.png"),
+    # ---- OsEasy 配置（补丁之后）----
+    ("osconfig", "shot_osconfig.py", "screenshot-osconfig.png"),
     ("patch-fakescreen", "shot_patch_fakescreen.py", "screenshot-patch-fakescreen.png"),
     ("patch-broadcast", "shot_broadcast.py", "screenshot-patch-broadcast.png"),
     # ---- 抓包 / 高级 / 解锁 / 其他 ----

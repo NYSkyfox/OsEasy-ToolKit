@@ -1,0 +1,263 @@
+# -*- coding: utf-8 -*-
+"""「OsEasy 配置」页：改学生端配置（对齐官方配置工具）+ 退出密码。
+
+为什么单独一页：这些操作改的都是**配置**（core.conf 的键值），不是程序字节；补丁页负责
+「改 exe/dll 的写入点」。学生端退出密码本来就是 core.conf 的一个字段，因此从补丁页搬来。
+
+照官方工具的逻辑：11 个键 → 按键 ASCII 升序 → 重算 /MD5/ → 原子写回；
+但不复刻它的危险副作用（静默装 KB 补丁、无条件杀进程、置 Limit 时装管控组件），
+杀进程单独做成需要用户点的「让改动生效」。
+"""
+from __future__ import annotations
+
+import os
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.app.gui.pages.osconfig.form import ConfigForm
+from oseasy_toolkit.app.gui.pages.osconfig.password import PasswordSection
+from oseasy_toolkit.core import ospaths as OSPATHS
+from oseasy_toolkit.features.osconfig import apply as APPLY
+from oseasy_toolkit.features.osconfig import schema
+from oseasy_toolkit.features.osconfig.conf import CoreConf
+from oseasy_toolkit.features.patch import procwatch
+
+#: 官方保存后会结束这些进程让学生端重载配置（见逆向报告 §3）；这里做成显式按钮
+STUDENT_PROCS = (
+    "FileTransferClient.exe", "DeviceControl_x64.exe", "DeviceControl_x86.exe",
+    "MultiClient.exe", "MacRender.exe", "AudioRender.exe", "AudioRecordSender.exe",
+    "AudioPlayRender.exe", "MultiRender.exe", "ScreenSender.exe", "SharedDesktop.exe",
+    "student.exe", "StudentScreenHelper.exe", "ScreenRender.exe", "OePainter.exe",
+    "Barrage.exe",
+)
+
+
+class OsConfigTab(ttk.Frame):
+    """学生端配置页：安装目录 → 配置分组 → 退出密码 → 日志。"""
+
+    def __init__(self, parent, app):
+        ttk.Frame.__init__(self, parent, padding=4)
+        self.app = app
+        self._closing = False
+        self.conf = None
+        self.forms = []
+        self._reload_id = None      # 目录输入防抖定时器
+        self._build()
+
+    def _build(self):
+        self._build_dir()
+        self._build_student()
+        self._build_log()          # 先建日志：后面各组件的读写结果都写进去
+        self._build_password()
+        self.rowconfigure(1, weight=3)
+        self.rowconfigure(3, weight=2)
+        self.columnconfigure(0, weight=1)
+        self.reload(silent=True)   # 首次装配还没选目录，读不到不报错
+
+    # ---- 安装目录 ------------------------------------------------------
+    def _build_dir(self):
+        top = ttk.LabelFrame(self, text="安装目录", padding=4)
+        top.grid(row=0, column=0, sticky="we")
+        self.v_dir = tk.StringVar(value=self._guess_dir())
+        labeled_entry(top, "目录", self.v_dir, width=54, row=0)
+        ttk.Button(top, text="浏览…", command=self._browse).grid(row=0, column=2, padx=4)
+        ttk.Button(top, text="打开", command=self._open_dir).grid(row=0, column=3)
+        ttk.Button(top, text="读取", command=self.reload).grid(row=0, column=4, padx=4)
+        self.lbl_state = ttk.Label(top, text="", foreground="#666666")
+        self.lbl_state.grid(row=0, column=5, sticky="w", padx=(12, 0))
+        self.v_dir.trace_add("write", lambda *_a: self._on_dir_changed())
+
+    def _guess_dir(self):
+        found = OSPATHS.existing_install_dir()
+        if found:
+            return found
+        if os.name == "nt":
+            return OSPATHS.default_install_dir()
+        return os.getcwd()
+
+    def _browse(self):
+        d = filedialog.askdirectory()
+        if d:
+            self.v_dir.set(d)
+            self.reload()
+
+    def _open_dir(self):
+        d = self.v_dir.get()
+        if not os.path.isdir(d):
+            self.log.log("目录不存在: %s" % d, "err")
+            return
+        try:
+            if os.name == "nt":
+                os.startfile(d)
+            else:
+                import subprocess
+                subprocess.Popen(["xdg-open", d])
+        except Exception as exc:
+            self.log.log("打开目录失败: %s" % exc, "warn")
+
+    def _on_dir_changed(self):
+        """目录文字变化：同步密码组路径，并防抖 400 ms 后自动读一次。
+
+        防抖是必要的：StringVar 每敲一个字符就触发，直接 reload 会刷满日志；
+        但完全不自动读又会让用户改完路径以为没生效。
+        """
+        if getattr(self, "password", None) is not None:
+            self.password.sync_paths()
+        if self._reload_id is not None:
+            try:
+                self.after_cancel(self._reload_id)
+            except Exception:
+                pass
+        self._reload_id = self.after(400, self._debounced_reload)
+
+    def _debounced_reload(self):
+        self._reload_id = None
+        if not self._closing:
+            self.reload(silent=True)
+
+    def _conf_path(self):
+        return OSPATHS.core_conf_path(self.v_dir.get())
+
+    # ---- 学生端配置 ----------------------------------------------------
+    def _build_student(self):
+        wrap = ttk.Frame(self)
+        wrap.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        wrap.columnconfigure(0, weight=1)
+        bar = ttk.Frame(wrap)
+        bar.grid(row=0, column=0, sticky="we")
+        ttk.Label(bar, text="按键顺序与官方向导一致；只有点「保存」才写盘。",
+                  foreground="#666666").pack(side="left")
+        self.btn_kill = ttk.Button(bar, text="让改动生效（结束学生端进程）",
+                                   command=self._kill_student)
+        self.btn_kill.pack(side="right")
+        self.btn_save = ttk.Button(bar, text="保存（重算 /MD5/）", command=self.save)
+        self.btn_save.pack(side="right", padx=6)
+        # 官方保存后一定写 TeaSide.ini 的 Flag=0（标记本机为学生端）；给个可关的勾选
+        self.v_teaside = tk.BooleanVar(value=True)
+        ttk.Checkbutton(bar, text="写 TeaSide.ini", variable=self.v_teaside).pack(
+            side="right", padx=(0, 6))
+        box = ttk.Frame(wrap)
+        box.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        box.columnconfigure(0, weight=1)
+        row = 0
+        for name, fields in schema.groups():
+            frame = ttk.LabelFrame(box, text=name, padding=4)
+            frame.grid(row=row, column=0, sticky="we", pady=(0, 4))
+            form = ConfigForm(frame, fields, columns=2)
+            form.pack(fill="x")
+            self.forms.append(form)
+            row += 1
+        self.lbl_md5 = ttk.Label(box, text="", foreground="#666666")
+        self.lbl_md5.grid(row=row, column=0, sticky="w", pady=(2, 0))
+        wrap.rowconfigure(1, weight=1)
+
+    def _field_values(self):
+        out = {}
+        for form in self.forms:
+            out.update(form.values())
+        return out
+
+    def reload(self, silent=False):
+        """从磁盘读一遍配置填进控件（读不到就提示，不抛）。
+
+        silent=True 用于首次装配：那时用户还没选目录，报错只会吓人。
+        """
+        path = self._conf_path()
+        try:
+            self.conf = CoreConf.load(path)
+        except Exception as exc:
+            self.conf = None
+            self.lbl_state.config(text="未找到 core.conf", foreground="#b00020")
+            if not silent and getattr(self, "log", None) is not None:
+                self.log.log("读取失败: %s（%s）" % (exc, path), "err")
+            return
+        for form in self.forms:
+            form.load(self.conf)
+        sig = self.conf.signature() or "-"
+        self.lbl_md5.config(text="/MD5/ = %s    LogLevel = %s    ChannelSwith = %s"
+                            % (sig, self.conf.get("LogLevel", "-"),
+                               self.conf.get("ChannelSwith", "-")))
+        self.lbl_state.config(
+            text="%d 个键，其中 %d 个可改" % (len(self.conf.keys()), len(schema.FIELDS)),
+            foreground="#666666")
+        self.log.log("已读取 %s" % path, "info")
+
+    # ---- 保存 ---------------------------------------------------------
+    def save(self):
+        if self.conf is None:
+            self.log.log("没有可写的 core.conf，先点「读取」", "err")
+            return
+        vals = self._field_values()
+        changes, errors = APPLY.apply_values(self.conf, vals, sort_keys=True)
+        for form in self.forms:
+            form.mark(errors)
+        if errors:
+            for _key, msg in errors:
+                self.log.log("校验失败: %s" % msg, "err")
+            return
+        if not changes:
+            self.log.log("没有改动，未写盘", "info")
+            return
+        try:
+            note = ""
+            sig = self.conf.save(self._conf_path(), resign=True, backup=True)
+            if self.v_teaside.get():
+                try:
+                    _wrote, note = APPLY.write_teaside(os.path.dirname(
+                        os.path.abspath(self._conf_path())))
+                except Exception as exc:      # noqa: BLE001 - 只影响标记文件
+                    note = "TeaSide.ini 写入失败: %s" % exc
+        except Exception as exc:
+            self.log.log("写入失败: %s" % exc, "err")
+            return
+        for key, val in changes:
+            self.log.log("已写 %s = %s" % (key, val), "done")
+        self.log.log("已重算 /MD5/ = %s（备份 core.conf.bak）" % sig, "done")
+        if note:
+            self.log.log(note, "info")
+        self.reload()
+
+    # ---- 让改动生效 ----------------------------------------------------
+    def _kill_student(self):
+        if not messagebox.askyesno(
+                "让改动生效",
+                "将结束学生端相关进程，让它们重新读取配置。\n\n"
+                "学生机正在上课时请勿操作。继续？", parent=self.winfo_toplevel()):
+            return
+        done = 0
+        for name in STUDENT_PROCS:
+            ok, msg = procwatch.kill(name, log=None)
+            if ok:
+                done += 1
+                self.log.log("已结束 %s" % name, "done")
+            elif "not found" not in msg.lower() and "找不到" not in msg:
+                self.log.log("%s: %s" % (name, msg), "warn")
+        self.log.log("结束进程完成：%d 个" % done, "done" if done else "warn")
+
+    # ---- 退出密码 ------------------------------------------------------
+    def _build_password(self):
+        self.password = PasswordSection(self, self.log, self.v_dir)
+        self.password.grid(row=2, column=0, sticky="we", pady=(4, 0))
+
+    # ---- 日志 ----------------------------------------------------------
+    def _build_log(self):
+        logf = ttk.LabelFrame(self, text="日志", padding=4)
+        logf.grid(row=3, column=0, sticky="nsew", pady=(4, 0))
+        self.log = LogPanel(logf, height=7)
+        self.log.pack(fill="both", expand=True)
+        bar = ttk.Frame(logf)
+        bar.pack(side="bottom", fill="x")
+        ttk.Button(bar, text="清空", command=self.log.clear).pack(side="right")
+
+    def shutdown(self):
+        self._closing = True
+        if self._reload_id is not None:
+            try:
+                self.after_cancel(self._reload_id)
+            except Exception:
+                pass
+            self._reload_id = None
+
+
+__all__ = ["OsConfigTab", "STUDENT_PROCS"]

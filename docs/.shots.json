@@ -1,5 +1,5 @@
 {
- "fingerprint": "a9424d6d77dd56f19ab5de69fbe43284e5f1e5d709af12aeecb9ba6c641d41bd",
+ "fingerprint": "f7cea443953541039fa0f4af9955f87a4edf7afd87d493a127127c3e8ce4c587",
  "images": [
   "screenshot-teacher.png",
   "screenshot-student.png",
@@ -12,7 +12,7 @@
   "screenshot-patch-memory.png",
   "screenshot-patch.png",
   "screenshot-patch-backup.png",
-  "screenshot-patch-password.png",
+  "screenshot-osconfig.png",
   "screenshot-patch-fakescreen.png",
   "screenshot-patch-broadcast.png",
   "screenshot-capture.png",

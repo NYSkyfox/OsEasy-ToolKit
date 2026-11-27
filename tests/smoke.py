@@ -987,6 +987,147 @@ def test_patch_multi_site():
     assert open(os.path.join(SAMPLE, "Student.exe"), "rb").read().count(second["anchor"]) == 1
 
 
+def test_osconfig_schema():
+    """OsEasy 配置：11 个键都存在、校验/门控/联动与官方一致、排序能逐字节复现官方文件。"""
+    from oseasy_toolkit.features.osconfig import CoreConf, apply, schema
+
+    keys = [f.key for f in schema.FIELDS]
+    assert keys == ["SearchType", "channel", "RemoteIp", "IpProto", "GeneralEducation",
+                    "IpAddressFilter", "Limit", "ShowStuMainDlg", "StuAutoStart",
+                    "StuNavPos", "StuNavShow"], keys
+    assert len(keys) == 11
+    # 官方这些键全在真实 core.conf 里
+    conf = CoreConf.load(os.path.join(SAMPLE, "skin", "core.conf"))
+    for key in keys:
+        assert conf.has(key), "样本里缺 %s" % key
+    current = dict(conf.items())
+
+    # 取值域：频道 1–30、IPv4 四段、IpProto 只认 0/6
+    good = {f.key: conf.get(f.key) for f in schema.FIELDS}
+    assert schema.validate(good) == []
+    assert schema.validate(dict(good, channel="31"))
+    assert schema.validate(dict(good, channel="0"))
+    assert schema.validate(dict(good, RemoteIp="1.2.3"))
+    assert schema.validate(dict(good, RemoteIp="1.2.3.256"))
+    assert schema.validate(dict(good, IpProto="1"))
+
+    # 官方门控：自动检测只写 channel；手动设置只写 RemoteIp
+    auto = [k for k, _v in schema.plan(dict(good, SearchType="1"), current)]
+    manual = [k for k, _v in schema.plan(dict(good, SearchType="0"), current)]
+    assert "channel" in auto and "RemoteIp" not in auto, auto
+    assert "RemoteIp" in manual and "channel" not in manual, manual
+    # 联动：主面板关闭 → 开机自启强制 0
+    off = dict(schema.plan(dict(good, ShowStuMainDlg="0"), current))
+    assert off["StuAutoStart"] == "0", off
+
+    # 官方文件是按 key 的 ASCII 升序写的：排序后必须与原文件逐字节一致
+    raw = open(os.path.join(SAMPLE, "skin", "core.conf"), "rb").read()
+    conf.sort_keys()
+    assert conf.to_bytes() == raw, "排序结果与官方写出的文件不一致"
+
+
+def test_osconfig_apply():
+    """OsEasy 配置写盘：只改动的那几个键、其余键与顺序保持、/MD5/ 重算自洽。"""
+    import shutil
+    import tempfile
+
+    from oseasy_toolkit.features.osconfig import CoreConf, apply, schema
+    from oseasy_toolkit.features.patch import pe
+
+    src = os.path.join(SAMPLE, "skin", "core.conf")
+    tmp = tempfile.mkdtemp()
+    try:
+        path = os.path.join(tmp, "core.conf")
+        shutil.copy2(src, path)
+        conf = CoreConf.load(path)
+        old_sig = conf.signature()
+        vals = {f.key: conf.get(f.key) for f in schema.FIELDS}
+        vals["channel"] = "7"
+        res = apply.save_conf(path, vals)
+        assert res["ok"], res
+        assert res["changes"] == [("channel", "7")], res["changes"]
+        back = CoreConf.load(path)
+        assert back.get("channel") == "7"
+        assert back.signature() != old_sig
+        text = open(path, "rb").read().decode("gbk", "surrogateescape")
+        assert back.signature() == pe.recompute_conf_sig(text)
+        # 未参与修改的键一个都不能丢
+        assert set(back.keys()) == set(CoreConf.load(src).keys())
+        assert os.path.exists(path + ".bak")
+        # 非法值不落盘
+        bad = dict(vals, channel="99")
+        res2 = apply.save_conf(path, bad)
+        assert not res2["ok"] and res2["errors"]
+        assert CoreConf.load(path).get("channel") == "7"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_osconfig_teaside():
+    """TeaSide.ini：官方保存后必写的「本机是学生端」标记，必须幂等且不破坏其它节。"""
+    import shutil
+    import tempfile
+
+    from oseasy_toolkit.features.osconfig import apply
+
+    tmp = tempfile.mkdtemp()
+    try:
+        wrote, note = apply.write_teaside(tmp)
+        assert wrote, note
+        path = os.path.join(tmp, "TeaSide.ini")
+        assert open(path, "rb").read() == b"[TeaSide]\r\nFlag=0\r\n"
+        assert apply.write_teaside(tmp)[0] is False, "已是目标态不应重写"
+        # 其它节要保留，只补/改 [TeaSide] Flag
+        with open(path, "wb") as fh:
+            fh.write(b"[Other]\r\nX=1\r\n")
+        apply.write_teaside(tmp)
+        data = open(path, "rb").read()
+        assert b"[Other]" in data and b"X=1" in data, data
+        assert b"[TeaSide]" in data and b"Flag=0" in data, data
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_core_conf_model():
+    """core.conf 键值模型：往返逐字节一致、改一个键只动那行、未知键与 CRLF 都要保住。"""
+    import shutil
+    import tempfile
+
+    from oseasy_toolkit.features.osconfig import CoreConf
+    from oseasy_toolkit.features.patch import pe
+
+    path = os.path.join(SAMPLE, "skin", "core.conf")
+    raw = open(path, "rb").read()
+    conf = CoreConf.load(path)
+    assert conf.to_bytes() == raw, "原样回写必须逐字节一致"
+    assert conf.newline == "\r\n" and conf.trailing_newline
+    # 复算签名必须与文件里存的一致（算法与官方文件同源）
+    assert conf.resign() == conf.signature()
+    assert len(conf.keys()) >= 80, len(conf.keys())
+
+    # 改一个键：只动它自己和 /MD5/，其它行逐行不变
+    tmp = tempfile.mkdtemp()
+    try:
+        copy = os.path.join(tmp, "core.conf")
+        shutil.copy2(path, copy)
+        conf = CoreConf.load(copy)
+        old_md5 = conf.signature()
+        assert conf.set("channel", conf.get("channel")) is False, "同值写入应报未改动"
+        assert conf.set("channel", "4") is True
+        conf.set("SmokeUnknownKey", "abc")
+        conf.save()
+        back = CoreConf.load(copy)
+        assert back.get("channel") == "4"
+        assert back.get("SmokeUnknownKey") == "abc", "未知键必须写进去（官方工具也是缺就补）"
+        assert back.signature() != old_md5, "改值后必须重签"
+        text = open(copy, "rb").read().decode("gbk", "surrogateescape")
+        assert back.signature() == pe.recompute_conf_sig(text), "落盘后的签名要自洽"
+        assert open(copy, "rb").read().count(b"\r\n") >= 80, "CRLF 必须保留"
+        assert os.path.exists(copy + ".bak"), "写盘前要留备份"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def test_core_conf_path():
     """core.conf 在 <安装目录>/skin/ 下：默认路径必须指向那里，否则真机读不到。"""
     from oseasy_toolkit.core import ospaths as O
@@ -3155,6 +3296,11 @@ def main():
     check("诊断判读表(七种情形)", test_probe_interpret)
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
     check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
+    check("core.conf 定位(skin/ 优先)", test_core_conf_path)
+    check("core.conf 键值模型(往返/最小改动/重签)", test_core_conf_model)
+    check("OsEasy 配置键表(11 键/校验/门控/排序)", test_osconfig_schema)
+    check("OsEasy 配置写盘(只改目标键/重签/不丢键)", test_osconfig_apply)
+    check("TeaSide.ini 学生端标记(幂等/保留其它节)", test_osconfig_teaside)
     check("内存 patch 自动状态机(进程启停)", test_procwatch_plan)
     check("可调间隔(登记/校验/消费方生效)", test_timing_settings)
     check("勾选符号统一(不用[x])", test_no_cross_mark_checkboxes)

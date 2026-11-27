@@ -13,7 +13,7 @@ from oseasy_toolkit.app.gui.common.widgets import LogFanout, LogPanel, labeled_e
 from oseasy_toolkit.app.gui.pages.patch.files import FILTERS, FilesPage
 from oseasy_toolkit.app.gui.pages.patch.memory import MemoryPage
 from oseasy_toolkit.app.gui.pages.patch.tools import (BackupPage, BroadcastPage,
-                                                    FakeScreenPage, PasswordPage)
+                                                    FakeScreenPage)
 
 
 class PatchTab(ttk.Frame):
@@ -227,7 +227,6 @@ class PatchTab(ttk.Frame):
         tools = self.nb
         self.backup = BackupPage(tools, self.app, self.log, self.v_dir,
                                  self._prog_start, self._batch_error, self._run_batch)
-        self.password = PasswordPage(tools, self.log, self.v_dir)
         self.fake_screen = FakeScreenPage(tools, self.app, self.log,
                                           self._log_cb, self.v_dir)
         self.broadcast = BroadcastPage(tools, self.app, self.log, self.v_dir)
@@ -277,7 +276,7 @@ class PatchTab(ttk.Frame):
     def _sync_paths(self, *_args):
         """安装目录变化时同步各子页默认路径（修掉此前路径不跟随的问题）。"""
         # 子页在 _build_tools 里建好；_build_dir 只登记 trace，不会在装配中途触发。
-        self.password.sync_paths()
+        # 退出密码已搬到「OsEasy 配置」页（它改的是配置，不是程序字节）。
         self.broadcast.sync_paths()
 
     # ================= 报告与渲染 =================
@@ -559,6 +558,10 @@ class PatchTab(ttk.Frame):
     bak_tree = property(lambda self: self.backup.bak_tree)
     lbl_bak = property(lambda self: self.backup.lbl_bak)
     lbl_hint = property(lambda self: self.files.lbl_hint)
+    # 退出密码搬到「OsEasy 配置」页；这里保留旧路径转发，外部脚本按
+    # app.patch.read_pw() / v_conf 访问仍然可用。
+    password = property(lambda self: getattr(self.app, "osconfig", None)
+                        and self.app.osconfig.password)
     v_conf = property(lambda self: self.password.v_conf)
     v_stu = property(lambda self: self.password.v_stu)
     v_bmp = property(lambda self: self.fake_screen.v_bmp)
@@ -583,12 +586,14 @@ class PatchTab(ttk.Frame):
         return self.backup.refresh(silent=silent)
 
     def read_pw(self):
-        """读取 core.conf 里的明文密码。"""
-        return self.password.read_pw()
+        """读取 core.conf 里的明文密码（转发到「OsEasy 配置」页）。"""
+        pw = self.password
+        return pw.read_pw() if pw is not None else None
 
     def set_pw(self):
-        """设置新的退出密码（写回 core.conf 并重算签名）。"""
-        return self.password.set_pw()
+        """设置新的退出密码（转发到「OsEasy 配置」页）。"""
+        pw = self.password
+        return pw.set_pw() if pw is not None else None
 
     def _bc_apply(self):
         """对 MultiClient.exe 应用广播窗口化方案。"""

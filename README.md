@@ -213,7 +213,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 > 主题为 Linux clam；Windows 上自动使用 vista，控件布局一致。
 
 目录：9003 教师 → 9003 学生 → 9030 命令/Agent → 8045 LissHelper → ARP 二层 → 补丁 →
-抓包 → 高级 → 解锁 → 其他，最后附扫描对话框。
+OsEasy 配置 → 抓包 → 高级 → 解锁 → 其他，最后附扫描对话框。
 
 ### 4.1 9003 教师
 
@@ -302,12 +302,7 @@ baseline → poison → restore 三段链路，结果写 JSON，不会碰真实�
 
 ![补丁 · 备份管理](docs/screenshot-patch-backup.png)
 
-#### 子页签：core.conf 密码
-
-读 / 写 core.conf 的退出密码：`Crypto++ Mash + DES-EDE2-CBC + HMAC-SHA1`，写回时自动重算
-`/MD5/` 签名。路径跟随安装目录；**`core.conf` 在 `<安装目录>/skin/` 下**，现在默认值直接指向那里。
-
-![补丁 · core.conf 密码](docs/screenshot-patch-password.png)
+（退出密码已移到「OsEasy 配置」页 —— 它改的是配置，不是程序字节，见 §4.7。）
 
 #### 子页签：假截图
 
@@ -323,27 +318,40 @@ baseline → poison → restore 三段链路，结果写 JSON，不会碰真实�
 
 ![补丁 · 广播窗口化](docs/screenshot-patch-broadcast.png)
 
-### 4.7 抓包
+### 4.7 OsEasy 配置
+
+改**学生端配置**（`<安装目录>/skin/core.conf`），逻辑对齐厂商官方配置工具
+`MultiMediaConfigForTradition.exe`：11 个键分四组（网络 / 场景与筛选 / 行为管控 / 学生机界面），
+点「保存」后按键 ASCII 升序重写、重算 `/MD5/`、原子落盘并留 `core.conf.bak`。
+只读项（`/MD5/`、`LogLevel`、`ChannelSwith`）单列一行显示。
+「让改动生效」会结束学生端进程让其重载配置，需要你确认才会执行。
+
+下半部分是**退出密码**（从补丁页搬来）：读明文 / 设新密码，`Crypto++ Mash + DES-EDE2-CBC +
+HMAC-SHA1`。它与官方配置工具无关 —— 逆向确认该工具完全不碰 `/Password/`。详见 §35。
+
+![OsEasy 配置](docs/screenshot-osconfig.png)
+
+### 4.8 抓包
 
 listen 模式实测（截图里 7777 频道广播 / 7778 屏幕帧 / 8040 管控报文被逐包识别）：
 端口与 IP 两个过滤维度独立、可叠加；上传默认开。能力边界见 §12。
 
 ![抓包](docs/screenshot-capture.png)
 
-### 4.8 高级
+### 4.9 高级
 
 远程崩溃教师端（一轮：解析目标 → 发帧 → 观察退出），以及「教师机 IP」这个全局能力，
 供后续功能复用。参数与注意事项见 §14。
 
 ![高级](docs/screenshot-advanced.png)
 
-### 4.9 解锁
+### 4.10 解锁
 
 键盘放行 / USB / 网络三类运行时解锁，与「补丁」的区别是只对当前会话生效、不动磁盘（见 §15）。
 
 ![解锁](docs/screenshot-unlock.png)
 
-### 4.10 其他
+### 4.11 其他
 
 座位号 → 自动填好 IP/掩码/网关/DNS 并给出解释与命令预览；「自动监听」下方是它自己的轮询间隔
 与「画面停多久算结束」。另有广播画面直连（不走 ScreenRender，见 §16）。
@@ -1965,7 +1973,7 @@ python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 | `screenshot-patch-memory.png` | 补丁 ▸ 内存 patch | `shot_memory.py` |
 | `screenshot-patch.png` | 补丁 ▸ 文件 patch | `shot_patch.py` |
 | `screenshot-patch-backup.png` | 补丁 ▸ 备份管理 | `shot_patch_backup.py` |
-| `screenshot-patch-password.png` | 补丁 ▸ core.conf 密码 | `shot_patch_password.py` |
+| `screenshot-osconfig.png` | OsEasy 配置（含退出密码） | `shot_osconfig.py` |
 | `screenshot-patch-fakescreen.png` | 补丁 ▸ 假截图 | `shot_patch_fakescreen.py` |
 | `screenshot-patch-broadcast.png` | 补丁 ▸ 广播窗口化 | `shot_broadcast.py` |
 | `screenshot-capture.png` | 抓包（listen 实抓） | `shot_capture.py` |
@@ -2007,7 +2015,7 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
 | `tools/dev/shot_student.py` | 9003 学生 |
 | `tools/dev/shot_arp.py` | ARP 二层 |
 | `tools/dev/shot_patch_backup.py` | 补丁 ▸ 备份管理 |
-| `tools/dev/shot_patch_password.py` | 补丁 ▸ core.conf 密码 |
+| `tools/dev/shot_patch_password.py` | 补丁 ▸ core.conf 密码（§35 起改名为 `shot_osconfig.py`） |
 | `tools/dev/shot_patch_fakescreen.py` | 补丁 ▸ 假截图 |
 | `tools/dev/shot_agent.py`（扩第 3 张） | SYSTEM Agent ▸ 会话日志 |
 
@@ -2043,4 +2051,66 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
   页面结构一致，但没有在 Windows 上重拍。
 - `core.conf` 在 `skin/` 下这一点取自样本目录（`samples/os-easy/skin/core.conf`）与
   `teacher_finder` 的既有注释，没有在真实 32 位安装环境里再核对一遍。
+
+## 35. 本版特性（1.18.0：OsEasy 配置页 + 官方配置工具逆向）
+
+### 先逆向，再写代码
+
+厂商的官方配置工具是 `MultiMediaConfigForTradition.exe`（PE32，sha256 `d7dfd4d4…fa9cdfa3`）。
+动手之前先把它挖清楚，报告写在主报告树：
+
+- `reports/others/09_MULTIMEDIACONFIG_REVERSE.md`（490 行，已登记 `reports/README.md` 索引）
+- `docs/analysis/os-easy-config-tool.md`（234 行，落地规格 + 键表 JSON）
+
+关键结论：
+
+| 结论 | 内容 |
+|---|---|
+| 改哪些键 | **11 个业务键**（`RemoteIp`/`channel`/`SearchType`/`IpProto`/`GeneralEducation`/`IpAddressFilter`/`Limit`/`ShowStuMainDlg`/`StuAutoStart`/`StuNavPos`/`StuNavShow`），其余 79 键原样透传 |
+| 怎么写 | 点「保存」后**整体重写** `skin/core.conf`：`/k/v/` 每行一条、CRLF、**键按 ASCII 升序** |
+| `/MD5/` | MD5(所有 key≠MD5 的 key+value 拼接) → 高半字节→低半字节查表 `NPQR6STU7VWX8YZ9`，**与我们既有实现逐项一致** |
+| `/Password/` | **它完全不碰**：无 Mash/DES/HMAC 进保存链，只当普通键透传 → 改配置不会让退出密码失效 |
+| 隐藏副作用 | 写 `TeaSide.ini` 的 `[TeaSide]Flag=0`（**已复刻**）；UDP `127.0.0.1:9030` 发 `{"type":"kill-student"}`、`WinExec` 静默装 KB3033929、按名强杀 16 个进程（**不复刻**） |
+
+### 本版做了什么
+
+**① 新增「OsEasy 配置」页签**（外层第 7 个，紧跟补丁）：安装目录 → 四组 11 键 → 退出密码 → 日志。
+字段由 `features/osconfig/schema.py` 的键表驱动，控件由 `pages/osconfig/form.py` 生成 ——
+键表就是逆向报告里那张表，改名/改范围只改一处。
+
+**② 存储层**：`features/osconfig/conf.py` 的 `CoreConf` 是**按行**的键值模型 ——
+保留未知键、行尾、编码；改一个键只替换那一行；`sort_keys()` 能逐字节复现官方写出的文件
+（已用样本验证：排完与原文件**完全一致**）；写盘 `临时文件 + fsync + os.replace`，留 `.bak`，自动重签。
+
+**③ 行为对齐，但不复刻危险副作用**：`features/osconfig/apply.py` 实现官方的门控与联动 ——
+自动检测只写 `channel`、手动设置只写 `RemoteIp`、`ShowStuMainDlg=0` 时把 `StuAutoStart` 压成 0。
+**不复刻**：静默装系统补丁、无条件杀进程、`Limit=1` 时顺带装管控组件。
+「让改动生效（结束学生端进程）」做成需要确认的按钮。
+
+**④ `TeaSide.ini` 也照官方写**：保存后把 `<安装目录>/TeaSide.ini` 写成 `[TeaSide] Flag=0`
+（标记本机为学生端）。幂等、保留其它节，可用勾选框关掉。
+
+**⑤ 退出密码搬家**：`补丁 ▸ core.conf 密码` → `OsEasy 配置 ▸ 退出密码`。
+理由：它改的是 `core.conf` 的一个字段（配置），不是程序字节；官方配置工具也证明配置与密码是两条链。
+`app.patch.read_pw()/set_pw()/v_conf/v_stu` 保留为转发，外部脚本不受影响。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `test_osconfig_schema` | 11 键齐全；频道 1–30 / IPv4 四段 / `IpProto` 只认 0、6；门控与联动；**排序后与官方文件逐字节一致** |
+| `test_osconfig_apply` | 改一个键只动它；其余键一个不丢；`/MD5/` 重算自洽；非法值不落盘；留 `.bak` |
+| `test_osconfig_teaside` | 写出 19 字节 `[TeaSide]`+`Flag=0`、重复调用不重写、其它节保留 |
+| `tests/gui_smoke.py` | 11 键都渲染出控件、读出样本值；改 `channel` → 保存 → 回读 `9`、`.bak` 存在 |
+| `tests/smoke.py` | ALL PASS |
+| arch / undef / selftest | 159 模块 0 违规、0 问题、OK |
+| 截图 | 新增 `screenshot-osconfig.png`；密码那张已并入，总数仍 19 |
+
+### 本版未能在本机验证的
+
+- **「保存后学生端真的按新配置连」没在本机验证**：这里只有样本，没有能跑起来的学生端。
+  已对齐的是「写出来的字节与官方一致」，运行期行为沿用既有 9003/7777 结论。
+- 官方对**手动模式 IP 的校验细则**（是否要求同网段、是否 ping/ARP 探测）逆向未完全展开，
+  我们只做了「IPv4 四段 0–255 / IPv6 ≤39 字符」这一层，比官方可能更宽松。
+- `Limit=1` 的联动安装（`FUN_0041f6c0`）**故意不实现**，所以本工具设 `Limit=1` 不会自动装管控组件。
 

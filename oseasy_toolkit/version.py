@@ -1,4 +1,4 @@
 # -*- coding: utf-8 -*-
 
-__version__ = "1.17.0"
+__version__ = "1.18.0"
 BUILD = "OsEasy-ToolKit"
