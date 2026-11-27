@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """MMPC UDP 9030 命令目录（19 条，来自静态逆向与现场回归）。
 
-字段: type/desc/risk/fields/replies/warn
+字段: type/desc/risk/fields/replies/warn/senders/trigger
 fields 为 dict 列表：{"name", "type", "default", "hint", "required"}，
 type ∈ str/int/bool/choice（choice 另带 "choices"）；GUI 据此自动生成表单。
 """
@@ -317,6 +317,52 @@ PRESETS = [
 ]
 
 PRESET_BY_KEY = {p["key"]: p for p in PRESETS}
+
+
+# ---------------------------------------------------------------------------
+# 发送方与触发条件（来源：reports/mmpc/05_9030_COMMAND_COVERAGE.md §3.2）
+#
+# 为什么要写在命令目录里：拿到一条命令时，第一反应是"谁会发它、什么时候发"——
+# 这决定了它是"正常业务"还是"只可能来自某个工具"。旧目录只有 type/desc/字段，
+# 于是每个使用者都得回去翻报告。
+#
+# 一句话结论：19 条 = MMPC 通过 9030 能执行的全部动作；且 9030 的角色开关是
+# **只升不降** —— start-teacher 能写 Flag=1，没有任何命令能把 Flag 写回 0。
+# ---------------------------------------------------------------------------
+SENDERS = {
+    "npd-auto": (["Student.exe", "StudentLogic.dll", "MultiMediaConfig.exe"],
+                 "学生端启动 / 断网重连后重新拉起 DeviceControl / 保存配置"),
+    "quit-daemon": (["Student.exe", "UnInstall.exe", "MultiMediaConfig.exe"],
+                    "学生端主窗口初始化 / 卸载 / 保存配置"),
+    "daemon": (["Student.exe", "UnInstall.exe", "MultiMediaConfig.exe"],
+               "同上（与 quit-daemon 同一函数成对发）"),
+    "multi-config": (["Student.exe"], "学生端「安全退出」（MainWnd.h_SafeExit）"),
+    "vdi": (["StudentLogic.dll"], "会话/多媒体通道建立；需 assist + desktop 两字段"),
+    "quit": (["MMPC.exe（自连）"],
+             "服务收到 SERVICE_CONTROL_STOP / SHUTDOWN：自己给自己发一条 quit"),
+    "uninstall": (["UnInstall.exe"], "卸载流程"),
+    "start-teacher": (["Student.exe"],
+                      "切到教师端：写 TeaSide Flag=1 后拉起 Teacher.exe"),
+    "killallproc": (["Student.exe"], "批量强杀流程（构造 cmd1 / cmd3 写 kill*.bat）"),
+    "set-teaAndStu-ip": (["StudentLogic.dll"], "上课 / 收卷会话建立"),
+    "start-multiclient": (["StudentLogic.dll"], "登录前准备广播（在 winlogon 桌面启动）"),
+    "regedit-broadcast": (["MultiClient.exe"], "广播开关状态变化时同步给服务"),
+    "desktop-type": (["StudentLogic.dll"], "查询桌面类型"),
+    "terminal-mac": (["StudentLogic.dll"], "登录 / 取终端标识"),
+    "idv-terminal-mac": (["MultiClient.exe"], "IDV 终端标识上报"),
+    "set-time": (["StudentLogic.dll"], "会话建立时校时"),
+    "kill-deviceControl": (["UnInstall.exe"], "卸载流程（先解保护再杀）"),
+    "kill-student": (["UnInstall.exe", "MultiMediaConfig.exe",
+                      "MultiMediaConfigForTradition.exe"],
+                     "卸载 / 保存配置后让学生端重载（本工具不用它，改用显式按钮）"),
+    "start-lissNet": (["StudentLogic.dll"], "LISS 审计组件部署"),
+}
+
+for _cmd in COMMANDS:
+    _senders, _trigger = SENDERS.get(_cmd["type"], ((), ""))
+    _cmd["senders"] = list(_senders)
+    _cmd["trigger"] = _trigger
+
 
 
 def preset(key):

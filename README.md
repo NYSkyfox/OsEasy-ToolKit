@@ -236,7 +236,8 @@ OsEasy 配置 → 抓包 → 高级 → 解锁 → 其他，最后附扫描对�
 
 #### 子页签：9030 命令
 
-左：目标/批量 + 扫描入口 + 19 条命令表；中：预设组合 → 参数 → 报文正文；右：发送报文 + 日志。
+左：目标/批量 + 扫描入口 + 19 条命令表；中：预设组合 → 参数（含该命令的**发送方与触发条件**）
+→ 报文正文；右：发送报文 + 日志。
 批量只用于无状态 UDP（见 §5）。
 
 ![9030](docs/screenshot-9030.png)
@@ -2113,4 +2114,61 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
 - 官方对**手动模式 IP 的校验细则**（是否要求同网段、是否 ping/ARP 探测）逆向未完全展开，
   我们只做了「IPv4 四段 0–255 / IPv6 ≤39 字符」这一层，比官方可能更宽松。
 - `Limit=1` 的联动安装（`FUN_0041f6c0`）**故意不实现**，所以本工具设 `Limit=1` 不会自动装管控组件。
+
+## 36. 本版修正（1.18.1：9030 命令面穷尽性复核 + 发送方上界面）
+
+### 起因
+
+看 `kill-student` 和 `start-teacher` 时冒出的三个疑问：9030 是不是只有 19 条？「教师端→学生端」
+的反向命令到底有没有？每条命令是谁在什么情况下发的？旧报告 §4.3 自己就写着「诚实披露」，
+还挂了 6 个「内联常量 VA 待补」和 8 条「发送方未定位」。
+
+### 结论（`reports/mmpc/05_9030_COMMAND_COVERAGE.md`，344 行）
+
+| 问题 | 结论 |
+|---|---|
+| 19 条是否穷尽 | **是**。19 级 `std::string::operator==` 链，19 个字面量各仅 1 个 xref，全部落在 `0x438b70–0x439dee` 且地址单调；链尾直接是函数收尾，**无第 20 条**、无整数/跳表分派、无第二个读 `type` 的函数 |
+| 旧报告「6 个内联常量」 | **夸大**：`multi-config`/`uninstall`/`start-teacher`/`killallproc` 一直在字符串表里；只有 `vdi`(`0x46b79c`)、`quit`(`0x46b7dc`) 因长度低于 Ghidra 阈值未收表 |
+| 8 条「发送方未定位」 | **全部闭合**，并翻出两个被误判的客户端：`MultiClient.exe`（`regedit-broadcast`、`idv-terminal-mac`）、`UnInstall.exe`（`uninstall`/`kill-deviceControl`/`kill-student`/`daemon`/`quit-daemon`） |
+| 「教师端→学生端」 | **静态不存在**。MMPC 全二进制只有 `FUN_00435230` 读、`FUN_0043b930`（`start-teacher`）写，且只写 `L"1"`；19 条处理体无一条写 `Flag=0` |
+| 谁写 `Flag=0` | 本机工具（`MultiMediaConfigForTradition`/`MultiMediaConfig`）与 `Student.exe` 的狗失败分支；**不经 9030** |
+| 角色何时生效 | MMPC **只在服务启动时读一次** `Flag`（`FUN_00435230` 唯一调用者是 `ServiceMain`），所以只写 `0` 不重启不切换 |
+
+一句话：**9030 是一个「只升不降」的角色开关面** —— 能被远程推到教师端，不能远程推回学生端。
+
+### 本版改了什么
+
+**① 命令目录补「发送方 + 触发条件」**：`domain/commands/mmpc9030.py` 新增 `SENDERS` 表并在
+import 时并入 19 条命令（`senders` / `trigger` 两个键）。9030 页选中任一命令时，参数区下方直接显示
+「发送方: … · 触发: …」，不用再翻报告。
+
+**② 反向结论入库**：smoke 新增 `test_mmpc_command_senders` —— 19 条必须有发送方与触发条件、
+`quit` 的发送方必须是 MMPC 自己、目录里不得出现 `Teacher.exe`/`MainLogic.dll`（它们不是 9030 客户端）、
+且不得出现写 `Flag=0` 的命令。
+
+**③ 报告树同步**：`reports/mmpc/05_9030_COMMAND_COVERAGE.md` + `reports/README.md` 索引；
+旧报告 §3.3/§3.4/§4.2/§4.3/§10.4 顶部各加「⚠️ 见 05 报告勘误」（正文未改，勘误集中在新报告 §5 E1–E8）。
+
+### 复核方式（我自己独立验过的部分）
+
+报告的命令字面量地址按 `0x400000` 基址给（PE 头声明的是 `0x68000`，两者差一个加载基址）。按
+「VA − 0x400000 = RVA → 文件偏移」换算后逐个对字节：`0x46b79c`→`0x6ab9c`=`vdi\0`、
+`0x46b7dc`→`0x6abdc`=`quit\0`、`0x46b770`→`0x6ab70`=`multi-config\0`、
+`0x46b800`→`0x6ac00`=`killallproc\0`，**全部命中**。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `test_mmpc_command_senders` | 19 条均有发送方/触发；`quit`=MMPC 自连；无 Teacher/MainLogic；无写 `Flag=0` 的命令 |
+| `tests/smoke.py` / `gui_smoke.py` | ALL PASS / OK（9030 页选中命令后参数区多一行发送方说明） |
+| arch / undef / selftest | 159 模块 0 违规、0 问题、OK |
+
+### 仍未闭合
+
+- `MultiMediaConfig.exe` 第三处 `TeaSide` 写入（`0x41e5ca`，`Limit`/`RegisterType` 分支）**写什么值未定**，
+  值来自一次调用返回；该二进制无反编译缓存、冷导入超时，需单独安排一次反编译。
+- 各发送方的**精确 UI 事件名**只到「函数级 + 资源串线索」（如 `TurnOffTeacher`、`MainWnd.h_SafeExit`），
+  要闭合得追 `FUN_00493a80`(51 KB)/`FUN_10076160`(110 KB)/`FUN_10083d20`(53 KB) 的消息绑定。
+- `MultiClient.exe!0x42d9e0` 到底是裸 UDP 9030 还是 `ws://127.0.0.1:9030` 未定论（不影响 19 条结论）。
 

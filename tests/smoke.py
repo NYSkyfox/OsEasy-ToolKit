@@ -987,6 +987,26 @@ def test_patch_multi_site():
     assert open(os.path.join(SAMPLE, "Student.exe"), "rb").read().count(second["anchor"]) == 1
 
 
+def test_mmpc_command_senders():
+    """9030 命令目录要带「发送方 / 触发条件」，且不违反逆向结论（教师端不发 9030）。"""
+    from oseasy_toolkit.domain.commands import mmpc9030 as M
+
+    assert len(M.COMMANDS) == 19
+    for cmd in M.COMMANDS:
+        assert cmd.get("senders"), "缺发送方: %s" % cmd["type"]
+        assert cmd.get("trigger"), "缺触发条件: %s" % cmd["type"]
+    # 关键归属（05 报告 §3.2）
+    assert "Student.exe" in M.get("start-teacher")["senders"]
+    assert "UnInstall.exe" in M.get("kill-student")["senders"]
+    assert M.get("quit")["senders"] == ["MMPC.exe（自连）"]
+    # 教师端/MainLogic 不是 9030 发送方，别写回目录里
+    for cmd in M.COMMANDS:
+        assert "Teacher.exe" not in cmd["senders"], cmd["type"]
+        assert "MainLogic.dll" not in cmd["senders"], cmd["type"]
+    # 角色开关只升不降：目录里不存在写 Flag=0 的命令
+    assert not any(c.get("writes_flag") == 0 for c in M.COMMANDS)
+
+
 def test_osconfig_schema():
     """OsEasy 配置：11 个键都存在、校验/门控/联动与官方一致、排序能逐字节复现官方文件。"""
     from oseasy_toolkit.features.osconfig import CoreConf, apply, schema
@@ -3298,6 +3318,7 @@ def main():
     check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
     check("core.conf 定位(skin/ 优先)", test_core_conf_path)
     check("core.conf 键值模型(往返/最小改动/重签)", test_core_conf_model)
+    check("9030 命令目录带发送方/触发条件", test_mmpc_command_senders)
     check("OsEasy 配置键表(11 键/校验/门控/排序)", test_osconfig_schema)
     check("OsEasy 配置写盘(只改目标键/重签/不丢键)", test_osconfig_apply)
     check("TeaSide.ini 学生端标记(幂等/保留其它节)", test_osconfig_teaside)

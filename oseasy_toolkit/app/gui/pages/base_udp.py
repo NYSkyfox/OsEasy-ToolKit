@@ -199,6 +199,15 @@ class UdpBatchTab(ttk.Frame):
             w.destroy()
         self.form = FormBuilder(self.form_holder, cmd.get("fields") or [])
         self.form.pack(fill="x")
+        # 「发送方 / 触发条件」跟着命令走：用这条命令之前先知道谁会发它
+        meta = []
+        if cmd.get("senders"):
+            meta.append("发送方: " + "、".join(cmd["senders"]))
+        if cmd.get("trigger"):
+            meta.append("触发: " + cmd["trigger"])
+        if meta:
+            ttk.Label(self.form_holder, text=" · ".join(meta), foreground="#666666",
+                      wraplength=420, justify="left").pack(fill="x", pady=(6, 0))
         self.current = cmd
         for var in self.form.vars.values():
             var.trace_add("write", lambda *_a: self._refresh_preview())
