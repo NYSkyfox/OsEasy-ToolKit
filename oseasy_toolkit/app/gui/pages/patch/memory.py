@@ -106,17 +106,17 @@ class MemoryPage(ttk.Frame):
         self.mem_tree.bind("<<TreeviewSelect>>", self._on_select)
         side = ttk.Frame(self)
         side.grid(row=2, column=0, columnspan=3, sticky="we")
+        # 左组：勾选类；右组：刷新/间隔/自动。两类不再挤成一排
         ttk.Button(side, text="全选/反选", command=self.toggle_all).pack(side="left")
         ttk.Button(side, text="全部还原", command=self.restore_all).pack(side="left", padx=4)
-        ttk.Button(side, text="刷新状态", command=self.refresh_status).pack(side="left")
-        # 进程状态多久看一次：就摆在「刷新状态」旁边，改完下一轮就按新间隔跑
-        self.fld_watch = IntervalField(side, "patch.watch_ms", label="刷新间隔",
-                                       on_error=lambda m: self.log.log(m, "warn"))
-        self.fld_watch.pack(side="left", padx=(8, 2))
-        # 全局自动 Patch：放在这一组右边，勾上 = 对所有内存补丁生效
         self.chk_auto = ttk.Checkbutton(side, text="自动 Patch（全部内存补丁）",
                                         variable=self.v_auto, command=self._on_auto)
-        self.chk_auto.pack(side="left", padx=(10, 2))
+        self.chk_auto.pack(side="right", padx=(0, 2))
+        # 进程状态多久看一次：就在「刷新状态」旁边，改完下一轮按新间隔跑
+        self.fld_watch = IntervalField(side, "patch.watch_ms", label="刷新间隔",
+                                       on_error=lambda m: self.log.log(m, "warn"))
+        self.fld_watch.pack(side="right", padx=(0, 12))
+        ttk.Button(side, text="刷新状态", command=self.refresh_status).pack(side="right")
         self.lbl_mem = ttk.Label(self, text="", foreground="#666666",
                                  wraplength=780, justify="left")
         self.lbl_mem.grid(row=3, column=0, columnspan=3, sticky="w")

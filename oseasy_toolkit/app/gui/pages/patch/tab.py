@@ -49,7 +49,35 @@ class PatchTab(ttk.Frame):
         self._build_tools()
         self.rowconfigure(2, weight=1)
         self.columnconfigure(0, weight=1)
+        self._sync_actions()
         self.refresh()
+
+    def _sync_actions(self):
+        """勾选/选中变化时刷新按钮上的计数与可用状态（不用来回找"能不能点"）。"""
+        files = getattr(self, "files", None)
+        if files is None or not hasattr(self, "btn_apply"):
+            return
+        n = len(files.selected)
+        busy = bool(getattr(self, "_refbusy", False)) or bool(getattr(self, "_batch_busy", False))
+        self.btn_apply.config(text=("应用选中 (%d)" % n) if n else "应用选中",
+                              state=("normal" if (n and not busy) else "disabled"))
+        self.btn_restore.config(text=("还原选中 (%d)" % n) if n else "还原选中",
+                                state=("normal" if (n and not busy) else "disabled"))
+        has_cur = bool(files.current_key())
+        self.btn_one_apply.config(state=("normal" if (has_cur and not busy) else "disabled"))
+        self.btn_one_restore.config(state=("normal" if (has_cur and not busy) else "disabled"))
+
+    def _apply_current(self):
+        """只对表格里当前选中的那一行应用补丁。"""
+        key = self.files.current_key()
+        if key:
+            self.files.apply_keys([key])
+
+    def _restore_current(self):
+        """只对表格里当前选中的那一行从 .bak 还原。"""
+        key = self.files.current_key()
+        if key:
+            self.files.restore_keys([key])
 
     def _build_dir(self):
         top = ttk.LabelFrame(self, text="安装目录", padding=4)
@@ -60,8 +88,9 @@ class PatchTab(ttk.Frame):
         ttk.Button(top, text="打开", command=self._open_dir).grid(row=0, column=3)
         self.btn_check = ttk.Button(top, text="检测状态", command=self.refresh)
         self.btn_check.grid(row=0, column=4, padx=4)
+        # 摘要挪到同一行右侧：原来它单独占一行，把表格压矮了 20 多像素
         self.lbl_summary = ttk.Label(top, text="", foreground="#666666")
-        self.lbl_summary.grid(row=1, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        self.lbl_summary.grid(row=0, column=5, sticky="w", padx=(12, 0))
         self.v_dir.trace_add("write", self._sync_paths)
 
     def _build_main(self):
@@ -71,27 +100,39 @@ class PatchTab(ttk.Frame):
         # 再按「左 → 右」的顺序加进 paned，保证子页顺序与拆分前一致。
         right = ttk.Panedwindow(paned, orient="vertical")
         det = ttk.LabelFrame(right, text="详情", padding=4)
-        right.add(det, weight=2)
-        self.detail = tk.Text(det, height=9, wrap="word", font=("Consolas", 9),
+        # 详情内容通常只有 6~8 行，给太多高度只会空着；日志才需要空间
+        right.add(det, weight=1)
+        self.detail = tk.Text(det, height=7, wrap="word", font=("Consolas", 9),
                               background="#fbfbfb")
         dbar = ttk.Scrollbar(det, orient="vertical", command=self.detail.yview)
         self.detail.configure(yscrollcommand=dbar.set, state="disabled")
         self.detail.grid(row=0, column=0, sticky="nsew")
         dbar.grid(row=0, column=1, sticky="ns")
+        # 单条操作：不用先去左边勾选，选中一行就能直接改这一条
+        opbar = ttk.Frame(det)
+        opbar.grid(row=1, column=0, columnspan=2, sticky="we", pady=(2, 0))
+        ttk.Label(opbar, text="只改这一条：", foreground="#666666").pack(side="left")
+        self.btn_one_apply = ttk.Button(opbar, text="应用", width=6,
+                                        command=self._apply_current)
+        self.btn_one_apply.pack(side="left", padx=(2, 2))
+        self.btn_one_restore = ttk.Button(opbar, text="还原", width=6,
+                                          command=self._restore_current)
+        self.btn_one_restore.pack(side="left")
         det.rowconfigure(0, weight=1)
         det.columnconfigure(0, weight=1)
         logf = ttk.LabelFrame(right, text="日志", padding=4)
-        right.add(logf, weight=3)
-        self.log = LogPanel(logf, height=10)
-        self.log.pack(fill="both", expand=True)
+        right.add(logf, weight=2)
         btns = ttk.Frame(logf)
-        btns.pack(fill="x", pady=(2, 0))
+        btns.pack(side="bottom", fill="x", pady=(2, 0))   # 先占住底部，日志再吃剩余高度
+        self.log = LogPanel(logf, height=8)
+        self.log.pack(fill="both", expand=True)
         ttk.Button(btns, text="清空", command=self.log.clear).pack(side="right")
         ttk.Button(btns, text="保存", command=self._save_log).pack(side="right", padx=4)
         self.files = FilesPage(paned, self.app, self.v_dir, self.log, self.detail,
-                               self._log_cb, self._run_batch)
-        paned.add(self.files, weight=3)
-        paned.add(right, weight=2)
+                               self._log_cb, self._run_batch,
+                               on_change=self._sync_actions)
+        paned.add(self.files, weight=6)
+        paned.add(right, weight=4)
 
     def _build_actions(self):
         bar = ttk.Frame(self)
@@ -105,14 +146,20 @@ class PatchTab(ttk.Frame):
         ent = ttk.Entry(bar, textvariable=self._search, width=16)
         ent.pack(side="left", padx=(2, 8))
         self._search.trace_add("write", lambda *_a: self._render())
-        for text, cmd in (("全选/反选", self._toggle_select_all),
-                          ("应用选中", self.apply_selected),
-                          ("还原选中", self.restore_selected),
-                          ("备份全部回滚", self.rollback_all),
-                          ("导出报告", self.export_report)):
-            btn = ttk.Button(bar, text=text, command=cmd)
-            btn.pack(side="left", padx=(8, 2) if text == "应用选中" else 2)
-            self._action_buttons.append(btn)
+        # 勾选类留在左边（贴着表格），执行类靠右：两类动作不再混在一起
+        self.btn_sel_all = ttk.Button(bar, text="全选/反选", command=self._toggle_select_all)
+        self.btn_sel_all.pack(side="left", padx=(4, 2))
+        self.btn_export = ttk.Button(bar, text="导出报告", command=self.export_report)
+        self.btn_export.pack(side="right", padx=2)
+        self.btn_rollback = ttk.Button(bar, text="备份全部回滚", command=self.rollback_all)
+        self.btn_rollback.pack(side="right", padx=2)
+        ttk.Separator(bar, orient="vertical").pack(side="right", fill="y", padx=10)
+        self.btn_restore = ttk.Button(bar, text="还原选中", command=self.restore_selected)
+        self.btn_restore.pack(side="right", padx=2)
+        self.btn_apply = ttk.Button(bar, text="应用选中", command=self.apply_selected)
+        self.btn_apply.pack(side="right", padx=2)
+        self._action_buttons = [self.btn_sel_all, self.btn_apply, self.btn_restore,
+                               self.btn_rollback, self.btn_export]
         # 进度条/结果文字平时不显示：空闲时它只是一条空凹槽，看着像个
         # 不明用途的控件（用户报的「右上角多出来的东西」就是它）。
         self.prog = ttk.Progressbar(bar, mode="determinate", maximum=100, length=120)
@@ -255,11 +302,14 @@ class PatchTab(ttk.Frame):
     def _set_refbusy(self, busy):
         """检测期间禁用相关按钮，避免重复点（按钮本身也是防重入的一层）。"""
         state = "disabled" if busy else "normal"
-        for btn in [self.btn_check] + list(self._action_buttons):
+        self._refbusy = bool(busy)
+        for btn in [self.btn_check, self.btn_sel_all, self.btn_rollback, self.btn_export]:
             try:
                 btn.configure(state=state)
             except tk.TclError:
                 pass
+        # 应用/还原要同时看"有没有勾选"和"是否正在检测"，交给 _sync_actions 决定
+        self._sync_actions()
 
     def _refresh_done(self, rep):
         self._refreshing = False

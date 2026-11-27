@@ -23,7 +23,8 @@ class FilesPage(ttk.Frame):
       run_batch 批量执行入口（进度条 + 汇总 + 完成后整体刷新）
     """
 
-    def __init__(self, parent, app, v_dir, log, detail, log_cb, run_batch):
+    def __init__(self, parent, app, v_dir, log, detail, log_cb, run_batch,
+                 on_change=None):
         ttk.Frame.__init__(self, parent)
         self.app = app
         self.v_dir = v_dir
@@ -31,6 +32,7 @@ class FilesPage(ttk.Frame):
         self.detail = detail
         self._log_cb = log_cb
         self._run_batch = run_batch
+        self._on_change = on_change      # 勾选变化时通知外壳刷新按钮上的计数
         self.selected = set()
         self.rows = []
         self._row_by_key = {}
@@ -41,15 +43,21 @@ class FilesPage(ttk.Frame):
 
     # ---- 构建 ----------------------------------------------------------
     def _build(self):
-        cols = ("sel", "state", "pstate", "name", "kind", "files", "note")
-        self.tree = ttk.Treeview(self, columns=cols, show="headings", height=12)
-        for col, title, width in (("sel", "☑", 30), ("state", "状态", 88),
-                                  ("pstate", "进程状态", 78),
-                                  ("name", "名称", 226), ("kind", "类型", 76),
-                                  ("files", "目标文件", 168), ("note", "备注", 150)):
+        # 列数从 7 压到 5：去掉「类型」（并入名称前缀）和「备注」（每行都是同一句
+        # "重启进程/系统后生效"，纯噪音，改在详情面板里说明）。
+        cols = ("sel", "state", "pstate", "name", "files")
+        # 行高只能通过 Style 改（Treeview 没有 rowheight 构造参数），中文行距松一点更好读
+        style = ttk.Style(self)
+        style.configure("Patch.Treeview", rowheight=22)
+        self.tree = ttk.Treeview(self, columns=cols, show="headings", height=12,
+                                 style="Patch.Treeview")
+        for col, title, width in (("sel", "☑", 32), ("state", "状态", 80),
+                                  ("pstate", "进程状态", 86),
+                                  ("name", "目标（类型 · 名称）", 340),
+                                  ("files", "涉及文件", 150)):
             self.tree.heading(col, text=title)
             self.tree.column(col, width=width, anchor="w",
-                             stretch=(col in ("name", "files", "note")))
+                             stretch=(col in ("name", "files")))
         self.tree.tag_configure("err", foreground="#b00020")
         self.tree.tag_configure("done", foreground="#1e7b34")
         self.tree.tag_configure("ok", foreground="#1f4e79")
@@ -65,7 +73,7 @@ class FilesPage(ttk.Frame):
         self.tree.bind("<<TreeviewSelect>>", self._on_select)
         self.tree.bind("<space>", lambda _e: self.toggle_current())
         self.lbl_hint = ttk.Label(
-            self, text="点行任意位置切换勾选；双击查看详情；空格切换当前行。",
+            self, text="点行切换勾选；双击看详情；空格切换当前行。",
             foreground="#666666")
         self.lbl_hint.grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
@@ -138,15 +146,32 @@ class FilesPage(ttk.Frame):
             self._insert_row(row)
         n = len(self.tree.get_children())
         self.lbl_hint.config(
-            text="显示 %d 项 · 点行任意位置切换勾选，双击看详情" % n)
+            text="显示 %d 项 · 点行切换勾选（勾了才能批量应用）· 选中一行可在右侧直接应用到这一条" % n)
+        self._notify()
+
+    #: 类型前缀：把「类型」列省掉又不丢信息
+    KIND_PREFIX = {"文件方案": "文件", "扩展目标": "扩展", "MMPC 文件": "服务"}
+
+    def _display_name(self, row):
+        return "[%s] %s" % (self.KIND_PREFIX.get(row["kind"], row["kind"]), row["name"])
+
+    @staticmethod
+    def _files_text(row):
+        """涉及文件只显示第一个 + 其余数量，完整清单看右侧详情。
+        （'Teacher.exe, Student.exe' 这种在窄列里只会被截成半截，反而误导。）"""
+        files = row["files"] or []
+        if not files:
+            return "-"
+        if len(files) == 1:
+            return files[0]
+        return "%s +%d" % (files[0], len(files) - 1)
 
     def _insert_row(self, row):
         mark = "☑" if row["key"] in self.selected else "☐"
         self.tree.insert("", "end", iid=row["key"],
                          tags=(ROW_TAGS.get(row["tag"], "info"),),
                          values=(mark, row["state"], self._pstate(row),
-                                 row["name"], row["kind"],
-                                 ", ".join(row["files"]), row["note"]))
+                                 self._display_name(row), self._files_text(row)))
 
     # ---- 进程状态 ------------------------------------------------------
     def _pstate(self, row):
@@ -175,6 +200,19 @@ class FilesPage(ttk.Frame):
                 values[2] = self._pstate(row)
                 self.tree.item(key, values=values)
 
+    def _notify(self):
+        """勾选/渲染变化后通知外壳（按钮上的计数要跟着变）。"""
+        if self._on_change is not None:
+            try:
+                self._on_change()
+            except Exception:            # noqa: BLE001 - 刷新按钮不该影响主流程
+                pass
+
+    def current_key(self):
+        """表格里当前选中的行（不勾选也能对单条操作）。"""
+        sel = self.tree.selection()
+        return sel[0] if sel else None
+
     def mark_row(self, key, state=None, tag=None, ok=None):
         if key not in self._row_by_key:
             return
@@ -198,6 +236,7 @@ class FilesPage(ttk.Frame):
         else:
             self.selected.add(key)
         self.mark_row(key)
+        self._notify()
         if key in self._row_by_key:
             self.show_detail(self._row_by_key[key])
 
@@ -223,10 +262,12 @@ class FilesPage(ttk.Frame):
         sel = self.tree.selection()
         if sel and sel[0] in self._row_by_key:
             self.show_detail(self._row_by_key[sel[0]])
+        self._notify()
 
     def select_all(self, on):
         self.selected = set(r["key"] for r in self.visible_rows()) if on else set()
         self.render()
+        self._notify()
 
     def toggle_all(self):
         """全选/反选（一个按钮）：可见行已全选则清空，否则全选。
@@ -255,6 +296,7 @@ class FilesPage(ttk.Frame):
                 keys.add(row["key"])
         self.selected = keys
         self.render()
+        self._notify()
         self.log.log("已选中 %d 项可应用目标（已修改/缺失项不选）" % len(keys), "info")
 
     def show_detail(self, row):
@@ -322,8 +364,13 @@ class FilesPage(ttk.Frame):
             self.log.log("目标进程未结束，继续执行；文件补丁在进程重启后完全生效", "warn")
         return True
 
-    def apply_selected(self):
-        keys = [r["key"] for r in self.rows if r["key"] in self.selected]
+    def selected_keys(self):
+        """按表格顺序返回已勾选的 key。"""
+        return [r["key"] for r in self.rows if r["key"] in self.selected]
+
+    def apply_keys(self, keys):
+        """对给定 key 列表应用补丁（工具栏批量与「应用此条」共用一条路径）。"""
+        keys = [k for k in keys if k in self._row_by_key]
         if not keys:
             self.log.log("未选中任何项", "warn")
             return
@@ -343,8 +390,13 @@ class FilesPage(ttk.Frame):
             return
         self._run_batch(self.apply_items(keys), "应用补丁")
 
-    def restore_selected(self):
-        keys = [r["key"] for r in self.rows if r["key"] in self.selected]
+    def apply_selected(self):
+        """工具栏「应用选中」：作用于所有勾选行。"""
+        return self.apply_keys(self.selected_keys())
+
+    def restore_keys(self, keys):
+        """对给定 key 列表从 .bak 还原（工具栏批量与「还原此条」共用）。"""
+        keys = [k for k in keys if k in self._row_by_key]
         if not keys:
             self.log.log("未选中任何项", "warn")
             return
@@ -368,6 +420,10 @@ class FilesPage(ttk.Frame):
         if not self.app.confirm("从 .bak 还原 %d 个目标？%s" % (len(items), extra)):
             return
         self._run_batch(items, "还原补丁")
+
+    def restore_selected(self):
+        """工具栏「还原选中」：作用于所有勾选行。"""
+        return self.restore_keys(self.selected_keys())
 
     def rollback_all(self):
         files = verify.backup_files(self.v_dir.get())
