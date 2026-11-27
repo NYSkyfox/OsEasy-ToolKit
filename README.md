@@ -1489,3 +1489,59 @@ C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system
 | `python3 main.py --selftest` | OK |
 | `python3 tests/smoke.py` | ALL PASS（含新增用例） |
 | `tests/gui_smoke.py` | OK（补丁页/9030/内存补丁/Agent/抓包全过） |
+
+## 26. 本版修正（1.13.0：补丁页交互重做）
+
+### 六项改动
+
+| # | 改动 | 落地位置 |
+|---|---|---|
+| 1 | 内存 patch 表**移除编号列** | `app/gui/pages/patch/memory.py` 的 `COLS` |
+| 2 | 文件 patch 上方「全选可应用」+「全不选」**合并为「全选/反选」** | `patch/tab.py` 动作栏 |
+| 3 | 内存 patch **勾选即启用、取消即还原**（不再有「启用选中/还原选中」） | `memory.py::toggle` → `_submit` |
+| 4 | 文件 patch 新增**「进程状态」列**；执行前若进程在跑则弹三态提示 | `files.py::_pstate` / `_handle_running` |
+| 5 | 内存 patch 新增**「进程状态」列** | `memory.py::tick` |
+| 6 | 内存 patch 新增**「自动」列**：进程没跑也能登记，启动即打，且跨多次启停保持 | `features/patch/procwatch.py::plan_tick` |
+
+### 内存 patch 的三列语义
+
+| 列 | 含义 |
+|---|---|
+| ☑（勾选） | 启用开关：勾上立刻打，取消立刻还原 |
+| 自动 | 跨启停保持：进程跑过又退出时，没勾的行会被**撤销勾选**（避免下次被悄悄改一个你已经不在意的进程）；勾了的行会一直保留，进程每次启动都重新打，直到你自己取消 |
+| 补丁 | 运行时状态：未启用 / 启用中… / 已启用 / 失败 / 待进程启动 / 仅支持 Windows |
+
+「状态」列仍然只表示**可定位性**（可定位、可定位 ×N、不可定位），与运行时状态分成两列，互不覆盖。
+
+### 进程观测
+
+新增 `features/patch/procwatch.py`（纯逻辑，无 tkinter、无线程）：
+
+* `snapshot()` 取进程表（Windows 用 `platform.win.process.list_processes`，其它平台返回空）；
+* `status_of()` 返回 `运行中 / 未运行 / 未知`。**快照为空时给「未知」而不是「未运行」**，否则 Linux 开发机会把每一行都显示成进程没跑；
+* `procs_for_names()` 把模块名反查成进程名（`MainLogic.dll → Teacher.exe`、`StudentLogic.dll → Student.exe`），因为 .dll 没有独立进程；
+* `plan_tick(intents, auto, applied, seen, procs)` 是状态机核心，返回四条通道：该打的、该还原的、进程退出导致失效的、该撤销勾选的。
+
+GUI 侧由 `PatchTab` 的看门狗每 2 秒驱动一次（`WATCH_MS = 2000`），同一份快照喂给文件页与内存页；
+异常只记前 3 次日志，绝不让轮询把界面带崩。
+
+### 第 4 条的提示不是硬约束
+
+点「应用选中」时若目标进程在跑，弹三态框：
+
+| 选择 | 行为 |
+|---|---|
+| 是 | `taskkill /F /IM` 结束这些进程，然后继续 |
+| 否 | **不结束，直接继续**（文件补丁在进程重启后完全生效） |
+| 取消 | 不执行本次操作 |
+
+「还原选中」同样会问一次（还原也算改文件）。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `tools/arch_check.py --strict` | 150 模块，0 违规 |
+| `tests/smoke.py` | ALL PASS，新增「内存 patch 自动状态机(进程启停)」6 组边界 |
+| `tests/gui_smoke.py` | OK，新增列结构（无编号、有进程状态/自动）、勾选即生效、自动列切换、按钮合并 |
+| 界面截图 | 文件表 7 列、内存表 10 列，按钮栏为「全选/反选｜应用选中｜还原选中｜备份全部回滚｜导出报告」 |

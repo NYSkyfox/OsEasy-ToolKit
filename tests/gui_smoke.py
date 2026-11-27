@@ -101,16 +101,49 @@ def main():
         assert len(app.patch.tree.get_children()) == 1, app.patch.tree.get_children()
         app.patch._search.set("")
         app.patch._render()
-        # 全选可应用 / 全不选
+        # 全选/反选：一个按钮，空 -> 全选，再点 -> 清空
+        app.patch._toggle_select_all()
+        assert len(app.patch.selected) == expect_rows, len(app.patch.selected)
+        app.patch._toggle_select_all()
+        assert not app.patch.selected, app.patch.selected
         app.patch._select_applicable()
         assert len(app.patch.selected) == expect_rows, len(app.patch.selected)
         app.patch._select_all(False)
         assert not app.patch.selected
-        # 内存 patch 表
+        # 文件表新增「进程」列（紧跟在状态列后）
+        cols = app.patch.tree["columns"]
+        cols = tuple(cols) if not isinstance(cols, str) else tuple(cols.split())
+        assert cols[2] == "pstate", cols
+        assert app.patch.tree.heading("pstate")["text"] == "进程状态"
+        # 内存 patch 表：编号列已移除，新增「进程状态」与「自动」
+        mem_cols = app.patch.mem_tree["columns"]
+        mem_cols = tuple(mem_cols) if not isinstance(mem_cols, str) else tuple(mem_cols.split())
+        assert "num" not in mem_cols, mem_cols
+        assert "pstate" in mem_cols and "auto" in mem_cols, mem_cols
+        assert app.patch.mem_tree.heading("pstate")["text"] == "进程状态"
+        assert app.patch.mem_tree.heading("auto")["text"] == "自动"
         assert len(app.patch.mem_tree.get_children()) == len(_pt2.MEM_PATCHES)
+        # 勾选即启用 / 取消即还原；自动列单独切换（Linux 打不上包，但意图与显示要正确）
+        num0 = _pt2.MEM_PATCHES[0]["num"]
+        app.patch.mem_tree.selection_set(num0)
+        app.patch.memory.toggle(num0)
+        pump(app, 0.1)
+        assert num0 in app.patch.mem_selected, app.patch.mem_selected
+        assert "☑" in app.patch.mem_tree.item(num0, "values")[0]
+        app.patch.memory.toggle_auto(num0)
+        pump(app, 0.1)
+        assert num0 in app.patch.mem_auto, app.patch.mem_auto
+        assert "☑" in app.patch.mem_tree.item(num0, "values")[4]
+        app.patch.memory.toggle_auto(num0)
+        app.patch.memory.toggle(num0)
+        pump(app, 0.1)
+        assert num0 not in app.patch.mem_selected, app.patch.mem_selected
+        assert num0 not in app.patch.mem_auto, app.patch.mem_auto
+        assert "☐" in app.patch.mem_tree.item(num0, "values")[0]
         app.patch._mem_select_all(True)
         assert len(app.patch.mem_selected) == len(_pt2.MEM_PATCHES)
         app.patch._mem_select_all(False)
+        assert not app.patch.mem_selected
         # 备份页
         app.patch._backup_refresh()
         assert "共 0 个备份文件" in app.patch.lbl_bak.cget("text")
@@ -270,23 +303,22 @@ def main():
         mem_rows = app.patch.mem_tree.get_children()
         from oseasy_toolkit.features.patch import tables as _pt
         assert len(mem_rows) == len(_pt.MEM_PATCHES), (len(mem_rows), len(_pt.MEM_PATCHES))
-        # 多点补丁在表里应显示 "可定位 ×2"
+        # 多点补丁在表里应显示 "可定位 ×2"（补丁列在它之后，故取 [-2]）
         for num in ("⑦", "⑨"):
             vals = app.patch.mem_tree.item(num, "values")
-            assert "×2" in str(vals[-1]), (num, vals)
+            assert "×2" in str(vals[-2]), (num, vals)
+        # 勾选即启用：Linux 上打不上包，但意图、日志与「补丁」列必须给出明确结论
         app.patch._mem_select_all(True)
         assert len(app.patch.mem_selected) == len(_pt.MEM_PATCHES)
-        app.confirm = lambda *a, **k: True
-        app.patch._mem_run(True)
-        # 等"完成"那条（"内存 patch 启用：成功 N / M"），不是"开始"那条——
-        # 逐条结果在工作线程里打，早读 dump 会读不到平台提示
-        assert pump_until(app, lambda: "内存 patch 启用：" in app.patch.log.dump(), timeout=15), \
-            app.patch.log.dump()[-400:]
+        pump(app, 0.2)
         dump = app.patch.log.dump()
         if sys.platform != "win32":
             assert "仅支持 Windows" in dump, dump[-400:]
+            assert "仅支持 Windows" in str(app.patch.mem_tree.item("⑦", "values")[-1]), \
+                app.patch.mem_tree.item("⑦", "values")
         assert "Traceback" not in dump and "has no attribute" not in dump, dump[-600:]
         app.patch._mem_select_all(False)
+        assert not app.patch.mem_selected
 
         # ---- Agent 页：假 Agent 连入后走与真实投放相同的回调 ----
         from fixtures.fake_agent import FakeAgent

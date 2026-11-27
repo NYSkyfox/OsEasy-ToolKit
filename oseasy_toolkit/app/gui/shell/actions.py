@@ -12,6 +12,25 @@ def confirm(app, text):
     return messagebox.askyesno("确认", text, parent=app)
 
 
+def ask_kill(app, names, title="进程正在运行"):
+    """目标进程在跑时的三态提示（不是硬约束，用户拒绝也照常继续）。
+
+    返回 True  = 先结束这些进程再继续
+          False = 不结束，直接继续
+          None  = 取消本次执行
+    """
+    if not names:
+        return False
+    return messagebox.askyesnocancel(
+        title,
+        "以下进程正在运行：\n\n%s\n\n"
+        "是否先结束它们？\n\n"
+        "是 = 结束进程后继续\n"
+        "否 = 不结束，直接继续（补丁可能要到进程重启后才完全生效）\n"
+        "取消 = 不执行" % "\n".join("    " + n for n in names),
+        parent=app)
+
+
 def local_ip():
     """本机出口 IP（委托 core.protocol，GUI 不重复实现）。"""
     from oseasy_toolkit.core.protocol import local_ip as _local_ip

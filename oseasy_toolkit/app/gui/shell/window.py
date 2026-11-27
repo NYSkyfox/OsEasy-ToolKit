@@ -42,6 +42,10 @@ class ToolKitApp(tk.Tk):
     def confirm(self, text):
         return actions.confirm(self, text)
 
+    def ask_kill(self, names, title="进程正在运行"):
+        """目标进程在跑时的三态提示：True=先结束 False=不结束继续 None=取消。"""
+        return actions.ask_kill(self, names, title)
+
     @staticmethod
     def local_ip():
         return actions.local_ip()

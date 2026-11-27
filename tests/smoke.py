@@ -140,6 +140,44 @@ def test_default_install_dir():
     assert ospaths.existing_install_dir(isdir=lambda p: p == dirs[1]) == dirs[1]
 
 
+def test_procwatch_plan():
+    """自动 Patch 状态机：进程退出/取消勾选/自动保持 三种意图的边界。"""
+    from oseasy_toolkit.features.patch import procwatch
+
+    procs_map = {"mmpc": "MMPC.exe", "stupwd": "Student.exe"}
+    run = {"mmpc.exe": [7]}
+
+    def lanes(intents, auto, applied, seen, procs):
+        return procwatch.plan_tick(intents, auto, applied, seen, procs, procs_map)
+
+    # 进程没跑、也勾了：什么都不做（等它启动）
+    assert lanes({"mmpc"}, set(), set(), set(), {}) == ([], [], [], [])
+    # 进程在跑、勾了未打：现在打
+    assert lanes({"mmpc"}, set(), set(), set(), run)[0] == ["mmpc"]
+    # 进程跑过又退出、没勾自动：丢已应用标记 + 撤销勾选
+    apply_, restore, gone, drop = lanes({"mmpc"}, set(), {"mmpc"}, {"mmpc"}, {})
+    assert (apply_, restore) == ([], [])
+    assert gone == ["mmpc"] and drop == ["mmpc"], (gone, drop)
+    # 勾了自动：退出只丢标记，勾选保留（下次启动仍会自动打）
+    apply_, restore, gone, drop = lanes({"mmpc"}, {"mmpc"}, {"mmpc"}, {"mmpc"}, {})
+    assert gone == ["mmpc"] and drop == [], (gone, drop)
+    assert lanes({"mmpc"}, {"mmpc"}, set(), {"mmpc"}, run)[0] == ["mmpc"]
+    # 取消勾选：还原
+    assert lanes(set(), set(), {"mmpc"}, {"mmpc"}, run)[1] == ["mmpc"]
+    # 进程状态：空快照给"未知"，不是"未运行"
+    assert procwatch.status_of("MMPC.exe", {})[0] == procwatch.UNKNOWN
+    assert procwatch.status_of("MMPC.exe", {"mmpc.exe": [1]}) == (procwatch.RUNNING, [1])
+    # 模块 -> 进程反查（.dll 没有独立进程）
+    assert procwatch.procs_for_names(["MainLogic.dll", "Teacher.exe", "example.xls"]) == ["Teacher.exe"]
+    # 编号 -> 进程映射覆盖全部内存补丁
+    assert set(procwatch.procs_by_num()) == set(s["num"] for s in _tables().MEM_PATCHES)
+
+
+def _tables():
+    from oseasy_toolkit.features.patch import tables
+    return tables
+
+
 def test_crypto():
     from oseasy_toolkit.features.patch.crypto import Des, decrypt, encrypt
     ct = Des(bytes.fromhex("133457799BBCDFF1")).ecb(bytes.fromhex("0123456789ABCDEF"))
@@ -2947,6 +2985,7 @@ def main():
     check("诊断判读表(七种情形)", test_probe_interpret)
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
     check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
+    check("内存 patch 自动状态机(进程启停)", test_procwatch_plan)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)

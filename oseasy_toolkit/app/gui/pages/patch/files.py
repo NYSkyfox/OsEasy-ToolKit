@@ -5,7 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from oseasy_toolkit.features.patch import engine, tables, verify
+from oseasy_toolkit.features.patch import engine, procwatch, tables, verify
 
 FILTERS = ("全部", "未修改", "已修改", "文件缺失", "异常")
 ROW_TAGS = {"err": "err", "done": "done", "ok": "ok", "info": "info"}
@@ -34,16 +34,18 @@ class FilesPage(ttk.Frame):
         self.selected = set()
         self.rows = []
         self._row_by_key = {}
+        self.procs = {}          # 最近一次进程快照（由 PatchTab 看门狗喂进来）
         self.filter_var = tk.StringVar(value="全部")
         self.search_var = tk.StringVar(value="")
         self._build()
 
     # ---- 构建 ----------------------------------------------------------
     def _build(self):
-        cols = ("sel", "state", "name", "kind", "files", "note")
+        cols = ("sel", "state", "pstate", "name", "kind", "files", "note")
         self.tree = ttk.Treeview(self, columns=cols, show="headings", height=12)
         for col, title, width in (("sel", "☑", 30), ("state", "状态", 88),
-                                  ("name", "名称", 236), ("kind", "类型", 76),
+                                  ("pstate", "进程状态", 78),
+                                  ("name", "名称", 226), ("kind", "类型", 76),
                                   ("files", "目标文件", 168), ("note", "备注", 150)):
             self.tree.heading(col, text=title)
             self.tree.column(col, width=width, anchor="w",
@@ -142,8 +144,36 @@ class FilesPage(ttk.Frame):
         mark = "☑" if row["key"] in self.selected else "☐"
         self.tree.insert("", "end", iid=row["key"],
                          tags=(ROW_TAGS.get(row["tag"], "info"),),
-                         values=(mark, row["state"], row["name"], row["kind"],
+                         values=(mark, row["state"], self._pstate(row),
+                                 row["name"], row["kind"],
                                  ", ".join(row["files"]), row["note"]))
+
+    # ---- 进程状态 ------------------------------------------------------
+    def _pstate(self, row):
+        """该行涉及的目标进程当前是否在运行（多个进程时取摘要）。"""
+        procs = procwatch.procs_for_names(row.get("files") or [])
+        if not procs:
+            return "-"
+        states = [procwatch.status_of(p, self.procs)[0] for p in procs]
+        if procwatch.UNKNOWN in states and len(set(states)) == 1:
+            return procwatch.UNKNOWN
+        running = [p for p, s in zip(procs, states) if s == procwatch.RUNNING]
+        if not running:
+            return procwatch.STOPPED
+        if len(running) == len(procs):
+            return "运行中" if len(procs) == 1 else "运行中 ×%d" % len(procs)
+        return "部分运行 %d/%d" % (len(running), len(procs))
+
+    def tick(self, procs):
+        """消费一次进程快照，只刷新"进程"列（不重建表格，保持选中与滚动位置）。"""
+        self.procs = procs or {}
+        for key, row in self._row_by_key.items():
+            if not self.tree.exists(key):
+                continue
+            values = list(self.tree.item(key, "values"))
+            if len(values) > 2:
+                values[2] = self._pstate(row)
+                self.tree.item(key, values=values)
 
     def mark_row(self, key, state=None, tag=None, ok=None):
         if key not in self._row_by_key:
@@ -198,6 +228,26 @@ class FilesPage(ttk.Frame):
         self.selected = set(r["key"] for r in self.visible_rows()) if on else set()
         self.render()
 
+    def toggle_all(self):
+        """全选/反选（一个按钮）：可见行已全选则清空，否则全选。
+
+        取"两态切换"而不是真·取反：部分勾选时点它，用户要的是"一键全选"，
+        真取反会得到补集（只剩没勾的那些），与「全选可应用/全不选」合并后的预期不符。
+        """
+        vis = [r["key"] for r in self.visible_rows()]
+        if not vis:
+            return
+        if all(k in self.selected for k in vis):
+            self.selected -= set(vis)
+            self.log.log("已取消 %d 项勾选" % len(vis), "info")
+        else:
+            self.selected |= set(vis)
+            self.log.log("已勾选 %d 项" % len(vis), "info")
+        self.render()
+
+    #: 兼容旧名字（外部脚本可能还在用 invert）
+    invert = toggle_all
+
     def select_applicable(self):
         keys = set()
         for row in self.visible_rows():
@@ -248,10 +298,36 @@ class FilesPage(ttk.Frame):
                           lambda: (engine.mmpc_file_patch(d, self._log_cb), "完成")))
         return items
 
+    def _handle_running(self, keys, verb):
+        """执行前提示：目标进程在跑就问一句要不要先结束（非硬约束，拒绝也照常执行）。"""
+        names = []
+        for key in keys:
+            row = self._row_by_key.get(key) or {}
+            for proc in procwatch.procs_for_names(row.get("files") or []):
+                if proc not in names:
+                    names.append(proc)
+        running = procwatch.running_of(names, self.procs or None)
+        if not running:
+            return True
+        choice = self.app.ask_kill(running, "目标进程正在运行：%s" % verb)
+        if choice is None:
+            self.log.log("%s 已取消（未处理运行中的进程）" % verb, "info")
+            return False
+        if choice:
+            for proc in running:
+                ok, detail = procwatch.kill(proc)
+                self.log.log("%s 结束 %s：%s" % (verb, proc, "成功" if ok else detail),
+                             "done" if ok else "warn")
+        else:
+            self.log.log("目标进程未结束，继续执行；文件补丁在进程重启后完全生效", "warn")
+        return True
+
     def apply_selected(self):
         keys = [r["key"] for r in self.rows if r["key"] in self.selected]
         if not keys:
             self.log.log("未选中任何项", "warn")
+            return
+        if not self._handle_running(keys, "应用补丁"):
             return
         preview = ["%s · %s" % (self._row_by_key[k]["name"],
                                 ", ".join(self._row_by_key[k]["files"]))
@@ -271,6 +347,8 @@ class FilesPage(ttk.Frame):
         keys = [r["key"] for r in self.rows if r["key"] in self.selected]
         if not keys:
             self.log.log("未选中任何项", "warn")
+            return
+        if not self._handle_running(keys, "还原补丁"):
             return
         no_bak = [k for k in keys if not self._row_by_key[k].get("backup")]
         d = self.v_dir.get()

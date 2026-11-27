@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.core import ospaths as OSPATHS
-from oseasy_toolkit.features.patch import tables, verify
+from oseasy_toolkit.features.patch import procwatch, tables, verify
 from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
 from oseasy_toolkit.app.gui.pages.patch.files import FILTERS, FilesPage
 from oseasy_toolkit.app.gui.pages.patch.memory import MemoryPage
@@ -36,7 +36,10 @@ class PatchTab(ttk.Frame):
         self._refreshing_dir = None
         self._closing = False
         self._action_buttons = []
+        self._watch_id = None        # 进程看门狗（进程状态列 + 自动 Patch）
+        self._watch_err = 0
         self._build()
+        self._watch_start()
 
     def _build(self):
         self._build_dir()
@@ -102,8 +105,7 @@ class PatchTab(ttk.Frame):
         ent = ttk.Entry(bar, textvariable=self._search, width=16)
         ent.pack(side="left", padx=(2, 8))
         self._search.trace_add("write", lambda *_a: self._render())
-        for text, cmd in (("全选可应用", self._select_applicable),
-                          ("全不选", lambda: self._select_all(False)),
+        for text, cmd in (("全选/反选", self._toggle_select_all),
                           ("应用选中", self.apply_selected),
                           ("还原选中", self.restore_selected),
                           ("备份全部回滚", self.rollback_all),
@@ -116,6 +118,37 @@ class PatchTab(ttk.Frame):
         self.prog = ttk.Progressbar(bar, mode="determinate", maximum=100, length=120)
         self.lbl_prog = ttk.Label(bar, text="", foreground="#666666")
         self._prog_visible = False
+
+    # ---- 进程看门狗 -----------------------------------------------------
+    WATCH_MS = 2000
+
+    def _watch_start(self):
+        """启动进程状态轮询：驱动「进程」列与自动 Patch。"""
+        self._watch_tick()
+
+    def _watch_tick(self):
+        self._watch_id = None
+        if self._closing:
+            return
+        try:
+            procs = procwatch.snapshot()
+            self.files.tick(procs)
+            self.memory.tick(procs)
+            self._watch_err = 0
+        except Exception as exc:                      # noqa: BLE001 - 看门狗不能把界面带崩
+            self._watch_err += 1
+            if self._watch_err <= 3:
+                self.log.log("进程状态刷新失败：%s" % exc, "warn")
+        if not self._closing:
+            self._watch_id = self.after(self.WATCH_MS, self._watch_tick)
+
+    def _watch_stop(self):
+        if self._watch_id is not None:
+            try:
+                self.after_cancel(self._watch_id)
+            except Exception:                          # noqa: BLE001 - after 已失效无所谓
+                pass
+            self._watch_id = None
 
     def _build_tools(self):
         tools = ttk.Notebook(self)
@@ -384,6 +417,7 @@ class PatchTab(ttk.Frame):
         """退出钩子（R36）：本页不持有长驻服务，只阻止后台结果再回写界面。"""
         self._closing = True
         self._refresh_pending = False
+        self._watch_stop()
         self._cancel_prog_hide()
         if self._refreshing:
             self.log.log("退出时仍有状态检测在后台运行，结果将被丢弃", "warn")
@@ -416,8 +450,12 @@ class PatchTab(ttk.Frame):
         return self.files.toggle_current()
 
     def _select_all(self, on):
-        """全选 / 全不选（受筛选影响）。"""
+        """全选 / 全不选（受筛选影响；保留旧入口给脚本与测试）。"""
         return self.files.select_all(on)
+
+    def _toggle_select_all(self):
+        """全选/反选：可见行已全选则清空，否则全选（一个按钮承担原来的两个）。"""
+        return self.files.toggle_all()
 
     def _select_applicable(self):
         """选中所有「未修改且无异常」的可应用目标。"""
@@ -442,6 +480,8 @@ class PatchTab(ttk.Frame):
     # ================= 内存 / 备份 / 密码 / 广播子页的公开路径 =================
     mem_tree = property(lambda self: self.memory.mem_tree)
     mem_selected = property(lambda self: self.memory.mem_selected)
+    mem_auto = property(lambda self: self.memory.mem_auto)
+    mem_applied = property(lambda self: self.memory._applied)
     lbl_mem = property(lambda self: self.memory.lbl_mem)
     bak_tree = property(lambda self: self.backup.bak_tree)
     lbl_bak = property(lambda self: self.backup.lbl_bak)
