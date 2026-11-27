@@ -1,4 +1,4 @@
-name: probe8045
+name: probe / 8045 lisshelper
 on:
   workflow_dispatch:
     inputs:
@@ -38,7 +38,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Continue"
           $ws  = $env:GITHUB_WORKSPACE
-          $src = Join-Path $ws "os-easy multicast teaching system"
+          $src = Join-Path $ws "samples/os-easy"
           $lnk = Join-Path $ws "oe"
           $out = Join-Path $ws "probe8045_output"
           if (Test-Path $lnk) { Remove-Item $lnk -Force -Recurse }
@@ -233,7 +233,7 @@ jobs:
           $ws  = $env:GITHUB_WORKSPACE
           $out = Join-Path $ws "probe8045_output"
           $env:PYTHONIOENCODING = "utf-8"
-          $argv = @("$ws\lisshelper8045_probe.py", $out, "--timeout", "${{ inputs.probe_timeout }}")
+          $argv = @("$ws\tools/lisshelper8045_probe.py", $out, "--timeout", "${{ inputs.probe_timeout }}")
           if ("${{ inputs.skip_lissnet }}" -eq "true") { $argv += "--no-start-lissnet" }
           Write-Host ("python " + ($argv -join " "))
           python @argv

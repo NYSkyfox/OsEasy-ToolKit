@@ -1,4 +1,4 @@
-name: mem-patch-check
+name: verify / mem patch
 
 # 内存补丁 / 文件补丁 自动化校验（新增，不修改任何既有工作流）
 on:
@@ -13,7 +13,7 @@ on:
       samples_dir:
         description: '样本目录（相对仓库根）'
         required: false
-        default: 'os-easy multicast teaching system'
+        default: 'samples/os-easy'
 
 jobs:
   static-and-file:
@@ -38,9 +38,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python .github/patch-check/ci_mem_patch_check.py \
+          python ci/patch_check.py \
             --samples "${{ github.workspace }}/${{ inputs.samples_dir }}" \
-            --spec .github/patch-check/ci_patch_spec.json \
+            --spec ci/patch_spec.json \
             2>&1 | tee "patch-check-${{ matrix.os }}.log"
 
       - name: Upload log
@@ -71,9 +71,9 @@ jobs:
           set -o pipefail
           extra=""
           if [ "${{ inputs.process_mode }}" = "write" ]; then extra="--write"; fi
-          python .github/patch-check/ci_mem_patch_check.py \
+          python ci/patch_check.py \
             --samples "${{ github.workspace }}/${{ inputs.samples_dir }}" \
-            --spec .github/patch-check/ci_patch_spec.json \
+            --spec ci/patch_spec.json \
             --process $extra \
             2>&1 | tee "patch-check-process.log"
 

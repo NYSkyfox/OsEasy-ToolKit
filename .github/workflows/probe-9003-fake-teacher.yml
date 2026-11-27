@@ -1,4 +1,4 @@
-name: fake9003
+name: probe / 9003 fake-teacher
 
 # Live validation of the Os-Easy 9003 "fake teacher" research tool.
 #   1. byte-exact codec selftest against captured teacher frames
@@ -128,7 +128,7 @@ jobs:
           # --- optional real stack: watch whether real Student.exe connects to us ---
           if ("${{ inputs.start_real_student }}" -eq "true") {
             $ws = $env:GITHUB_WORKSPACE
-            $src = Join-Path $ws "os-easy multicast teaching system"
+            $src = Join-Path $ws "samples/os-easy"
             $lnk = Join-Path $ws "oe"
             if (-not (Test-Path $lnk)) { New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null }
             $exe = Join-Path $lnk "MMPC.exe"

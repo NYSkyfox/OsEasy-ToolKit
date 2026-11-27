@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const workspace = process.argv[2];
-const studentExe = path.join(workspace, 'os-easy multicast teaching system', 'Student.exe');
+const studentExe = path.join(workspace, 'samples/os-easy', 'Student.exe');
 const outputDir = path.join(workspace, 'decrypt_output');
 if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 

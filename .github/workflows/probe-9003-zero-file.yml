@@ -1,4 +1,4 @@
-name: zero_file_9003
+name: probe / 9003 zero-file cmd
 
 # Plan A validation: drop-free remote command channel over Os-Easy 9003 (cmd 0x0D).
 # A fake teacher serves the captured handshake and cmd 0x0D frames; a simulated student

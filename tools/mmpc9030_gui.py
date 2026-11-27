@@ -21,8 +21,8 @@ Python 3.8（无 3.9+ 语法/API），Windows 优先；Linux 下会自动回退�
 
 用法
 ----
-    python mmpc9030_gui.py            # 图形界面
-    python mmpc9030_gui.py --selftest # 不开窗，自检报文构造与长度
+    python tools/mmpc9030_gui.py            # 图形界面
+    python tools/mmpc9030_gui.py --selftest # 不开窗，自检报文构造与长度
 """
 
 import json

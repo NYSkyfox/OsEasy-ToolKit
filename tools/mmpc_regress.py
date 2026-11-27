@@ -8,7 +8,7 @@
 安全顺序：先只读/信息类 -> 再拉起类 -> 再杀进程类 -> 再配置/持久化类 ->
 最后 quit（会让 9030 停摆）。set-time 会记录并**恢复**原时间。
 
-用法：python mmpc_regress.py <outdir>
+用法：python tools/mmpc_regress.py <outdir>
 """
 
 import ctypes

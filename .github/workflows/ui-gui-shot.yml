@@ -1,4 +1,4 @@
-name: gui-shot
+name: ui / gui shot
 on:
   workflow_dispatch:
     inputs:
@@ -53,7 +53,7 @@ jobs:
             $idx = "{0:D2}" -f $i
             Write-Host "=== state=$st ==="
 
-            $argList = @("`"$ws\mmpc9030_gui.py`"", "--max", "--shot", $st)
+            $argList = @("`"$ws\tools/mmpc9030_gui.py`"", "--max", "--shot", $st)
             $proc = Start-Process -FilePath "python" -ArgumentList $argList -PassThru
             Start-Sleep -Seconds 8
 

@@ -1,20 +1,15 @@
-name: probe9030_singlecmd
-# 9030 单命令闭环：killallproc 每次只写入/执行一条命令（cmd3=单条命令），
-# 命令输出由 curl.exe POST 回本机 HTTP 接收端；不落脚本、不起 PowerShell 下载。
+name: probe / 9030 agent
+# 9030 → SYSTEM Agent 协议闭环（文件浏览/上传下载/截图/命令执行），供 GUI 复用同一套类。
 on:
   workflow_dispatch:
     inputs:
       wait_seconds:
-        description: '等待命令回传秒数'
+        description: '等待 Agent 回连秒数'
         required: false
-        default: '60'
-      cmd:
-        description: '要执行的单条命令（cmd.exe 语法）'
-        required: false
-        default: '(echo OE-SINGLE-CMD-OK & whoami)'
+        default: '90'
 
 jobs:
-  probe9030_singlecmd:
+  probe9030_agent:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -28,9 +23,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Continue"
           $ws  = $env:GITHUB_WORKSPACE
-          $src = Join-Path $ws "os-easy multicast teaching system"
+          $src = Join-Path $ws "samples/os-easy"
           $lnk = Join-Path $ws "oe"
-          $out = Join-Path $ws "single9030_output"
+          $out = Join-Path $ws "agent9030_output"
           if (Test-Path $lnk) { Remove-Item $lnk -Force -Recurse }
           New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null
           New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -50,30 +45,19 @@ jobs:
           netstat -ano | Out-File -Encoding utf8 (Join-Path $out "netstat_after_start.txt")
           exit 0
 
-      - name: Run-single-command-test
+      - name: Run-agent-protocol-test
         shell: pwsh
         env:
           WAIT_SECONDS: ${{ inputs.wait_seconds }}
-          TEST_CMD: ${{ inputs.cmd }}
         run: |
           $ErrorActionPreference = "Continue"
           $ws = $env:GITHUB_WORKSPACE
-          $out = Join-Path $ws "single9030_output"
+          $out = Join-Path $ws "agent9030_output"
           $env:PYTHONUNBUFFERED = "1"
           $env:PYTHONIOENCODING = "utf-8"
-          if (-not $env:TEST_CMD) { $env:TEST_CMD = '(echo OE-SINGLE-CMD-OK & whoami)' }
-          $env:WAIT_SECONDS = if (-not $env:WAIT_SECONDS) { "60" } else { $env:WAIT_SECONDS }
-          python -u tools/mmpc9030_rce_gui.py --single-cmd-test --require-system `
-            --cmd $env:TEST_CMD --exfil-port 8086 --wait $env:WAIT_SECONDS `
-            --oe-dir (Join-Path $ws "oe") --out "$out" 2>&1 | Tee-Object -FilePath (Join-Path $out "single_cmd_test.log")
-          "EXITCODE=$LASTEXITCODE" | Out-File -Encoding utf8 (Join-Path $out "single_cmd_test_exit.txt")
-          if (Test-Path "$ws\oe\kill3.bat") {
-            Copy-Item "$ws\oe\kill3.bat" (Join-Path $out "kill3.bat.snapshot") -Force
-            $bat = Get-Content "$ws\oe\kill3.bat" -Raw
-            "kill3.bat bytes=$($bat.Length)" | Out-File -Encoding utf8 (Join-Path $out "kill3_bat_info.txt")
-          } else {
-            "kill3.bat MISSING" | Out-File -Encoding utf8 (Join-Path $out "kill3_bat_info.txt")
-          }
+          python -u tools/mmpc9030_rce_gui.py --agent-test --out "$out" 2>&1 | Tee-Object -FilePath (Join-Path $out "agent_test.log")
+          "EXITCODE=$LASTEXITCODE" | Out-File -Encoding utf8 (Join-Path $out "agent_test_exit.txt")
+          if (Test-Path "$ws\oe\kill3.bat") { Copy-Item "$ws\oe\kill3.bat" (Join-Path $out "kill3.bat.snapshot") -Force }
           netstat -ano | Out-File -Encoding utf8 (Join-Path $out "netstat_after.txt")
           exit 0
 
@@ -82,12 +66,10 @@ jobs:
         shell: pwsh
         run: |
           $ws = $env:GITHUB_WORKSPACE
-          $out = Join-Path $ws "single9030_output"
+          $out = Join-Path $ws "agent9030_output"
           $s = Join-Path $out "summary.md"
-          "# probe9030_singlecmd summary" | Out-File -Encoding utf8 $s
+          "# probe9030_agent summary" | Out-File -Encoding utf8 $s
           if (Test-Path (Join-Path $out "results.json")) { Get-Content (Join-Path $out "results.json") -Raw | Out-File -Encoding utf8 -Append $s }
-          if (Test-Path (Join-Path $out "kill3_bat_info.txt")) { Get-Content (Join-Path $out "kill3_bat_info.txt") -Raw | Out-File -Encoding utf8 -Append $s }
-          if (Test-Path (Join-Path $out "single_cmd_test_exit.txt")) { Get-Content (Join-Path $out "single_cmd_test_exit.txt") -Raw | Out-File -Encoding utf8 -Append $s }
           if (Test-Path $s) { Get-Content $s -Raw | Out-File -Encoding utf8 -Append $env:GITHUB_STEP_SUMMARY }
           exit 0
 
@@ -96,13 +78,13 @@ jobs:
         shell: pwsh
         run: |
           $ws = $env:GITHUB_WORKSPACE
-          $out = Join-Path $ws "single9030_output"
+          $out = Join-Path $ws "agent9030_output"
           $lnk = Join-Path $ws "oe"
           try { tasklist /FO CSV /NH | Out-File -Encoding utf8 (Join-Path $out "tasklist_final.csv") } catch {}
           sc.exe stop OE_MMPC | Out-Null
           sc.exe delete OE_MMPC | Out-Null
           Remove-Item (Join-Path $lnk "kill3.bat") -Force -ErrorAction SilentlyContinue
-          Remove-Item (Join-Path $lnk "kill1.bat") -Force -ErrorAction SilentlyContinue
+          Remove-Item "$env:TEMP\oe_gui_test" -Recurse -Force -ErrorAction SilentlyContinue
           Get-Process | Where-Object { $_.Name -match 'MMPC|Student|LissHelper|DeviceControl' } | Stop-Process -Force -ErrorAction SilentlyContinue
           exit 0
 
@@ -110,6 +92,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: single9030_output
-          path: ${{ github.workspace }}/single9030_output/
+          name: agent9030_output
+          path: ${{ github.workspace }}/agent9030_output/
           if-no-files-found: warn

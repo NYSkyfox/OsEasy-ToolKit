@@ -1,4 +1,4 @@
-name: screenshot
+name: ui / screenshot
 on:
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ jobs:
         shell: pwsh
         run: |
           $ws = $env:GITHUB_WORKSPACE
-          $src = Join-Path $ws "os-easy multicast teaching system"
+          $src = Join-Path $ws "samples/os-easy"
           $lnk = Join-Path $ws "oe"
           if (Test-Path $lnk) { Remove-Item $lnk -Force }
           New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null

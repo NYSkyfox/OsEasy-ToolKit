@@ -7,7 +7,7 @@
 #                        分段结论（服务没起来 / 9030 不应答 / 脚本没下载 / 回连失败）。
 #
 # 工具箱来源：本仓库 releases 里的 toolkit-ci-1.12.9 资产（由 gh 拉取）。
-name: probe9030_fullchain
+name: probe / 9030 fullchain
 
 on:
   workflow_dispatch:
@@ -72,7 +72,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $ws = $env:GITHUB_WORKSPACE
-          $src = Join-Path $ws 'os-easy multicast teaching system'
+          $src = Join-Path $ws 'samples/os-easy'
           $lnk = Join-Path $ws 'oe'
           $out = Join-Path $ws 'fullchain_output'
           New-Item -ItemType Directory -Force -Path $out | Out-Null

@@ -1,4 +1,4 @@
-name: portcheck
+name: probe / port watch
 on:
   workflow_dispatch:
     inputs:
@@ -29,7 +29,7 @@ jobs:
         shell: pwsh
         run: |
           $ws   = $env:GITHUB_WORKSPACE
-          $src  = Join-Path $ws "os-easy multicast teaching system"
+          $src  = Join-Path $ws "samples/os-easy"
           $lnk  = Join-Path $ws "oe"
           $outDir = Join-Path $ws "portcheck_output"
             if (Test-Path $lnk) { Remove-Item $lnk -Force -Recurse }
@@ -165,7 +165,7 @@ jobs:
           $injectArg = ""
           if ("${{ inputs.inject }}" -eq "true") { $injectArg = "--inject" }
           Write-Host "injectArg=[$injectArg]"
-          python "$ws\portcheck.py" $outDir $injectArg
+          python "$ws\tools/portcheck.py" $outDir $injectArg
           Write-Host "probe exit=$LASTEXITCODE"
         timeout-minutes: 6
 
@@ -176,7 +176,7 @@ jobs:
           $ws = $env:GITHUB_WORKSPACE
           $outDir = Join-Path $ws "portcheck_output"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          python "$ws\mmpc_regress.py" $outDir
+          python "$ws\tools/mmpc_regress.py" $outDir
           Write-Host "regress exit=$LASTEXITCODE"
         timeout-minutes: 10
 

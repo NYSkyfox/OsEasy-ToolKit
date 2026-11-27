@@ -1,8 +1,8 @@
-# hook_crypto.py - v7c
+# tools/frida/hook_crypto.py - v7c
 import frida, sys, time, os, threading
 
 workspace = sys.argv[1]
-student_exe = os.path.join(workspace, 'os-easy multicast teaching system', 'Student.exe')
+student_exe = os.path.join(workspace, 'samples/os-easy', 'Student.exe')
 output_dir = os.path.join(workspace, 'decrypt_output')
 os.makedirs(output_dir, exist_ok=True)
 

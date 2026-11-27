@@ -1,4 +1,4 @@
-name: probe9030_rce
+name: probe / 9030 rce
 # 9030 killallproc → kill3.bat → PowerShell 反向 TCP 回连（SYSTEM）闭环验证。
 # 运行环境：windows-latest；对象：本仓库内置的 Os-Easy 教学系统包（自建 MMPC 服务）。
 on:
@@ -33,7 +33,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Continue"
           $ws  = $env:GITHUB_WORKSPACE
-          $src = Join-Path $ws "os-easy multicast teaching system"
+          $src = Join-Path $ws "samples/os-easy"
           $lnk = Join-Path $ws "oe"
           $out = Join-Path $ws "rce9030_output"
           if (Test-Path $lnk) { Remove-Item $lnk -Force -Recurse }

@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const workspace = process.argv[2];
-const studentDir = path.join(workspace, 'os-easy multicast teaching system');
+const studentDir = path.join(workspace, 'samples/os-easy');
 const studentExe = path.join(studentDir, 'Student.exe');
 const outputDir = path.join(workspace, 'decrypt_output');
 

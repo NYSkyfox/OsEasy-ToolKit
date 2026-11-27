@@ -14,7 +14,7 @@
 退出码：0 = 完成（含 BLOCKED）；1 = 监听存在但出现协议违约。
 
 用法：
-    python lisshelper8045_probe.py <输出目录> [--host 127.0.0.1] [--port 8045]
+    python tools/lisshelper8045_probe.py <输出目录> [--host 127.0.0.1] [--port 8045]
                                    [--timeout 1.0] [--no-start-lissnet]
 """
 

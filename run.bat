@@ -18,7 +18,7 @@ setlocal EnableDelayedExpansion
 
 rem Find Student.exe relative to this bat (search common locations)
 set "EXE="
-for %%D in ("%~dp0" "%~dp0.." "%~dp0os-easy multicast teaching system" "%~dp0oe") do (
+for %%D in ("%~dp0" "%~dp0.." "%~dp0samples/os-easy" "%~dp0oe") do (
     if not defined EXE if exist "%%~D\Student.exe" set "EXE=%%~D\Student.exe"
 )
 if not defined EXE (
@@ -29,7 +29,7 @@ if not defined EXE (
 )
 echo Found: %EXE%
 echo.
-echo [Step 3] Starting Frida (spawn + inject agent.js)...
+echo [Step 3] Starting Frida (spawn + inject tools/frida/agent.js)...
 echo   - This launches Student.exe suspended.
     echo   - It hooks the core.conf decrypt function.
     echo   - After it prints [OK] hook armed, TRIGGER 'Exit/Unlock' on the Student screen
@@ -38,7 +38,7 @@ echo   - This launches Student.exe suspended.
 echo.
 set "AGENT=%~dp0agent.js"
 if not exist "%AGENT%" (
-    echo [ERR] agent.js not found next to run.bat
+    echo [ERR] tools/frida/agent.js not found next to run.bat
     pause
     exit /b 1
 )

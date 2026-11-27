@@ -8,9 +8,9 @@
           加 --write 时还会写入 new 字节、回读校验、再写回 orig
 
 用法:
-  python ci_mem_patch_check.py --samples samples/os-easy --spec tools/ci_patch_spec.json
-  python ci_mem_patch_check.py --samples . --process
-  python ci_mem_patch_check.py --samples . --process --write
+  python patch_check.py --samples samples/os-easy --spec ci/patch_spec.json
+  python patch_check.py --samples . --process
+  python patch_check.py --samples . --process --write
 """
 from __future__ import annotations
 
@@ -438,7 +438,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--samples", default="")
     ap.add_argument("--spec", default=os.path.join(os.path.dirname(__file__),
-                                                   "ci_patch_spec.json"))
+                                                   "patch_spec.json"))
     ap.add_argument("--process", action="store_true")
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()

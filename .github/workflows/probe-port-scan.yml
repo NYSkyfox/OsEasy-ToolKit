@@ -1,4 +1,4 @@
-name: portprobe
+name: probe / port scan
 # 通用端口探测：不硬编码端口，执行时输入要探测的端口（逗号分隔）。
 # 轮询记录「谁在监听/使用这些端口」+ 可选拉起某个组件 + 可选在空闲端口上抓 UDP 入包。
 on:
@@ -62,7 +62,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Continue"
           $ws  = $env:GITHUB_WORKSPACE
-          $src = Join-Path $ws "os-easy multicast teaching system"
+          $src = Join-Path $ws "samples/os-easy"
           $lnk = Join-Path $ws "oe"
           $out = Join-Path $ws "portprobe_output"
           if (Test-Path $lnk) { Remove-Item $lnk -Force -Recurse }

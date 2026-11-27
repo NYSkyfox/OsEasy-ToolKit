@@ -1,4 +1,4 @@
-name: automate
+name: ui / automate
 on:
   workflow_dispatch:
 
@@ -12,7 +12,7 @@ jobs:
         shell: pwsh
         run: |
           $ws = $env:GITHUB_WORKSPACE
-          $src = Join-Path $ws "os-easy multicast teaching system"
+          $src = Join-Path $ws "samples/os-easy"
           $lnk = Join-Path $ws "oe"
           if (Test-Path $lnk) { Remove-Item $lnk -Force }
           New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null
@@ -23,16 +23,16 @@ jobs:
           Write-Host "launched, waiting 25s..."
           Start-Sleep -Seconds 25
           # Open hamburger menu
-          python "$ws\auto.py" "$outDir" click:625:660
+          python "$ws\tools/auto.py" "$outDir" click:625:660
           Start-Sleep -Seconds 2
           # Screenshot full menu
-          python "$ws\auto.py" "$outDir" shoot:menu_full.raw
+          python "$ws\tools/auto.py" "$outDir" shoot:menu_full.raw
           # Grid scan: x=700, y=460..660 step 15
           $y = 460
           $i = 0
           while ($y -le 660) {
               $name = "row_$($y)_$i.raw"
-              python "$ws\auto.py" "$outDir" shoot:$name
+              python "$ws\tools/auto.py" "$outDir" shoot:$name
               $y += 15
               $i++
           }

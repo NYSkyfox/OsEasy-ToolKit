@@ -17,7 +17,7 @@ except ImportError:
 
 # Find core.conf
 conf_path = None
-for p in ["os-easy multicast teaching system/skin/core.conf", "skin/core.conf"]:
+for p in ["samples/os-easy/skin/core.conf", "skin/core.conf"]:
     if os.path.exists(p):
         conf_path = p
         break
@@ -62,7 +62,7 @@ base_bin = bytes.fromhex(base_hex_str)
 
 # Load .data section dump for extra key candidates
 extra_keys = {}
-for data_bin in ["data_dump.bin", "os-easy multicast teaching system/data_dump.bin"]:
+for data_bin in ["data_dump.bin", "samples/os-easy/data_dump.bin"]:
     if os.path.exists(data_bin):
         dd = open(data_bin, 'rb').read()
         print(f"[*] Loaded {data_bin} ({len(dd)} bytes)")
@@ -73,7 +73,7 @@ for data_bin in ["data_dump.bin", "os-easy multicast teaching system/data_dump.b
         break
 
 # Also load rdata dump - the key string might be near it
-for rdata_bin in ["rdata_dump.bin", "os-easy multicast teaching system/rdata_dump.bin"]:
+for rdata_bin in ["rdata_dump.bin", "samples/os-easy/rdata_dump.bin"]:
     if os.path.exists(rdata_bin):
         rd = open(rdata_bin, 'rb').read()
         print(f"[*] Loaded {rdata_bin} ({len(rd)} bytes)")
