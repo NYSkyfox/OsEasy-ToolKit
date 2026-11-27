@@ -1,0 +1,208 @@
+# 新增工作流：MMPC 9030 全链路探测（不改动仓库里任何既有工作流）
+#
+# 与已有的 probe9030_agent.yml 的区别：
+#   probe9030_agent.yml  用仓库里的 tools/mmpc9030_rce_gui.py 测 Agent 协议；
+#   本工作流             用 OsEasy-ToolKit 的 CLI 跑「安装服务 → 9030 寻呼 → 收 Agent →
+#                        Python 环境诊断」整条链，并且**只做判定与留证**，失败时给出
+#                        分段结论（服务没起来 / 9030 不应答 / 脚本没下载 / 回连失败）。
+#
+# 工具箱来源：本仓库 releases 里的 toolkit-ci-1.12.7 资产（由 gh 拉取）。
+name: probe9030_fullchain
+
+on:
+  workflow_dispatch:
+    inputs:
+      toolkit_tag:
+        description: '工具箱 release tag'
+        required: false
+        default: 'toolkit-ci-1.12.7'
+      wait_seconds:
+        description: '等待 Agent 回连秒数'
+        required: false
+        default: '90'
+      run_py_mode:
+        description: '同时验证 Python 模式（用 runner 自带 python 的绝对路径）'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  fullchain:
+    name: 安装服务 → 9030 → Agent
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: 取代码（含 Os-Easy 安装介质）
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 拉取工具箱 release 资产
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = '${{ inputs.toolkit_tag }}'
+          $dst = Join-Path $env:RUNNER_TEMP 'toolkit-dl'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          gh release download $tag --repo NYSkyfox/Os-Easy --pattern 'OsEasy-ToolKit-latest.zip' --dir $dst --clobber
+          $zip = Join-Path $dst 'OsEasy-ToolKit-latest.zip'
+          if (-not (Test-Path $zip)) { throw 'release 资产下载失败' }
+          $out = Join-Path $env:GITHUB_WORKSPACE 'toolkit'
+          if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+          Expand-Archive -Path $zip -DestinationPath $out -Force
+          $main = Get-ChildItem -Path $out -Recurse -Filter 'main.py' | Select-Object -First 1
+          if (-not $main) { throw '工具箱里没有 main.py' }
+          Write-Host "ToolkitDir=$($main.Directory.FullName)"
+          "TOOLKIT_DIR=$($main.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & python "$($main.Directory.FullName)\main.py" --version
+
+      - name: 安装并启动 MMPC 服务
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $ws = $env:GITHUB_WORKSPACE
+          $src = Join-Path $ws 'os-easy multicast teaching system'
+          $lnk = Join-Path $ws 'oe'
+          $out = Join-Path $ws 'fullchain_output'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          if (-not (Test-Path $src)) { Write-Host '::error:: 找不到安装介质目录'; exit 1 }
+          if (Test-Path $lnk) { Remove-Item $lnk -Force -Recurse }
+          # 安装目录名带空格且很深：用 junction 缩短路径，同时保持相对资源可解析
+          New-Item -ItemType Junction -Path $lnk -Target $src | Out-Null
+          $exe = Join-Path $lnk 'MMPC.exe'
+          if (-not (Test-Path $exe)) { Write-Host "::error:: 缺少 $exe"; exit 1 }
+          netstat -ano | Out-File -Encoding utf8 (Join-Path $out 'netstat_before.txt')
+          sc.exe stop OE_MMPC | Out-Null; sc.exe delete OE_MMPC | Out-Null
+          Start-Sleep -Seconds 1
+          New-Service -Name OE_MMPC -BinaryPathName ('"' + $exe + '"') -DisplayName 'OE MMPC' -StartupType Automatic -ErrorAction Stop | Out-Null
+          Start-Sleep -Seconds 1
+          try { Start-Service -Name OE_MMPC -ErrorAction Stop } catch { Write-Host "服务启动失败，退回进程方式：$($_.Exception.Message)"; Start-Process -FilePath $exe -WorkingDirectory $lnk }
+          $up = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 2
+            $eps = @(); try { $eps = Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq 9030 } } catch {}
+            if ($eps.Count -gt 0) { Write-Host "9030 已监听（$($i*2+2)s）"; $up = $true; break }
+          }
+          netstat -ano | Out-File -Encoding utf8 (Join-Path $out 'netstat_after_start.txt')
+          "MMPC_UP=$up" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          if (-not $up) {
+            Write-Host '::warning:: 9030 未监听，后续阶段仍会记录结论'
+            sc.exe query OE_MMPC | Out-File -Encoding utf8 (Join-Path $out 'sc_query.txt')
+            Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Service Control Manager'} -MaxEvents 10 -ErrorAction SilentlyContinue |
+              Out-File -Encoding utf8 (Join-Path $out 'scm_events.txt')
+          }
+          exit 0
+
+      - name: 9030 寻呼验证
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE 'fullchain_output'
+          $log = Join-Path $out 'ping9030.log'
+          python -u main.py mmpc --host 127.0.0.1 --type desktop-type --reply 2>&1 | Tee-Object -FilePath $log | Out-Host
+          $text = Get-Content $log -Raw -ErrorAction SilentlyContinue
+          $ok = $text -match 'vdi'
+          "BUS9030_OK=$ok" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          if (-not $ok) { Write-Host '::warning:: 9030 没有回包（可能服务没起来）' }
+          exit 0
+        working-directory: ${{ env.TOOLKIT_DIR }}
+
+      - name: Python 环境诊断（结果自动回传）
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE 'fullchain_output'
+          $rep = Join-Path $out 'probe_report.txt'
+          python -u main.py agent --host 127.0.0.1 --local-ip 127.0.0.1 --probe --yes --wait 45 --probe-report $rep 2>&1 | Tee-Object -FilePath (Join-Path $out 'probe.log') | Out-Host
+          $ok = (Test-Path $rep)
+          "PROBE_OK=$ok" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          if (-not $ok) { Write-Host '::warning:: 诊断没收到回传' }
+          exit 0
+        working-directory: ${{ env.TOOLKIT_DIR }}
+
+      - name: PowerShell Agent 全流程
+        shell: pwsh
+        env:
+          WAIT_SECONDS: ${{ inputs.wait_seconds }}
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE 'fullchain_output'
+          $log = Join-Path $out 'agent_ps.log'
+          python -u main.py agent --host 127.0.0.1 --local-ip 127.0.0.1 --mode powershell --yes --wait $env:WAIT_SECONDS --exec whoami --exec 'python -V' 2>&1 | Tee-Object -FilePath $log | Out-Host
+          $text = Get-Content $log -Raw -ErrorAction SilentlyContinue
+          $ok = $text -match 'HELLO'
+          "AGENT_PS_OK=$ok" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'oe\kill3.bat') (Join-Path $out 'kill3.bat.snapshot') -Force -ErrorAction SilentlyContinue
+          exit 0
+        working-directory: ${{ env.TOOLKIT_DIR }}
+
+      - name: Python Agent 全流程（绝对路径解释器）
+        if: ${{ inputs.run_py_mode }}
+        shell: pwsh
+        env:
+          WAIT_SECONDS: ${{ inputs.wait_seconds }}
+        run: |
+          $out = Join-Path $env:GITHUB_WORKSPACE 'fullchain_output'
+          $log = Join-Path $out 'agent_py.log'
+          $py = (Get-Command python).Source
+          python -u main.py agent --host 127.0.0.1 --local-ip 127.0.0.1 --mode python --py-exe $py --yes --wait $env:WAIT_SECONDS --exec whoami 2>&1 | Tee-Object -FilePath $log | Out-Host
+          $text = Get-Content $log -Raw -ErrorAction SilentlyContinue
+          $ok = $text -match 'HELLO'
+          "AGENT_PY_OK=$ok" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          exit 0
+        working-directory: ${{ env.TOOLKIT_DIR }}
+
+      - name: 汇总判定
+        if: always()
+        shell: pwsh
+        run: |
+          $rows = [ordered]@{}
+          $rows['MMPC 服务监听 9030'] = $env:MMPC_UP
+          $rows['9030 寻呼有回包']    = $env:BUS9030_OK
+          $rows['Python 诊断已回传']  = $env:PROBE_OK
+          $rows['PowerShell Agent']  = $env:AGENT_PS_OK
+          if ('${{ inputs.run_py_mode }}' -eq 'true') {
+            $rows['Python Agent'] = $env:AGENT_PY_OK
+          } else {
+            $rows['Python Agent'] = 'SKIP'
+          }
+          $md = @('| 阶段 | 结果 |', '|---|---|')
+          $fail = 0
+          foreach ($k in $rows.Keys) {
+            $v = [string]$rows[$k]
+            if ([string]::IsNullOrEmpty($v)) { $v = 'False' }
+            $md += "| $k | $v |"
+            if ($v -eq 'False') { $fail++ }
+          }
+          $md | ForEach-Object { Write-Host $_ }
+          if ($env:GITHUB_STEP_SUMMARY) { $md | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append }
+          Write-Host "失败阶段数：$fail"
+          exit 0
+
+      - name: 上传输出
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fullchain_output
+          path: ${{ github.workspace }}/fullchain_output/
+          if-no-files-found: warn
+
+      - name: 清理
+        if: always()
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE
+          try { tasklist /FO CSV /NH | Out-File -Encoding utf8 (Join-Path $ws 'fullchain_output\tasklist_final.csv') } catch {}
+          sc.exe stop OE_MMPC | Out-Null
+          sc.exe delete OE_MMPC | Out-Null
+          Remove-Item (Join-Path $ws 'oe\kill3.bat') -Force -ErrorAction SilentlyContinue
+          Get-Process | Where-Object { $_.Name -match 'MMPC|Student|LissHelper|DeviceControl' } | Stop-Process -Force -ErrorAction SilentlyContinue
+          exit 0
