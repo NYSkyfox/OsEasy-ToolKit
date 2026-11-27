@@ -6,7 +6,7 @@
 #                        Python 环境诊断」整条链，并且**只做判定与留证**，失败时给出
 #                        分段结论（服务没起来 / 9030 不应答 / 脚本没下载 / 回连失败）。
 #
-# 工具箱来源：本仓库 releases 里的 toolkit-ci-1.12.8 资产（由 gh 拉取）。
+# 工具箱来源：本仓库 releases 里的 toolkit-ci-1.12.7 资产（由 gh 拉取）。
 name: probe9030_fullchain
 
 on:
@@ -15,7 +15,7 @@ on:
       toolkit_tag:
         description: '工具箱 release tag'
         required: false
-        default: 'toolkit-ci-1.12.8'
+        default: 'toolkit-ci-1.12.7'
       wait_seconds:
         description: '等待 Agent 回连秒数'
         required: false
@@ -115,6 +115,27 @@ jobs:
           "BUS9030_OK=$ok" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           if (-not $ok) { Write-Host '::warning:: 9030 没有回包（可能服务没起来）' }
           exit 0
+        working-directory: ${{ env.TOOLKIT_DIR }}
+
+      - name: 探测脚本语法自检（PowerShell Parser）
+        shell: pwsh
+        run: |
+          # 上一轮真实踩过：脚本里多一个双引号，PowerShell 解析整段失败，
+          # 但 IEX 的报错被 cmd 吞掉，表现为「脚本下载了却零回传」。
+          # 这里用 PowerShell 自己的解析器先验一遍，错误立刻可见。
+          $out = Join-Path $env:GITHUB_WORKSPACE 'fullchain_output'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $ps1 = Join-Path $out 'pyprobe.template.ps1'
+          python main.py agent --host 127.0.0.1 --probe-script $ps1 --yes
+          $tokens = $null
+          $errors = $null
+          $raw = Get-Content $ps1 -Raw
+          [void][System.Management.Automation.Language.Parser]::ParseInput($raw, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) {
+            foreach ($e in $errors) { Write-Host ('::error::line {0}: {1}' -f $e.Extent.StartLineNumber, $e.Message) }
+            exit 1
+          }
+          Write-Host '探测脚本语法自检通过'
         working-directory: ${{ env.TOOLKIT_DIR }}
 
       - name: Python 环境诊断（结果自动回传）
