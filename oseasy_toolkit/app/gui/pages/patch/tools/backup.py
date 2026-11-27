@@ -6,6 +6,7 @@ import os
 import time
 from tkinter import ttk
 
+from oseasy_toolkit.app.gui.common.widgets import add_log_panel
 from oseasy_toolkit.features.patch import verify
 
 
@@ -56,7 +57,13 @@ class BackupPage(ttk.Frame):
                    command=self.delete_selected).pack(side="left")
         self.lbl_bak = ttk.Label(self, text="", foreground="#666666")
         self.lbl_bak.grid(row=3, column=0, columnspan=3, sticky="w")
+        # 回滚/删除的结果走 fanout，本页也要能看到
+        logf = ttk.LabelFrame(self, text="日志", padding=4)
+        logf.grid(row=4, column=0, columnspan=3, sticky="nsew", pady=(6, 0))
+        self.log_panel = add_log_panel(self.log, logf)
+        self.log_panel.pack(fill="both", expand=True)
         self.rowconfigure(1, weight=1)
+        self.rowconfigure(4, weight=1)
         self.columnconfigure(0, weight=1)
 
     # ---- 列表 ----------------------------------------------------------

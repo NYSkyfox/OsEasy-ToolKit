@@ -1,17 +1,24 @@
 {
- "fingerprint": "2f80c83f127f6df47bcdbae293fc0950caf8817b2d9a9058e077018de5e123dd",
+ "fingerprint": "a9424d6d77dd56f19ab5de69fbe43284e5f1e5d709af12aeecb9ba6c641d41bd",
  "images": [
   "screenshot-teacher.png",
+  "screenshot-student.png",
   "screenshot-9030.png",
-  "screenshot-8045.png",
-  "screenshot-patch.png",
-  "screenshot-patch-memory.png",
-  "screenshot-other.png",
-  "screenshot-capture.png",
-  "screenshot-scan.png",
   "screenshot-agent.png",
   "screenshot-agent-files.png",
+  "screenshot-agent-log.png",
+  "screenshot-8045.png",
+  "screenshot-arp.png",
+  "screenshot-patch-memory.png",
+  "screenshot-patch.png",
+  "screenshot-patch-backup.png",
+  "screenshot-patch-password.png",
+  "screenshot-patch-fakescreen.png",
+  "screenshot-patch-broadcast.png",
+  "screenshot-capture.png",
   "screenshot-advanced.png",
-  "screenshot-unlock.png"
+  "screenshot-unlock.png",
+  "screenshot-other.png",
+  "screenshot-scan.png"
  ]
 }

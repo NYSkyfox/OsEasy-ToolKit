@@ -6,7 +6,7 @@ import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from oseasy_toolkit.app.gui.common.widgets import labeled_entry
+from oseasy_toolkit.app.gui.common.widgets import add_log_panel, labeled_entry
 from oseasy_toolkit.features.patch import engine, shellcode
 
 
@@ -34,6 +34,12 @@ class FakeScreenPage(ttk.Frame):
         ttk.Label(self, text="把 FUN_1008CB70 函数体替换为读取本地 BMP 的 shellcode；"
                              "文件模式会先备份。", foreground="#666666").grid(
             row=2, column=0, columnspan=3, sticky="w")
+        # 与其它子页一致：本页自己的日志格（写盘/写内存的进度都落在这里）
+        logf = ttk.LabelFrame(self, text="日志", padding=4)
+        logf.grid(row=3, column=0, columnspan=3, sticky="nsew", pady=(6, 0))
+        self.log_panel = add_log_panel(self.log, logf)
+        self.log_panel.pack(fill="both", expand=True)
+        self.rowconfigure(3, weight=1)
 
     def _pick_bmp(self):
         p = filedialog.askopenfilename(filetypes=[("BMP", "*.bmp")])

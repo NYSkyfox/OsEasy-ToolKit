@@ -65,6 +65,14 @@ try:
     pump(app, 1.2)
     ImageGrab.grab().save(files_out)
     print("saved", files_out)
+
+    # 第三张：会话日志子页（同一个假会话，日志里有握手/命令/文件三段的记录）
+    log_out = os.environ.get("SHOT_OUT_LOG",
+                             os.path.join(ROOT, "docs", "screenshot-agent-log.png"))
+    tab.agent_panel.agent_nb.select(tab.agent_panel.log_page)
+    pump(app, 1.0)
+    ImageGrab.grab().save(log_out)
+    print("saved", log_out)
     listener.stop()
     fake.stop()
 finally:

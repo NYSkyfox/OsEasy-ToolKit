@@ -158,6 +158,16 @@ def main():
         assert count_fields(app.student) >= 1, "学生端缺重连间隔输入框"
         assert count_fields(app.unlock) >= 1, "解锁页缺步骤等待输入框"
 
+        # 密码页默认路径必须指向 <安装目录>/skin/core.conf（根目录那份不存在）
+        from oseasy_toolkit.core import ospaths as _OSP
+        modal = os.path.basename(app.patch.password.v_conf.get())
+        assert modal == "core.conf", app.patch.password.v_conf.get()
+        assert "skin" in app.patch.password.v_conf.get().replace("\\", "/"), \
+            app.patch.password.v_conf.get()
+        # 四个工具子页都要有自己的日志格（否则操作结果只能去别的页签找）
+        for name in ("backup", "password", "fake_screen", "broadcast"):
+            assert hasattr(getattr(app.patch, name), "log_panel"), name
+
         old_cache = os.environ.get("OSEASY_CACHE_DIR")
         tmp_cache = tempfile.mkdtemp()
         os.environ["OSEASY_CACHE_DIR"] = tmp_cache

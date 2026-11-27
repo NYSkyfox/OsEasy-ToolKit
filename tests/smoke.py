@@ -987,6 +987,29 @@ def test_patch_multi_site():
     assert open(os.path.join(SAMPLE, "Student.exe"), "rb").read().count(second["anchor"]) == 1
 
 
+def test_core_conf_path():
+    """core.conf 在 <安装目录>/skin/ 下：默认路径必须指向那里，否则真机读不到。"""
+    from oseasy_toolkit.core import ospaths as O
+
+    base = "/opt/x/os-easy multicast teaching system"
+    c0, c1 = O.core_conf_candidates(base)
+    assert c0 == os.path.join(base, "skin", "core.conf"), c0
+    assert c1 == os.path.join(base, "core.conf"), c1
+    # 都存在时优先 skin/；只有根目录那份时退到它；都不存在时给首选（skin/）
+    assert O.core_conf_path(base, isfile=lambda p: True) == c0
+    assert O.core_conf_path(base, isfile=lambda p: p == c1) == c1
+    assert O.core_conf_path(base, isfile=lambda p: p == c0) == c0
+    assert O.core_conf_path(base, isfile=lambda p: False) == c0
+    # 空目录不编造路径；结尾分隔符不产生双斜杠
+    assert O.core_conf_candidates("") == ()
+    assert O.core_conf_candidates(base + "/")[0] == c0
+    # Windows 默认目录（反斜杠）也要拼进去，不能丢掉层级
+    win = "C:\\Program Files (x86)\\Os-Easy\\os-easy multicast teaching system"
+    w0 = O.core_conf_candidates(win)[0]
+    assert w0.startswith(win), w0
+    assert w0.endswith(os.path.join("skin", "core.conf")), w0
+
+
 def test_dongle_patch_sites():
     """加密狗补丁：回调指针与自杀点的锚点、字节、桩地址。"""
     from oseasy_toolkit.features.patch import memory, tables, verify

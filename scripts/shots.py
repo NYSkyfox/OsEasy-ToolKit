@@ -27,19 +27,35 @@ MANIFEST = os.path.join(DOCS, ".shots.json")
 XVFB_ARGS = ["-a", "-s", "-screen 0 1500x950x24"]
 
 #: (名字, 脚本, 输出图片)。顺序即生成顺序。
+#: 顺序 = README「界面总览」的顺序（外层页签从左到右，页内子页签各占一条）。
 SHOTS = (
+    # ---- 9003 教师 ----
     ("teacher", "shot_pages.py", "screenshot-teacher.png"),
+    # ---- 9003 学生 ----
+    ("student", "shot_student.py", "screenshot-student.png"),
+    # ---- 9030 命令/Agent（子页签：9030 命令 → SYSTEM Agent）----
     ("9030", "shot_pages.py", "screenshot-9030.png"),
-    ("8045", "shot_pages.py", "screenshot-8045.png"),
-    ("patch", "shot_patch.py", "screenshot-patch.png"),
-    ("patch-memory", "shot_memory.py", "screenshot-patch-memory.png"),
-    ("other", "shot_other.py", "screenshot-other.png"),
-    ("capture", "shot_capture.py", "screenshot-capture.png"),
-    ("scan", "shot_scan.py", "screenshot-scan.png"),
     ("agent", "shot_agent.py", "screenshot-agent.png"),
     ("agent-files", "shot_agent.py", "screenshot-agent-files.png"),
+    ("agent-log", "shot_agent.py", "screenshot-agent-log.png"),
+    # ---- 8045 LissHelper ----
+    ("8045", "shot_pages.py", "screenshot-8045.png"),
+    # ---- ARP 二层 ----
+    ("arp", "shot_arp.py", "screenshot-arp.png"),
+    # ---- 补丁（子页签：内存 → 文件 → 备份 → 密码 → 假截图 → 广播窗口化）----
+    ("patch-memory", "shot_memory.py", "screenshot-patch-memory.png"),
+    ("patch", "shot_patch.py", "screenshot-patch.png"),
+    ("patch-backup", "shot_patch_backup.py", "screenshot-patch-backup.png"),
+    ("patch-password", "shot_patch_password.py", "screenshot-patch-password.png"),
+    ("patch-fakescreen", "shot_patch_fakescreen.py", "screenshot-patch-fakescreen.png"),
+    ("patch-broadcast", "shot_broadcast.py", "screenshot-patch-broadcast.png"),
+    # ---- 抓包 / 高级 / 解锁 / 其他 ----
+    ("capture", "shot_capture.py", "screenshot-capture.png"),
     ("advanced", "shot_advanced.py", "screenshot-advanced.png"),
     ("unlock", "shot_unlock.py", "screenshot-unlock.png"),
+    ("other", "shot_other.py", "screenshot-other.png"),
+    # ---- 对话框（不是页签，附在扫描小节）----
+    ("scan", "shot_scan.py", "screenshot-scan.png"),
 )
 
 #: 参与指纹的路径（相对仓库根）

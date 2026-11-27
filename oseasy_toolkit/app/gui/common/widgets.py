@@ -85,6 +85,19 @@ class LogPanel(ttk.Frame):
         return self.text.get("1.0", "end")
 
 
+def add_log_panel(log, parent, height=8):
+    """在 parent 里建一块日志格并接到 log（LogFanout 也行，单个 LogPanel 也行）。
+
+    工具子页（备份 / 密码 / 假截图 / 广播窗口化）都必须有自己的日志格：它们的
+    结果只写进 PatchTab 的 fanout，如果不显示在本页，用户点完按钮会以为没反应。
+    返回建好的面板，由调用方 pack/grid。
+    """
+    panel = LogPanel(parent, height=height)
+    if hasattr(log, "add"):
+        return log.add(panel)
+    return panel
+
+
 class LogFanout(object):
     """一份日志投到多个面板：各子页都能看到同一串消息，而不用把面板搬来搬去。
 

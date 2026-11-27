@@ -205,52 +205,155 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
 要文档和自检脚本请用带版本号的那份。两种包都带 `BUILD-INFO.txt`（标注包类型、版本、
 打包时间、文件数与入口），包内顶层目录都是 `OsEasy-ToolKit/`。
 
-## 4. 界面预览
+## 4. 界面总览（按页签顺序，每页一图）
 
-> 以下截图全部由 `tools/dev/shot_*.py` 在 xvfb 下按当前版本重新生成
-> （`SHOT_OUT` / `SHOT_OUT_FILES` 可改输出路径），不是历史遗留图。
+> 顺序 = 窗口里页签从左到右；**页内嵌套的子页签排在该页下面**，并标「子页签」。
+> 截图全部由 `tools/dev/shot_*.py` 在 xvfb 下按当前版本生成（`python3 scripts/shots.py`），
+> 不是历史遗留图；改了界面没重拍，`tests/smoke.py` 会直接失败（见 §33）。
 > 主题为 Linux clam；Windows 上自动使用 vista，控件布局一致。
 
-9003 教师页（服务端参数 + 快捷命令 + 自定义帧；心跳/握手/广播三个间隔会在启动时记住）：
+目录：9003 教师 → 9003 学生 → 9030 命令/Agent → 8045 LissHelper → ARP 二层 → 补丁 →
+抓包 → 高级 → 解锁 → 其他，最后附扫描对话框。
+
+### 4.1 9003 教师
+
+服务端参数 + 快捷命令 + 自定义帧。心跳 / 握手 / 广播三个间隔就在各自功能旁边，启动时记住。
 
 ![9003 教师](docs/screenshot-teacher.png)
 
-9030 命令页（左：目标/批量 + 扫描入口 + 19 条命令；中：预设组合 → 参数 → 报文正文；右：发送报文 + 日志）：
+### 4.2 9003 学生
+
+连教师端的长连接：服务器、本机身份（IP/用户/机器名/MAC）、座位号、心跳、JPEG 路径；
+「已收命令」表按 cmd / name / count 汇总，右侧是日志。下排是 **9100 文件接收**（目录可改、
+可起停）和**重连间隔**（就地可调，默认 600 ms）。「允许执行 0x0D 命令」默认关闭 —— 打开后
+学生会真的执行教师端下发的程序。
+
+![9003 学生](docs/screenshot-student.png)
+
+### 4.3 9030 命令/Agent
+
+外层页签里还有两个子页签：`9030 命令` 与 `SYSTEM Agent`；后者内部再分三页（详见 §8）。
+
+#### 子页签：9030 命令
+
+左：目标/批量 + 扫描入口 + 19 条命令表；中：预设组合 → 参数 → 报文正文；右：发送报文 + 日志。
+批量只用于无状态 UDP（见 §5）。
 
 ![9030](docs/screenshot-9030.png)
 
-SYSTEM Agent 页（投放条 + 命令终端 / 文件浏览 / 会话日志）：
+#### 子页签：SYSTEM Agent（内含三个子页签）
 
-![Agent](docs/screenshot-agent.png)
+投放条：目标、端口（自动/脚本HTTP/反连）、目标端模式（Python / PowerShell）、解释器、出口、
+「已获授权」勾选 —— 未勾选不会投放。下面是 Agent 的三个子页签：
 
-文件浏览（双击进入/下载、自动带出大小、上传到当前目录、传输进度）：
+**① 命令终端**（截图即为该页）：执行命令、回显输出。
+
+![Agent 命令终端](docs/screenshot-agent.png)
+
+**② 文件浏览**：双击进入/下载、自动带出大小、上传到当前目录、传输进度。
 
 ![Agent 文件浏览](docs/screenshot-agent-files.png)
 
-补丁页 · 文件 patch（页签在顶部，默认打开的是「内存 patch」）。表 5 列：勾选 / 状态 / 进程状态 /
-目标（类型 · 名称）/ 涉及文件；执行类按钮靠右且带选中计数；选中一行即可在右侧「只改这一条」直接应用或还原：
+**③ 会话日志**：握手、命令、文件传输逐条留痕（截图里是一次完整假会话：上线 → 命令 → 列目录）。
 
-![补丁](docs/screenshot-patch.png)
+![Agent 会话日志](docs/screenshot-agent-log.png)
 
-补丁页 · 内存 patch（默认页）：勾选即启用、取消即还原；右侧详情列出每个写入点的 RVA 与
-「原字节 → 新字节」，日志与文件页共用同一份内容；工具条右侧是「刷新状态 / 刷新间隔 / 自动 Patch」：
+### 4.4 8045 LissHelper
 
-![补丁 · 内存 patch](docs/screenshot-patch-memory.png)
-
-8045 命令页（与 9030 同一套版式：左：目标/批量 + 扫描入口 + 命令表；中：参数 → 报文正文；右：发送报文 + 日志）：
+与 9030 同一套版式：左：目标/批量 + 扫描入口 + 命令表；中：参数 → 报文正文；右：发送报文 + 日志。
 
 ![8045](docs/screenshot-8045.png)
 
-其他页（座位号 23 → 自动填好掩码/网关/DNS，并给出解释与命令预览；
-「自动监听」下方是它自己的轮询间隔与「画面停多久算结束」）：
+### 4.5 ARP 二层
 
-![其他](docs/screenshot-other.png)
+二层投毒（需 root）：接口、受害 IP/MAC、教师 IP/MAC、间隔秒（可调）、次数（0=持续），
+三个按钮是「试运行(dry) / 投毒 / 恢复」。下方「netns 实验」在独立网络命名空间里跑
+baseline → poison → restore 三段链路，结果写 JSON，不会碰真实网卡。
 
-抓包页（listen 模式实测：7777 频道广播 / 7778 屏幕帧 / 8040 管控报文被逐包识别）：
+![ARP 二层](docs/screenshot-arp.png)
+
+### 4.6 补丁
+
+顶部是安装目录 + 体检摘要（共 N 项 · 可应用 · 已修改 · 文件缺失 · 异常）；下面 6 个子页签。
+**文件 patch 与内存 patch 结构完全一致**：左表格 + 右「详情 / 日志」，日志由 `LogFanout`
+投给所有页，内容始终一样。工具子页（备份/密码/假截图/广播窗口化）现在也各有自己的日志格。
+逐条补丁的说明见 §7。
+
+#### 子页签：内存 patch（默认）
+
+运行时改进程内存，勾选即启用、取消即还原；每行有「进程状态」列（运行中会提示结束进程，
+不是硬约束）。右侧详情列出每个写入点的 RVA 与「原字节 → 新字节」；工具条右侧是
+「刷新状态 / 刷新间隔 / 自动 Patch」。
+
+![补丁 · 内存 patch](docs/screenshot-patch-memory.png)
+
+#### 子页签：文件 patch
+
+改磁盘文件（先备份 `.bak`，可一键还原）。表 5 列：勾选 / 状态 / 进程状态 / 目标（类型 · 名称）/
+涉及文件；筛选、搜索、全选反选在左，应用/还原（带选中计数）、备份全部回滚、导出报告靠右；
+选中一行即可在右侧「只改这一条」直接应用或还原。
+
+![补丁 · 文件 patch](docs/screenshot-patch.png)
+
+#### 子页签：备份管理
+
+列出安装目录下所有 `.bak`（大小、时间、原文件是否还在），可「回滚选中」（用备份覆盖原文件，
+备份本身保留）或「删除选中备份」。
+
+![补丁 · 备份管理](docs/screenshot-patch-backup.png)
+
+#### 子页签：core.conf 密码
+
+读 / 写 core.conf 的退出密码：`Crypto++ Mash + DES-EDE2-CBC + HMAC-SHA1`，写回时自动重算
+`/MD5/` 签名。路径跟随安装目录；**`core.conf` 在 `<安装目录>/skin/` 下**，现在默认值直接指向那里。
+
+![补丁 · core.conf 密码](docs/screenshot-patch-password.png)
+
+#### 子页签：假截图
+
+把 `StudentLogic.dll` 的截图函数整体换成「读本地 32bpp BMP 上报」的 shellcode：文件模式（先备份）
+或运行中进程模式。教师端看到的是固定画面，学生端其它功能不受影响。
+
+![补丁 · 假截图](docs/screenshot-patch-fakescreen.png)
+
+#### 子页签：广播窗口化
+
+对 `MultiClient.exe` 打字节补丁，让屏幕广播变成普通窗口（方案 B / C / E）。输出到
+`MultiClient.patched.exe`，**不改原文件**。与文件 patch 里那几条的关系见 §32。
+
+![补丁 · 广播窗口化](docs/screenshot-patch-broadcast.png)
+
+### 4.7 抓包
+
+listen 模式实测（截图里 7777 频道广播 / 7778 屏幕帧 / 8040 管控报文被逐包识别）：
+端口与 IP 两个过滤维度独立、可叠加；上传默认开。能力边界见 §12。
 
 ![抓包](docs/screenshot-capture.png)
 
-局域网扫描对话框（扫描完成后手动勾选，支持“仅 Os-Easy”）：
+### 4.8 高级
+
+远程崩溃教师端（一轮：解析目标 → 发帧 → 观察退出），以及「教师机 IP」这个全局能力，
+供后续功能复用。参数与注意事项见 §14。
+
+![高级](docs/screenshot-advanced.png)
+
+### 4.9 解锁
+
+键盘放行 / USB / 网络三类运行时解锁，与「补丁」的区别是只对当前会话生效、不动磁盘（见 §15）。
+
+![解锁](docs/screenshot-unlock.png)
+
+### 4.10 其他
+
+座位号 → 自动填好 IP/掩码/网关/DNS 并给出解释与命令预览；「自动监听」下方是它自己的轮询间隔
+与「画面停多久算结束」。另有广播画面直连（不走 ScreenRender，见 §16）。
+
+![其他](docs/screenshot-other.png)
+
+### 附：局域网扫描对话框
+
+不是页签，是各页「扫描」按钮弹出的对话框：扫完手动勾选，支持「仅 Os-Easy」，已勾选显示 ☑ / ☐
+（早期用 `[x]`，在 clam 主题下像叉号，已统一成方框勾）。
 
 ![扫描](docs/screenshot-scan.png)
 
@@ -1794,6 +1897,31 @@ GUI 侧由 `PatchTab` 的看门狗每 2 秒驱动一次（`WATCH_MS = 2000`）�
 输出写到 `MultiClient.patched.exe`，**不改原文件**；「仅校验(dry)」只核对锚点，「回滚校验」与原始样本比对。
 它与内存 patch 的 ⑯/⑰/⑭ 是两套：那三个改运行中进程内存（重启失效），这页改磁盘文件（持久）。
 
+![补丁 · 广播窗口化](docs/screenshot-patch-broadcast.png)
+
+### 它和「文件 patch」里那几条是什么关系
+
+同一份 `MultiClient.exe`（md5 `b8bb9b80…`、sha256 `c04f7634…`，1189376 字节）。把两边的补丁点换算到
+同一个坐标（文件偏移）后，有四处是**同一个字节**：
+
+| 文件偏移 | 本页 | 文件 patch 条目 | 内存 patch |
+|---|---|---|---|
+| `0x2C085` | 方案 E | `mc_broadcast_as_window` | — |
+| `0x2BC86` | — | `mc_screen` | ⑬ |
+| `0x193D7` | — | `sr_windowed` ▸ fullscreen 恒 0 | ⑯ |
+| `0x1A210` | — | `sr_windowed` ▸ 不锁键鼠 / `mc_keyblock` | ⑭ |
+| `0x0EF5A` | — | `sr_windowed` ▸ 不切黑桌面 / `mc_fullscreen_desktop` | ⑰ |
+| `0x19835` | 方案 C 兜底点 | — | — |
+| `0x2C2B7` / `0x2C35C` / `0x2C4C6` | 方案 B 三点 | — | — |
+
+差别不在改什么，而在**谁管这次改动**：本页是离线另存一份（SHA256 白名单、硬编码绝对偏移、不进体检表、
+不留 `.bak`、要你自己把 `patched.exe` 换上去）；文件 patch 是就地原子改写（锚点定位、进体检表、有 
+已修改/未修改 状态、可一键还原）。**方案 B 的三点与方案 C 的兜底点是本页独有的**，文件 patch 里没有对应条目。
+
+落地建议：日常在学生机生效走文件 patch 的 `sr_windowed`（推荐位、可配子项）或 `mc_broadcast_as_window`；
+本页留给「给别人的机器产出一份 patched.exe」这种离线场景。`mc_screen`（整帧丢弃）与任何窗口化方案互为
+二选一，别同时勾。
+
 ### 验收
 
 | 检查 | 结果 |
@@ -1814,7 +1942,7 @@ GUI 侧由 `PatchTab` 的看门狗每 2 秒驱动一次（`WATCH_MS = 2000`）�
 ### 一条命令
 
 ```bash
-python3 scripts/shots.py            # 重拍全部 12 张并更新清单
+python3 scripts/shots.py            # 重拍全部 19 张并更新清单
 python3 scripts/shots.py -k patch   # 只重拍名字含 patch 的（调试用）
 python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 ```
@@ -1822,22 +1950,29 @@ python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 指纹覆盖 `oseasy_toolkit/app/gui/**/*.py` 与 `tools/dev/shot_*.py` 的**内容**——
 不是 mtime，所以 `git checkout`、`cp -p` 这类操作不会误报；反过来，改一行界面代码就必然触发。
 
-### 现有截图（12 张）
+### 现有截图（19 张，顺序同 §4）
 
-| 图 | 内容 | 脚本 |
+| 图 | 页面（层级） | 脚本 |
 |---|---|---|
-| `screenshot-teacher.png` | 9003 教师页 | `shot_pages.py` |
-| `screenshot-9030.png` | 9030 命令页 | `shot_pages.py` |
+| `screenshot-teacher.png` | 9003 教师 | `shot_pages.py` |
+| `screenshot-student.png` | 9003 学生 | `shot_student.py` |
+| `screenshot-9030.png` | 9030 命令/Agent ▸ 9030 命令 | `shot_pages.py` |
+| `screenshot-agent.png` | ▸ SYSTEM Agent ▸ 命令终端 | `shot_agent.py` |
+| `screenshot-agent-files.png` | ▸ SYSTEM Agent ▸ 文件浏览 | `shot_agent.py` |
+| `screenshot-agent-log.png` | ▸ SYSTEM Agent ▸ 会话日志 | `shot_agent.py` |
 | `screenshot-8045.png` | 8045 LissHelper | `shot_pages.py` |
-| `screenshot-patch.png` | 补丁 · 文件 patch | `shot_patch.py` |
-| `screenshot-patch-memory.png` | 补丁 · 内存 patch | `shot_memory.py` |
-| `screenshot-other.png` | 其他页（座位号 → IP） | `shot_other.py` |
+| `screenshot-arp.png` | ARP 二层 | `shot_arp.py` |
+| `screenshot-patch-memory.png` | 补丁 ▸ 内存 patch | `shot_memory.py` |
+| `screenshot-patch.png` | 补丁 ▸ 文件 patch | `shot_patch.py` |
+| `screenshot-patch-backup.png` | 补丁 ▸ 备份管理 | `shot_patch_backup.py` |
+| `screenshot-patch-password.png` | 补丁 ▸ core.conf 密码 | `shot_patch_password.py` |
+| `screenshot-patch-fakescreen.png` | 补丁 ▸ 假截图 | `shot_patch_fakescreen.py` |
+| `screenshot-patch-broadcast.png` | 补丁 ▸ 广播窗口化 | `shot_broadcast.py` |
 | `screenshot-capture.png` | 抓包（listen 实抓） | `shot_capture.py` |
-| `screenshot-scan.png` | 扫描对话框 | `shot_scan.py` |
-| `screenshot-agent.png` | SYSTEM Agent | `shot_agent.py` |
-| `screenshot-agent-files.png` | Agent 文件浏览 | `shot_agent.py` |
-| `screenshot-advanced.png` | 高级页 | `shot_advanced.py` |
-| `screenshot-unlock.png` | 解锁页 | `shot_unlock.py` |
+| `screenshot-advanced.png` | 高级 | `shot_advanced.py` |
+| `screenshot-unlock.png` | 解锁 | `shot_unlock.py` |
+| `screenshot-other.png` | 其他（座位号 → IP） | `shot_other.py` |
+| `screenshot-scan.png` | 附：扫描对话框 | `shot_scan.py` |
 
 截图统一在 `xvfb-run -a -s '-screen 0 1500x950x24'` 下生成，画幅一致；
 `SHOT_OUT` / `SHOT_OUT_FILES` 可改输出路径。
@@ -1846,6 +1981,66 @@ python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 
 | 检查 | 结果 |
 |---|---|
-| `python3 scripts/shots.py --check` | 通过（12 张与界面一致） |
+| `python3 scripts/shots.py --check` | 通过（19 张与界面一致） |
 | `tests/smoke.py` | ALL PASS，新增「README 截图与界面对应(改了要重拍)」 |
 | 反向验证 | 测试里伪造指纹后 `check()` 必须报「过期」，已覆盖 |
+
+## 34. 本版特性（1.17.0：README 按页面顺序逐页配图）
+
+### 问题
+
+原来 §4「界面预览」只挑了 9 张图、说明散在各章：9003 学生、ARP 二层、备份管理、
+core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里根本没有图；
+广播窗口化则只出现在 §32 的文字里。读者按页签顺序翻文档，一半页面看不到样子。
+
+### 改法
+
+§4 重写成「界面总览（按页签顺序，每页一图）」：外层页签从左到右，**页内嵌套的子页签
+排在该页下面**并标「子页签」，每页都写了这一页做什么、关键控件在哪，后面接对应章节的
+深入说明。覆盖关系：10 个外层页签 + 11 个内嵌子页签 = 21 个页面，用 18 张页面截图覆盖
+（外层页由它的子页代表），加 1 张扫描对话框 = **19 张**。
+
+新增 6 个截图脚本，全部走同一套 `scripts/shots.py`（指纹门禁照旧）：
+
+| 新增脚本 | 图 |
+|---|---|
+| `tools/dev/shot_student.py` | 9003 学生 |
+| `tools/dev/shot_arp.py` | ARP 二层 |
+| `tools/dev/shot_patch_backup.py` | 补丁 ▸ 备份管理 |
+| `tools/dev/shot_patch_password.py` | 补丁 ▸ core.conf 密码 |
+| `tools/dev/shot_patch_fakescreen.py` | 补丁 ▸ 假截图 |
+| `tools/dev/shot_agent.py`（扩第 3 张） | SYSTEM Agent ▸ 会话日志 |
+
+两个让截图能说明问题的细节：备份页把样例目录拷到 `/tmp/oseasy-demo/os-easy` 并造 4 个 `.bak`
+（否则表格是空的）；学生页固定写成 `10.13.0.200 / student / LAB-PC010 / 02:00:00:00:00:10`，
+**不把构建机的真实 IP、主机名、MAC 带进文档**。
+
+### 顺带修掉的两个真问题
+
+**① core.conf 默认路径一直是错的。** 厂商安装包里配置在 `<安装目录>/skin/core.conf`，
+而密码页原来按 `<安装目录>/core.conf` 拼，真机上那个文件不存在 —— 点「读取明文密码」必然失败，
+还得自己手改路径。现在 `core/ospaths.py` 提供 `core_conf_candidates()` / `core_conf_path()`：
+先找 `skin/core.conf`，再退到根目录那份，`tests/smoke.py::test_core_conf_path` 锁住这个顺序。
+
+**② 四个工具子页没有日志格。** 备份管理 / core.conf 密码 / 假截图 / 广播窗口化 的操作结果
+只写进 `PatchTab` 的 fanout，别的页签能看到，**自己这一页看不到** —— 点完按钮像没反应。
+现在每页都有一块自己的 `LogPanel`（`app/gui/common/widgets.py::add_log_panel()`），
+广播窗口化页下方那片空白也就填上了。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `python3 scripts/shots.py` | 19 张全部重拍，清单更新 |
+| `python3 scripts/shots.py --check` | 通过（19 张与界面一致） |
+| `tests/smoke.py` | ALL PASS（含新增 `test_core_conf_path`、截图新鲜度） |
+| `tests/gui_smoke.py` | OK |
+| arch / undef / selftest | 152 模块 0 违规、0 问题、OK |
+
+### 本版未能在本机验证的
+
+- 截图是 Linux clam 主题、xvfb 下 1500x950 抓的；Windows vista 主题下控件间距会有差别，
+  页面结构一致，但没有在 Windows 上重拍。
+- `core.conf` 在 `skin/` 下这一点取自样本目录（`samples/os-easy/skin/core.conf`）与
+  `teacher_finder` 的既有注释，没有在真实 32 位安装环境里再核对一遍。
+
