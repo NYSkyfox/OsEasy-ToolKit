@@ -276,6 +276,34 @@ def test_no_cross_mark_checkboxes():
     assert SCAN.SEL_ON == "\u2611" and SCAN.SEL_OFF == "\u2610", (SCAN.SEL_ON, SCAN.SEL_OFF)
     assert SCAN.SEL_ON != SCAN.SEL_OFF
 
+def test_screenshots_fresh():
+    """README 截图必须与当前界面一致：改了控件不重拍，这条直接红。"""
+    import importlib.util
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    script = os.path.join(root, "scripts", "shots.py")
+    assert os.path.isfile(script), "缺少 scripts/shots.py"
+
+    spec = importlib.util.spec_from_file_location("_shots_for_test", script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    # 1) 缺图 / 指纹过期都要被 check() 抓到
+    assert not mod.missing_images(), "缺截图: %s" % mod.missing_images()
+    assert mod.load_manifest().get("fingerprint"), "docs/.shots.json 里没有指纹"
+    assert not mod.check(verbose=False), (
+        "截图与界面不一致（先跑 python3 scripts/shots.py）：%s" % mod.check(verbose=False))
+
+    # 2) 换一个指纹模拟「界面改过但没重拍」，check() 必须报错
+    real = mod.fingerprint
+    try:
+        mod.fingerprint = lambda: "0" * 64
+        problems = mod.check(verbose=False)
+        assert problems, "指纹不匹配时 check() 竟然通过了"
+        assert any("过期" in p for p in problems), problems
+    finally:
+        mod.fingerprint = real
+
 def test_crypto():
     from oseasy_toolkit.features.patch.crypto import Des, decrypt, encrypt
     ct = Des(bytes.fromhex("133457799BBCDFF1")).ecb(bytes.fromhex("0123456789ABCDEF"))
@@ -3107,6 +3135,7 @@ def main():
     check("内存 patch 自动状态机(进程启停)", test_procwatch_plan)
     check("可调间隔(登记/校验/消费方生效)", test_timing_settings)
     check("勾选符号统一(不用[x])", test_no_cross_mark_checkboxes)
+    check("README 截图与界面对应(改了要重拍)", test_screenshots_fresh)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)

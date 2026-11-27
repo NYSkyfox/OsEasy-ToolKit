@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""README 截图生成 / 新鲜度检查（一条命令管全部）。
+
+用法::
+
+    python3 scripts/shots.py            # 重拍全部截图并写入清单
+    python3 scripts/shots.py --check    # 只检查：截图是否还跟当前界面一致
+    python3 scripts/shots.py -k patch   # 只重拍名字匹配的几张（调试用）
+
+为什么需要它：界面上动了控件，`docs/*.png` 就会比程序旧，读者看到的是幻想图。
+这里把「界面源码 + 截图脚本」的指纹记进 `docs/.shots.json`，`--check` 与之比对；
+`tests/smoke.py` 会调它，所以忘了重拍会直接让门禁变红。
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DOCS = os.path.join(ROOT, "docs")
+MANIFEST = os.path.join(DOCS, ".shots.json")
+XVFB_ARGS = ["-a", "-s", "-screen 0 1500x950x24"]
+
+#: (名字, 脚本, 输出图片)。顺序即生成顺序。
+SHOTS = (
+    ("teacher", "shot_pages.py", "screenshot-teacher.png"),
+    ("9030", "shot_pages.py", "screenshot-9030.png"),
+    ("8045", "shot_pages.py", "screenshot-8045.png"),
+    ("patch", "shot_patch.py", "screenshot-patch.png"),
+    ("patch-memory", "shot_memory.py", "screenshot-patch-memory.png"),
+    ("other", "shot_other.py", "screenshot-other.png"),
+    ("capture", "shot_capture.py", "screenshot-capture.png"),
+    ("scan", "shot_scan.py", "screenshot-scan.png"),
+    ("agent", "shot_agent.py", "screenshot-agent.png"),
+    ("agent-files", "shot_agent.py", "screenshot-agent-files.png"),
+    ("advanced", "shot_advanced.py", "screenshot-advanced.png"),
+    ("unlock", "shot_unlock.py", "screenshot-unlock.png"),
+)
+
+#: 参与指纹的路径（相对仓库根）
+FINGERPRINT_DIRS = ("oseasy_toolkit/app/gui",)
+FINGERPRINT_GLOBS = ("tools/dev",)
+
+
+def _iter_fingerprint_files():
+    for rel in FINGERPRINT_DIRS:
+        base = os.path.join(ROOT, rel)
+        for dirpath, _dirs, files in os.walk(base):
+            for name in sorted(files):
+                if name.endswith(".py"):
+                    yield os.path.join(dirpath, name)
+    dev = os.path.join(ROOT, "tools", "dev")
+    for name in sorted(os.listdir(dev)):
+        if name.startswith("shot_") and name.endswith(".py"):
+            yield os.path.join(dev, name)
+
+
+def fingerprint():
+    """界面源码 + 截图脚本的内容指纹（与 mtime 无关，git checkout 也不会误判）。"""
+    h = hashlib.sha256()
+    for path in sorted(_iter_fingerprint_files()):
+        rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
+        h.update(rel.encode("utf-8"))
+        with open(path, "rb") as fh:
+            h.update(hashlib.sha256(fh.read()).digest())
+    return h.hexdigest()
+
+
+def load_manifest():
+    try:
+        with open(MANIFEST, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_manifest(fp):
+    data = {
+        "fingerprint": fp,
+        "images": [name for _k, _s, name in SHOTS],
+    }
+    with open(MANIFEST, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=1)
+        fh.write("\n")
+
+
+def missing_images():
+    return [n for _k, _s, n in SHOTS if not os.path.isfile(os.path.join(DOCS, n))]
+
+
+def check(verbose=True):
+    """返回问题列表；空列表表示截图与当前界面一致。"""
+    problems = []
+    miss = missing_images()
+    if miss:
+        problems.append("缺图片: %s" % ", ".join(miss))
+    data = load_manifest()
+    if not data:
+        problems.append("没有 docs/.shots.json（先跑 python3 scripts/shots.py）")
+    elif data.get("fingerprint") != fingerprint():
+        problems.append("界面源码/截图脚本已改动，截图过期（重跑 python3 scripts/shots.py）")
+    if verbose:
+        for item in problems:
+            print("  !! " + item)
+        if not problems:
+            print("截图与界面一致（%d 张）" % len(SHOTS))
+    return problems
+
+
+def run_one(script):
+    cmd = ["xvfb-run"] + XVFB_ARGS + [sys.executable, os.path.join(ROOT, "tools", "dev", script)]
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    tail = (proc.stdout or "").strip().splitlines()[-1:] or [(proc.stderr or "").strip()[-160:]]
+    return proc.returncode == 0, (tail[0] if tail else "")
+
+
+def build(only=None):
+    done, scripts = [], []
+    for key, script, image in SHOTS:
+        if only and only not in key and only not in image:
+            continue
+        if script not in scripts:
+            ok, note = run_one(script)
+            scripts.append(script)
+            print("[%s] %s %s" % ("ok" if ok else "FAIL", script, note))
+            if not ok:
+                return 1
+        done.append(image)
+    save_manifest(fingerprint())
+    print("已生成 %d 张；清单写入 %s" % (len(done), os.path.relpath(MANIFEST, ROOT)))
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="README 截图生成 / 检查")
+    ap.add_argument("--check", action="store_true", help="只检查新鲜度")
+    ap.add_argument("-k", "--only", default="", help="只处理名字匹配的截图")
+    args = ap.parse_args(argv)
+    if args.check:
+        return 1 if check() else 0
+    return build(args.only)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1802,3 +1802,50 @@ GUI 侧由 `PatchTab` 的看门狗每 2 秒驱动一次（`WATCH_MS = 2000`）�
 | `tests/smoke.py` | ALL PASS |
 | arch / undef / selftest | 152 模块 0 违规、0 问题、OK |
 | 截图 | 新增 `docs/screenshot-patch-memory.png`（内存页含详情+日志） |
+
+## 33. 维护约定（1.16.2：截图必须跟着界面走）
+
+### 规矩
+
+**改了任何界面控件，就要重拍 `docs/` 里的截图。** 这条现在不是口头约定，而是门禁：
+`tests/smoke.py::test_screenshots_fresh` 会比对「界面源码 + 截图脚本」的内容指纹与
+`docs/.shots.json` 里记录的值，不一致直接让 smoke 失败。
+
+### 一条命令
+
+```bash
+python3 scripts/shots.py            # 重拍全部 12 张并更新清单
+python3 scripts/shots.py -k patch   # 只重拍名字含 patch 的（调试用）
+python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
+```
+
+指纹覆盖 `oseasy_toolkit/app/gui/**/*.py` 与 `tools/dev/shot_*.py` 的**内容**——
+不是 mtime，所以 `git checkout`、`cp -p` 这类操作不会误报；反过来，改一行界面代码就必然触发。
+
+### 现有截图（12 张）
+
+| 图 | 内容 | 脚本 |
+|---|---|---|
+| `screenshot-teacher.png` | 9003 教师页 | `shot_pages.py` |
+| `screenshot-9030.png` | 9030 命令页 | `shot_pages.py` |
+| `screenshot-8045.png` | 8045 LissHelper | `shot_pages.py` |
+| `screenshot-patch.png` | 补丁 · 文件 patch | `shot_patch.py` |
+| `screenshot-patch-memory.png` | 补丁 · 内存 patch | `shot_memory.py` |
+| `screenshot-other.png` | 其他页（座位号 → IP） | `shot_other.py` |
+| `screenshot-capture.png` | 抓包（listen 实抓） | `shot_capture.py` |
+| `screenshot-scan.png` | 扫描对话框 | `shot_scan.py` |
+| `screenshot-agent.png` | SYSTEM Agent | `shot_agent.py` |
+| `screenshot-agent-files.png` | Agent 文件浏览 | `shot_agent.py` |
+| `screenshot-advanced.png` | 高级页 | `shot_advanced.py` |
+| `screenshot-unlock.png` | 解锁页 | `shot_unlock.py` |
+
+截图统一在 `xvfb-run -a -s '-screen 0 1500x950x24'` 下生成，画幅一致；
+`SHOT_OUT` / `SHOT_OUT_FILES` 可改输出路径。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `python3 scripts/shots.py --check` | 通过（12 张与界面一致） |
+| `tests/smoke.py` | ALL PASS，新增「README 截图与界面对应(改了要重拍)」 |
+| 反向验证 | 测试里伪造指纹后 `check()` 必须报「过期」，已覆盖 |
