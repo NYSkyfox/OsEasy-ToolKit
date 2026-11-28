@@ -109,7 +109,8 @@ Say ''
 Say '=== 4. SYSTEM 身份 sc stop（用计划任务）==='
 $taskName = 'EasyUsbStopTest'
 Run 'schtasks.exe' @('/delete', '/tn', $taskName, '/f') 30 | Out-Null
-$tr = ('cmd.exe /c sc stop ' + $Service + ' > ' + (Join-Path $Work 'sysstop.txt') + ' 2>&1')
+# /tr 的值里有空格，必须整体加引号，否则 schtasks 会把 /c 当成自己的参数（第一版就踩了）
+$tr = '"cmd.exe /c sc stop ' + $Service + ' > ' + (Join-Path $Work 'sysstop.txt') + ' 2>&1"'
 Run 'schtasks.exe' @('/create', '/tn', $taskName, '/tr', $tr, '/sc', 'once', '/st', '00:00', '/ru', 'SYSTEM', '/rl', 'HIGHEST', '/f') 45 | Out-Null
 Run 'schtasks.exe' @('/run', '/tn', $taskName) 45 | Out-Null
 Start-Sleep -Seconds 5
