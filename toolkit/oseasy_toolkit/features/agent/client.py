@@ -1,0 +1,313 @@
+# -*- coding: utf-8 -*-
+"""Agent 行协议客户端：HELLO/INFO/PWD/STAT/LS/GETB/PUTB/SHOT/EXEC 等与文件传输。"""
+from __future__ import annotations
+
+import base64
+import os
+import threading
+import time
+
+from oseasy_toolkit.features.agent.paths import remote_join, split_path
+
+CHUNK = 49152
+UP_CHUNK = 3072
+
+
+def _remove_quiet(path):
+    """删除本地半成品文件；失败静默（真正要报的是传输错误）。"""
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+# --------------------------------------------------------------------------
+# 客户端：行协议（HELLO/INFO/PWD/STAT/LS/GETB/PUTB/SHOT/EXEC/*/BYE）
+# --------------------------------------------------------------------------
+class AgentError(IOError):
+    """Agent 侧返回的错误（远端语义），与本地 IO 错误区分开。"""
+
+
+class Agent(object):
+    def __init__(self, sock, timeout=30.0):
+        self.sock = sock
+        self.sock.settimeout(timeout)
+        self.reader = sock.makefile("rb")
+        self.lock = threading.RLock()
+        self.greeting = ""
+        self.peer = None
+        self.alive = True
+        self.last_ping = 0.0
+        self.stat_supported = True
+        self._stat_probed = False      # STAT 能力是否已探测过（只降级一次）
+
+    # ---- 基础 IO -----------------------------------------------------
+    def close(self):
+        """关闭会话；可重复调用（心跳线程与 UI 线程都可能触发 close）。"""
+        self.alive = False
+        reader, sock = self.reader, self.sock
+        self.reader = None
+        try:
+            if reader is not None:
+                reader.close()
+        except Exception:
+            pass
+        try:
+            if sock is not None:
+                sock.close()
+        except Exception:
+            pass
+
+    def _send(self, text):
+        if not self.alive or self.sock is None:
+            raise AgentError("agent 已断开")
+        self.sock.sendall((text + "\n").encode("ascii"))
+
+    def _line(self):
+        reader = self.reader
+        if reader is None:
+            # 连接已关闭：抛语义错误，而不是让 AttributeError 漏出去
+            raise AgentError("agent 已断开")
+        data = reader.readline()
+        if not data:
+            self.alive = False
+            raise AgentError("agent 已断开")
+        return data.decode("utf-8", "replace").rstrip("\r\n")
+
+    def _blob(self, tag, head=None):
+        if head is None:
+            head = self._line()
+        head = self._err(head)
+        parts = head.split(" ")
+        if len(parts) < 2 or parts[0] != tag + "B":
+            raise AgentError("非预期应答: %r" % head)
+        total = int(parts[1])
+        buf, got = [], 0
+        while got < total:
+            chunk = self._line()
+            buf.append(chunk)
+            got += len(chunk)
+        end = self._line()
+        if end != tag + "E":
+            raise AgentError("blob 结束标记异常: %r" % end)
+        return base64.b64decode("".join(buf)[:total])
+
+    @staticmethod
+    def _err(line):
+        if line.startswith("ERR "):
+            raise AgentError(base64.b64decode(line[4:]).decode("utf-8", "replace"))
+        return line
+
+    # ---- 会话状态 -----------------------------------------------------
+    def ping(self, timeout=5.0):
+        """心跳探测；失败即关闭整条流并返回 False。
+
+        超时切换必须在锁内：GUI 心跳线程每 5 秒调一次 ping(3.0)，若在锁外改
+        socket 超时，正持锁做 30s 超时 readline 的上传/下载会被一起降成 3 秒，
+        慢链路传输中途失败。读超时/读异常后 makefile 缓冲里可能残留半行，
+        行协议已不可恢复，直接 close() 而不是只把 alive 置 False。
+        """
+        with self.lock:
+            if not self.alive or self.sock is None:
+                self.close()
+                return False
+            try:
+                old = self.sock.gettimeout()
+            except OSError:
+                self.close()
+                return False
+            try:
+                self.sock.settimeout(timeout)
+                self._send("PING")
+                line = self._line()
+            except Exception:
+                self.close()
+                return False
+            finally:
+                try:
+                    self.sock.settimeout(old)
+                except Exception:
+                    pass
+        ok = line.startswith("PONG")
+        if not ok:
+            # 非 PONG 说明流已错位，同样不可再用
+            self.close()
+            return False
+        self.last_ping = time.time()
+        return True
+
+    # ---- 信息 ---------------------------------------------------------
+    def info(self):
+        with self.lock:
+            self._send("INFO")
+            line = self._err(self._line())
+        if not line.startswith("INFO "):
+            raise AgentError("INFO 失败: %r" % line)
+        return base64.b64decode(line[5:]).decode("utf-8", "replace").split("|")
+
+    def pwd(self):
+        with self.lock:
+            self._send("PWD")
+            line = self._err(self._line())
+        if not line.startswith("PWD "):
+            raise AgentError("PWD 失败: %r" % line)
+        return base64.b64decode(line[4:]).decode("utf-8", "replace")
+
+    def stat(self, path):
+        """远端 stat：{'path','size','ticks','dir'}。
+
+        老版本 Agent 没有 STAT 命令时自动回退到父目录 LS 查找同名项；降级
+        （stat_supported=False）只允许发生在首次探测，之后拿到非 STAT 应答
+        一律按协议异常处理，避免一次偶发应答把 STAT 永久关掉。"""
+        if self.stat_supported:
+            with self.lock:
+                self._send("STAT " + self._b64(path))
+                line = self._line()
+            if line.startswith("STAT "):
+                self._stat_probed = True
+                full, size, ticks, typ = line[5:].split("|")
+                return {"path": base64.b64decode(full).decode("utf-8", "replace"),
+                        "size": int(size or 0), "ticks": int(ticks or 0),
+                        "dir": typ == "D"}
+            self._err(line)                        # 远端明确报错：不降级
+            if not self._stat_probed:
+                # 未知命令（老脚本）：仅首次探测时静默降级
+                self._stat_probed = True
+                self.stat_supported = False
+            else:
+                raise AgentError("STAT 应答异常: %r" % line)
+        parent, name = split_path(path)
+        for entry in self.ls(parent or "\\"):
+            if entry["name"].lower() == (name or "").lower():
+                return {"path": remote_join(parent, entry["name"]),
+                        "size": entry["size"], "ticks": entry["ticks"],
+                        "dir": entry["dir"]}
+        raise AgentError("not found: %s" % path)
+
+    def size_of(self, path):
+        return self.stat(path)["size"]
+
+    def ls(self, path):
+        with self.lock:
+            self._send("LS " + self._b64(path))
+            line = self._err(self._line())
+            if not line.startswith("LSB "):
+                raise AgentError("LS 失败: %r" % line)
+            count = int(line.split(" ", 1)[1])
+            entries = []
+            for _ in range(count):
+                row = self._line()
+                if not row.startswith("E "):
+                    raise AgentError("LS 行异常: %r" % row)
+                name_b64, size, ticks, typ = row[2:].split("|")
+                entries.append({"name": base64.b64decode(name_b64).decode("utf-8", "replace"),
+                                "size": int(size or 0), "ticks": int(ticks or 0),
+                                "dir": typ == "D"})
+            end = self._line()
+            if end != "LSE":
+                raise AgentError("LS 结束异常: %r" % end)
+        entries.sort(key=lambda e: (not e["dir"], e["name"].lower()))
+        return entries
+
+    # ---- 传输 ---------------------------------------------------------
+    def get_chunk(self, path, offset, length):
+        with self.lock:
+            self._send("GETB %s %d %d" % (self._b64(path), offset, length))
+            return self._blob("DB", self._line())
+
+    def download(self, remote_path, local_path, size=None, progress=None,
+                 cancel=None):
+        """下载远端文件；size=None 时自动 stat（不再要求用户手填）。
+
+        字节数对不上（短读）或用户取消时删除本地半成品再抛错，绝不返回
+        “成功”让上层把截断的文件当完整文件用。"""
+        if size is None:
+            size = self.size_of(remote_path)
+        done = 0
+        parent = os.path.dirname(os.path.abspath(local_path))
+        if parent and not os.path.isdir(parent):
+            os.makedirs(parent, exist_ok=True)
+        try:
+            with open(local_path, "wb") as fh:
+                while done < size:
+                    if cancel is not None and cancel.is_set():
+                        raise AgentError("已取消")
+                    want = min(CHUNK, size - done)
+                    data = self.get_chunk(remote_path, done, want)
+                    if not data:
+                        break
+                    fh.write(data)
+                    done += len(data)
+                    if progress:
+                        progress(done, size)
+        except BaseException:
+            _remove_quiet(local_path)
+            raise
+        if done != size:
+            _remove_quiet(local_path)
+            raise AgentError("下载不完整：%d / %d 字节" % (done, size))
+        return done
+
+    def put_file(self, local_path, remote_path, progress=None, cancel=None):
+        size = os.path.getsize(local_path)
+        with self.lock:
+            self._send("PUTB %s %d" % (self._b64(remote_path), size))
+            line = self._line()
+            if line != "READY":
+                self._err(line)                     # ERR：抛出远端原因
+                raise AgentError("PUTB 未就绪: %r" % line)
+            sent = 0
+            with open(local_path, "rb") as fh:
+                while True:
+                    if cancel is not None and cancel.is_set():
+                        self._send("DONE")
+                        self._line()
+                        raise AgentError("已取消")
+                    chunk = fh.read(UP_CHUNK)
+                    if not chunk:
+                        break
+                    self._send(base64.b64encode(chunk).decode("ascii"))
+                    sent += len(chunk)
+                    if progress:
+                        progress(sent, size)
+            self._send("DONE")
+            line = self._line()
+        if not line.startswith("PUTOK "):
+            raise AgentError("上传失败: %r" % line)
+        got = int(line.split(" ", 1)[1])
+        if got != size:
+            # 协议没有删除命令：远端残留的半截文件只能靠人清理，错误里给路径提示
+            raise AgentError("上传不完整：远端 %d / 本地 %d 字节（远端路径 %s，"
+                             "协议无删除命令，请手动清理）"
+                             % (got, size, remote_path))
+        return got
+
+    # ---- 其它 ---------------------------------------------------------
+    def shot(self):
+        """抓屏：与 GETB 一样走 blob 读取，别再手抄一份 _blob 的逻辑。"""
+        with self.lock:
+            self._send("SHOT")
+            return self._blob("SHOT", self._line())
+
+    def exec_cmd(self, cmd):
+        with self.lock:
+            self._send("EXEC " + self._b64(cmd))
+            return self._blob("XB").decode("utf-8", "replace")
+
+    def op(self, name, *paths):
+        args = " ".join(self._b64(p) for p in paths)
+        with self.lock:
+            self._send(name + (" " + args if args else ""))
+            line = self._err(self._line())
+        return line
+
+    def bye(self):
+        try:
+            with self.lock:
+                self._send("BYE")
+        except Exception:
+            pass
+
+    @staticmethod
+    def _b64(text):
+        return base64.b64encode(text.encode("utf-8")).decode("ascii")
