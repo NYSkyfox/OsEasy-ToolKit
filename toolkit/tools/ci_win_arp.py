@@ -138,11 +138,36 @@ def c_ifaces():
     missing = [row["name"] for row in rows if not row.get("device")]
     if missing:
         raise AssertionError("这些网卡没有 Npcap 设备名：%s" % ", ".join(missing))
+    # 托管 runner 上所有网卡都是虚拟的（Hyper-V），所以「非虚拟」只能作为偏好，不能作为条件
     usable = [row for row in rows if row.get("ip") and not row.get("virtual")]
+    usable = usable or [row for row in rows if row.get("ip")]
     if not usable:
-        raise AssertionError("没有「有 IPv4 且非虚拟」的网卡可供测试")
+        raise AssertionError("没有带 IPv4 的网卡可供测试")
     CTX["iface"] = usable[0]
     return "%d 块；选中 %s" % (len(rows), usable[0]["name"])
+
+
+def c_warmup():
+    """先 ping 一次网关：ARP 缓存里有条目，后面查 MAC 与扫描才有意义。
+
+    真实使用中这一步也是必须的 —— 客户机刚开机时邻居表是空的。
+    """
+    if sys.platform != "win32":
+        raise Skip("非 Windows")
+    row = CTX.get("iface") or {}
+    gateway = row.get("gateway") or ""
+    if not gateway:
+        raise Skip("网卡没有默认网关")
+    try:
+        subprocess.run(["ping", "-n", "2", "-w", "800", gateway],
+                       capture_output=True, timeout=25)
+    except Exception:
+        pass
+    from oseasy_toolkit.features.discovery import arp
+    mac = arp.mac_of(gateway, row.get("name"))
+    if not mac:
+        raise AssertionError("ping 过网关仍读不到它的 MAC（arp -a 解析？）")
+    return "网关 %s → %s" % (gateway, mac)
 
 
 def c_diag():
@@ -321,6 +346,7 @@ def main(argv=None):
     print("== 真实网卡 ==")
     check("GetAdaptersAddresses 枚举", c_adapters)
     check("arp.ifaces（含 NPF 设备名）", c_ifaces)
+    check("ping 网关预热 ARP", c_warmup, severity="warn")
     check("诊断 diag()", c_diag, severity="warn")
     print("== Npcap ==")
     check("定位安装器", lambda: c_installer(args.installer_dir), severity="warn")

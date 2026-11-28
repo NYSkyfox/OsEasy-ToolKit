@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -62,6 +63,10 @@ class _PcapPkthdr(ctypes.Structure):
     """
     _fields_ = [("ts_sec", ctypes.c_int32), ("ts_usec", ctypes.c_int32),
                 ("caplen", ctypes.c_uint32), ("len", ctypes.c_uint32)]
+
+
+#: 驱动服务名：官方安装器建 NPCAP；老 WinPcap 是 npf。driver_state() 两个都认。
+DRIVER_SERVICES = ("NPCAP", "npf")
 
 
 def _system_dir():
@@ -150,21 +155,33 @@ def probe(install_dir=None):
 
 
 def driver_state():
-    """npf 驱动/服务是否就绪：返回 (ok, 说明)。没有它 wpcap 也发不出帧。"""
+    """驱动/服务是否就绪：返回 (ok, 说明)。没有它 wpcap 也发不出帧。
+
+    两个服务名都要认：官方安装器建的是 `NPCAP`（Npcap 1.71），老 WinPcap 才是 `npf`。
+    只认 npf 的后果在真机上已经暴露过一次 —— 「解包并使用」把 NPCAP 装好了，这里仍报
+    「npf.sys 不在」，界面继续显示 ✘，用户以为装失败。
+    """
     if sys.platform != "win32":
         return False, "非 Windows"
-    drv = os.path.join(_system_dir(), "drivers", "npf.sys")
-    if not os.path.isfile(drv):
-        return False, "驱动文件不在：%s（跑一次安装目录里的 x64\\npcapSetup.exe）" % drv
-    try:
-        p = subprocess.run(["sc", "query", "npf"], capture_output=True,
-                           text=True, timeout=8, errors="replace")
-    except Exception:                                  # noqa: BLE001 - 探测性质
-        return False, "查询 npf 服务失败"
-    out = (p.stdout or "") + (p.stderr or "")
-    if "RUNNING" in out.upper():
-        return True, "npf 驱动已加载"
-    return False, "npf 服务存在但未运行（可能要先 sc start npf 或重启）"
+    drv_dir = os.path.join(_system_dir(), "drivers")
+    present = [name for name in DRIVER_SERVICES
+               if os.path.isfile(os.path.join(drv_dir, name + ".sys"))]
+    if not present:
+        return False, "驱动文件不在：%s（跑一次 x64\\npcapSetup.exe，或用「解包并使用」）" % (
+            os.path.join(drv_dir, NPCAP_SERVICE + ".sys"))
+    notes = []
+    for name in present:
+        try:
+            proc = subprocess.run(["sc", "query", name], capture_output=True,
+                                  text=True, timeout=8, errors="replace")
+        except Exception:                              # noqa: BLE001 - 探测性质
+            notes.append("%s 查询失败" % name)
+            continue
+        out = ((proc.stdout or "") + (proc.stderr or "")).upper()
+        if "RUNNING" in out:
+            return True, "%s 驱动已加载" % name
+        notes.append("%s 未运行" % name)
+    return False, "%s（可能要先 sc start，或用「解包并使用」）" % "；".join(notes)
 
 
 def set_portable_dir(path):
@@ -637,10 +654,36 @@ def run_commands(cmds, timeout=60, runner=None):
     return results
 
 
+def _copy_file(argv):
+    """`copy /Y 源 目标` 的 Python 实现。"""
+    # 只丢已知开关：路径本身可能以 / 开头（测试夹具、WSL 挂载），不能一律过滤
+    switches = ("/y", "/-y", "/v", "/b", "/a", "/d")
+    args = [one for one in argv[1:] if one.lower() not in switches]
+    if len(args) < 2:
+        return False, "copy 参数不完整：%s" % " ".join(argv)
+    src, dst = args[0], args[-1]
+    try:
+        folder = os.path.dirname(dst)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        shutil.copyfile(src, dst)
+    except OSError as exc:
+        return False, "复制失败：%s" % exc
+    return True, "已复制到 %s" % dst
+
+
 def _run_cmd(argv, timeout=60):
+    # copy / move / del 是 cmd.exe 的**内建命令**，不是可执行文件：
+    # subprocess 直接调会抛 WinError 2。真机上就是这么把复制驱动静默失败的 ——
+    # 服务建了、文件没到、sc start 报 1302/2，看起来像「驱动装不上」。
+    head = (argv[0] if argv else "").lower()
+    if head == "copy":
+        return _copy_file(argv)
     try:
         p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
                            errors="replace")
+    except FileNotFoundError:
+        return False, "找不到命令 %s" % head
     except Exception as exc:                           # noqa: BLE001
         return False, str(exc)
     out = ((p.stdout or "") + (p.stderr or "")).strip()
