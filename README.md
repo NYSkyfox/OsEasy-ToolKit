@@ -2753,5 +2753,62 @@ Windows 上失败时会说清是哪一步不行（没 dll / 位数不符 / npf �
 3. **`npf` 服务未运行时 `pcap_open_live` 的报错文案**：只按 `driver_state()` 提前拦了一道，没验证驱动半装状态。
 
 要在真机上验证，最省事的三步：装 `x64\npcapSetup.exe` → 用**以管理员身份运行的 64 位 Python** 打开本页 →
+
+---
+
+## 47. 本版改进（1.19.2：查明 npcapSetup.exe，并在页面里一键安装）
+
+问题：64 位 Python 用不了（`x64/` 下没有 wpcap.dll），能不能直接跑 `x64/npcapSetup.exe` 把 64 位组件装上？
+
+**能，而且它同时装 32 位组件** —— 装一次，64 位与 32 位 Python 都能用。
+
+### 对 `x64/npcapSetup.exe` 的分析结论
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 它是什么 | **官方 Npcap 的 NSIS-3 Unicode 安装器**（不是 Os-Easy 自制的壳） | `7z l -tNSIS` 认出 `SubType = NSIS-3 Unicode`；`$PLUGINSDIR` 里有 `nsExec.dll`/`System.dll`；内含 `NPFInstall.exe`（x86-64）与 `npcap_wfp.inf` |
+| 静默安装 | **支持 `/S`**（NSIS 标准参数） | 同上：确认是 NSIS 后 `/S` 语义成立 |
+| 是否带 64 位组件 | **带** | 字符串含 `C:\Windows\System32\Npcap\wpcap.dll`、`C:\Windows\System32\Npcap\Packet.dll` |
+| **是否也装 32 位** | **装** | 安装器自带的 PowerShell 诊断脚本里写着：`if ($os_bit -eq "64-bit") { dir SysWOW64\wpcap.dll; dir SysWOW64\Packet.dll; dir SysWOW64\NpcapHelper.exe; dir SysWOW64\WlanHelper.exe }` |
+| 驱动 | 同时含 x86 与 AMD64 | 字符串 `npcap.sys (NT6 x86)` 与 `npcap.sys (NT6 AMD64) Kernel Filter Driver` |
+| 提权 | 需要管理员；安装器自己调 `IsWow64Process2` / `Wow64EnableWow64FsRedirection` 处理重定向 | 字符串实测 |
+
+> 也就是说：**X64 那份是"全家桶"**，32 位那份只装 32 位。所以 64 位 Python 的机房只要跑一次 `x64\npcapSetup.exe`。
+
+### 本版加的代码
+
+`platform/win/arp_l2.py`（365 行）新增：
+
+| 函数 | 作用 |
+|---|---|
+| `find_installer(install_dir, want_bits)` | 按 Python 位数挑安装器：64 位优先 `x64\`，32 位优先 `x86\`；返回路径 + 说明 |
+| `run_installer(path, silent=True, timeout=300)` | `ShellExecuteExW` + `"runas"` 提权 + `/S` 静默，`SEE_MASK_NOCLOSEPROCESS` 拿到句柄后 `WaitForSingleObject` 等它装完，再看返回码 |
+
+`features/discovery/arp.py` 转发为 `installer()` / `install()`（界面不必直接 import `platform`）。
+
+ARP 页的行为：**只有在「后端不可用且找得到安装器」时**，环境检查行才出现
+「安装 Npcap（来自安装目录）」按钮；点它 → 二次确认 → 提权静默安装 → 自动复检并把结果写进日志。
+
+几个刻意的处理：
+
+* UAC 被用户点「否」（`GetLastError()==1223`）单独提示，不当成失败重试；
+* 装完**以 `probe()` 复检为准**，不信返回码 —— Npcap 有时返回 0 但仍需重启；
+* 提权绕不过去，也没有去绕：`runas` 是唯一正确做法。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `test_npcap_installer_probe`（新增） | 64 位挑 `x64\npcapSetup.exe`、32 位挑 `x86\`；找不到时返回 `("", 原因)` 不抛；非 Windows 上 `run_installer` 直接拒绝 |
+| arch / undef | 166 模块 0 违规、0 问题 |
+| smoke / gui_smoke | ALL PASS / OK |
+| 截图 | `screenshot-arp.png` 重拍 |
+
+### 本版未能在本机验证的
+
+1. **安装器真的跑起来**：本机是 Linux，`run_installer` 只验证了「非 Windows 拒绝」与路径定位；
+   `ShellExecuteExW` + `WaitForSingleObject` 这条链没在 Windows 跑过；
+2. **`/S` 的实际效果**：只确认了它是 NSIS（所以 `/S` 语义成立），没有在真机看它是否真的无界面装完；
+3. **装 32 位组件这件事**：证据是安装器自带的诊断脚本引用了 SysWOW64 路径 —— 属于强证据，但不是我亲眼看到文件落地。
 看环境行是否变绿，再对一个可断网的测试机点「试运行 → 开始投毒」。
 

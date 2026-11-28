@@ -230,3 +230,30 @@ def send_l2(iface, frame, install_dir=None):
     if win is None:
         raise RuntimeError("没有可用的二层发送后端（Windows 需要 Npcap）")
     return win.send(iface, frame, install_dir=install_dir)
+
+
+# ---------------------------------------------------------------- 安装 Npcap
+#
+# 让界面不需要直接 import platform：安装器的定位与执行都经这里转发。
+
+def installer(install_dir=None):
+    """找 Npcap 安装器，返回 (路径, 说明)；找不到时路径为空串。"""
+    win = _win_backend()
+    if win is None:
+        return "", "非 Windows，无需 Npcap"
+    return win.find_installer(install_dir)
+
+
+def install(install_dir=None, silent=True, timeout=300):
+    """运行安装器（静默 / 提权）。返回 (ok, 说明)。
+
+    装完请调用 backend() 复检 —— Npcap 有时返回 0 但仍需重启才可用。
+    """
+    win = _win_backend()
+    if win is None:
+        return False, "非 Windows，无需 Npcap"
+    path, note = win.find_installer(install_dir)
+    if not path:
+        return False, note
+    ok, why = win.run_installer(path, silent=silent, timeout=timeout)
+    return ok, "%s；%s" % (why, note)

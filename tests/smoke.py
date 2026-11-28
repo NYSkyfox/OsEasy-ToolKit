@@ -1978,6 +1978,36 @@ def test_arp_win_backend():
         assert kind == "linux", (kind, why)
 
 
+def test_npcap_installer_probe():
+    """安装器定位：x64 优先、能指出具体路径；非 Windows 不抛异常。
+
+    样本里 x64/ 与 x86/ 各有一份 npcapSetup.exe，64 位 Python 必须挑 x64 那份。
+    """
+    from oseasy_toolkit.platform.win import arp_l2
+
+    path, note = arp_l2.find_installer(SAMPLE, want_bits=64)
+    if os.path.exists(os.path.join(SAMPLE, "x64", "npcapSetup.exe")):
+        assert path.endswith(os.path.join("x64", "npcapSetup.exe")), path
+        assert "64" in note, note
+    path86, note86 = arp_l2.find_installer(SAMPLE, want_bits=32)
+    if os.path.exists(os.path.join(SAMPLE, "x86", "npcapSetup.exe")):
+        assert path86.endswith(os.path.join("x86", "npcapSetup.exe")), path86
+
+    # 找不到时必须给 (空串, 原因)，不能抛
+    empty, why = arp_l2.find_installer("C:/NopeNothingHere", want_bits=64)
+    assert empty == "" and "npcapSetup.exe" in why, (empty, why)
+
+    # 非 Windows 上 run_installer 必须拒绝，而不是尝试执行
+    ok, msg = arp_l2.run_installer("/nonexistent/npcapSetup.exe")
+    assert ok is False and msg
+
+    # features 层转发
+    from oseasy_toolkit.features.discovery import arp
+    p2, n2 = arp.installer(SAMPLE)
+    if os.path.exists(os.path.join(SAMPLE, "x64", "npcapSetup.exe")):
+        assert p2.endswith("npcapSetup.exe"), p2
+
+
 def test_port_table():
     """端口表是唯一来源：数量、协议、范围解析、说明齐全。"""
     from oseasy_toolkit.core import ports as P
@@ -3534,6 +3564,7 @@ def main():
     check("CLI 端到端(patch --list / mmpc 发包 / 密码读写)", test_cli_end_to_end)
     check("ARP 前置探测与邻居表解析", test_arp_helpers)
     check("Windows ARP 后端(wpcap 候选/位数)", test_arp_win_backend)
+    check("Npcap 安装器定位(x64 优先)", test_npcap_installer_probe)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)

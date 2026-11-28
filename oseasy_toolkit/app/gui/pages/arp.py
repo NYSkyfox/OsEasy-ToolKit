@@ -69,13 +69,21 @@ class ArpTab(ttk.Frame):
         box.columnconfigure(1, weight=1)
         self.lbl_env = ttk.Label(box, text="检查中…")
         self.lbl_env.grid(row=0, column=0, sticky="w")
+        # 后端不可用且安装目录里有 npcapSetup.exe 时，这个按钮才出现（见 _refresh_env）
+        self.btn_npcap = ttk.Button(box, text="安装 Npcap（来自安装目录）",
+                                    command=self._install_npcap)
+        self.btn_npcap.grid(row=0, column=1, sticky="e", padx=(0, 6))
         ttk.Button(box, text="重新检查", command=self._refresh_env).grid(
             row=0, column=2, sticky="e")
         ttk.Label(box, justify="left", wraplength=1150, foreground="#666666", text=(
             "这个页签发的是二层原始帧：Linux 用 AF_PACKET（需 root）；"
             "Windows 没有 AF_PACKET，只能借系统里已装的 Npcap 驱动（wpcap.dll，需管理员）。"
-            "两者都不需要装任何 Python 第三方包。投毒会让受害机把「教师机 IP」解析到本机 MAC，"
-            "它到教师机的流量就会经过本机。做完务必点「恢复」，否则受害机要等 ARP 缓存过期才恢复联网。"
+            "两者都不需要装任何 Python 第三方包。\n"
+            "Windows 缺 Npcap 时，点「安装 Npcap」会以管理员身份静默运行安装目录里的 "
+            "x64\\npcapSetup.exe —— 它同时装 32 位组件，装一次 64/32 位 Python 都能用，"
+            "需要 UAC 确认，装完可能要重启。\n"
+            "投毒会让受害机把「教师机 IP」解析到本机 MAC，它到教师机的流量就会经过本机；"
+            "做完务必点「恢复」，否则受害机要等 ARP 缓存过期才恢复联网。"
         )).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
     def _build_target(self):
@@ -209,10 +217,47 @@ class ArpTab(ttk.Frame):
         self._on_iface()
         for btn in self._action_btns:
             btn.config(state="normal" if ok else "disabled")
+        # 装 Npcap 的入口只在"缺后端且找得到安装器"时出现，避免误导
+        path, _note = ARP.installer()
+        self.btn_npcap.config(state="normal" if (not ok and path) else "disabled")
+        if not ok and path:
+            self.btn_npcap.grid()
+        else:
+            self.btn_npcap.grid_remove()
         if not ok:
             self.lbl_progress.config(text="当前环境无法执行，见上方说明")
         elif not names:
             self.lbl_progress.config(text="没找到网卡（/sys/class/net 为空？）")
+
+    def _install_npcap(self):
+        """装 Npcap（提权 + /S 静默），装完自动复检。"""
+        path, note = ARP.installer()
+        if not path:
+            self.log.log(note, "err")
+            return
+        if not self.app.confirm(
+                "将运行：\n%s\n\n静默参数 /S，会弹 UAC 请求管理员权限。\n"
+                "Npcap 是抓包驱动（Os-Easy 自带的 %s 也在用它），"
+                "本工具不用任何 Python 第三方包。\n\n继续？" % (path, "LISSNetInfoSniffer")):
+            return
+        self.log.log("正在安装 Npcap：%s" % note, "info")
+        self.lbl_progress.config(text="正在安装 Npcap…", foreground="#1f4e79")
+
+        def work():
+            return ARP.install(timeout=300)
+
+        self.app.bg.submit(work, on_done=self._npcap_done,
+                           on_error=lambda e: self.log.log("安装失败: %s" % e, "err"))
+
+    def _npcap_done(self, res):
+        ok, note = res
+        self.log.log(note, "done" if ok else "err")
+        self._refresh_env()
+        kind, why = ARP.backend()
+        if kind != "none":
+            self.log.log("后端已可用：%s" % why, "done")
+        else:
+            self.log.log("仍未就绪：%s（可能要先重启系统）" % why, "warn")
 
     def _on_iface(self):
         mac = dict(self._ifaces).get(self.v_iface.get(), "")

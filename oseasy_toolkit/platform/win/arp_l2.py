@@ -260,3 +260,106 @@ def send(device, frame, install_dir=None):
 
 __all__ = ["ArpL2Error", "available", "candidates", "devices", "driver_state",
            "load", "probe", "send"]
+
+
+# ---------------------------------------------------------------- 安装 Npcap
+#
+# 现场结论（样本实测）：
+#   * x64/npcapSetup.exe 是官方 Npcap 的 NSIS-3 Unicode 安装器（$PLUGINSDIR 里是
+#     nsExec.dll / System.dll，NPFInstall.exe 为 x86-64），所以标准静默参数 /S 成立；
+#   * 它内部同时带 x86 与 AMD64 的 npcap.sys，且在 64 位系统上会一并装 32 位组件 ——
+#     安装器自带的诊断脚本在 64 位分支里就检查 SysWOW64\wpcap.dll / Packet.dll /
+#     NpcapHelper.exe / WlanHelper.exe；
+#   * 因此装 x64 那份即可同时满足 64 位与 32 位 Python，不用装两遍。
+
+#: ShellExecuteEx 的 fMask：要拿到进程句柄才能等它装完
+SEE_MASK_NOCLOSEPROCESS = 0x00000040
+#: 静默安装时不弹窗
+SW_HIDE = 0
+
+
+class _SHELLEXECUTEINFOW(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", ctypes.c_ulong),
+        ("fMask", ctypes.c_ulong),
+        ("hwnd", ctypes.c_void_p),
+        ("lpVerb", ctypes.c_wchar_p),
+        ("lpFile", ctypes.c_wchar_p),
+        ("lpParameters", ctypes.c_wchar_p),
+        ("lpDirectory", ctypes.c_wchar_p),
+        ("nShow", ctypes.c_int),
+        ("hInstApp", ctypes.c_void_p),
+        ("lpIDList", ctypes.c_void_p),
+        ("lpClass", ctypes.c_wchar_p),
+        ("hkeyClass", ctypes.c_void_p),
+        ("dwHotKey", ctypes.c_ulong),
+        ("hIcon", ctypes.c_void_p),
+        ("hProcess", ctypes.c_void_p),
+    ]
+
+
+def find_installer(install_dir=None, want_bits=None):
+    """在安装目录里找 Npcap 安装器，返回 (路径, 说明) 或 ("", 原因)。"""
+    want = want_bits or _py_bitness()
+    order = ["x64", "x86"] if want == 64 else ["x86", "x64"]
+    for base in _guess_installs(install_dir):
+        for sub in order:
+            path = os.path.join(base, sub, "npcapSetup.exe")
+            if os.path.isfile(path):
+                note = "%d 位 Python，用 %s 目录下那份" % (want, sub)
+                if sub == "x64":
+                    note += "（它同时装 32 位组件，装一次就够）"
+                return path, note
+    return "", "安装目录里没找到 npcapSetup.exe（期望 x64 或 x86 子目录）"
+
+
+def run_installer(path, silent=True, timeout=300):
+    """以管理员身份运行 Npcap 安装器并等它结束。返回 (ok, 说明)。
+
+    提权走 ShellExecuteExW 的 runas —— 必然弹 UAC，绕不过去也不该绕；
+    静默用 NSIS 标准的 /S（本安装器确认为 NSIS-3 Unicode）。
+    返回码只作参考：Npcap 有时以 0 结束但仍需重启，最终以 probe() 复检为准。
+    """
+    if not os.path.isfile(path):
+        return False, "安装器不存在：%s" % path
+    if sys.platform != "win32":
+        return False, "仅 Windows 可运行该安装器"
+    try:
+        shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    except OSError as exc:
+        return False, "载入系统 DLL 失败：%s" % exc
+    shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(_SHELLEXECUTEINFOW)]
+    shell32.ShellExecuteExW.restype = ctypes.c_int
+    kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    kernel32.WaitForSingleObject.restype = ctypes.c_ulong
+    kernel32.GetExitCodeProcess.argtypes = [ctypes.c_void_p,
+                                            ctypes.POINTER(ctypes.c_ulong)]
+    kernel32.GetExitCodeProcess.restype = ctypes.c_int
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+
+    info = _SHELLEXECUTEINFOW()
+    info.cbSize = ctypes.sizeof(info)
+    info.fMask = SEE_MASK_NOCLOSEPROCESS
+    info.lpVerb = "runas"
+    info.lpFile = path
+    info.lpParameters = "/S" if silent else None
+    info.lpDirectory = os.path.dirname(path)
+    info.nShow = SW_HIDE if silent else 1
+    if not shell32.ShellExecuteExW(ctypes.byref(info)):
+        code = ctypes.get_last_error()
+        if code == 1223:
+            return False, "用户取消了 UAC 提权"
+        return False, "无法启动安装器（GetLastError=%d）" % code
+    if not info.hProcess:
+        return False, "安装器已启动但拿不到进程句柄，无法等待其结束"
+    try:
+        rc = kernel32.WaitForSingleObject(info.hProcess, int(timeout * 1000))
+        if rc == 0x102:
+            return False, "安装器 %d 秒未结束（可能仍在装，稍后点「重新检查」）" % timeout
+        exit_code = ctypes.c_ulong(0)
+        kernel32.GetExitCodeProcess(info.hProcess, ctypes.byref(exit_code))
+    finally:
+        kernel32.CloseHandle(info.hProcess)
+    ok = exit_code.value == 0
+    return ok, ("安装器结束，返回码 %d" % exit_code.value) + ("" if ok else "（非 0）")
