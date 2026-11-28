@@ -71,9 +71,12 @@ class ArpTab(ttk.Frame):
         self.lbl_env.grid(row=0, column=0, sticky="w")
         ttk.Button(box, text="重新检查", command=self._refresh_env).grid(
             row=0, column=2, sticky="e")
-        # 修复入口只在「后端不可用」时出现（见 _refresh_env）
+        # 修复入口**常驻**：靠"先失败"才能发现的入口等于没有入口，而且截图/文档里也看不到。
+        # 后端已就绪时只置灰并说明原因（不用隐藏）。
         self.repair_bar = ttk.Frame(box)
         self.repair_bar.grid(row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        ttk.Label(self.repair_bar, text="Windows 缺后端时：",
+                  foreground="#666666").pack(side="left", padx=(0, 6))
         self.btn_portable = ttk.Button(
             self.repair_bar, text="解包并使用（不装安装器 / 不重启）",
             command=self._portable_install)
@@ -84,7 +87,9 @@ class ArpTab(ttk.Frame):
         self.btn_undo = ttk.Button(self.repair_bar, text="撤销（删驱动服务）",
                                    command=self._portable_remove)
         self.btn_undo.pack(side="left", padx=(8, 0))
-        self.repair_bar.grid_remove()
+        # 动态说明：后端已就绪时解释"为什么这三项是灰的"，省得用户以为坏了
+        self.lbl_repair = ttk.Label(self.repair_bar, text="", foreground="#888888")
+        self.lbl_repair.pack(side="left", padx=(10, 0))
         ttk.Label(box, justify="left", wraplength=1150, foreground="#666666", text=(
             "这个页签发的是二层原始帧：Linux 用 AF_PACKET（需 root）；"
             "Windows 没有 AF_PACKET，只能借系统里已装的 Npcap 驱动（wpcap.dll，需管理员）。"
@@ -227,17 +232,21 @@ class ArpTab(ttk.Frame):
         self._on_iface()
         for btn in self._action_btns:
             btn.config(state="normal" if ok else "disabled")
-        # 修复入口只在"缺后端"时出现，避免误导
+        # 修复入口常驻；后端已就绪时置灰（SC/Npcap 只对 Windows 有意义，且不该让人白点）
+        path, _note = ARP.installer()
+        can_install = bool(path)
+        eligible, _why = ARP.portable_available()
+        # "可用"的判据：Windows + 找得到安装器。Linux 上后端本来就通，这两个按钮没有意义
+        can_fix = (not ok) and eligible and can_install
+        self.btn_portable.config(state="normal" if can_fix else "disabled")
+        self.btn_npcap.config(state="normal" if ((not ok) and can_install) else "disabled")
+        self.btn_undo.config(state="normal" if ((not ok) and eligible) else "disabled")
         if ok:
-            self.repair_bar.grid_remove()
+            self.lbl_repair.config(text="（当前后端已就绪，这三项只在 Windows 缺 Npcap 时用）")
+        elif not can_install:
+            self.lbl_repair.config(text="（安装目录里没有 npcapSetup.exe，无法自动修复）")
         else:
-            self.repair_bar.grid()
-            path, _note = ARP.installer()
-            can_install = bool(path)
-            elegible, _why = ARP.portable_available()
-            self.btn_portable.config(state="normal" if (elegible and path) else "disabled")
-            self.btn_npcap.config(state="normal" if can_install else "disabled")
-            self.btn_undo.config(state="normal")
+            self.lbl_repair.config(text="（点「解包并使用」即可，不需重启）")
         if not ok:
             self.lbl_progress.config(text="当前环境无法执行，见上方说明")
         elif not names:
