@@ -36,11 +36,33 @@ function Say($text) {
     Add-Content -Path $Log -Value $text -Encoding utf8
 }
 
-function Run($exe, [string[]]$arguments) {
-    <# 跑一条命令，返回 @{code;out}；sc.exe 的失败信息在 stdout 里 #>
-    $out = & $exe @arguments 2>&1 | Out-String
-    $code = $LASTEXITCODE
+function Run($exe, [string[]]$arguments, [int]$timeoutSec = 90) {
+    <# 跑一条命令，返回 @{code;out}。
+
+       为什么不用 & 直接调：pnputil 之类遇到未签名驱动会**等交互输入**，CI 里没有 stdin，
+       整步会一直挂着（第一次跑就卡了 8 分钟）。这里统一走 Start-Process + 超时强杀。
+    #>
+    $stdout = Join-Path $Work 'cmd.out'
+    $stderr = Join-Path $Work 'cmd.err'
+    Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
     Say ('  $ ' + $exe + ' ' + ($arguments -join ' '))
+    $code = -1
+    try {
+        $proc = Start-Process -FilePath $exe -ArgumentList $arguments -NoNewWindow -PassThru `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        if (-not $proc.WaitForExit($timeoutSec * 1000)) {
+            try { $proc.Kill($true) } catch { }
+            Say ('    !! 超时 ' + $timeoutSec + ' 秒，已强杀')
+        } else {
+            $code = $proc.ExitCode
+        }
+    } catch {
+        Say ('    !! 启动失败: ' + $_.Exception.Message)
+    }
+    $out = ''
+    foreach ($file in $stdout, $stderr) {
+        if (Test-Path $file) { $out += (Get-Content $file -Raw -ErrorAction SilentlyContinue) + "`n" }
+    }
     foreach ($line in ($out -split "`n")) {
         if ($line.Trim()) { Say ('    ' + $line.TrimEnd()) }
     }
@@ -113,6 +135,7 @@ $create = Run 'sc.exe' @('create', $Service, 'type=', 'kernel', 'start=', 'deman
 $startA = Run 'sc.exe' @('start', $Service)
 Say ('  A 结果: ' + (Explain $startA.code))
 
+$reproduced = $false
 Say ''
 Say '=== 3. 停 → 起（三轮，方式 A 能起来才做）==='
 if ($startA.code -ne 0) {
@@ -129,6 +152,7 @@ if ($startA.code -ne 0) {
         Say ('  再启动: ' + (Explain $start.code))
         if ($start.code -ne 0) {
             Say '  *** 复现失败 ***'
+            $reproduced = $true
             Snapshot ('after-fail-' + $i)
             Say '  再试一次（确认是持续性失败而非时序）'
             Start-Sleep -Seconds 1
@@ -146,20 +170,24 @@ $inf = Join-Path $Work 'OeNetLimit.inf'
 Run 'sc.exe' @('stop', $Service) | Out-Null
 Run 'sc.exe' @('delete', $Service) | Out-Null
 Start-Sleep -Seconds 1
-$pnp = Run 'pnputil.exe' @('/add-driver', $inf, '/install')
+$pnp = Run 'pnputil.exe' @('/add-driver', $inf, '/install') 60
 Say ('  pnputil: ' + (Explain $pnp.code))
 if ($pnp.code -ne 0) {
-    $netcfg = Run 'netcfg.exe' @('-v', '-l', $inf, '-c', 'p', '-i', $Service)
+    $netcfg = Run 'netcfg.exe' @('-v', '-l', $inf, '-c', 'p', '-i', $Service) 90
     Say ('  netcfg: ' + (Explain $netcfg.code))
 }
 Run 'sc.exe' @('query', $Service)
 $startB = Run 'sc.exe' @('start', $Service)
+if ($startB.code -ne 0) { $reproduced = $true }
 Say ('  B 启动: ' + (Explain $startB.code))
 
 Say ''
 Say '=== 4.5 关键实验：重启 BFE 后再启动 ==='
 Say '  如果重启 BFE（清空所有 WFP 动态状态）之后能启动，就证明残留物在 WFP 里，不在 SCM 里。'
-$bef = Get-Service bfe -ErrorAction SilentlyContinue
+if (-not $reproduced) {
+    Say '  没有复现失败，跳过本实验'
+}
+$bef = if ($reproduced) { Get-Service bfe -ErrorAction SilentlyContinue } else { $null }
 if ($bef) {
     Say ('  BFE 当前状态: ' + $bef.Status)
     try {
