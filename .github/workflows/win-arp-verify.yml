@@ -65,7 +65,10 @@ jobs:
         shell: pwsh
         env:
           PYTHONPATH: toolkit
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
         run: |
+          chcp 65001 > $null
           $extra = @()
           if ("${{ inputs.portable }}" -ne "false") { $extra += "--portable" }
           if ("${{ inputs.scan }}" -ne "false") { $extra += "--scan" }

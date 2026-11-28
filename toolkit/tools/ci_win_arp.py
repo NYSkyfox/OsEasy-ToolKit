@@ -19,6 +19,20 @@ import os
 import sys
 import traceback
 
+def _force_utf8():
+    """Windows 控制台默认是 cp936/cp1252，直接 print 中文会抛 UnicodeEncodeError。
+
+    CI 里控制台没有交互，与其去猜代码页，不如把输出流固定成 UTF-8 —— 这一步失败就什么都不用谈了。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+_force_utf8()
+
 ROWS = []      # [(检查项, 结论, 说明)]
 DETAIL = []    # 明细行（网卡表、解包结果、驱动命令输出……）
 CTX = {}       # 各检查之间共享的现场信息（选中的网卡等）
