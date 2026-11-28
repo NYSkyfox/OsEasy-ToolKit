@@ -2683,3 +2683,75 @@ MAC 取不到时按三级回退：**下拉项自带 → 邻居表按 IP 查 → 
 2. **Windows 上的置灰表现**：逻辑上 `available()` 返回 False 就全灰，但没在 Windows 截图确认；
 3. `list_ifaces()` 只读 MAC，没显示各网卡 IP（需要额外解析 `/proc/net/fib_trie`，这次没做）。
 
+---
+
+## 46. 本版改进（1.19.1：Windows 也能发二层帧 —— 找 Npcap，不装 pip 包）
+
+问题：**不装第三方 Python 依赖，Windows 上能不能做 ARP？**
+
+### 答案：能，但**必须借一个已装在系统里的驱动**，纯 Win32 API 走不通
+
+1. Windows 的 Python 标准库**没有 `AF_PACKET`**，`socket(AF_PACKET, …)` 直接不存在；
+2. `AF_INET/SOCK_RAW` 只能发 IP 及以上，发不了 EtherType `0x0806`（ARP）这种二层帧；
+3. 所以唯一不引 pip 包的路，是用 `ctypes` 调**系统里已经有的** Npcap/WinPcap 接口。
+   这仍然"零 Python 依赖"，但不是"零系统依赖" —— 这点要说清楚。
+
+### 「它藏在哪」的实测结论（这是你问的重点）
+
+工作区里的完整安装目录样本已经把答案摆出来了，只是**不在根目录**：
+
+| 文件 | 位置 | 位数 | 大小 | 作用 |
+|---|---|---|---|---|
+| `wpcap.dll` | **`<安装目录>/x86/wpcap.dll`** | i386 | 418,256 B | 用户态 pcap API（发/收原始帧） |
+| `Packet.dll` | `<安装目录>/x86/Packet.dll` | i386 | 173,520 B | `wpcap.dll` 的下层（它的导入表里就有 `packet.dll`） |
+| `LISSNetInfoSniffer.exe` | `<安装目录>/x86/` | i386 | 513,024 B | **就是它在用 wpcap 抓包**（导入表含 `wpcap.dll`） |
+| `npf.sys` | 不在安装目录！在安装包的 `DriverInstall/$_12_/` | — | 46,264 B | 内核驱动本体 |
+| `wpcapSetup.exe` | `DriverInstall/$_12_/` | — | 79,672 B | 把 `npf.sys` 拷到 `C:\Windows\System32\drivers\` 并注册服务 `npf` |
+| `npcapSetup.exe` | `x86/` 与 `x64/` 各一份 | 32/64 | ~10 MB | 官方 Npcap 安装器 |
+
+两个关键细节：
+
+* **`x64/` 下没有任何 wpcap/Packet** —— 只有 `vc_redist.x64.exe`。所以 64 位 Python 加载不了那份 x86 的 dll，
+  必须另装 64 位 Npcap（`x64/npcapSetup.exe`）；
+* `wpcapSetup.exe` 的反编译产物（`outputs/others/decompiled_driverinstall/di_wpcapSetup.exe.txt`）里写明：
+  `CopyFileW(<自身目录>\npf.sys → C:\Windows\System32\drivers\npf.sys)`，再 `CreateServiceW("npf", …, 1=KERNEL_DRIVER)`。
+  也就是说**驱动在系统目录，用户态 dll 在安装目录** —— 两边都要有才能发帧。
+
+### 本版代码
+
+新增 `platform/win/arp_l2.py`（262 行，纯 ctypes）：
+
+| 函数 | 说明 |
+|---|---|
+| `candidates(install_dir)` | 按优先级列出 wpcap 位置：`System32\Npcap` → `SysWOW64\Npcap` → `System32` → 安装目录 `x86\` |
+| `probe()` | 逐个判断「存在 / 位数 / 是否有效 PE / 能否用」，每条都带原因 |
+| `_dll_bitness()` | 读 PE 头取 i386/x86-64，用来拦「64 位 Python 配 32 位 dll」 |
+| `driver_state()` | `System32\drivers\npf.sys` 是否在 + `sc query npf` 是否 RUNNING |
+| `load()` | 载入第一份位数匹配的 dll 并声明 6 个原型（`pcap_findalldevs/open_live/sendpacket/geterr/close`） |
+| `devices()` / `send()` | 枚举设备（跳过 Loopback 描述）/ 发一帧，失败抛带 `pcap_geterr` 的 `ArpL2Error` |
+
+`features/discovery/arp.py` 加了后端分发：`backend()` 返回 `("linux"|"winpcap"|"none", 说明)`，
+`send_l2()` 自动选路，业务层（`poison`/`restore`）一行没改。
+
+ARP 页的环境检查现在**直接显示后端**：Linux 上显示 `✔ Linux AF_PACKET（root 已就绪）`，
+Windows 上失败时会说清是哪一步不行（没 dll / 位数不符 / npf 没加载 / 不是管理员）。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `test_arp_win_backend`（新增） | 候选顺序正确、安装目录 `x86\wpcap.dll` 在末位；真实样本 `x86/wpcap.dll`=`32`、`x86/Packet.dll`=`32`、`x64/npcapSetup.exe`=`64`、`core.conf`=`0`；`probe()` 每条都带原因；非 Windows 给可读原因 |
+| arch / undef | **166 模块** 0 违规、0 问题 |
+| smoke / gui_smoke | ALL PASS / OK |
+| 截图 | `screenshot-arp.png` 重拍（环境行显示后端名） |
+
+### 本版未能在本机验证的（重要）
+
+1. **Windows 上真的把帧发出去**：本机是 Linux，只验证了「候选路径 / 位数判定 / 失败原因 / 非 Windows 兜底」，
+   `pcap_open_live` + `pcap_sendpacket` 这条实际调用链没在真机跑过；
+2. **`x64/` 下缺 wpcap 的实际表现**：代码会给出「位数不符」原因，但没在装了 32 位 Npcap 的机器上确认；
+3. **`npf` 服务未运行时 `pcap_open_live` 的报错文案**：只按 `driver_state()` 提前拦了一道，没验证驱动半装状态。
+
+要在真机上验证，最省事的三步：装 `x64\npcapSetup.exe` → 用**以管理员身份运行的 64 位 Python** 打开本页 →
+看环境行是否变绿，再对一个可断网的测试机点「试运行 → 开始投毒」。
+

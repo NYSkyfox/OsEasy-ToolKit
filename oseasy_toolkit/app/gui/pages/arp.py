@@ -72,8 +72,9 @@ class ArpTab(ttk.Frame):
         ttk.Button(box, text="重新检查", command=self._refresh_env).grid(
             row=0, column=2, sticky="e")
         ttk.Label(box, justify="left", wraplength=1150, foreground="#666666", text=(
-            "这个页签发的是二层原始帧，只有 Linux（AF_PACKET）+ root 能做。"
-            "Windows 上没有任何替代方案：投毒会让受害机把「教师机 IP」解析到本机 MAC，"
+            "这个页签发的是二层原始帧：Linux 用 AF_PACKET（需 root）；"
+            "Windows 没有 AF_PACKET，只能借系统里已装的 Npcap 驱动（wpcap.dll，需管理员）。"
+            "两者都不需要装任何 Python 第三方包。投毒会让受害机把「教师机 IP」解析到本机 MAC，"
             "它到教师机的流量就会经过本机。做完务必点「恢复」，否则受害机要等 ARP 缓存过期才恢复联网。"
         )).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
@@ -191,7 +192,8 @@ class ArpTab(ttk.Frame):
         self.app.bg.post(lambda: self.log.log(text, tag))
 
     def _refresh_env(self):
-        ok, why = ARP.available()
+        kind, why = ARP.backend()
+        ok = kind != "none"
         self._ok = ok
         self.lbl_env.config(text=("✔ " if ok else "✘ ") + why,
                             foreground="#1e7b34" if ok else "#b00020")

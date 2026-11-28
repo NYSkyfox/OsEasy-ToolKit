@@ -21,15 +21,6 @@ def build_arp(eth_dst, eth_src, sha, spa, tha, tpa):
     return eth + arp
 
 
-def send_l2(iface, frame):
-    if not hasattr(socket, "AF_PACKET"):
-        raise RuntimeError("ARP 原始帧仅支持 Linux（AF_PACKET）")
-    sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
-    try:
-        sock.bind((iface, 0))
-        sock.send(frame)
-    finally:
-        sock.close()
 
 
 def iface_mac(iface):
@@ -97,13 +88,14 @@ def run_lab(out_path="/tmp/arp_lab.json", keep=False):
 SYS_NET = "/sys/class/net"
 
 
-def available():
-    """ARP 原始帧的前置条件：Linux AF_PACKET + root。返回 (ok, 说明)。"""
-    if not hasattr(socket, "AF_PACKET"):
-        return False, "当前系统没有 AF_PACKET —— ARP 原始帧仅 Linux 可用"
-    if hasattr(os, "geteuid") and os.geteuid() != 0:
-        return False, "需要 root 权限（原始二层帧）"
-    return True, "Linux + root，可以发二层帧"
+def available(install_dir=None):
+    """能否发二层帧。返回 (ok, 说明)。
+
+    Linux：AF_PACKET + root；Windows：已装 Npcap（wpcap.dll）+ npf 驱动 + 管理员。
+    具体走哪条路由 backend() 给出。
+    """
+    kind, note = backend(install_dir)
+    return kind != "none", note
 
 
 def list_ifaces():
@@ -195,3 +187,46 @@ def mac_of(ip, iface=None):
         if row["ip"] == ip:
             return row["mac"]
     return ""
+
+
+# ---------------------------------------------------------------- 后端选择
+#
+# Linux 有 AF_PACKET；Windows 没有，只能借系统里已装的 Npcap（wpcap.dll）。
+# 两条路都走 send_l2()，业务层不用关心平台。
+
+def _win_backend():
+    """Windows 后端（导入失败说明不在 Windows 或模块不可用，返回 None）。"""
+    try:
+        from oseasy_toolkit.platform.win import arp_l2
+    except Exception:                                  # noqa: BLE001 - 非 Windows
+        return None
+    return arp_l2
+
+
+def backend(install_dir=None):
+    """当前可用的二层发送后端：("linux"|"winpcap"|"none", 说明)。"""
+    if hasattr(socket, "AF_PACKET"):
+        if hasattr(os, "geteuid") and os.geteuid() != 0:
+            return "none", "Linux 需要 root 才能发二层帧（sudo 后重开）"
+        return "linux", "Linux AF_PACKET（root 已就绪）"
+    win = _win_backend()
+    if win is None:
+        return "none", "既不是 Linux，也没有可用的 Windows 后端"
+    ok, note = win.available(install_dir)
+    return ("winpcap", note) if ok else ("none", note)
+
+
+def send_l2(iface, frame, install_dir=None):
+    """发一帧。Linux 走 AF_PACKET，Windows 走 Npcap。"""
+    if hasattr(socket, "AF_PACKET"):
+        sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
+        try:
+            sock.bind((iface, 0))
+            sock.send(frame)
+        finally:
+            sock.close()
+        return len(frame)
+    win = _win_backend()
+    if win is None:
+        raise RuntimeError("没有可用的二层发送后端（Windows 需要 Npcap）")
+    return win.send(iface, frame, install_dir=install_dir)

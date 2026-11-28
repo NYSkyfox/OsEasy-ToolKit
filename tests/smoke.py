@@ -1938,6 +1938,46 @@ def test_arp_helpers():
     assert arp.mac_of("192.0.2.123") == ""      # 查不到就是空串，不能瞎猜
 
 
+def test_arp_win_backend():
+    """Windows 后端：候选路径顺序、位数判定、真实样本里的 x86/wpcap.dll。
+
+    这条能在 Linux 上跑：候选路径与 PE 位数解析都是纯逻辑，样本文件就在工作区。
+    """
+    from oseasy_toolkit.platform.win import arp_l2
+
+    # 候选顺序：系统 Npcap 优先，安装目录的 x86 兜底
+    paths = arp_l2.candidates("C:/OsEasyTest")
+    joined = "|".join(paths)
+    assert "System32" in joined and "Npcap" in joined, paths
+    tail = paths[-1].replace(os.sep, "/").replace("\\", "/")
+    assert tail.endswith("OsEasyTest/x86/wpcap.dll"), paths[-1]
+
+    # 位数判定：样本里的 wpcap.dll / Packet.dll / sniffer 都是 i386
+    sample = os.path.join(SAMPLE, "x86", "wpcap.dll")
+    if os.path.exists(sample):
+        assert arp_l2._dll_bitness(sample) == 32, arp_l2._dll_bitness(sample)
+        assert arp_l2._dll_bitness(os.path.join(SAMPLE, "x86", "Packet.dll")) == 32
+        assert arp_l2._dll_bitness(os.path.join(SAMPLE, "x64", "npcapSetup.exe")) == 64
+    assert arp_l2._dll_bitness(os.path.join(SAMPLE, "core.conf")) == 0   # 非 PE
+
+    # probe() 对每一条都要给出原因，且 usable 只由"存在+位数匹配+是 PE"决定
+    rows = arp_l2.probe("C:/OsEasyTest")
+    assert rows and all({"path", "exists", "bitness", "usable", "why"} <= set(r) for r in rows)
+
+    # 非 Windows 上必须给出可读原因，而不是抛异常
+    ok, note = arp_l2.available()
+    assert isinstance(ok, bool) and isinstance(note, str) and note
+    if sys.platform != "win32":
+        assert ok is False and ("Windows" in note or "非 Windows" in note), note
+
+    # backend() 在 Linux 上必须是 linux（不受 windows 模块存在与否影响）
+    from oseasy_toolkit.features.discovery import arp
+    kind, why = arp.backend()
+    assert kind in ("linux", "winpcap", "none"), kind
+    if hasattr(socket, "AF_PACKET") and os.geteuid() == 0:
+        assert kind == "linux", (kind, why)
+
+
 def test_port_table():
     """端口表是唯一来源：数量、协议、范围解析、说明齐全。"""
     from oseasy_toolkit.core import ports as P
@@ -3493,6 +3533,7 @@ def main():
     check("README 截图与界面对应(改了要重拍)", test_screenshots_fresh)
     check("CLI 端到端(patch --list / mmpc 发包 / 密码读写)", test_cli_end_to_end)
     check("ARP 前置探测与邻居表解析", test_arp_helpers)
+    check("Windows ARP 后端(wpcap 候选/位数)", test_arp_win_backend)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
