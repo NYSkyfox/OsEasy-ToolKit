@@ -13,6 +13,10 @@ import re
 
 IPV4_RE = re.compile(r"^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$")
 
+#: 官方频道步进/夹紧边界（`up1`/`down1` 与失焦纠正都用 1–30）
+CHANNEL_MIN = 1
+CHANNEL_MAX = 30
+
 #: 官方 /MD5/ 的字符集（hex 0..f → 字符），与 features/patch/pe.py 的 ALPHA 同一张表
 MD5_ALPHABET = "NPQR6STU7VWX8YZ9"
 
@@ -137,6 +141,34 @@ def groups():
     return out
 
 
+def normalize_mode(value):
+    """检测方式归一：`"1"` 是自动检测，其余一律手动（官方只认 1/0）。
+
+    放在这里而不是界面里：它是一条**数据规则**（`SearchType` 的取值语义），
+    CLI、批量脚本、测试都该用同一份判断。
+    """
+    return "1" if str(value if value is not None else "").strip() == "1" else "0"
+
+
+def clamp_channel(value):
+    """把手输的频道夹到 1–30（官方：失焦时 >30→30、<1→1，静默纠正）。
+
+    空串与非数字**原样返回**：交给 validate 报「需要整数」，比默默改成 1 更诚实。
+    """
+    text = "" if value is None else str(value).strip()
+    if not text:
+        return text
+    try:
+        n = int(text, 10)
+    except ValueError:
+        return text
+    if n < CHANNEL_MIN:
+        return str(CHANNEL_MIN)
+    if n > CHANNEL_MAX:
+        return str(CHANNEL_MAX)
+    return text
+
+
 def validate(values):
     """整组校验（含跨字段规则）。返回 [(key, 错误)]；空列表表示通过。"""
     errs = []
@@ -183,4 +215,5 @@ def plan(values, current):
 
 
 __all__ = ["Field", "FIELDS", "READONLY_FIELDS", "NETWORK_KEYS", "MD5_ALPHABET",
-           "field", "groups", "validate", "plan"]
+           "CHANNEL_MIN", "CHANNEL_MAX", "field", "groups", "clamp_channel",
+           "normalize_mode", "validate", "plan"]

@@ -17,7 +17,7 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.app.gui.common.picker import TeacherIpPicker
 from oseasy_toolkit.app.gui.common.interval import IntervalField
-from oseasy_toolkit.app.gui.common.widgets import LogPanel
+from oseasy_toolkit.app.gui.common.widgets import LogPanel, save_text_dialog
 from oseasy_toolkit.domain import netplan as NETPLAN
 from oseasy_toolkit.features.screencast import live as LIVECAST
 from oseasy_toolkit.features.screencast import player as PLAYER
@@ -247,18 +247,12 @@ class OtherTab(ttk.Frame):
             pass
 
     def _save_log(self):
-        path = filedialog.asksaveasfilename(parent=self, title="保存日志",
-                                           defaultextension=".log",
-                                           initialfile="other.log")
-        if not path:
-            return
-        try:
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(self.log.dump())
-        except OSError as exc:
-            self._log("保存失败：%s" % exc, "err")
-            return
-        self._log("日志已保存到 %s" % path, "done")
+        path, err = save_text_dialog(self, self.log.dump(), "other.log",
+                                     defaultextension=".log", title="保存日志")
+        if err:
+            self._log("保存失败：%s" % err, "err")
+        elif path:
+            self._log("日志已保存到 %s" % path, "done")
 
     def _check_env(self):
         if not NETCFG.IS_WINDOWS:

@@ -1856,6 +1856,54 @@ def test_cli_guards_and_exit_codes():
         assert exc.code == 2, exc.code
 
 
+def test_cli_end_to_end():
+    """CLI 真实执行路径（不只参数守卫）：patch 读样本、mmpc 真发包、密码可脚本化读写。
+
+    cli 的实现在 app/cli/ 包里（不是页面），所以这些断言能脱离 tkinter 跑。
+    """
+    import contextlib
+    import io as _io
+
+    from oseasy_toolkit.app.cli import main
+
+    # patch --list：真的读样本目录并打印目标表
+    buf = _io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = main(["patch", "--dir", SAMPLE, "--list"])
+    out = buf.getvalue()
+    assert rc == 0, rc
+    assert "max_connect" in out and "Student.exe" in out, out[:200]
+
+    # mmpc --preset probe：真的往指定端口发 UDP（本地收包验证）
+    srv = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        srv.bind(("127.0.0.1", 0))
+        port = srv.getsockname()[1]
+        srv.settimeout(3.0)
+        buf = _io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(["mmpc", "--preset", "probe", "--host", "127.0.0.1",
+                       "--port", str(port), "--timeout", "0.2"])
+        assert rc == 0, rc
+        got = []
+        try:
+            while True:
+                data, _addr = srv.recvfrom(4096)
+                got.append(data)
+        except socket.timeout:
+            pass
+    finally:
+        srv.close()
+    assert got, "mmpc --preset probe 没有向指定端口发出报文"
+    assert any(b'"type"' in d for d in got), [d[:40] for d in got]
+
+    # 学生端密码读写已下沉到 features，CLI/脚本可直接调用（不需要开界面）
+    from oseasy_toolkit.features.oseasy_config import passwd
+    text, _src = passwd.read_plain(os.path.join(SAMPLE, "skin", "core.conf"),
+                                   os.path.join(SAMPLE, "Student.exe"))
+    assert text == "OSeasy", text
+
+
 def test_port_table():
     """端口表是唯一来源：数量、协议、范围解析、说明齐全。"""
     from oseasy_toolkit.core import ports as P
@@ -3409,6 +3457,7 @@ def main():
     check("可调间隔(登记/校验/消费方生效)", test_timing_settings)
     check("勾选符号统一(不用[x])", test_no_cross_mark_checkboxes)
     check("README 截图与界面对应(改了要重拍)", test_screenshots_fresh)
+    check("CLI 端到端(patch --list / mmpc 发包 / 密码读写)", test_cli_end_to_end)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)

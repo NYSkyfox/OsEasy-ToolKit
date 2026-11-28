@@ -84,23 +84,8 @@ class NetworkSection(ttk.Frame):
         self._paint(self.lbl_ip_tip, "RemoteIp", not auto)
 
     def _clamp_channel(self):
-        """手输越界时按官方行为夹到 1–30（官方是 >30→30、<1→1，静默纠正）。
-
-        非数字不强行改写：留给 schema.validate 报「需要整数」，比默默改成 1 更诚实。
-        """
-        text = self.v_channel.get().strip()
-        if not text:
-            return
-        try:
-            n = int(text, 10)
-        except ValueError:
-            return
-        if n < 1:
-            n = 1
-        elif n > 30:
-            n = 30
-        if str(n) != text:
-            self.v_channel.set(str(n))
+        """手输越界时夹到 1–30。规则本体在 schema.clamp_channel（界面只是触发器）。"""
+        self.v_channel.set(schema.clamp_channel(self.v_channel.get()))
 
     def _paint(self, lbl, key, enabled):
         err = self._err.get(key)
@@ -113,7 +98,7 @@ class NetworkSection(ttk.Frame):
     # ---- 与 ConfigForm 同形的接口 ---------------------------------------
     def load(self, conf):
         """从 CoreConf 回填。`SearchType` 非 "1" 一律按手动（官方只认 1/0）。"""
-        self.v_mode.set("1" if (conf.get("SearchType") or "1").strip() == "1" else "0")
+        self.v_mode.set(schema.normalize_mode(conf.get("SearchType")))
         self.v_channel.set(conf.get("channel") or "")
         self.v_ip.set(conf.get("RemoteIp") or "")
         self._sync()

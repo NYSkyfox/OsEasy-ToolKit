@@ -2492,3 +2492,68 @@ features/oseasy_config/   conf / schema / apply / service（原封不动，只�
 | selftest / smoke / gui_smoke | OK / ALL PASS / OK |
 | 截图 | 20 张重拍（源码指纹变了；界面像素未变，两张配置子页图仍与之前一致） |
 
+---
+
+## 43. 本版整理（1.18.8：GUI 只留界面，逻辑全部下沉 + CLI 端到端补充）
+
+### 先回答那三个文件是干什么的
+
+| 文件 | 是不是 GUI | 处理 |
+|---|---|---|
+| `form.py` | **是**：按 `schema` 的字段表生成 `ttk` 控件、取值回填——没有它页面要手写 11 组标签+输入框 | 留在 `app/gui/pages/oseasy_config/` |
+| `network.py` | **是**：两行 `Radiobutton` + `Spinbox` + 置灰联动。但它里面混了两条**数据规则**（频道夹紧 1–30、`SearchType` 归一） | 规则搬到 `features/oseasy_config/schema.py`（`clamp_channel` / `normalize_mode`），文件只留控件与触发器 |
+| `password.py` | **混合**：控件 + 「读文件→取 passphrase→解密」「加密→写回→重签」 | 流程搬到 `features/oseasy_config/passwd.py`（`read_plain` / `write_plain`），文件只留控件与日志 |
+
+### 其他页面审计结果
+
+扫了 `app/gui/pages/**` 里的非 GUI 调用（`subprocess` / `socket` / `struct` / `open()` / `threading` / `re.`）：
+
+| 位置 | 原来是什么 | 处理 |
+|---|---|---|
+| `patch/tab.py::export_report` | Markdown/JSON 报告**拼装 + 落盘**，约 25 行，CLI 与测试都碰不到 | → `features/patch/report_export.py`（`build_markdown` / `build_json` / `write`），页面只留选文件与提示 |
+| `patch/tab.py::_save_log`、`other.py::_save_log` | 两处重复的「保存对话框 + 写文件 + OSError 处理」 | → `app/gui/common/widgets.py::save_text_dialog()`（这属于 GUI 便利，留在 GUI 层是对的） |
+| `capture.py` / `other.py` / `agent/tab.py` / `pane.py` 里的 `threading` | 界面自己的**看门狗线程**（定时刷新、倒计时、停止事件） | **保留**：它们是 UI 调度而非业务规则；业务函数本来就在 `features/` 里，硬拆会把线程与回调撕成两半 |
+| `patch/tab.py`、`page/s` 里的 `subprocess xdg-open` | 打开目录（Windows 用 `os.startfile`） | **保留**：这是界面行为，没有可复用逻辑 |
+
+### CLI 测了，而且原来测得不全
+
+原来的 CLI 测试只有：参数互斥、`capture --list-ports`、`patch` 预设表、`build_parser` 结构 —— **没有真正跑过「读样本目录」和「发包」这两条主路径**。
+
+本版实测（命令行）：
+
+```
+$ python3 main.py --version                → OsEasy-ToolKit 1.18.7（打包时）
+$ python3 main.py --selftest               → selftest OK
+$ python3 main.py capture --list-ports      → 26 个端口表
+$ python3 main.py patch --dir <样本> --list  → 补丁 key/state/target 表（max_connect … mc_keyblock）
+$ python3 main.py mmpc --preset probe --host 127.0.0.1
+  预设「安全探测组合」→ 1 个目标，3 个步骤，并发 16
+  desktop-type / terminal-mac / idv-terminal-mac  → 已发送 (23/23/27 B)
+```
+
+并新增 `test_cli_end_to_end`（此前没有）：
+
+1. `main(["patch", "--dir", SAMPLE, "--list"])` 返回 0 且输出含 `max_connect` / `Student.exe`；
+2. 起一个本地 UDP socket，`main(["mmpc", "--preset", "probe", "--host", "127.0.0.1", "--port", <随机口>])`，
+   断言**真的收到报文**且含 `"type"`；
+3. `passwd.read_plain(...)` 直接解出 `OSeasy` —— 这条顺带验证了本版下沉的直接收益：**密码读写不用开界面也能测**。
+
+### 分层收口
+
+| 层 | 现在放什么 | 不许出现 |
+|---|---|---|
+| `app/gui/**` | 控件、布局、事件绑定、日志显示、对话框 | 业务规则、文件格式拼装、协议编解码 |
+| `features/**` | 规则、读写、协议、报告、服务控制 | `tkinter`、`print` |
+| `core/**` | 路径/端口/常量等无依赖事实 | 以上两者 |
+
+`tools/arch_check.py --strict` 现在覆盖 **165 个模块**，违规 0。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| arch / undef | 165 模块 0 违规、0 问题 |
+| smoke（37 项，含新增 CLI 端到端） | ALL PASS，用时 41.8 s |
+| gui_smoke | OK |
+| 截图 | 20 张重拍（源码指纹变了；界面像素未变） |
+

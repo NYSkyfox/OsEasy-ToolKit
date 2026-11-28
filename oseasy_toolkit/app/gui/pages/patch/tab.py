@@ -2,14 +2,14 @@
 """补丁页外壳：安装目录、体检表、详情/日志、后台刷新调度与工具子页装配。"""
 from __future__ import annotations
 
-import json
 import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.core import ospaths as OSPATHS
-from oseasy_toolkit.features.patch import procwatch, tables, verify
-from oseasy_toolkit.app.gui.common.widgets import LogFanout, LogPanel, labeled_entry
+from oseasy_toolkit.features.patch import procwatch, report_export, tables, verify
+from oseasy_toolkit.app.gui.common.widgets import (LogFanout, LogPanel, labeled_entry,
+                                                  save_text_dialog)
 from oseasy_toolkit.app.gui.pages.patch.files import FILTERS, FilesPage
 from oseasy_toolkit.app.gui.pages.patch.memory import MemoryPage
 from oseasy_toolkit.app.gui.pages.patch.tools import (BackupPage, BroadcastPage,
@@ -265,13 +265,11 @@ class PatchTab(ttk.Frame):
         self.app.bg.post(lambda: self.log.log(text, tag))
 
     def _save_log(self):
-        path = filedialog.asksaveasfilename(defaultextension=".txt",
-                                            initialfile="patch_log.txt")
-        if not path:
-            return
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(self.log.dump())
-        self.log.log("日志已保存 %s" % path, "done")
+        path, err = save_text_dialog(self, self.log.dump(), "patch_log.txt")
+        if err:
+            self.log.log("保存失败: %s" % err, "err")
+        elif path:
+            self.log.log("日志已保存 %s" % path, "done")
 
     def _sync_paths(self, *_args):
         """安装目录变化时同步各子页默认路径（修掉此前路径不跟随的问题）。"""
@@ -461,25 +459,7 @@ class PatchTab(ttk.Frame):
         if not path:
             return
         try:
-            if path.lower().endswith(".md"):
-                fence = chr(96) * 3
-                lines = ["# 补丁体检报告", "", "目录: %s" % self.v_dir.get(), "",
-                         fence, verify.format_report(rep), fence, ""]
-                for row in self.rows:
-                    lines.append("## %s（%s）" % (row["name"], row["kind"]))
-                    lines.append("")
-                    lines.append("- 状态: %s" % row["state"])
-                    lines.append("- 文件: %s" % ", ".join(row["files"]))
-                    lines.append("- 说明: %s" % (row["desc"] or "-"))
-                    lines.append("")
-                with open(path, "w", encoding="utf-8") as fh:
-                    fh.write("\n".join(lines))
-            else:
-                with open(path, "w", encoding="utf-8") as fh:
-                    json.dump({"dir": self.v_dir.get(),
-                               "summary": verify.summary(rep),
-                               "report": rep}, fh, ensure_ascii=False,
-                              indent=1, default=str)
+            report_export.write(path, self.v_dir.get(), self.rows, rep)
             self.log.log("报告已导出 %s" % path, "done")
         except Exception as exc:
             self.log.log("导出失败: %s" % exc, "err")

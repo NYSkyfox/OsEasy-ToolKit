@@ -9,7 +9,7 @@ import threading
 import time
 import traceback
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from oseasy_toolkit.app.gui.common.popup_menu import PopupMenu
 
@@ -430,6 +430,28 @@ class TextPrompt(tk.Toplevel):
         except tk.TclError:
             pass
         self.destroy()
+
+
+def save_text_dialog(parent, text, initialfile, defaultextension=".txt",
+                     title=None):
+    """弹保存对话框把 text 写盘。返回 (路径, 错误说明)；取消时路径为 None。
+
+    抽出来是因为「保存日志」在补丁页与「其他」页各写了一遍（含 OSError 处理）。
+    """
+    kwargs = {"defaultextension": defaultextension, "initialfile": initialfile}
+    if title:
+        kwargs["title"] = title
+    if parent is not None:
+        kwargs["parent"] = parent
+    path = filedialog.asksaveasfilename(**kwargs)
+    if not path:
+        return None, ""
+    try:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+    except OSError as exc:
+        return None, str(exc)
+    return path, ""
 
 
 def ask_text(parent, title, prompt, initial="", show=None):
