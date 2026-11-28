@@ -1,0 +1,56 @@
+# 复现 OeNetLimit 服务「sc stop 能停、sc start 起不来」，并把原因钉死。
+#
+# 静态分析（REA）给出的假设：卸载时删 callout 的分支条件写反了，真实 callout 从未删除；
+# 于是 WFP 里残留对象，第二次加载在注册阶段撞 ALREADY_EXISTS，DriverEntry 失败。
+# 这个工作流负责证实/证伪：每一轮前后都 dump WFP 状态，失败后重启 BFE 再试一次。
+name: oenetlimit / restart
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ci/oenetlimit_restart.ps1"
+      - ".github/workflows/win-oenetlimit-restart.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    name: win / reproduce
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      # samples/ 有 330MB，只拉这一个驱动的四个文件
+      - name: 取代码（稀疏：只拉驱动与脚本）
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ci
+            samples/os-easy/OeNetLimit.sys
+            samples/os-easy/OeNetLimit.inf
+            samples/os-easy/oenetlimitx64.cat
+            samples/os-easy/oenetlimitx86.cat
+          sparse-checkout-cone-mode: false
+
+      - name: 环境概况
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          $admin = (New-Object Security.Principal.WindowsPrincipal(
+            [Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole(
+            [Security.Principal.WindowsBuiltInRole]::Administrator)
+          "admin: $admin"
+          "sys: " + (Get-Item samples/os-easy/OeNetLimit.sys).Length
+
+      - name: 复现 stop → start
+        shell: pwsh
+        run: ./ci/oenetlimit_restart.ps1
+
+      - name: 报告留档
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oenetlimit-report
+          path: oenetlimit-out
+          if-no-files-found: ignore
