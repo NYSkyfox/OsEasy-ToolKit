@@ -69,15 +69,40 @@ Say ('  启动: ' + (Explain $s.code))
 Run 'sc.exe' @('query', $Service) 30 | Out-Null
 
 Say ''
+Say '=== 1.5 NTSTATUS -> Win32 映射（判断 1052 从哪来）==='
+Add-Type -Namespace N -Name Nt -MemberDefinition @'
+[DllImport("ntdll.dll")]
+public static extern uint RtlNtStatusToDosError(int status);
+'@
+foreach ($code in @(0xC0000010, 0xC000004F, 0xC0000120, 0xC0000022, 0xC0000365, 0xC0000001)) {
+    Say ('  NTSTATUS 0x{0:X8} -> Win32 {1}' -f $code, [N.Nt]::RtlNtStatusToDosError([int]$code))
+}
+
+Say ''
 Say '=== 2. 服务配置与 DACL ==='
 Run 'sc.exe' @('qc', $Service) 30 | Out-Null
 Say '  --- sc sdshow（看 BA 有没有 STOP 权限）---'
 Run 'sc.exe' @('sdshow', $Service) 30 | Out-Null
 
 Say ''
+Say '=== 2.5 设备对象是否可打开（有句柄时会 busy）==='
+Add-Type -Namespace W -Name K -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+public static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr tmpl);
+'@
+foreach ($dev in '\\.\easyusbflt', '\\.\EasyUsbFilter') {
+    $h = [W.K]::CreateFileW($dev, 0, 3, [IntPtr]::Zero, 3, 0, [IntPtr]::Zero)
+    $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    Say ('  ' + $dev + ' -> handle=' + $h.ToInt64() + ' err=' + $err)
+}
+
+Say ''
 Say '=== 3. 管理员身份 sc stop ==='
 $stop1 = Run 'sc.exe' @('stop', $Service)
 Say ('  管理员 stop: ' + (Explain $stop1.code))
+Say '  --- 对照：sc control 直接发 SERVICE_CONTROL_STOP(1) ---'
+$ctl = Run 'sc.exe' @('control', $Service, '1')
+Say ('  sc control 1: ' + (Explain $ctl.code))
 Run 'sc.exe' @('query', $Service) 30 | Out-Null
 
 Say ''
