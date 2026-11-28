@@ -122,7 +122,7 @@ def after_save(side, ip_proto, limit_selected, argv_flag):
 
 ## 6.1 工具箱落地：与官方不同的三处「有意差异」
 
-| 项 | 官方 | 工具箱（`app/gui/pages/osconfig`） | 理由 |
+| 项 | 官方 | 工具箱（`app/gui/pages/oseasy_config`） | 理由 |
 |---|---|---|---|
 | `IpAddressFilter` | 仅当 `side==2`（本机 ≥2 个 IP）才显示并写 | 永远可填、永远写 | 我们不做网卡探测；用户填了就该带走 |
 | 「让改动生效」 | 直接杀 15 个进程 + 发 `kill-student` | 「结束学生端进程」需确认；另设「重启 MMPC 服务」 | 被杀进程由 MMPC 守护会重拉，且角色（TeaSide.ini）根本不在这条路径上生效 |

@@ -1009,7 +1009,7 @@ def test_mmpc_command_senders():
 
 def test_osconfig_schema():
     """OsEasy 配置：11 个键都存在、校验/门控/联动与官方一致、排序能逐字节复现官方文件。"""
-    from oseasy_toolkit.features.osconfig import CoreConf, apply, schema
+    from oseasy_toolkit.features.oseasy_config import CoreConf, apply, schema
 
     keys = [f.key for f in schema.FIELDS]
     assert keys == ["SearchType", "channel", "RemoteIp", "IpProto", "GeneralEducation",
@@ -1051,7 +1051,7 @@ def test_osconfig_apply():
     import shutil
     import tempfile
 
-    from oseasy_toolkit.features.osconfig import CoreConf, apply, schema
+    from oseasy_toolkit.features.oseasy_config import CoreConf, apply, schema
     from oseasy_toolkit.features.patch import pe
 
     src = os.path.join(SAMPLE, "skin", "core.conf")
@@ -1088,7 +1088,7 @@ def test_osconfig_teaside():
     import shutil
     import tempfile
 
-    from oseasy_toolkit.features.osconfig import apply
+    from oseasy_toolkit.features.oseasy_config import apply
 
     tmp = tempfile.mkdtemp()
     try:
@@ -1116,7 +1116,7 @@ def test_osconfig_teaside_read():
     import shutil
     import tempfile
 
-    from oseasy_toolkit.features.osconfig import apply
+    from oseasy_toolkit.features.oseasy_config import apply
 
     tmp = tempfile.mkdtemp()
     try:
@@ -1150,7 +1150,7 @@ def test_mmpc_service_parse():
 
     这个码决定「重启 MMPC 服务」要不要等停止、以及界面上显示的运行状态。
     """
-    from oseasy_toolkit.features.osconfig import service
+    from oseasy_toolkit.features.oseasy_config import service
 
     running = ("SERVICE_NAME: MMPC \r\n"
                "        TYPE               : 10  WIN32_OWN_PROCESS\r\n"
@@ -1193,7 +1193,7 @@ def test_core_conf_model():
     import shutil
     import tempfile
 
-    from oseasy_toolkit.features.osconfig import CoreConf
+    from oseasy_toolkit.features.oseasy_config import CoreConf
     from oseasy_toolkit.features.patch import pe
 
     path = os.path.join(SAMPLE, "skin", "core.conf")

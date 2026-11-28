@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""按 features/osconfig/schema.py 的字段表生成控件（不手写每个输入框）。
+"""按 features/oseasy_config/schema.py 的字段表生成控件（不手写每个输入框）。
 
 取值的 round-trip 全在这里：
   * choice 字段控件里显示中文（Combobox 只读），values() 用 Field.value_of() 换回键值；

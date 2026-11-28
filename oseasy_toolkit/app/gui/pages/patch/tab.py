@@ -558,10 +558,10 @@ class PatchTab(ttk.Frame):
     bak_tree = property(lambda self: self.backup.bak_tree)
     lbl_bak = property(lambda self: self.backup.lbl_bak)
     lbl_hint = property(lambda self: self.files.lbl_hint)
-    # 退出密码搬到「OsEasy 配置」页；这里保留旧路径转发，外部脚本按
+    # 学生端密码（原「退出密码」）搬到「OsEasy 配置」页；这里保留旧路径转发，外部脚本按
     # app.patch.read_pw() / v_conf 访问仍然可用。
-    password = property(lambda self: getattr(self.app, "osconfig", None)
-                        and self.app.osconfig.password)
+    password = property(lambda self: getattr(self.app, "oseasy_config", None)
+                        and self.app.oseasy_config.password)
     v_conf = property(lambda self: self.password.v_conf)
     v_stu = property(lambda self: self.password.v_stu)
     v_bmp = property(lambda self: self.fake_screen.v_bmp)
@@ -586,14 +586,14 @@ class PatchTab(ttk.Frame):
         return self.backup.refresh(silent=silent)
 
     def read_pw(self):
-        """读取 core.conf 里的明文密码（转发到「OsEasy 配置」页）。"""
+        """兼容旧调用：密码区已改成自动读取，这里等于强制刷新一次。"""
         pw = self.password
-        return pw.read_pw() if pw is not None else None
+        return pw.load(silent=False) if pw is not None else None
 
     def set_pw(self):
-        """设置新的退出密码（转发到「OsEasy 配置」页）。"""
+        """兼容旧调用：密码区改成输入框 + 「确认修改」，这里应用输入框里的值。"""
         pw = self.password
-        return pw.set_pw() if pw is not None else None
+        return pw.apply_pw() if pw is not None else None
 
     def _bc_apply(self):
         """对 MultiClient.exe 应用广播窗口化方案。"""

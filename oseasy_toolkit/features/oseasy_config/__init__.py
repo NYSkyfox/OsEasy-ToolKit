@@ -7,6 +7,6 @@
 与补丁层的分工：本包只改「配置值」，不碰程序字节；密文（/Password/）的加解密仍在
 features/patch/crypto.py（同一套 Crypto++ 算法）。
 """
-from oseasy_toolkit.features.osconfig.conf import CoreConf
+from oseasy_toolkit.features.oseasy_config.conf import CoreConf
 
 __all__ = ["CoreConf"]

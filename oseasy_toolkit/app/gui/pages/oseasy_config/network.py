@@ -2,7 +2,7 @@
 """「网络」分组：自动检测 / 手动设置 两行互斥单选。
 
 官方界面上 `Automatic` / `Manual` 是同一组单选（写 `SearchType` = 1 / 0），保存时按模式门控
-（见 features/osconfig/schema.plan）：**自动模式只写 `channel`、手动模式只写 `RemoteIp`**。
+（见 features/oseasy_config/schema.plan）：**自动模式只写 `channel`、手动模式只写 `RemoteIp`**。
 
 所以这里不能像其它分组那样平铺成「标签 + 控件」：如果两个都能填，用户改完 IP 却没写盘，
 会以为工具坏了。勾哪一行，另一行就整行置灰 —— 与「实际只写一半」保持一致。
@@ -15,7 +15,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from oseasy_toolkit.features.osconfig import schema
+from oseasy_toolkit.features.oseasy_config import schema
 
 
 class NetworkSection(ttk.Frame):
@@ -48,8 +48,14 @@ class NetworkSection(ttk.Frame):
         # 不设 width：ttk.Label 的 width 按字符数算、中文按 2 计，"教师机地址" 5 字会被裁掉
         ttk.Label(self, text="网络频道").grid(
             row=0, column=1, sticky="e", padx=(0, 6))
-        self.e_channel = ttk.Entry(self, textvariable=self.v_channel, width=8)
+        # 官方频道框最右边有一对 ▲/▼（`up1`/`down1`），点一下加/减 1 并夹在 1–30。
+        # ttk.Spinbox 就是「输入框 + 上下两个小控件」，与官方那对按钮等价。
+        self.e_channel = ttk.Spinbox(self, from_=1, to=30, increment=1, width=6,
+                                     textvariable=self.v_channel,
+                                     command=self._clamp_channel)
         self.e_channel.grid(row=0, column=2, sticky="w")
+        self.e_channel.bind("<FocusOut>", lambda _e: self._clamp_channel())
+        self.e_channel.bind("<Return>", lambda _e: self._clamp_channel())
         self.lbl_ch_tip = ttk.Label(self, text=self._note("channel"),
                                     foreground="#888888")
         self.lbl_ch_tip.grid(row=0, column=3, sticky="w", padx=(10, 0))
@@ -76,6 +82,25 @@ class NetworkSection(ttk.Frame):
         self.e_ip.configure(state="disabled" if auto else "normal")
         self._paint(self.lbl_ch_tip, "channel", auto)
         self._paint(self.lbl_ip_tip, "RemoteIp", not auto)
+
+    def _clamp_channel(self):
+        """手输越界时按官方行为夹到 1–30（官方是 >30→30、<1→1，静默纠正）。
+
+        非数字不强行改写：留给 schema.validate 报「需要整数」，比默默改成 1 更诚实。
+        """
+        text = self.v_channel.get().strip()
+        if not text:
+            return
+        try:
+            n = int(text, 10)
+        except ValueError:
+            return
+        if n < 1:
+            n = 1
+        elif n > 30:
+            n = 30
+        if str(n) != text:
+            self.v_channel.set(str(n))
 
     def _paint(self, lbl, key, enabled):
         err = self._err.get(key)

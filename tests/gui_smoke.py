@@ -158,39 +158,64 @@ def main():
         assert count_fields(app.student) >= 1, "学生端缺重连间隔输入框"
         assert count_fields(app.unlock) >= 1, "解锁页缺步骤等待输入框"
 
-        # 退出密码已搬到「OsEasy 配置」页；默认路径必须指向 <安装目录>/skin/core.conf
-        pw = app.osconfig.password
+        # 学生端密码（原「退出密码」）在「OsEasy 配置」页；默认路径必须指向 <安装目录>/skin/core.conf
+        pw = app.oseasy_config.password
         modal = os.path.basename(pw.v_conf.get())
         assert modal == "core.conf", pw.v_conf.get()
         assert "skin" in pw.v_conf.get().replace("\\", "/"), pw.v_conf.get()
         # 补丁页的工具子页各有日志格（否则操作结果只能去别的页签找）
         for name in ("backup", "fake_screen", "broadcast"):
             assert hasattr(getattr(app.patch, name), "log_panel"), name
-        # OsEasy 配置页有自己的日志；退出密码不再是补丁页子页签
-        assert app.osconfig.log is not None
+        # OsEasy 配置页有自己的日志；学生端密码不再是补丁页子页签
+        assert app.oseasy_config.log is not None
         assert app.patch.password is pw
+        # 两个子页：配置 / 服务；MMPC 控制必须在「服务」里（不在配置里）
+        assert [app.oseasy_config.nb.tab(i, "text") for i in (0, 1)] == ["配置", "服务"]
+        svc_path = str(app.oseasy_config.btn_svc)
+        assert svc_path.startswith(str(app.oseasy_config.page_svc) + "."), svc_path
 
         # OsEasy 配置：11 个键都渲染出控件，且已从样本读出当前值
-        from oseasy_toolkit.features.osconfig import CoreConf
-        app.osconfig.v_dir.set(SAMPLE)
+        from oseasy_toolkit.features.oseasy_config import CoreConf
+        app.oseasy_config.v_dir.set(SAMPLE)
         pump(app, 0.6)                       # 等目录防抖 reload
-        off = {f.key for form in app.osconfig.forms for f in form.fields}
-        off |= set(app.osconfig.network.values())
+        off = {f.key for form in app.oseasy_config.forms for f in form.fields}
+        off |= set(app.oseasy_config.network.values())
         assert len(off) == 11, off
-        assert app.osconfig._field_values()["channel"] == "2"
+        assert app.oseasy_config._field_values()["channel"] == "2"
 
         # 网络区：自动检测 / 手动设置 互斥，勾哪边另一边整行置灰
         #（官方保存时只写被选中那一半，两边都可填会骗人）
-        net = app.osconfig.network
-        assert app.osconfig._field_values()["SearchType"] == "1", "样本是自动检测"
+        net = app.oseasy_config.network
+        assert app.oseasy_config._field_values()["SearchType"] == "1", "样本是自动检测"
         assert str(net.e_ip.cget("state")) == "disabled", net.e_ip.cget("state")
         assert str(net.e_channel.cget("state")) != "disabled"
         net.v_mode.set("0")
         pump(app, 0.1)
         assert str(net.e_channel.cget("state")) == "disabled"
         assert str(net.e_ip.cget("state")) != "disabled"
-        assert app.osconfig._field_values()["SearchType"] == "0"
+        assert app.oseasy_config._field_values()["SearchType"] == "0"
         net.v_mode.set("1")
+        pump(app, 0.1)
+
+        # 频道框是 Spinbox（= 输入框 + 上下两个小控件，对应官方 up1/down1）；越界静默夹到 1–30
+        assert net.e_channel.winfo_class() == "TSpinbox", net.e_channel.winfo_class()
+        net.v_channel.set("99")
+        net._clamp_channel()
+        assert net.v_channel.get() == "30", net.v_channel.get()
+        net.v_channel.set("0")
+        net._clamp_channel()
+        assert net.v_channel.get() == "1", net.v_channel.get()
+        net.v_channel.set("2")
+
+        # 学生端密码：页面一加载就自动读取并显示在只读框；新密码空则「确认修改」置灰
+        pump(app, 0.2)
+        assert str(pw.e_cur.cget("state")) == "readonly", pw.e_cur.cget("state")
+        assert pw.v_cur.get() == "OSeasy", pw.v_cur.get()
+        assert str(pw.btn_apply.cget("state")) == "disabled"
+        pw.v_new.set("x")
+        pump(app, 0.1)
+        assert str(pw.btn_apply.cget("state")) != "disabled"
+        pw.v_new.set("")
         pump(app, 0.1)
 
         # 保存回环（临时拷贝，不动样本）：改 channel → 保存 → 回读 + 签名
@@ -199,12 +224,12 @@ def main():
         try:
             dst = os.path.join(tmp_cfg, "core.conf")
             _shutil.copy2(os.path.join(SAMPLE, "skin", "core.conf"), dst)
-            app.osconfig.v_dir.set(tmp_cfg)
+            app.oseasy_config.v_dir.set(tmp_cfg)
             pump(app, 0.6)
             # channel 只在自动检测模式下写盘（官方门控），所以先切回自动再改值
             net.v_mode.set("1")
             net.v_channel.set("9")
-            app.osconfig.save()
+            app.oseasy_config.save()
             pump(app, 0.2)
             saved = CoreConf.load(dst)
             assert saved.get("channel") == "9", saved.get("channel")

@@ -10,7 +10,7 @@ sys.path.insert(0, ROOT)
 from oseasy_toolkit.app.gui.app import ToolKitApp
 
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
-OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-osconfig.png"))
+OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-oseasy-config.png"))
 
 
 def pump(app, seconds):
@@ -22,10 +22,10 @@ def pump(app, seconds):
 
 app = ToolKitApp()
 try:
-    app.nb.select(app.osconfig)
-    app.osconfig.v_dir.set(SAMPLE)
+    app.nb.select(app.oseasy_config)
+    app.oseasy_config.v_dir.set(SAMPLE)
     pump(app, 0.5)
-    app.osconfig.password.read_pw()   # 让日志里出现一次真实的解密结果
+    app.oseasy_config.password.load(silent=False)   # 密码已改成自动读取，这里强制刷一次并让日志可见
     pump(app, 1.0)
     from PIL import ImageGrab
     ImageGrab.grab().save(OUT)

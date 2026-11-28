@@ -4,14 +4,14 @@
 行为对齐官方配置工具（见 docs/analysis/os-easy-config-tool.md §3）：
   写 11 个键 → 按键 ASCII 升序排 → 重算 /MD5/ → 原子落盘。
 有意不复刻它的副作用（静默装系统补丁、无条件杀 15 个进程、置 Limit 时装管控组件）——
-那些单独做成用户明确点的按钮，见 gui/pages/osconfig。
+那些单独做成用户明确点的按钮，见 gui/pages/oseasy_config。
 """
 from __future__ import annotations
 
 import os
 
-from oseasy_toolkit.features.osconfig import schema
-from oseasy_toolkit.features.osconfig.conf import CoreConf
+from oseasy_toolkit.features.oseasy_config import schema
+from oseasy_toolkit.features.oseasy_config.conf import CoreConf
 
 
 def collect(values, current):
@@ -41,7 +41,7 @@ def read_teaside(install_dir):
     1 = 教师端；其余（含缺失/非数字）= 学生端。节名与键名都不区分大小写，值按十进制解析，
     解析失败取默认 0。返回 (flag:int, 说明)。
 
-    注意：该值只在 **MMPC 服务启动时读一次**（见 features/osconfig/service.py），
+    注意：该值只在 **MMPC 服务启动时读一次**（见 features/oseasy_config/service.py），
     所以改完 TeaSide.ini 不重启服务，本机角色不会变。
     """
     path = os.path.join(install_dir or "", "TeaSide.ini")

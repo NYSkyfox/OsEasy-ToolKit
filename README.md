@@ -303,7 +303,7 @@ baseline → poison → restore 三段链路，结果写 JSON，不会碰真实�
 
 ![补丁 · 备份管理](docs/screenshot-patch-backup.png)
 
-（退出密码已移到「OsEasy 配置」页 —— 它改的是配置，不是程序字节，见 §4.7。）
+（学生端密码已移到「OsEasy 配置」页 —— 它改的是配置，不是程序字节，见 §4.7。）
 
 #### 子页签：假截图
 
@@ -322,8 +322,14 @@ baseline → poison → restore 三段链路，结果写 JSON，不会碰真实�
 ### 4.7 OsEasy 配置
 
 改**学生端配置**（`<安装目录>/skin/core.conf`），逻辑对齐厂商官方配置工具
-`MultiMediaConfigForTradition.exe`：11 个键分四组（网络 / 场景与筛选 / 行为管控 / 学生机界面），
-点「保存」后按键 ASCII 升序重写、重算 `/MD5/`、原子落盘并留 `core.conf.bak`。
+`MultiMediaConfigForTradition.exe`。页面分**两个子页**：
+
+| 子页 | 内容 |
+|---|---|
+| **配置** | 11 个键（网络 / IP 协议 / 场景与筛选 / 行为管控 / 学生机界面）+ 学生端密码 |
+| **服务** | MMPC 服务状态与重启、结束学生端进程、本机角色（都不是 core.conf 的键，是运行时动作） |
+
+安装目录与日志是两个子页共用的。点「保存」后按键 ASCII 升序重写、重算 `/MD5/`、原子落盘并留 `core.conf.bak`。
 
 「网络」组按官方做成**两行互斥单选**：第一行「自动检测 → 网络频道」（靠 7777 频道广播自动获取教师机地址），
 第二行「手动设置 → 教师机地址」；**勾哪一行，另一行整体变灰** —— 因为保存时只写被选中那一半
@@ -333,9 +339,12 @@ baseline → poison → restore 三段链路，结果写 JSON，不会碰真实�
 只读项（`/MD5/`、`LogLevel`、`ChannelSwith`）单列一行显示；`/ChannelSwith/ = 1` 时按官方行为在下方
 亮出黄字「频道在当前环境，设置将不生效」，免得白改频道。
 
-工具条第二行是两个**不属于 core.conf** 的运行时事实：
+「网络频道」是带上下小控件的输入框（对应官方的 `up1`/`down1`）：点一下加/减 1，手输越界按官方行为
+静默夹到 1–30，非数字留给校验报错（不默默改值）。
 
-- **本机角色** —— 读 `<安装目录>/TeaSide.ini [TeaSide] Flag`（1 = 教师端，其余 = 学生端），旁边直接写明
+**服务子页**把两件**不属于 core.conf** 的运行时事实单独放：
+
+- **本机角色** —— 读 `<安装目录>/TeaSide.ini [TeaSide] Flag`（1 = 教师端，其余 = 学生端），并写明
   「该标记只在 MMPC 服务启动时读一次」，因为这是最容易被误判的一点。
 - **MMPC 服务** —— `sc query MMPC` 的状态；旁边是「重启 MMPC 服务」（`sc stop` → 等停止 → `sc start`，需管理员）。
 
@@ -343,10 +352,14 @@ baseline → poison → restore 三段链路，结果写 JSON，不会碰真实�
 而**本机角色与 `Limit` 只在 MMPC 服务启动时被读一次** → 必须「重启 MMPC 服务」（结束进程会被 MMPC 守护重新拉起）。
 两个按钮都要二次确认，且在非 Windows 上置灰。详见 §39。
 
-下半部分是**退出密码**（从补丁页搬来）：读明文 / 设新密码，`Crypto++ Mash + DES-EDE2-CBC +
-HMAC-SHA1`。它与官方配置工具无关 —— 逆向确认该工具完全不碰 `/Password/`。详见 §35。
+下半部分是**学生端密码**（从补丁页搬来，原名「退出密码」——它在退出、卸载、修改受保护设置时
+都要输入，只叫退出太窄）：**当前密码自动读取**并显示在只读框里（不用点按钮），
+下面一行直接输入新密码，右侧「确认修改」在输入为空时置灰。算法 `Crypto++ Mash + DES-EDE2-CBC +
+HMAC-SHA1`，passphrase 取自 `Student.exe`。它与官方配置工具无关 —— 逆向确认该工具完全不碰 `/Password/`。详见 §35。
 
-![OsEasy 配置](docs/screenshot-osconfig.png)
+![OsEasy 配置 ▸ 配置](docs/screenshot-oseasy-config.png)
+
+![OsEasy 配置 ▸ 服务](docs/screenshot-oseasy-config-service.png)
 
 ### 4.8 抓包
 
@@ -710,7 +723,7 @@ Teacher 侧状态机（Teacher.exe FUN_0055a900，状态由 EncryptImpLib 回调
 | ⑭ 不锁键鼠 | rva 0x1A210 | rva 0x1AE10 | 误用文件偏移（差 0xC00 节映射） |
 | ⑯ 广播窗口化 | rva 0x193D7 | rva 0x19FD7 | 同上 |
 | ⑰ 不切桌面 | rva 0xEF5A | rva 0xFB5A | 同上 |
-| ⑧ 退出密码 | 锚点 558bec6aff681caf5600 | 558bec6aff68 | 锚点含 push 绝对地址，ASLR 后被重定位 |
+| ⑧ 学生端密码 | 锚点 558bec6aff681caf5600 | 558bec6aff68 | 锚点含 push 绝对地址，ASLR 后被重定位 |
 | ⑨ 关机（站点2） | 锚点 68c87c5800e847ddffff @0xA977F | e847ddffff @0xA9784 | 同上（push "shutdown -s -t 1" 地址） |
 | ⑱ 狗回调 | 锚点 c785e4f7ffff00a95500 | c785e4f7ffff（anchor_off=6） | 同上（mov imm32 回调地址） |
 
@@ -1967,7 +1980,7 @@ GUI 侧由 `PatchTab` 的看门狗每 2 秒驱动一次（`WATCH_MS = 2000`）�
 ### 一条命令
 
 ```bash
-python3 scripts/shots.py            # 重拍全部 19 张并更新清单
+python3 scripts/shots.py            # 重拍全部 20 张并更新清单
 python3 scripts/shots.py -k patch   # 只重拍名字含 patch 的（调试用）
 python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 ```
@@ -1975,7 +1988,7 @@ python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 指纹覆盖 `oseasy_toolkit/app/gui/**/*.py` 与 `tools/dev/shot_*.py` 的**内容**——
 不是 mtime，所以 `git checkout`、`cp -p` 这类操作不会误报；反过来，改一行界面代码就必然触发。
 
-### 现有截图（19 张，顺序同 §4）
+### 现有截图（20 张，顺序同 §4）
 
 | 图 | 页面（层级） | 脚本 |
 |---|---|---|
@@ -1990,7 +2003,8 @@ python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 | `screenshot-patch-memory.png` | 补丁 ▸ 内存 patch | `shot_memory.py` |
 | `screenshot-patch.png` | 补丁 ▸ 文件 patch | `shot_patch.py` |
 | `screenshot-patch-backup.png` | 补丁 ▸ 备份管理 | `shot_patch_backup.py` |
-| `screenshot-osconfig.png` | OsEasy 配置（11 键 + 本机角色/MMPC 服务 + 退出密码） | `shot_osconfig.py` |
+| `screenshot-oseasy-config.png` | OsEasy 配置 ▸ 配置（11 键 + 学生端密码） | `shot_oseasy_config.py` |
+| `screenshot-oseasy-config-service.png` | OsEasy 配置 ▸ 服务（MMPC 服务 / 本机角色） | `shot_oseasy_config_service.py` |
 | `screenshot-patch-fakescreen.png` | 补丁 ▸ 假截图 | `shot_patch_fakescreen.py` |
 | `screenshot-patch-broadcast.png` | 补丁 ▸ 广播窗口化 | `shot_broadcast.py` |
 | `screenshot-capture.png` | 抓包（listen 实抓） | `shot_capture.py` |
@@ -2006,7 +2020,7 @@ python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 
 | 检查 | 结果 |
 |---|---|
-| `python3 scripts/shots.py --check` | 通过（19 张与界面一致） |
+| `python3 scripts/shots.py --check` | 通过（20 张与界面一致） |
 | `tests/smoke.py` | ALL PASS，新增「README 截图与界面对应(改了要重拍)」 |
 | 反向验证 | 测试里伪造指纹后 `check()` 必须报「过期」，已覆盖 |
 
@@ -2023,7 +2037,7 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
 §4 重写成「界面总览（按页签顺序，每页一图）」：外层页签从左到右，**页内嵌套的子页签
 排在该页下面**并标「子页签」，每页都写了这一页做什么、关键控件在哪，后面接对应章节的
 深入说明。覆盖关系：10 个外层页签 + 11 个内嵌子页签 = 21 个页面，用 18 张页面截图覆盖
-（外层页由它的子页代表），加 1 张扫描对话框 = **19 张**。
+（外层页由它的子页代表），OsEasy 配置有 2 张（配置 / 服务），加 1 张扫描对话框 = **20 张**。
 
 新增 6 个截图脚本，全部走同一套 `scripts/shots.py`（指纹门禁照旧）：
 
@@ -2032,7 +2046,7 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
 | `tools/dev/shot_student.py` | 9003 学生 |
 | `tools/dev/shot_arp.py` | ARP 二层 |
 | `tools/dev/shot_patch_backup.py` | 补丁 ▸ 备份管理 |
-| `tools/dev/shot_patch_password.py` | 补丁 ▸ core.conf 密码（§35 起改名为 `shot_osconfig.py`） |
+| `tools/dev/shot_patch_password.py` | 补丁 ▸ core.conf 密码（§35 起改名为 `shot_oseasy_config.py`） |
 | `tools/dev/shot_patch_fakescreen.py` | 补丁 ▸ 假截图 |
 | `tools/dev/shot_agent.py`（扩第 3 张） | SYSTEM Agent ▸ 会话日志 |
 
@@ -2056,8 +2070,8 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
 
 | 检查 | 结果 |
 |---|---|
-| `python3 scripts/shots.py` | 19 张全部重拍，清单更新 |
-| `python3 scripts/shots.py --check` | 通过（19 张与界面一致） |
+| `python3 scripts/shots.py` | 20 张全部重拍，清单更新 |
+| `python3 scripts/shots.py --check` | 通过（20 张与界面一致） |
 | `tests/smoke.py` | ALL PASS（含新增 `test_core_conf_path`、截图新鲜度） |
 | `tests/gui_smoke.py` | OK |
 | arch / undef / selftest | 152 模块 0 违规、0 问题、OK |
@@ -2086,20 +2100,20 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
 | 改哪些键 | **11 个业务键**（`RemoteIp`/`channel`/`SearchType`/`IpProto`/`GeneralEducation`/`IpAddressFilter`/`Limit`/`ShowStuMainDlg`/`StuAutoStart`/`StuNavPos`/`StuNavShow`），其余 79 键原样透传 |
 | 怎么写 | 点「保存」后**整体重写** `skin/core.conf`：`/k/v/` 每行一条、CRLF、**键按 ASCII 升序** |
 | `/MD5/` | MD5(所有 key≠MD5 的 key+value 拼接) → 高半字节→低半字节查表 `NPQR6STU7VWX8YZ9`，**与我们既有实现逐项一致** |
-| `/Password/` | **它完全不碰**：无 Mash/DES/HMAC 进保存链，只当普通键透传 → 改配置不会让退出密码失效 |
+| `/Password/` | **它完全不碰**：无 Mash/DES/HMAC 进保存链，只当普通键透传 → 改配置不会让学生端密码失效 |
 | 隐藏副作用 | 写 `TeaSide.ini` 的 `[TeaSide]Flag=0`（**已复刻**）；UDP `127.0.0.1:9030` 发 `{"type":"kill-student"}`、`WinExec` 静默装 KB3033929、按名强杀 16 个进程（**不复刻**） |
 
 ### 本版做了什么
 
-**① 新增「OsEasy 配置」页签**（外层第 7 个，紧跟补丁）：安装目录 → 四组 11 键 → 退出密码 → 日志。
-字段由 `features/osconfig/schema.py` 的键表驱动，控件由 `pages/osconfig/form.py` 生成 ——
+**① 新增「OsEasy 配置」页签**（外层第 7 个，紧跟补丁）：安装目录 → 四组 11 键 → 退出密码 → 日志。（1.18.6 起拆成「配置 / 服务」两个子页、改名为「学生端密码」，见 §41。）
+字段由 `features/oseasy_config/schema.py` 的键表驱动，控件由 `pages/oseasy_config/form.py` 生成 ——
 键表就是逆向报告里那张表，改名/改范围只改一处。
 
-**② 存储层**：`features/osconfig/conf.py` 的 `CoreConf` 是**按行**的键值模型 ——
+**② 存储层**：`features/oseasy_config/conf.py` 的 `CoreConf` 是**按行**的键值模型 ——
 保留未知键、行尾、编码；改一个键只替换那一行；`sort_keys()` 能逐字节复现官方写出的文件
 （已用样本验证：排完与原文件**完全一致**）；写盘 `临时文件 + fsync + os.replace`，留 `.bak`，自动重签。
 
-**③ 行为对齐，但不复刻危险副作用**：`features/osconfig/apply.py` 实现官方的门控与联动 ——
+**③ 行为对齐，但不复刻危险副作用**：`features/oseasy_config/apply.py` 实现官方的门控与联动 ——
 自动检测只写 `channel`、手动设置只写 `RemoteIp`、`ShowStuMainDlg=0` 时把 `StuAutoStart` 压成 0。
 **不复刻**：静默装系统补丁、无条件杀进程、`Limit=1` 时顺带装管控组件。
 「让改动生效（结束学生端进程）」做成需要确认的按钮。（1.18.4 起该按钮改名为「结束学生端进程」，
@@ -2108,7 +2122,7 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
 **④ `TeaSide.ini` 也照官方写**：保存后把 `<安装目录>/TeaSide.ini` 写成 `[TeaSide] Flag=0`
 （标记本机为学生端）。幂等、保留其它节，可用勾选框关掉。
 
-**⑤ 退出密码搬家**：`补丁 ▸ core.conf 密码` → `OsEasy 配置 ▸ 退出密码`。
+**⑤ 退出密码搬家**：`补丁 ▸ core.conf 密码` → `OsEasy 配置 ▸ 退出密码`（1.18.6 起在「配置」子页内，改名「学生端密码」）。
 理由：它改的是 `core.conf` 的一个字段（配置），不是程序字节；官方配置工具也证明配置与密码是两条链。
 `app.patch.read_pw()/set_pw()/v_conf/v_stu` 保留为转发，外部脚本不受影响。
 
@@ -2122,7 +2136,7 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
 | `tests/gui_smoke.py` | 11 键都渲染出控件、读出样本值；改 `channel` → 保存 → 回读 `9`、`.bak` 存在 |
 | `tests/smoke.py` | ALL PASS |
 | arch / undef / selftest | 159 模块 0 违规、0 问题、OK |
-| 截图 | 新增 `screenshot-osconfig.png`；密码那张已并入，总数仍 19 |
+| 截图 | 新增 `screenshot-oseasy-config.png`；密码那张已并入，总数仍 19 |
 
 ### 本版未能在本机验证的
 
@@ -2302,9 +2316,9 @@ import 时并入 19 条命令（`senders` / `trigger` 两个键）。9030 页选
 
 ### 新增代码
 
-- `features/osconfig/service.py`（新）：`SERVICE = "MMPC"`、`parse_query()`（只认 `STATE` 行里的状态码，不认中英文）、`status()`、`wait_state()`、`restart()`。纯逻辑，非 Windows 返回说明而不抛异常。
-- `features/osconfig/apply.py`：新增 `read_teaside()` —— 按 `GetPrivateProfileIntW` 语义解析（节/键大小写不敏感、非数字取 0、别的节里的 `Flag` 不算）。
-- `app/gui/pages/osconfig/tab.py`：`_refresh_side()`、`_restart_service()`，`reload()` 顺带刷新角色/服务/频道提示。
+- `features/oseasy_config/service.py`（新）：`SERVICE = "MMPC"`、`parse_query()`（只认 `STATE` 行里的状态码，不认中英文）、`status()`、`wait_state()`、`restart()`。纯逻辑，非 Windows 返回说明而不抛异常。
+- `features/oseasy_config/apply.py`：新增 `read_teaside()` —— 按 `GetPrivateProfileIntW` 语义解析（节/键大小写不敏感、非数字取 0、别的节里的 `Flag` 不算）。
+- `app/gui/pages/oseasy_config/tab.py`：`_refresh_side()`、`_restart_service()`，`reload()` 顺带刷新角色/服务/频道提示。
 
 ### 验收
 
@@ -2348,9 +2362,9 @@ import 时并入 19 条命令（`senders` / `trigger` 两个键）。9030 页选
 
 ### 代码
 
-- 新增 `app/gui/pages/osconfig/network.py`：`NetworkSection`，对外 `load / values / mark` 与 `ConfigForm` 同形，
+- 新增 `app/gui/pages/oseasy_config/network.py`：`NetworkSection`，对外 `load / values / mark` 与 `ConfigForm` 同形，
   tab 里可以无差别合并。置灰只动 entry 与说明文字的颜色，**radio 本身始终可点**（否则切不回去）。
-- `features/osconfig/schema.py`：新增 `NETWORK_KEYS = ("SearchType", "channel", "RemoteIp")`，`groups()` 剔除这三键
+- `features/oseasy_config/schema.py`：新增 `NETWORK_KEYS = ("SearchType", "channel", "RemoteIp")`，`groups()` 剔除这三键
   （FIELDS 仍是 11 个，`validate`/`plan` 不变）；`IpProto` 的分组改成「IP 协议」。
 - `tests/gui_smoke.py`：字段数断言改为 `forms(8) ∪ network(3) == 11`；新增互斥/置灰断言；保存回环先切回自动模式
   （否则 `channel` 按官方门控不会写盘 —— 这个坑刚好顺带验证了门控是对的）。
@@ -2368,4 +2382,68 @@ import 时并入 19 条命令（`senders` / `trigger` 两个键）。9030 页选
 | gui_smoke | OK（含双向置灰断言与保存回环） |
 | smoke / arch / undef / selftest | ALL PASS / 160 模块 0 违规 / 0 问题 / OK |
 | 截图 | 19 张重拍（配置页网络区改为两行） |
+
+---
+
+## 41. 本版改进（1.18.6：拆子页、改名「学生端密码」、频道步进）
+
+五条改动（外加你补的第五条），逐条落地：
+
+| # | 要求 | 做法 |
+|---|---|---|
+| 1 | `osconfig` 文件夹改名 `oseasy_config` | GUI 与 features 两个包都改，`osconfig` 字样的 import / 属性名 / 截图脚本 / 截图文件名一并换掉（`app.oseasy_config`） |
+| 2 | 该页加子页：配置 / 服务 | 页内 `ttk.Notebook`：安装目录与日志提到页级共用，其余按内容分两页 |
+| 3 | MMPC 服务控制挪进该页 | 「重启 MMPC 服务」「结束学生端进程」「服务状态」「本机角色」全搬到**服务**子页，并补一段「为什么这样才生效」 |
+| 4 | 「退出密码」→「学生端密码」；去路径；自动读取；只读框；输入框 + 确认按钮 | 见下 |
+| 5 | 频道框右边加上/下两个小控件 | `ttk.Spinbox(from_=1, to=30)`，点一下 ±1，手输越界按官方夹到 1–30 |
+
+### 学生端密码为什么改
+
+你指出的点很关键：学生端**退出、卸载、修改受保护设置**都要输这个密码，叫「退出密码」把用途说窄了。
+顺带把交互从小工具式的两个按钮改成输入框式：
+
+| 项 | 之前 | 现在 |
+|---|---|---|
+| 标题 | 退出密码（core.conf） | **学生端密码** |
+| 路径 | 两行 `core.conf` / `Student.exe` | **去掉** —— 都由顶部「安装目录」推导，重复且容易改错 |
+| 读 | 点「读取明文密码」，结果只进日志 | **自动读取**，直接显示在只读框里（`state="readonly"`，长得像输入框但改不了） |
+| 写 | 点「设置新密码」弹对话框 | 「新密码」输入框 + 「确认修改」；**输入为空时按钮置灰**，回车等同点击 |
+
+写完之后会自动回读一次，用户当场看到改成了什么；`/MD5/` 重算与 `core.conf.bak` 由 `crypto.conf_write` 负责。
+
+### 频道步进的细节
+
+官方 `SetChannelEdit` 右侧有 `up1` / `down1`，行为是「点一下 ±1，夹在 1–30；失焦时 >30→30、<1→1」。
+`ttk.Spinbox` 正好是「输入框 + 上下两个小控件」，于是：
+
+- 箭头由 `from_=1, to=30, increment=1` 自动夹紧；
+- 手输越界在 `FocusOut` / `Return` 时**静默夹紧**（与官方一致）；
+- 非数字**不**改写 —— 留给 `schema.validate` 报「需要整数」，比默默改成 1 更诚实。
+
+### 结构变化（为什么代码动了这么多）
+
+```
+app/gui/pages/oseasy_config/
+  tab.py       安装目录 + Notebook(配置 / 服务) + 共用日志
+  network.py   网络两行互斥单选 + 频道 Spinbox
+  form.py      其余分组（按 schema 字段表生成）
+  password.py  学生端密码（自动读 + 只读框 + 新密码 + 确认）
+features/oseasy_config/   conf / schema / apply / service（原封不动，只改了包名）
+```
+
+`app.patch.read_pw()` / `set_pw()` 仍保留：前者等于强制刷新一次，后者应用「新密码」框里的值，
+外部脚本不受影响。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| gui_smoke | OK：两个子页名字、`btn_svc` 必在服务子页路径下、`e_channel` 是 `TSpinbox`、越界夹到 30/1、当前密码自动读出 `OSeasy`、`确认修改` 随输入启停 |
+| smoke / arch / undef / selftest | ALL PASS / 161 模块 0 违规 / 0 问题 / OK |
+| 截图 | **20 张**（新增「服务」子页；按规矩嵌套子页也要各一张） |
+
+### 本版未能在本机验证的
+
+1. `ttk.Spinbox` 箭头点击在 Windows 上的手感与步进（Linux 上只验证了 `_clamp_channel` 逻辑与控件类型）；
+2. 服务子页两个按钮在 Linux 上按设计置灰，真机（Windows + 管理员）路径未跑过。
 
