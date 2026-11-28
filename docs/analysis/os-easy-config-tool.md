@@ -127,6 +127,7 @@ def after_save(side, ip_proto, limit_selected, argv_flag):
 | `IpAddressFilter` | 仅当 `side==2`（本机 ≥2 个 IP）才显示并写 | 永远可填、永远写 | 我们不做网卡探测；用户填了就该带走 |
 | 「让改动生效」 | 直接杀 15 个进程 + 发 `kill-student` | 「结束学生端进程」需确认；另设「重启 MMPC 服务」 | 被杀进程由 MMPC 守护会重拉，且角色（TeaSide.ini）根本不在这条路径上生效 |
 | `TeaSide.ini` 生效 | 官方写完即算完（它自己也只影响下次服务启动） | 保存后显式提示「需重启 MMPC 服务」，并显示当前角色 | `Flag` 只在 MMPC 服务启动时读一次（05 报告 §310），不提示会让人以为改完就变了 |
+| 网络区交互 | `Automatic` / `Manual` 同组单选，选自动时 IP 区隐藏、选手动时频道不可用 | 两个 `Radiobutton` 同一变量，**勾哪行另一行整行置灰**（`NetworkSection`） | 官方只写被选中那一半，两边都能填等于骗用户 |
 
 **页面上两组「看着像配置、其实要重启服务」的项**：
 

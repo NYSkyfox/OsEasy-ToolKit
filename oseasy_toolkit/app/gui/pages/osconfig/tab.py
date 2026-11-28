@@ -17,6 +17,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
 from oseasy_toolkit.app.gui.pages.osconfig.form import ConfigForm
+from oseasy_toolkit.app.gui.pages.osconfig.network import NetworkSection
 from oseasy_toolkit.app.gui.pages.osconfig.password import PasswordSection
 from oseasy_toolkit.core import ospaths as OSPATHS
 from oseasy_toolkit.features.osconfig import apply as APPLY
@@ -48,8 +49,8 @@ class OsConfigTab(ttk.Frame):
 
     def _build(self):
         self._build_dir()
+        self._build_log()          # 先建日志：后面各组件的读写结果都写进去（日志面板也最先拿到 self.log）
         self._build_student()
-        self._build_log()          # 先建日志：后面各组件的读写结果都写进去
         self._build_password()
         # 配置区多了一行（角色/服务）+ 两行提示，权重给足，否则底部说明会被下一块挤掉
         self.rowconfigure(1, weight=4)
@@ -156,6 +157,12 @@ class OsConfigTab(ttk.Frame):
         box.grid(row=2, column=0, sticky="nsew", pady=(4, 0))
         box.columnconfigure(0, weight=1)
         row = 0
+        # 网络：自动检测 / 手动设置 是互斥单选，官方只写被选中那一半 → 不能平铺成表单
+        net = ttk.LabelFrame(box, text="网络", padding=4)
+        net.grid(row=row, column=0, sticky="we", pady=(0, 4))
+        self.network = NetworkSection(net, self.log)
+        self.network.pack(fill="x")
+        row += 1
         for name, fields in schema.groups():
             frame = ttk.LabelFrame(box, text=name, padding=4)
             frame.grid(row=row, column=0, sticky="we", pady=(0, 4))
@@ -175,6 +182,7 @@ class OsConfigTab(ttk.Frame):
         out = {}
         for form in self.forms:
             out.update(form.values())
+        out.update(self.network.values())
         return out
 
     def reload(self, silent=False):
@@ -194,6 +202,7 @@ class OsConfigTab(ttk.Frame):
             return
         for form in self.forms:
             form.load(self.conf)
+        self.network.load(self.conf)
         sig = self.conf.signature() or "-"
         self.lbl_md5.config(text="/MD5/ = %s    LogLevel = %s    ChannelSwith = %s"
                             % (sig, self.conf.get("LogLevel", "-"),
@@ -234,6 +243,7 @@ class OsConfigTab(ttk.Frame):
         changes, errors = APPLY.apply_values(self.conf, vals, sort_keys=True)
         for form in self.forms:
             form.mark(errors)
+        self.network.mark(errors)
         if errors:
             for _key, msg in errors:
                 self.log.log("校验失败: %s" % msg, "err")

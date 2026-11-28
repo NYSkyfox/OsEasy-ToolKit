@@ -324,6 +324,12 @@ baseline → poison → restore 三段链路，结果写 JSON，不会碰真实�
 改**学生端配置**（`<安装目录>/skin/core.conf`），逻辑对齐厂商官方配置工具
 `MultiMediaConfigForTradition.exe`：11 个键分四组（网络 / 场景与筛选 / 行为管控 / 学生机界面），
 点「保存」后按键 ASCII 升序重写、重算 `/MD5/`、原子落盘并留 `core.conf.bak`。
+
+「网络」组按官方做成**两行互斥单选**：第一行「自动检测 → 网络频道」（靠 7777 频道广播自动获取教师机地址），
+第二行「手动设置 → 教师机地址」；**勾哪一行，另一行整体变灰** —— 因为保存时只写被选中那一半
+（自动模式不写 `RemoteIp`、手动模式不动 `channel`），两边都能填就是骗人。`IP 协议` 恒写且与模式无关，
+所以单独成一组、永远可编辑。
+
 只读项（`/MD5/`、`LogLevel`、`ChannelSwith`）单列一行显示；`/ChannelSwith/ = 1` 时按官方行为在下方
 亮出黄字「频道在当前环境，设置将不生效」，免得白改频道。
 
@@ -1984,7 +1990,7 @@ python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 | `screenshot-patch-memory.png` | 补丁 ▸ 内存 patch | `shot_memory.py` |
 | `screenshot-patch.png` | 补丁 ▸ 文件 patch | `shot_patch.py` |
 | `screenshot-patch-backup.png` | 补丁 ▸ 备份管理 | `shot_patch_backup.py` |
-| `screenshot-osconfig.png` | OsEasy 配置（含退出密码） | `shot_osconfig.py` |
+| `screenshot-osconfig.png` | OsEasy 配置（11 键 + 本机角色/MMPC 服务 + 退出密码） | `shot_osconfig.py` |
 | `screenshot-patch-fakescreen.png` | 补丁 ▸ 假截图 | `shot_patch_fakescreen.py` |
 | `screenshot-patch-broadcast.png` | 补丁 ▸ 广播窗口化 | `shot_broadcast.py` |
 | `screenshot-capture.png` | 抓包（listen 实抓） | `shot_capture.py` |
@@ -2096,7 +2102,8 @@ core.conf 密码、假截图、Agent 会话日志这 6 个页面在 README 里�
 **③ 行为对齐，但不复刻危险副作用**：`features/osconfig/apply.py` 实现官方的门控与联动 ——
 自动检测只写 `channel`、手动设置只写 `RemoteIp`、`ShowStuMainDlg=0` 时把 `StuAutoStart` 压成 0。
 **不复刻**：静默装系统补丁、无条件杀进程、`Limit=1` 时顺带装管控组件。
-「让改动生效（结束学生端进程）」做成需要确认的按钮。
+「让改动生效（结束学生端进程）」做成需要确认的按钮。（1.18.4 起该按钮改名为「结束学生端进程」，
+并补上「重启 MMPC 服务」——原设计对角色/`Limit` 无效，见 §39。）
 
 **④ `TeaSide.ini` 也照官方写**：保存后把 `<安装目录>/TeaSide.ini` 写成 `[TeaSide] Flag=0`
 （标记本机为学生端）。幂等、保留其它节，可用勾选框关掉。
@@ -2314,4 +2321,51 @@ import 时并入 19 条命令（`senders` / `trigger` 两个键）。9030 页选
 1. **`sc` 的真实行为**（`query`/`stop`/`start` 的返回码、等待停止耗时）：开发机是 Linux，只验证了输出解析与「非 Windows 返回说明」；
 2. **管理员权限失败路径**：`sc` 返回 5（拒绝访问）的分支只做了代码级处理，没在真机上触发过；
 3. **`FbdATS` 是什么组件**：只从 `DriverInstall.exe` 的命令行参数看到这个名字，样本内未找到解释，[推断] 与反截屏/审计相关。
+
+---
+
+## 40. 本版改进（1.18.5：网络区改成两行互斥单选）
+
+你指出官方界面里「频道」和「教师机 IP」是互斥的两种检测方式 —— 这与 `plan()` 的门控一致
+（自动模式只写 `channel`、手动模式只写 `RemoteIp`），但界面把两者平铺成两个都能填的输入框，
+**看得见却能填、填了不写盘**，是这一版要修的体验问题。
+
+### 改法
+
+| 项 | 之前 | 现在 |
+|---|---|---|
+| 布局 | 「检测方式」下拉 + 频道 + 教师机地址三个平铺字段 | **两行**：第一行 `◉ 自动检测 → 网络频道`，第二行 `○ 手动设置 → 教师机地址` |
+| 互斥 | 靠下拉框切值，两个输入框始终可编辑 | 两个 `Radiobutton` 同一变量（恰好一个选中），**勾哪行另一行整行置灰**（控件 `disabled` + 说明转浅灰） |
+| 说明 | 「仅自动检测时写入」 | 第一行点明「靠 7777 频道广播自动获取教师机地址；仅自动检测时写入，1–30」 |
+| `IP 协议` | 和其他字段挤在网络组里 | 单独成「IP 协议」组，**永远可编辑**（它恒写、与模式无关，官方也单列） |
+
+两个方向都验证过（`gui_smoke` 断言 + 临时截图）：
+
+```
+样本 SearchType=1  → 自动选中、教师机地址 disabled、频道 normal
+切到手动          → 频道 disabled、教师机地址 normal、values()["SearchType"] == "0"
+```
+
+### 代码
+
+- 新增 `app/gui/pages/osconfig/network.py`：`NetworkSection`，对外 `load / values / mark` 与 `ConfigForm` 同形，
+  tab 里可以无差别合并。置灰只动 entry 与说明文字的颜色，**radio 本身始终可点**（否则切不回去）。
+- `features/osconfig/schema.py`：新增 `NETWORK_KEYS = ("SearchType", "channel", "RemoteIp")`，`groups()` 剔除这三键
+  （FIELDS 仍是 11 个，`validate`/`plan` 不变）；`IpProto` 的分组改成「IP 协议」。
+- `tests/gui_smoke.py`：字段数断言改为 `forms(8) ∪ network(3) == 11`；新增互斥/置灰断言；保存回环先切回自动模式
+  （否则 `channel` 按官方门控不会写盘 —— 这个坑刚好顺带验证了门控是对的）。
+
+### 踩到的一个小坑
+
+`ttk.Label(width=6)` 想给两行标签对齐，结果「教师机地址」被裁成「教师机地」：`width` 按字符数算，
+中文按 2 计。改成不设 width、同一列 `sticky="e"` 右对齐，两行自然对齐。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `test_osconfig_schema` / `test_osconfig_apply` | PASS（11 键、门控、排序均未变） |
+| gui_smoke | OK（含双向置灰断言与保存回环） |
+| smoke / arch / undef / selftest | ALL PASS / 160 模块 0 违规 / 0 问题 / OK |
+| 截图 | 19 张重拍（配置页网络区改为两行） |
 

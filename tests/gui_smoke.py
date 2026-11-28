@@ -175,8 +175,23 @@ def main():
         app.osconfig.v_dir.set(SAMPLE)
         pump(app, 0.6)                       # 等目录防抖 reload
         off = {f.key for form in app.osconfig.forms for f in form.fields}
+        off |= set(app.osconfig.network.values())
         assert len(off) == 11, off
         assert app.osconfig._field_values()["channel"] == "2"
+
+        # 网络区：自动检测 / 手动设置 互斥，勾哪边另一边整行置灰
+        #（官方保存时只写被选中那一半，两边都可填会骗人）
+        net = app.osconfig.network
+        assert app.osconfig._field_values()["SearchType"] == "1", "样本是自动检测"
+        assert str(net.e_ip.cget("state")) == "disabled", net.e_ip.cget("state")
+        assert str(net.e_channel.cget("state")) != "disabled"
+        net.v_mode.set("0")
+        pump(app, 0.1)
+        assert str(net.e_channel.cget("state")) == "disabled"
+        assert str(net.e_ip.cget("state")) != "disabled"
+        assert app.osconfig._field_values()["SearchType"] == "0"
+        net.v_mode.set("1")
+        pump(app, 0.1)
 
         # 保存回环（临时拷贝，不动样本）：改 channel → 保存 → 回读 + 签名
         import shutil as _shutil          # main() 里别处有局部 import shutil，换个名字
@@ -186,9 +201,9 @@ def main():
             _shutil.copy2(os.path.join(SAMPLE, "skin", "core.conf"), dst)
             app.osconfig.v_dir.set(tmp_cfg)
             pump(app, 0.6)
-            for form in app.osconfig.forms:
-                if "channel" in form.vars:
-                    form.vars["channel"].set("9")
+            # channel 只在自动检测模式下写盘（官方门控），所以先切回自动再改值
+            net.v_mode.set("1")
+            net.v_channel.set("9")
             app.osconfig.save()
             pump(app, 0.2)
             saved = CoreConf.load(dst)

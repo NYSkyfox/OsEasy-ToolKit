@@ -66,7 +66,8 @@ class Field(object):
         return None
 
 
-GROUP_NET = "网络"
+GROUP_NET = "网络"                 # 由 GUI 的 NetworkSection 渲染（两行互斥单选），不进 ConfigForm
+GROUP_PROTO = "IP 协议"            # 恒写、与检测模式无关，单独一组
 GROUP_SCENE = "场景与筛选"
 GROUP_LIMIT = "行为管控"
 GROUP_UI = "学生机界面"
@@ -77,10 +78,10 @@ FIELDS = (
           [("1", "自动检测"), ("0", "手动设置")], "1",
           "自动检测：靠频道匹配找教师机；手动设置：直接连指定 IP。"),
     Field("channel", "网络频道", "int", GROUP_NET, (), "5",
-          "仅自动检测时写入；1–30。", lo=1, hi=30),
+          "靠 7777 频道广播自动获取教师机地址；仅自动检测时写入，1–30。", lo=1, hi=30),
     Field("RemoteIp", "教师机地址", "text", GROUP_NET, (), "0.0.0.0",
           "仅手动设置时写入；IPv6 最长 39 字符。"),
-    Field("IpProto", "IP 协议", "choice", GROUP_NET,
+    Field("IpProto", "IP 协议", "choice", GROUP_PROTO,
           [("0", "IPv4"), ("6", "IPv6")], "0",
           "注意取值是 0 / 6（不是 0 / 1）；两端协议必须一致。"),
     Field("GeneralEducation", "教学场景", "choice", GROUP_SCENE,
@@ -110,6 +111,10 @@ READONLY_FIELDS = (
           writable=False),
 )
 
+#: 这三个键由 GUI 的 NetworkSection 单独渲染：官方把它们做成「自动检测 / 手动设置」二选一，
+#: 保存时只写被选中那一半（见 plan()），平铺成两个都能填的输入框会骗人。
+NETWORK_KEYS = ("SearchType", "channel", "RemoteIp")
+
 _BY_KEY = {f.key: f for f in FIELDS}
 _READONLY_BY_KEY = {f.key: f for f in READONLY_FIELDS}
 
@@ -120,9 +125,11 @@ def field(key):
 
 
 def groups():
-    """[(分组名, [Field])]，保持登记顺序。"""
+    """[(分组名, [Field])]，保持登记顺序；网络三键已剔除（由 NetworkSection 渲染）。"""
     out = []
     for f in FIELDS:
+        if f.key in NETWORK_KEYS:
+            continue
         if out and out[-1][0] == f.group:
             out[-1][1].append(f)
         else:
@@ -175,5 +182,5 @@ def plan(values, current):
     return out
 
 
-__all__ = ["Field", "FIELDS", "READONLY_FIELDS", "MD5_ALPHABET", "field", "groups",
-           "validate", "plan"]
+__all__ = ["Field", "FIELDS", "READONLY_FIELDS", "NETWORK_KEYS", "MD5_ALPHABET",
+           "field", "groups", "validate", "plan"]
