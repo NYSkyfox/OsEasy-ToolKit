@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 import traceback
@@ -248,10 +249,16 @@ def c_run_installer():
     if sys.platform != "win32":
         raise Skip("非 Windows")
     from oseasy_toolkit.features.discovery import arp
+    from oseasy_toolkit.platform.win import arp_l2
     path = CTX.get("installer")
     if not path:
         raise Skip("没有安装器")
-    ok, note = arp.install(silent=True, timeout=300)
+    if not CTX.get("portable"):
+        # 上一步 sc create 成功、sc start 失败时，会留下一个指向有效文件但起不来的服务；
+        # 安装器再做 INF 注册就会撞上它，所以先清干净（可逆操作，无副作用）。
+        for desc, good, out in arp_l2.run_commands(arp_l2.remove_commands()):
+            DETAIL.append("  清理空壳服务：%s → %s" % (desc, "成功" if good else (out or "")[:80]))
+    ok, note = arp.install(CTX.get("installer_dir"), silent=True, timeout=300)
     DETAIL.append("  提权运行（ShellExecuteEx runas）：%s → %s" % (ok, note))
     if not ok:
         # 已经是管理员时不必走 runas，直接起进程更可靠（CI 里没有交互桌面）
@@ -363,6 +370,7 @@ def main(argv=None):
     if args.installer:
         args.installer_dir = os.path.dirname(os.path.dirname(
             os.path.abspath(args.installer)))
+    CTX["installer_dir"] = args.installer_dir
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
     print("== 环境 ==")
