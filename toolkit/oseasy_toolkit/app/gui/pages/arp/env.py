@@ -35,11 +35,12 @@ class EnvSection(ttk.LabelFrame):
         bar.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
         ttk.Label(bar, text="Windows 缺后端时：", foreground="#666666").pack(
             side="left", padx=(0, 6))
-        self.btn_portable = ttk.Button(
-            bar, text="解包并使用（不装安装器 / 不重启）", command=self._portable)
-        self.btn_portable.pack(side="left")
-        self.btn_npcap = ttk.Button(bar, text="跑官方安装器（/S 静默）",
-                                    command=self._npcap)
+        # 「解包 + sc create/start」那条路在真机上不成立：Npcap 是 NDIS LWF 驱动，必须经 INF
+        # 注册协议实例，否则 StartService 报 error 31（设备无法工作）。已用 GitHub Actions 的
+        # Windows runner 实测过，所以界面上只留验证过的那条 —— 官方安装器 /S，装完即用。
+        self.btn_npcap = ttk.Button(
+            bar, text="跑官方安装器（/S 静默 · 装完即用，无需重启）",
+            command=self._npcap)
         self.btn_npcap.pack(side="left", padx=(8, 0))
         self.btn_undo = ttk.Button(bar, text="撤销（删驱动服务）", command=self._undo)
         self.btn_undo.pack(side="left", padx=(8, 0))
@@ -68,45 +69,21 @@ class EnvSection(ttk.LabelFrame):
         path, _note = ARP.installer()
         can_install = bool(path)
         eligible, _why = ARP.portable_available()
-        can_fix = (not self.ok) and eligible and can_install
-        self.btn_portable.config(state="normal" if can_fix else "disabled")
         self.btn_npcap.config(state="normal" if ((not self.ok) and can_install)
                               else "disabled")
         self.btn_undo.config(state="normal" if ((not self.ok) and eligible)
                              else "disabled")
         if self.ok:
             self.lbl_repair.config(
-                text="（当前后端已就绪，这三项只在 Windows 缺 Npcap 时用）")
+                text="（当前后端已就绪，这两项只在 Windows 缺 Npcap 时用）")
         elif not can_install:
             self.lbl_repair.config(
                 text="（安装目录里没有 npcapSetup.exe，无法自动修复）")
         else:
-            self.lbl_repair.config(text="（点「解包并使用」即可，不需重启）")
+            self.lbl_repair.config(
+                text="（点「跑官方安装器」，装完即用、不用重启）")
 
-    # ---- 三条修复路径 --------------------------------------------------
-    def _portable(self):
-        if not self.app.confirm(
-                "将从安装目录的 x64\\npcapSetup.exe 里解出三个文件到临时目录：\n"
-                "  wpcap.dll（用户态 pcap API）\n"
-                "  Packet.dll（它的下层）\n"
-                "  NPCAP.sys（内核驱动，已签名）\n\n"
-                "然后把 NPCAP.sys 复制到 System32\\drivers 并 sc create + sc start。\n"
-                "start=demand 的驱动 sc start 即生效，**不需要重启**；随时可用「撤销」删掉。\n"
-                "需要管理员权限。继续？"):
-            return
-        self.log("正在解包并安装驱动…", "info")
-        self.app.bg.submit(ARP.portable_install, on_done=self._portable_done,
-                           on_error=lambda exc: self.log("解包安装失败: %s" % exc, "err"))
-
-    def _portable_done(self, res):
-        ok, msg, results = res
-        for desc, good, out in results:
-            self.log("%s：%s" % (desc, "成功" if good else "失败"),
-                     "done" if good else "err")
-            if not good and out:
-                self.log("    %s" % out.splitlines()[-1][:160], "warn")
-        self.log(msg, "done" if ok else "err")
-        self.refresh()
+    # ---- 两条修复路径 --------------------------------------------------
 
     def _npcap(self):
         path, note = ARP.installer()
@@ -116,7 +93,11 @@ class EnvSection(ttk.LabelFrame):
         if not self.app.confirm(
                 "将运行：\n%s\n\n静默参数 /S，会弹 UAC 请求管理员权限。\n"
                 "Npcap 是抓包驱动（Os-Easy 自带的 LISSNetInfoSniffer 也在用它），"
-                "本工具不用任何 Python 第三方包。\n\n继续？" % path):
+                "本工具不用任何 Python 第三方包。\n\n"
+                "已在 Windows Server 2025 的 GitHub Actions runner 上实测：安装器返回 0，"
+                "立刻就能枚举设备、发帧、收帧、扫网段，**不需要重启**。"
+                "（只把 .sys 拷进去再 sc create/start 是不行的：LWF 驱动必须经 INF 注册。）"
+                "\n\n继续？" % path):
             return
         self.log("正在安装 Npcap：%s" % note, "info")
         self.app.bg.submit(lambda: ARP.install(timeout=300), on_done=self._npcap_done,

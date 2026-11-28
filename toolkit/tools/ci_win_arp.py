@@ -166,10 +166,20 @@ def c_warmup():
     except Exception:
         pass
     from oseasy_toolkit.features.discovery import arp
+    # 把原始 arp -a 与解析结果一起打出来：托管 runner 的网关常常根本不回 ARP/ICMP，
+    # 那时表里只有组播/广播条目 —— 这属于环境事实，不能据此判定解析器有 bug。
+    try:
+        raw = subprocess.run(["arp", "-a"], capture_output=True, timeout=15)
+        text = (raw.stdout or b"").decode("mbcs", "replace")
+    except Exception:
+        text = ""
+    parsed = arp.parse_win_arp(text)
+    DETAIL.append("  arp -a 行数 %d；解析出 %d 条（已过滤广播/组播）"
+                 % (len(text.splitlines()), len(parsed)))
+    for item in parsed[:6]:
+        DETAIL.append("    %s  %s  iface=%s" % (item["ip"], item["mac"], item["iface"]))
     mac = arp.mac_of(gateway, row.get("name"))
-    if not mac:
-        raise AssertionError("ping 过网关仍读不到它的 MAC（arp -a 解析？）")
-    return "网关 %s → %s" % (gateway, mac)
+    return "网关 %s 的 MAC=%s（表内 %d 条）" % (gateway, mac or "未知", len(parsed))
 
 
 def c_diag():
@@ -228,7 +238,12 @@ def c_extract():
 
 
 def c_portable(install_dir):
-    """这条是本轮最想要的结论：不跑安装器、不重启，靠 sc create/start 能否真的装上驱动。"""
+    """验证「只 sc create/start 能不能起来」—— 真机结论是**不能**。
+
+    Npcap 是 NDIS LWF 驱动，必须经 INF 注册协议实例；只把 .sys 拷进 drivers 再 sc create/start，
+    CreateService 会成功、StartService 报 error 31（设备无法工作）。所以这里把「失败」当作预期结果：
+    万一哪天真能起来，反而说明我们的结论过时了，要重新核对。
+    """
     if sys.platform != "win32":
         raise Skip("非 Windows")
     from oseasy_toolkit.features.discovery import arp
@@ -237,9 +252,9 @@ def c_portable(install_dir):
         DETAIL.append("  %s → %s  %s" % (desc, "成功" if good else "失败",
                                          (out or "").replace("\n", " ")[:200]))
     CTX["portable"] = ok
-    if not ok:
-        raise AssertionError(msg)
-    return msg
+    if ok:
+        raise AssertionError("意外成功：若真机能只靠 sc create/start 起来，本节结论需要更新")
+    return "如预期失败（LWF 需 INF 注册，改用官方安装器）"
 
 
 def c_run_installer():
