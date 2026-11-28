@@ -110,6 +110,12 @@ function InstallAndTest($imagePath, $label) {
     Say ('  再启动: ' + (Explain $s2.code))
     if ($s2.code -ne 0) {
         State ($label + ' 再启动失败后')
+        Say '  --- 对照组：换个服务名（排除服务项本身的问题）---'
+        Run 'sc.exe' @('delete', 'OeNetLimitAlt') 30 | Out-Null
+        Run 'sc.exe' @('create', 'OeNetLimitAlt', 'type=', 'kernel', 'start=', 'demand', 'error=', 'normal', 'binPath=', $imagePath, 'DisplayName=', 'OeNetLimitAlt') | Out-Null
+        $alt = Run 'sc.exe' @('start', 'OeNetLimitAlt')
+        Say ('  换个服务名启动: ' + (Explain $alt.code))
+        Run 'sc.exe' @('delete', 'OeNetLimitAlt') 30 | Out-Null
         Say '  --- 对照组：删掉服务重新注册能否绕过 ---'
         Run 'sc.exe' @('delete', $Service) 30 | Out-Null
         Start-Sleep -Seconds 1
@@ -134,6 +140,17 @@ Copy-Item $sysTemp $sysReal -Force
 Say ('  临时副本: ' + $sysTemp + ' (' + (Get-Item $sysTemp).Length + ' 字节)')
 Say ('  System32 副本: ' + $sysReal + ' (' + (Get-Item $sysReal).Length + ' 字节)')
 Say ('  两处 sha256 相同: ' + ((Get-FileHash $sysTemp).Hash -eq (Get-FileHash $sysReal).Hash))
+
+Say ''
+Say '=== 0.5 关键：NTSTATUS → Win32 错误码映射 ==='
+Add-Type -Namespace N -Name Nt -MemberDefinition @'
+[DllImport("ntdll.dll")]
+public static extern uint RtlNtStatusToDosError(int status);
+'@
+foreach ($code in @(0xC0000034, 0xC0000001, 0xC0000035, 0xC0220009, 0xC022000A, 0x80320009)) {
+    $mapped = [N.Nt]::RtlNtStatusToDosError([int]$code)
+    Say ('  NTSTATUS 0x{0:X8} -> Win32 {1}' -f $code, $mapped)
+}
 
 InstallAndTest $sysReal '组1 真实安装位置 System32\drivers'
 InstallAndTest $sysTemp '组2 临时目录 %TEMP%'
