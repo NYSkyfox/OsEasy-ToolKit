@@ -324,8 +324,18 @@ baseline → poison → restore 三段链路，结果写 JSON，不会碰真实�
 改**学生端配置**（`<安装目录>/skin/core.conf`），逻辑对齐厂商官方配置工具
 `MultiMediaConfigForTradition.exe`：11 个键分四组（网络 / 场景与筛选 / 行为管控 / 学生机界面），
 点「保存」后按键 ASCII 升序重写、重算 `/MD5/`、原子落盘并留 `core.conf.bak`。
-只读项（`/MD5/`、`LogLevel`、`ChannelSwith`）单列一行显示。
-「让改动生效」会结束学生端进程让其重载配置，需要你确认才会执行。
+只读项（`/MD5/`、`LogLevel`、`ChannelSwith`）单列一行显示；`/ChannelSwith/ = 1` 时按官方行为在下方
+亮出黄字「频道在当前环境，设置将不生效」，免得白改频道。
+
+工具条第二行是两个**不属于 core.conf** 的运行时事实：
+
+- **本机角色** —— 读 `<安装目录>/TeaSide.ini [TeaSide] Flag`（1 = 教师端，其余 = 学生端），旁边直接写明
+  「该标记只在 MMPC 服务启动时读一次」，因为这是最容易被误判的一点。
+- **MMPC 服务** —— `sc query MMPC` 的状态；旁边是「重启 MMPC 服务」（`sc stop` → 等停止 → `sc start`，需管理员）。
+
+**生效方式分两类**：core.conf 那 11 个键由学生端各进程在自身启动时读取 →「结束学生端进程」有效；
+而**本机角色与 `Limit` 只在 MMPC 服务启动时被读一次** → 必须「重启 MMPC 服务」（结束进程会被 MMPC 守护重新拉起）。
+两个按钮都要二次确认，且在非 Windows 上置灰。详见 §39。
 
 下半部分是**退出密码**（从补丁页搬来）：读明文 / 设新密码，`Crypto++ Mash + DES-EDE2-CBC +
 HMAC-SHA1`。它与官方配置工具无关 —— 逆向确认该工具完全不碰 `/Password/`。详见 §35。
@@ -2253,4 +2263,55 @@ import 时并入 19 条命令（`senders` / `trigger` 两个键）。9030 页选
 | smoke / gui_smoke | ALL PASS / OK |
 | arch / undef / selftest | 159 模块 0 违规、0 问题、OK |
 | 截图 | 19 张重拍（9030 页两条触发条件文字已变） |
+
+---
+
+## 39. 本版修正（1.18.4：配置页的三处事实性错误）
+
+起因是一个问题：「根据这几轮的挖掘，OsEasy 配置页面是否需要改？」查下去发现**页面上有三处说明是错的**，
+而且错在关键处 —— 用户按它操作会改不动。三条都用 REA 重新反编译 `MultiMediaConfigForTradition.exe` 定案。
+
+### 三处错在哪
+
+| # | 页面原来写 | 实际情况 | 后果 |
+|---|---|---|---|
+| 1 | `IpAddressFilter`「官方仅在识别为学生端时写」 | 官方按**本机 IP 地址个数**门控：`GetAdaptersAddresses` → 容器 size → `==1` 不显示不写、`≥2` 才写、`0` 直接弹「无法获取到学生端IP」并退出。与教师端/学生端**无关** | 把「网卡数量」误讲成「角色」 |
+| 2 | `Limit`「官方在置 1 时会顺带安装管控组件」 | `FUN_0041f6c0` 的参数是 **argv 标志**，不是 `Limit` 值。正常双击（无参数）→ 参数 0 → **什么都不装**；只有安装流程以参数 `0` 调用时才 `WinExec` 装 Npcap + `DriverInstall /d1=FbdATS /d2=easyusbflt /d3=ProcFireWall /d4=OeNetLimit`，且**从不卸载** | 把一个不存在的副作用当成「官方行为」 |
+| 3 | 保存后写 `TeaSide.ini` 即算生效，另有「让改动生效（结束学生端进程）」 | `Flag` 只在 **MMPC 服务启动时读一次**；结束学生端进程既不读它，进程还会被 MMPC 守护重新拉起 | 用户以为改了角色，其实没变 |
+
+顺带补上一条：官方保存链里是 `if (FUN_00416ee0() == 2) WinExec("Windows6.1-KB3033929-x64.msu")`，
+而该函数返回的是 **`dwPlatformId`**（NT 系恒 2）—— 也就是**每次保存都会尝试**跑那个补丁包，不是「未装才跑」。
+
+### 页面改了什么
+
+| 改动 | 说明 |
+|---|---|
+| 工具条拆两行 | 第一行仍是「保存 / 写 TeaSide.ini」；第二行新增**本机角色**（读 `TeaSide.ini Flag`，1 = 教师端）与 **MMPC 服务**（`sc query` 状态） |
+| 新按钮「重启 MMPC 服务」 | `sc stop MMPC` → 轮询等停止 → `sc start`；需管理员，拒绝访问时明确提示 |
+| 「让改动生效」→「结束学生端进程」 | 确认框如实写两条限制：进程会被守护重拉、角色与 `Limit` 要重启服务；并指向正确做法 |
+| 保存后追加提示 | 真写入 `TeaSide.ini` 时多打一行「角色标记只在 MMPC 服务启动时读取一次：点『重启 MMPC 服务』才生效」 |
+| `ChannelSwith = 1` 黄字提示 | 复刻官方那句「频道在当前环境，设置将不生效」 |
+| 三处字段说明重写 | 见上表；长解释不放字段旁（`ttk.Label` 的 `wraplength` 会撑开 grid 列宽、整页错位） |
+
+### 新增代码
+
+- `features/osconfig/service.py`（新）：`SERVICE = "MMPC"`、`parse_query()`（只认 `STATE` 行里的状态码，不认中英文）、`status()`、`wait_state()`、`restart()`。纯逻辑，非 Windows 返回说明而不抛异常。
+- `features/osconfig/apply.py`：新增 `read_teaside()` —— 按 `GetPrivateProfileIntW` 语义解析（节/键大小写不敏感、非数字取 0、别的节里的 `Flag` 不算）。
+- `app/gui/pages/osconfig/tab.py`：`_refresh_side()`、`_restart_service()`，`reload()` 顺带刷新角色/服务/频道提示。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `test_osconfig_teaside_read` | 缺失→0、`Flag=1`→1、大小写不敏感、非数字→0、其它节的 Flag 不算 |
+| `test_mmpc_service_parse` | 英文/中文 `sc query` 输出都取到状态码；空输出与 `FAILED 1060` 返回 `None` |
+| arch / undef / selftest | 160 模块 0 违规、0 问题、OK |
+| smoke / gui_smoke | ALL PASS / OK |
+| 截图 | 19 张重拍（配置页多了角色/服务一行与黄字提示） |
+
+### 本版未能在本机验证的
+
+1. **`sc` 的真实行为**（`query`/`stop`/`start` 的返回码、等待停止耗时）：开发机是 Linux，只验证了输出解析与「非 Windows 返回说明」；
+2. **管理员权限失败路径**：`sc` 返回 5（拒绝访问）的分支只做了代码级处理，没在真机上触发过；
+3. **`FbdATS` 是什么组件**：只从 `DriverInstall.exe` 的命令行参数看到这个名字，样本内未找到解释，[推断] 与反截屏/审计相关。
 

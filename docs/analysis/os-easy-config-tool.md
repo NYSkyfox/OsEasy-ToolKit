@@ -61,7 +61,15 @@ def save_core(m):
 TBL = "NPQR6STU7VWX8YZ9"                       # hex 0..f → 字符，一一对应
 
 # ---------- 保存后的副作用 ----------
-def after_save(side, ip_proto):
+def after_save(side, ip_proto, limit_selected, argv_flag):
+    # ① Limit 勾选 + argv[1]=="0"（安装流程）才装：Npcap + DriverInstall(FbdATS/easyusbflt/
+    #    ProcFireWall/OeNetLimit)。正常双击运行 argv_flag=0 → 这一段不执行（§11.4）。
+    if limit_selected and argv_flag:
+        winexec("<x86|x64>/npcapSetup.exe")
+        winexec("DriverInstall.exe /S /OPT=install /d1=FbdATS /d2=easyusbflt /d3=ProcFireWall /d4=OeNetLimit")
+    # ② 恒执行：FUN_00416ee0 返回的是 dwPlatformId，NT 系恒为 2（§11.2）
+    if platform_id() == 2:
+        winexec("Windows6.1-KB3033929-x64.msu")
     ini = "TeaSide.ini"                        # [TeaSide] Flag=0  → 本机是学生端
     write_private_profile_string("TeaSide", "Flag", "0", ini)
     udp_send("::1" if ip_proto == 6 else "127.0.0.1", 9030, '{"type":"kill-student"}')
@@ -105,12 +113,27 @@ def after_save(side, ip_proto):
 
 **不要复刻（副作用/危险行为）**
 
-1. `WinExec("Windows6.1-KB3033929-x64.msu")` 静默装系统补丁。
-2. 无条件强杀 15 个进程（无提示、无确认）。
-3. `Limit` 置 1 时联动 `FUN_0041f6c0`（疑似安装行为管控组件）——工具箱只写键，不触发安装。
+1. `WinExec("Windows6.1-KB3033929-x64.msu")` —— 官方**每次保存都会尝试**（判据是 `dwPlatformId`，NT 恒 2，见 §11.2）。
+2. 无条件强杀 15 个进程（无提示、无确认）——我们改成需要用户点的按钮。
+3. `Limit` 置 1 时联动 `FUN_0041f6c0` 装 Npcap + DriverInstall —— 官方只在 argv 带 `0` 时真正执行，工具箱一律不装（§11.4）。
 4. 单实例事件 `MultiMediaConfigForTraditionEvent`（我们需要能重复打开）。
 5. 保存失败/无备份的写盘方式：**我们用「临时文件+原子替换+备份 `core.conf.bak`」**（官方无任何备份）。
-6. `side` 判定依赖网卡探测（取不到 IP 就报错退出）——工具箱不要设这个门槛。
+6. `side` 判定依赖网卡探测（`side` = 本机 IP 个数，取不到就报错退出）——工具箱不设这个门槛，`IpAddressFilter` 永远可填。
+
+## 6.1 工具箱落地：与官方不同的三处「有意差异」
+
+| 项 | 官方 | 工具箱（`app/gui/pages/osconfig`） | 理由 |
+|---|---|---|---|
+| `IpAddressFilter` | 仅当 `side==2`（本机 ≥2 个 IP）才显示并写 | 永远可填、永远写 | 我们不做网卡探测；用户填了就该带走 |
+| 「让改动生效」 | 直接杀 15 个进程 + 发 `kill-student` | 「结束学生端进程」需确认；另设「重启 MMPC 服务」 | 被杀进程由 MMPC 守护会重拉，且角色（TeaSide.ini）根本不在这条路径上生效 |
+| `TeaSide.ini` 生效 | 官方写完即算完（它自己也只影响下次服务启动） | 保存后显式提示「需重启 MMPC 服务」，并显示当前角色 | `Flag` 只在 MMPC 服务启动时读一次（05 报告 §310），不提示会让人以为改完就变了 |
+
+**页面上两组「看着像配置、其实要重启服务」的项**：
+
+1. `TeaSide.ini [TeaSide] Flag` —— 本机角色，MMPC 启动期读一次；
+2. `Limit` —— MMPC 在「学生→教师」分支里读它，决定要不要发 9030 `npd-auto` 拉起 DeviceControl。
+
+`core.conf` 其余 11 键由学生端各进程在**自身启动时**读取，所以「结束学生端进程」对它们是有效的；这两项不是。
 
 ---
 

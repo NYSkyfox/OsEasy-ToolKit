@@ -34,6 +34,43 @@ def apply_values(conf, values, sort_keys=True):
         conf.sort_keys()
     return changes, []
 
+def read_teaside(install_dir):
+    """读 <安装目录>/TeaSide.ini 的 [TeaSide] Flag —— 本机角色标记。
+
+    语义按官方 `GetPrivateProfileIntW(L"TeaSide", L"Flag", 0, "TeaSide.ini")`：
+    1 = 教师端；其余（含缺失/非数字）= 学生端。节名与键名都不区分大小写，值按十进制解析，
+    解析失败取默认 0。返回 (flag:int, 说明)。
+
+    注意：该值只在 **MMPC 服务启动时读一次**（见 features/osconfig/service.py），
+    所以改完 TeaSide.ini 不重启服务，本机角色不会变。
+    """
+    path = os.path.join(install_dir or "", "TeaSide.ini")
+    if not install_dir or not os.path.isfile(path):
+        return 0, "未找到 TeaSide.ini（按学生端处理）"
+    try:
+        text = open(path, "rb").read().decode("gbk", "surrogateescape")
+    except Exception as exc:                       # noqa: BLE001 - 只影响展示
+        return 0, "读取 TeaSide.ini 失败: %s" % exc
+    in_sec = False
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith(";") or s.startswith("#"):
+            continue
+        if s.startswith("[") and s.endswith("]"):
+            in_sec = (s[1:-1].strip().lower() == "teaside")
+            continue
+        if not in_sec or "=" not in s:
+            continue
+        key, val = s.split("=", 1)
+        if key.strip().lower() != "flag":
+            continue
+        try:
+            return int(val.strip(), 10), path
+        except ValueError:
+            return 0, "%s（Flag 值非数字，按 0 处理）" % path
+    return 0, "%s（无 Flag 键，按 0 处理）" % path
+
+
 def write_teaside(install_dir, flag="0"):
     """写 <安装目录>/TeaSide.ini 的 [TeaSide] Flag（官方保存后必做）。
 
@@ -94,4 +131,4 @@ def save_conf(path, values, sort_keys=True, backup=True, resign=True,
             "teaside": note}
 
 
-__all__ = ["collect", "apply_values", "save_conf", "write_teaside"]
+__all__ = ["collect", "apply_values", "read_teaside", "save_conf", "write_teaside"]

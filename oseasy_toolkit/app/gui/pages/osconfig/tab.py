@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -19,7 +20,7 @@ from oseasy_toolkit.app.gui.pages.osconfig.form import ConfigForm
 from oseasy_toolkit.app.gui.pages.osconfig.password import PasswordSection
 from oseasy_toolkit.core import ospaths as OSPATHS
 from oseasy_toolkit.features.osconfig import apply as APPLY
-from oseasy_toolkit.features.osconfig import schema
+from oseasy_toolkit.features.osconfig import schema, service as SERVICE
 from oseasy_toolkit.features.osconfig.conf import CoreConf
 from oseasy_toolkit.features.patch import procwatch
 
@@ -50,7 +51,8 @@ class OsConfigTab(ttk.Frame):
         self._build_student()
         self._build_log()          # 先建日志：后面各组件的读写结果都写进去
         self._build_password()
-        self.rowconfigure(1, weight=3)
+        # 配置区多了一行（角色/服务）+ 两行提示，权重给足，否则底部说明会被下一块挤掉
+        self.rowconfigure(1, weight=4)
         self.rowconfigure(3, weight=2)
         self.columnconfigure(0, weight=1)
         self.reload(silent=True)   # 首次装配还没选目录，读不到不报错
@@ -128,17 +130,30 @@ class OsConfigTab(ttk.Frame):
         bar.grid(row=0, column=0, sticky="we")
         ttk.Label(bar, text="按键顺序与官方向导一致；只有点「保存」才写盘。",
                   foreground="#666666").pack(side="left")
-        self.btn_kill = ttk.Button(bar, text="让改动生效（结束学生端进程）",
-                                   command=self._kill_student)
-        self.btn_kill.pack(side="right")
         self.btn_save = ttk.Button(bar, text="保存（重算 /MD5/）", command=self.save)
         self.btn_save.pack(side="right", padx=6)
         # 官方保存后一定写 TeaSide.ini 的 Flag=0（标记本机为学生端）；给个可关的勾选
         self.v_teaside = tk.BooleanVar(value=True)
         ttk.Checkbutton(bar, text="写 TeaSide.ini", variable=self.v_teaside).pack(
             side="right", padx=(0, 6))
+        # 第二行：本机角色 + MMPC 服务。角色与 core.conf 不同 —— 它只在服务启动时读一次，
+        # 所以「结束学生端进程」对它无效，必须重启 MMPC 服务（见 features/osconfig/service.py）。
+        bar2 = ttk.Frame(wrap)
+        bar2.grid(row=1, column=0, sticky="we", pady=(2, 0))
+        self.lbl_role = ttk.Label(bar2, text="本机角色：-", foreground="#666666")
+        self.lbl_role.pack(side="left")
+        self.lbl_svc = ttk.Label(bar2, text="MMPC 服务：-", foreground="#666666")
+        self.lbl_svc.pack(side="left", padx=(14, 0))
+        self.btn_kill = ttk.Button(bar2, text="结束学生端进程", command=self._kill_student)
+        self.btn_kill.pack(side="right")
+        self.btn_svc = ttk.Button(bar2, text="重启 MMPC 服务", command=self._restart_service)
+        self.btn_svc.pack(side="right", padx=(0, 6))
+        if sys.platform != "win32":
+            # 服务控制与 taskkill 都只在 Windows 上有意义；在开发机（Linux）上置灰免得误导
+            self.btn_svc.config(state="disabled")
+            self.btn_kill.config(state="disabled")
         box = ttk.Frame(wrap)
-        box.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        box.grid(row=2, column=0, sticky="nsew", pady=(4, 0))
         box.columnconfigure(0, weight=1)
         row = 0
         for name, fields in schema.groups():
@@ -150,7 +165,11 @@ class OsConfigTab(ttk.Frame):
             row += 1
         self.lbl_md5 = ttk.Label(box, text="", foreground="#666666")
         self.lbl_md5.grid(row=row, column=0, sticky="w", pady=(2, 0))
-        wrap.rowconfigure(1, weight=1)
+        # ChannelSwith=1 时官方会在频道项旁提示「设置将不生效」；模仿它，免得用户白改
+        self.lbl_warn = ttk.Label(box, text="", foreground="#b06f00")
+        self.lbl_warn.grid(row=row + 1, column=0, sticky="w")
+
+        wrap.rowconfigure(2, weight=1)
 
     def _field_values(self):
         out = {}
@@ -171,6 +190,7 @@ class OsConfigTab(ttk.Frame):
             self.lbl_state.config(text="未找到 core.conf", foreground="#b00020")
             if not silent and getattr(self, "log", None) is not None:
                 self.log.log("读取失败: %s（%s）" % (exc, path), "err")
+            self._refresh_side()          # 服务状态与 core.conf 无关，仍应显示
             return
         for form in self.forms:
             form.load(self.conf)
@@ -181,7 +201,29 @@ class OsConfigTab(ttk.Frame):
         self.lbl_state.config(
             text="%d 个键，其中 %d 个可改" % (len(self.conf.keys()), len(schema.FIELDS)),
             foreground="#666666")
+        sw = (self.conf.get("ChannelSwith") or "").strip()
+        self.lbl_warn.config(
+            text=("提示：频道在当前环境，设置将不生效（/ChannelSwith/=%s）" % sw
+                  if sw == "1" else ""))
+        self._refresh_side()
         self.log.log("已读取 %s" % path, "info")
+
+    def _refresh_side(self):
+        """刷新「本机角色」与「MMPC 服务」两个运行时事实（读文件 + sc query）。
+
+        角色不是 core.conf 的键，而是 TeaSide.ini 的 Flag；它只在 MMPC 服务启动时读一次，
+        所以这里必须把「服务状态」摆在旁边，用户才知道改完要重启服务才生效。
+        """
+        if getattr(self, "lbl_role", None) is None:
+            return
+        flag, src = APPLY.read_teaside(self.v_dir.get())
+        role = "教师端" if flag == 1 else "学生端"
+        self.lbl_role.config(
+            text="本机角色：%s（Flag=%d）· 该标记只在 MMPC 服务启动时读一次" % (role, flag))
+        code, note = SERVICE.status()
+        bad = (sys.platform == "win32" and code is None)
+        self.lbl_svc.config(text="MMPC 服务：%s" % note,
+                            foreground="#b00020" if bad else "#666666")
 
     # ---- 保存 ---------------------------------------------------------
     def save(self):
@@ -199,6 +241,7 @@ class OsConfigTab(ttk.Frame):
         if not changes:
             self.log.log("没有改动，未写盘", "info")
             return
+        wrote_teaside = False
         try:
             note = ""
             sig = self.conf.save(self._conf_path(), resign=True, backup=True)
@@ -206,6 +249,7 @@ class OsConfigTab(ttk.Frame):
                 try:
                     _wrote, note = APPLY.write_teaside(os.path.dirname(
                         os.path.abspath(self._conf_path())))
+                    wrote_teaside = bool(_wrote)
                 except Exception as exc:      # noqa: BLE001 - 只影响标记文件
                     note = "TeaSide.ini 写入失败: %s" % exc
         except Exception as exc:
@@ -216,13 +260,19 @@ class OsConfigTab(ttk.Frame):
         self.log.log("已重算 /MD5/ = %s（备份 core.conf.bak）" % sig, "done")
         if note:
             self.log.log(note, "info")
+        if wrote_teaside:
+            self.log.log("角色标记只在 MMPC 服务启动时读取一次：点「重启 MMPC 服务」才生效", "warn")
         self.reload()
 
     # ---- 让改动生效 ----------------------------------------------------
     def _kill_student(self):
         if not messagebox.askyesno(
-                "让改动生效",
-                "将结束学生端相关进程，让它们重新读取配置。\n\n"
+                "结束学生端进程",
+                "按名结束 16 个学生端进程（不含 MMPC 服务）。\n\n"
+                "两个限制请先知道：\n"
+                "1) 这些进程由 MMPC 守护，可能被立刻重新拉起；\n"
+                "2) 本机角色（TeaSide.ini Flag）与 Limit 要重启 MMPC 服务才重读。\n\n"
+                "要让改动彻底生效，请改用「重启 MMPC 服务」。\n"
                 "学生机正在上课时请勿操作。继续？", parent=self.winfo_toplevel()):
             return
         done = 0
@@ -234,6 +284,23 @@ class OsConfigTab(ttk.Frame):
             elif "not found" not in msg.lower() and "找不到" not in msg:
                 self.log.log("%s: %s" % (name, msg), "warn")
         self.log.log("结束进程完成：%d 个" % done, "done" if done else "warn")
+
+    def _restart_service(self):
+        """sc stop MMPC → 等停止 → sc start MMPC。
+
+        这是让 TeaSide.ini 角色与 core.conf 里服务启动期读取的键生效的唯一正确方式：
+        服务停止会带走它凭据下运行的子进程，所以比逐个 taskkill 更彻底、也更危险。
+        """
+        if not messagebox.askyesno(
+                "重启 MMPC 服务",
+                "将执行 sc stop MMPC → sc start MMPC。\n\n"
+                "这是让本机角色（TeaSide.ini）与 core.conf 生效的正确方式。\n"
+                "服务停止会中断课堂，并带走 MultiClient / DeviceControl 等子进程。\n\n"
+                "需要管理员权限。继续？", parent=self.winfo_toplevel()):
+            return
+        ok, note = SERVICE.restart()
+        self.log.log(note, "done" if ok else "err")
+        self._refresh_side()
 
     # ---- 退出密码 ------------------------------------------------------
     def _build_password(self):

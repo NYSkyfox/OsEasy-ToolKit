@@ -1108,6 +1108,67 @@ def test_osconfig_teaside():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_osconfig_teaside_read():
+    """TeaSide.ini 的读取必须按官方 GetPrivateProfileIntW 语义：1=教师端，其余=学生端。
+
+    页面上「本机角色」直接显示这个值，读错会让用户以为改对了（实际没生效）。
+    """
+    import shutil
+    import tempfile
+
+    from oseasy_toolkit.features.osconfig import apply
+
+    tmp = tempfile.mkdtemp()
+    try:
+        # 缺失 → 学生端 + 说明里点出文件
+        flag, note = apply.read_teaside(tmp)
+        assert flag == 0 and "TeaSide.ini" in note, (flag, note)
+        # 写完再读 → 0
+        apply.write_teaside(tmp)
+        assert apply.read_teaside(tmp)[0] == 0
+        # 手工置 1（教师端）→ 1
+        with open(os.path.join(tmp, "TeaSide.ini"), "wb") as fh:
+            fh.write(b"[TeaSide]\r\nFlag=1\r\n")
+        assert apply.read_teaside(tmp)[0] == 1
+        # 节名/键名大小写不敏感；值非数字按 0（与 GetPrivateProfileIntW 一致）
+        with open(os.path.join(tmp, "TeaSide.ini"), "wb") as fh:
+            fh.write(b"[teaside]\r\nflag=2\r\n")
+        assert apply.read_teaside(tmp)[0] == 2
+        with open(os.path.join(tmp, "TeaSide.ini"), "wb") as fh:
+            fh.write(b"[TeaSide]\r\nFlag=abc\r\n")
+        assert apply.read_teaside(tmp)[0] == 0
+        # 别的节里的 Flag 不算
+        with open(os.path.join(tmp, "TeaSide.ini"), "wb") as fh:
+            fh.write(b"[Other]\r\nFlag=1\r\n")
+        assert apply.read_teaside(tmp)[0] == 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_mmpc_service_parse():
+    """sc query 的状态解析：sc 输出随系统语言变，只能认 STATE 行里的状态码。
+
+    这个码决定「重启 MMPC 服务」要不要等停止、以及界面上显示的运行状态。
+    """
+    from oseasy_toolkit.features.osconfig import service
+
+    running = ("SERVICE_NAME: MMPC \r\n"
+               "        TYPE               : 10  WIN32_OWN_PROCESS\r\n"
+               "        STATE              : 4  RUNNING\r\n"
+               "                                (STOPPABLE, NOT_PAUSABLE)\r\n")
+    assert service.parse_query(running) == 4
+    stopped_cn = "SERVICE_NAME: MMPC \r\n\u72b6\u6001           : 1  STOPPED\r\n"
+    assert service.parse_query(stopped_cn) == 1
+    assert service.parse_query("") is None
+    assert service.parse_query("[SC] OpenService FAILED 1060:\r\n") is None
+    assert service.STATE_TEXT[service.STATE_RUNNING] == "\u8fd0\u884c\u4e2d"
+    # 非 Windows 上必须给出明确说明而不是抛异常（界面要照常显示）
+    code, note = service.status()
+    assert isinstance(note, str) and note, note
+    if sys.platform != "win32":
+        assert code is None and "Windows" in note, (code, note)
+
+
 def test_pe_image_base():
     """PE32 的 ImageBase 在可选头 +28（PE32+ 才在 +24）：算错会让 VA→偏移全错。"""
     import struct
@@ -3342,6 +3403,8 @@ def main():
     check("OsEasy 配置键表(11 键/校验/门控/排序)", test_osconfig_schema)
     check("OsEasy 配置写盘(只改目标键/重签/不丢键)", test_osconfig_apply)
     check("TeaSide.ini 学生端标记(幂等/保留其它节)", test_osconfig_teaside)
+    check("TeaSide.ini 角色读取(1=教师/其余=学生)", test_osconfig_teaside_read)
+    check("MMPC 服务状态解析(sc query 多语言)", test_mmpc_service_parse)
     check("内存 patch 自动状态机(进程启停)", test_procwatch_plan)
     check("可调间隔(登记/校验/消费方生效)", test_timing_settings)
     check("勾选符号统一(不用[x])", test_no_cross_mark_checkboxes)

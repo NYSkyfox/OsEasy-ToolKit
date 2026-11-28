@@ -39,6 +39,8 @@ class ConfigForm(ttk.Frame):
                 w = ttk.Entry(self, textvariable=var, width=14)
             w.grid(row=row, column=col + 1, sticky="w", pady=3)
             self.widgets[f.key] = w
+            # 说明必须短到一行放得下：ttk.Label 的 wraplength 会把请求宽度写死，grid 会据此
+            # 重新分配列宽，两列布局整体右移错位（实测过）。长解释放页面底部那行「说明」。
             tip = ttk.Label(self, text=f.note, foreground="#888888")
             tip.grid(row=row, column=col + 2, sticky="w", padx=(6, 10))
             self.tips[f.key] = tip
