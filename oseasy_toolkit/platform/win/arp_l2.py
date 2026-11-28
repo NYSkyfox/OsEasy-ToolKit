@@ -32,6 +32,8 @@ ERRBUF = 256
 _lib = None
 _lib_path = ""
 _load_error = ""
+#: 解包目录（非空时 load() 优先从这里取 dll，完全不碰系统目录）
+_portable_dir = ""
 
 
 class ArpL2Error(RuntimeError):
@@ -154,6 +156,21 @@ def driver_state():
     return False, "npf 服务存在但未运行（可能要先 sc start npf 或重启）"
 
 
+def set_portable_dir(path):
+    """指定「解包目录」：之后 load() 优先从那里取 wpcap.dll/Packet.dll。
+
+    这条路径不依赖系统目录里的任何 dll，也不依赖安装器 —— 与「解包免装」配套。
+    传空字符串表示恢复默认探测。
+    """
+    global _portable_dir, _lib, _lib_path, _load_error
+    _portable_dir = path or ""
+    _lib, _lib_path, _load_error = None, "", ""
+
+
+def portable_dir():
+    return _portable_dir
+
+
 def load(install_dir=None):
     """载入第一份位数匹配的 wpcap.dll 并声明原型。返回 (lib, 路径, 说明)。"""
     global _lib, _lib_path, _load_error
@@ -161,6 +178,14 @@ def load(install_dir=None):
         return _lib, _lib_path, ""
     if sys.platform != "win32":
         _load_error = "仅 Windows 使用 Npcap 后端"
+        return None, "", _load_error
+    if _portable_dir:
+        lib, note = load_from_dir(_portable_dir)
+        if lib is not None:
+            _lib = lib
+            _lib_path = os.path.join(_portable_dir, "wpcap.dll")
+            return _lib, _lib_path, ""
+        _load_error = "解包目录不可用：%s" % note
         return None, "", _load_error
     tried = []
     for row in probe(install_dir):
@@ -363,3 +388,265 @@ def run_installer(path, silent=True, timeout=300):
         kernel32.CloseHandle(info.hProcess)
     ok = exit_code.value == 0
     return ok, ("安装器结束，返回码 %d" % exit_code.value) + ("" if ok else "（非 0）")
+
+
+# ---------------------------------------------------------------- 解包（免安装）
+#
+# 结论来自对 x64/npcapSetup.exe 的实测：它是 Npcap 1.71 的 NSIS 安装器，里面**直接
+# 躺着三个可用文件**（都在 .rsrc 之后的数据区，可被按 PE 头扫出来）：
+#
+#   wpcap.dll   x64 478,208 B  119 个导出（pcap_open_live/pcap_sendpacket…）
+#   Packet.dll  x64 208,384 B   39 个导出（PacketSendPacket…），wpcap 是它的壳
+#   NPCAP.sys   x64  55,808 B   native 子系统，导入 ntoskrnl/NDIS/fwpkclnt → 内核驱动
+#
+# 三个都带证书表（21,528 B），驱动是签过名的，所以能直接加载。
+# 因此不必跑安装器：解出这三个 + sc create/start 一次，就能用 —— 而且**不需要重启**
+# （start= demand 的驱动 sc start 即生效），也完全可逆（sc stop + sc delete）。
+#
+# 注意 Os-Easy 自带的 npf.sys 是 **i386**（32 位），在 64 位系统上装不了 —— 这也解释了
+# 为什么它的 sniffer 是 32 位的：整套东西只服务 32 位。
+
+#: Npcap 1.71 的服务名（Packet.dll 里写死的字符串就是 NPCAP）
+NPCAP_SERVICE = "NPCAP"
+
+#: 解包后要落到的位置（Packet.dll 内部按这个相对路径找驱动）
+DRIVER_REL = os.path.join("System32", "drivers", "NPCAP.sys")
+
+
+def _scan_pes(blob, min_size=8192, max_size=8 * 1024 * 1024):
+    """扫描内存镜像里所有有效的 PE，返回 [{offset,size,machine,dll,subsys,exports,imports}]。
+
+    只做够用的解析：PE 头 + 节表 + 导出名表 + 导入 DLL 名表。
+    """
+    out = []
+    pos = 0
+    n = len(blob)
+    while True:
+        pos = blob.find(b"MZ", pos)
+        if pos < 0:
+            break
+        info = _pe_at(blob, pos, min_size, max_size)
+        if info:
+            out.append(info)
+        pos += 2
+        if pos >= n:
+            break
+    return out
+
+
+def _pe_at(blob, off, min_size, max_size):
+    try:
+        if blob[off:off + 2] != b"MZ":
+            return None
+        e = struct.unpack_from("<I", blob, off + 0x3C)[0]
+        if blob[off + e:off + e + 4] != b"PE\x00\x00":
+            return None
+        machine = struct.unpack_from("<H", blob, off + e + 4)[0]
+        if machine not in (0x14C, 0x8664, 0xAA64):
+            return None
+        nsec = struct.unpack_from("<H", blob, off + e + 6)[0]
+        optsize = struct.unpack_from("<H", blob, off + e + 20)[0]
+        chars = struct.unpack_from("<H", blob, off + e + 22)[0]
+        opt = off + e + 24
+        magic = struct.unpack_from("<H", blob, opt)[0]
+        if magic not in (0x10B, 0x20B):
+            return None
+        dd = opt + (96 if magic == 0x10B else 112)
+        subsys = struct.unpack_from("<H", blob, opt + 68)[0]
+        sec = opt + optsize
+        secs, end = [], 0
+        for i in range(min(nsec, 96)):
+            base = sec + i * 40
+            if base + 40 > len(blob):
+                break
+            vs = struct.unpack_from("<I", blob, base + 8)[0]
+            va = struct.unpack_from("<I", blob, base + 12)[0]
+            rs = struct.unpack_from("<I", blob, base + 16)[0]
+            rp = struct.unpack_from("<I", blob, base + 20)[0]
+            secs.append((va, max(vs, rs), rp))
+            end = max(end, rp + rs)
+        if not secs or not (min_size <= end <= max_size) or off + end > len(blob):
+            return None
+
+        def r2o(rva):
+            for va, size, rp in secs:
+                if va <= rva < va + max(size, 1):
+                    return off + rp + (rva - va)
+            return None
+
+        exports = []
+        try:
+            exp_rva = struct.unpack_from("<I", blob, dd)[0]
+            if exp_rva:
+                eo = r2o(exp_rva)
+                cnt = struct.unpack_from("<I", blob, eo + 24)[0]
+                names_rva = struct.unpack_from("<I", blob, eo + 32)[0]
+                no = r2o(names_rva)
+                for i in range(min(cnt, 512)):
+                    srva = struct.unpack_from("<I", blob, no + i * 4)[0]
+                    so = r2o(srva)
+                    if so is None:
+                        break
+                    exports.append(blob[so:blob.index(b"\x00", so)].decode("ascii", "replace"))
+        except Exception:                              # noqa: BLE001 - 尽力而为
+            pass
+
+        imports = []
+        try:
+            imp_rva = struct.unpack_from("<I", blob, dd + 8)[0]
+            if imp_rva:
+                io = r2o(imp_rva)
+                while True:
+                    ent = blob[io:io + 20]
+                    if len(ent) < 20 or ent == b"\x00" * 20:
+                        break
+                    nrva = struct.unpack_from("<I", ent, 12)[0]
+                    if not nrva:
+                        break
+                    no = r2o(nrva)
+                    if no is None:
+                        break
+                    imports.append(blob[no:blob.index(b"\x00", no)].decode("ascii", "replace"))
+                    io += 20
+        except Exception:                              # noqa: BLE001
+            pass
+
+        return {"offset": off, "size": end, "machine": machine,
+                "dll": bool(chars & 0x2000), "subsys": subsys,
+                "exports": exports, "imports": imports}
+    except Exception:                                  # noqa: BLE001 - 不是 PE 就算了
+        return None
+
+
+def _classify(pe, want_bits):
+    """把一个 PE 归类成 wpcap / packet / driver / None（并核对位数）。"""
+    if pe["machine"] != (0x14C if want_bits == 32 else 0x8664):
+        return None
+    names = set(pe["exports"])
+    if pe["dll"] and {"pcap_open_live", "pcap_sendpacket"} <= names:
+        return "wpcap"
+    if pe["dll"] and "PacketSendPacket" in names:
+        return "packet"
+    if not pe["dll"] and pe["subsys"] == 1 and any(
+            d.lower() == "ntoskrnl.exe" for d in pe["imports"]):
+        return "driver"
+    return None
+
+
+def extract_payloads(installer_path, out_dir=None, want_bits=None):
+    """从 Npcap 安装器里解出 wpcap / packet / 驱动三个文件。
+
+    返回 {"wpcap": path, "packet": path, "driver": path, "dir": out_dir, "bits": n}；
+    解不全时抛 ArpL2Error（说明缺哪个）。这是纯 Python 解析，不需要 7z。
+    """
+    bits = want_bits or _py_bitness()
+    if not os.path.isfile(installer_path):
+        raise ArpL2Error("安装器不存在：%s" % installer_path)
+    with open(installer_path, "rb") as fh:
+        blob = fh.read()
+    found = {}
+    for pe in _scan_pes(blob):
+        kind = _classify(pe, bits)
+        if kind and kind not in found:
+            found[kind] = pe
+    missing = [k for k in ("wpcap", "packet", "driver") if k not in found]
+    if missing:
+        raise ArpL2Error("安装器里没找到：%s（位数 %d）" % (", ".join(missing), bits))
+    target = out_dir or os.path.join(_temp_root(), "oseasy-npcap-%d" % bits)
+    os.makedirs(target, exist_ok=True)
+    names = {"wpcap": "wpcap.dll", "packet": "Packet.dll", "driver": "NPCAP.sys"}
+    paths = {"dir": target, "bits": bits}
+    for kind, pe in found.items():
+        path = os.path.join(target, names[kind])
+        with open(path, "wb") as fh:
+            fh.write(blob[pe["offset"]:pe["offset"] + pe["size"]])
+        paths[kind] = path
+    return paths
+
+
+def _temp_root():
+    return os.environ.get("TEMP") or os.environ.get("TMP") or "C:\\Windows\\Temp"
+
+
+def driver_commands(driver_src, driver_dst=None, service=NPCAP_SERVICE):
+    """生成「装驱动 → 启动」的 sc 命令序列 [(argv, 说明)]。
+
+    刻意做成纯函数：能在任何平台断言命令内容，不必真的执行。
+    start= demand 是关键 —— 它让 sc start 当场生效，**不需要重启**。
+    """
+    dst = driver_dst or os.path.join(_system_dir(), "drivers", "%s.sys" % service)
+    return [
+        (["copy", "/Y", driver_src, dst], "复制驱动到 %s" % dst),
+        (["sc", "create", service, "type=", "kernel", "start=", "demand",
+          "error=", "normal", "binPath=", dst,
+          "DisplayName=", "Npcap Packet Driver (%s)" % service], "注册驱动服务 %s" % service),
+        (["sc", "start", service], "启动驱动 %s（当场生效，无需重启）" % service),
+    ]
+
+
+def remove_commands(service=NPCAP_SERVICE):
+    """卸载序列（可逆：随时 sc stop + sc delete 撤掉）。"""
+    return [
+        (["sc", "stop", service], "停止驱动"),
+        (["sc", "delete", service], "删除驱动服务"),
+    ]
+
+
+def run_commands(cmds, timeout=60, runner=None):
+    """依次执行命令列表，返回 [(说明, ok, 输出)]。runner 可注入以便测试。"""
+    results = []
+    run = runner or _run_cmd
+    for argv, desc in cmds:
+        ok, out = run(argv, timeout)
+        results.append((desc, ok, out))
+    return results
+
+
+def _run_cmd(argv, timeout=60):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
+                           errors="replace")
+    except Exception as exc:                           # noqa: BLE001
+        return False, str(exc)
+    out = ((p.stdout or "") + (p.stderr or "")).strip()
+    return p.returncode == 0, out
+
+
+def load_from_dir(dll_dir):
+    """从指定目录载入 wpcap.dll（连同同目录的 Packet.dll）。返回 (lib, 说明)。"""
+    if sys.platform != "win32":
+        return None, "非 Windows"
+    path = os.path.join(dll_dir, "wpcap.dll")
+    if not os.path.isfile(path):
+        return None, "目录里没有 wpcap.dll：%s" % dll_dir
+    added = None
+    try:
+        if hasattr(os, "add_dll_directory"):           # Py3.8+：优先用它
+            added = os.add_dll_directory(dll_dir)
+        lib = ctypes.WinDLL(path, use_last_error=True)
+    except OSError as exc:
+        if added is not None:
+            added.close()
+        return None, "载入失败：%s" % exc
+    # 复用 load() 里的原型声明
+    _declare(lib)
+    return (lib, "已从 %s 载入" % dll_dir) if added is None else (lib, "已从 %s 载入" % dll_dir)
+
+
+def _declare(lib):
+    """给一个已载入的 wpcap 句柄声明原型（load() 与 load_from_dir() 共用）。"""
+    lib.pcap_findalldevs.argtypes = [ctypes.POINTER(ctypes.POINTER(_PcapIf)),
+                                     ctypes.c_char_p]
+    lib.pcap_findalldevs.restype = ctypes.c_int
+    lib.pcap_freealldevs.argtypes = [ctypes.POINTER(_PcapIf)]
+    lib.pcap_freealldevs.restype = None
+    lib.pcap_open_live.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int,
+                                   ctypes.c_int, ctypes.c_char_p]
+    lib.pcap_open_live.restype = ctypes.c_void_p
+    lib.pcap_sendpacket.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+    lib.pcap_sendpacket.restype = ctypes.c_int
+    lib.pcap_geterr.argtypes = [ctypes.c_void_p]
+    lib.pcap_geterr.restype = ctypes.c_char_p
+    lib.pcap_close.argtypes = [ctypes.c_void_p]
+    lib.pcap_close.restype = None
+    return lib

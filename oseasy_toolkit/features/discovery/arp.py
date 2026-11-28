@@ -257,3 +257,53 @@ def install(install_dir=None, silent=True, timeout=300):
         return False, note
     ok, why = win.run_installer(path, silent=silent, timeout=timeout)
     return ok, "%s；%s" % (why, note)
+
+
+# ---------------------------------------------------------------- 解包免装（桥接）
+#
+# 给界面用：解包 → 装驱动（sc create/start）→ 指向解包目录。
+# 全程不跑安装器、不重启；驱动随时可以 sc stop + sc delete 撤掉。
+
+def portable_available():
+    """本页是否支持「解包免装」（只在 Windows 且安装器里有那三个文件时）。"""
+    try:
+        from oseasy_toolkit.platform.win import arp_l2
+    except Exception:                                  # noqa: BLE001 - 非 Windows
+        return False, "非 Windows"
+    return True, ""
+
+
+def portable_install(install_dir=None, driver_dst=None):
+    """解包 + 装驱动 + 指向解包目录。返回 (ok, 说明, 三处命令结果)。"""
+    win = _win_backend()
+    if win is None:
+        return False, "非 Windows，无需此步", []
+    path, note = win.find_installer(install_dir)
+    if not path:
+        return False, note, []
+    try:
+        files = win.extract_payloads(path)
+    except Exception as exc:                           # noqa: BLE001
+        return False, "解包失败：%s" % exc, []
+    cmds = win.driver_commands(files["driver"], driver_dst=driver_dst)
+    results = win.run_commands(cmds)
+    ok = all(ok_ for _d, ok_, _o in results)
+    if ok:
+        win.set_portable_dir(files["dir"])
+        msg = "已解包到 %s 并启动驱动；未重启" % files["dir"]
+    else:
+        bad = [(d, o) for d, ok_, o in results if not ok_]
+        msg = "驱动安装有失败项：%s" % ("；".join("%s → %s" % (d, o[:120])
+                                                for d, o in bad) or "未知")
+    return ok, msg, results
+
+
+def portable_remove():
+    """撤销解包安装（停 + 删驱动服务）。"""
+    win = _win_backend()
+    if win is None:
+        return False, "非 Windows", []
+    results = win.run_commands(win.remove_commands())
+    win.set_portable_dir("")
+    ok = all(ok_ for _d, ok_, _o in results)
+    return ok, ("已停止并删除驱动服务" if ok else "撤销有失败项，见日志"), results

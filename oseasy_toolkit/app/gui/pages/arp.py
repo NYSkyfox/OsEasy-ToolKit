@@ -69,19 +69,29 @@ class ArpTab(ttk.Frame):
         box.columnconfigure(1, weight=1)
         self.lbl_env = ttk.Label(box, text="检查中…")
         self.lbl_env.grid(row=0, column=0, sticky="w")
-        # 后端不可用且安装目录里有 npcapSetup.exe 时，这个按钮才出现（见 _refresh_env）
-        self.btn_npcap = ttk.Button(box, text="安装 Npcap（来自安装目录）",
-                                    command=self._install_npcap)
-        self.btn_npcap.grid(row=0, column=1, sticky="e", padx=(0, 6))
         ttk.Button(box, text="重新检查", command=self._refresh_env).grid(
             row=0, column=2, sticky="e")
+        # 修复入口只在「后端不可用」时出现（见 _refresh_env）
+        self.repair_bar = ttk.Frame(box)
+        self.repair_bar.grid(row=2, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        self.btn_portable = ttk.Button(
+            self.repair_bar, text="解包并使用（不装安装器 / 不重启）",
+            command=self._portable_install)
+        self.btn_portable.pack(side="left")
+        self.btn_npcap = ttk.Button(self.repair_bar, text="跑官方安装器（/S 静默）",
+                                    command=self._install_npcap)
+        self.btn_npcap.pack(side="left", padx=(8, 0))
+        self.btn_undo = ttk.Button(self.repair_bar, text="撤销（删驱动服务）",
+                                   command=self._portable_remove)
+        self.btn_undo.pack(side="left", padx=(8, 0))
+        self.repair_bar.grid_remove()
         ttk.Label(box, justify="left", wraplength=1150, foreground="#666666", text=(
             "这个页签发的是二层原始帧：Linux 用 AF_PACKET（需 root）；"
             "Windows 没有 AF_PACKET，只能借系统里已装的 Npcap 驱动（wpcap.dll，需管理员）。"
             "两者都不需要装任何 Python 第三方包。\n"
-            "Windows 缺 Npcap 时，点「安装 Npcap」会以管理员身份静默运行安装目录里的 "
-            "x64\\npcapSetup.exe —— 它同时装 32 位组件，装一次 64/32 位 Python 都能用，"
-            "需要 UAC 确认，装完可能要重启。\n"
+            "Windows 缺少后端时有两个办法：「解包并使用」直接从 x64\\npcapSetup.exe 里解出 "
+            "wpcap.dll / Packet.dll / NPCAP.sys 三个文件，复制驱动并 sc create+start（当场生效、" 
+            "不需重启、可「撤销」）；或者「跑官方安装器」静默 /S 安装。两者都要管理员。\n"
             "投毒会让受害机把「教师机 IP」解析到本机 MAC，它到教师机的流量就会经过本机；"
             "做完务必点「恢复」，否则受害机要等 ARP 缓存过期才恢复联网。"
         )).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
@@ -217,13 +227,17 @@ class ArpTab(ttk.Frame):
         self._on_iface()
         for btn in self._action_btns:
             btn.config(state="normal" if ok else "disabled")
-        # 装 Npcap 的入口只在"缺后端且找得到安装器"时出现，避免误导
-        path, _note = ARP.installer()
-        self.btn_npcap.config(state="normal" if (not ok and path) else "disabled")
-        if not ok and path:
-            self.btn_npcap.grid()
+        # 修复入口只在"缺后端"时出现，避免误导
+        if ok:
+            self.repair_bar.grid_remove()
         else:
-            self.btn_npcap.grid_remove()
+            self.repair_bar.grid()
+            path, _note = ARP.installer()
+            can_install = bool(path)
+            elegible, _why = ARP.portable_available()
+            self.btn_portable.config(state="normal" if (elegible and path) else "disabled")
+            self.btn_npcap.config(state="normal" if can_install else "disabled")
+            self.btn_undo.config(state="normal")
         if not ok:
             self.lbl_progress.config(text="当前环境无法执行，见上方说明")
         elif not names:
@@ -248,6 +262,44 @@ class ArpTab(ttk.Frame):
 
         self.app.bg.submit(work, on_done=self._npcap_done,
                            on_error=lambda e: self.log.log("安装失败: %s" % e, "err"))
+
+    def _portable_install(self):
+        """解包 + 装驱动（sc create/start）+ 指向解包目录。不跑安装器、不重启。"""
+        if not self.app.confirm(
+                "将从 x64\\npcapSetup.exe 里解出三个文件到临时目录：\n"
+                "  wpcap.dll（用户态 pcap API）\n"
+                "  Packet.dll（它的下层）\n"
+                "  NPCAP.sys（内核驱动，已签名）\n\n"
+                "然后把 NPCAP.sys 复制到 System32\\drivers 并 sc create + sc start。\n"
+                "start=demand 的驱动 sc start 即生效，**不需要重启**；随时可用「撤销」删掉。\n"
+                "需要管理员权限。继续？"):
+            return
+        self.log.log("正在解包并安装驱动…", "info")
+        self.lbl_progress.config(text="正在解包 / 装驱动…", foreground="#1f4e79")
+        self.app.bg.submit(lambda: ARP.portable_install(),
+                           on_done=self._portable_done,
+                           on_error=lambda e: self.log.log("解包安装失败: %s" % e, "err"))
+
+    def _portable_done(self, res):
+        ok, msg, results = res
+        for desc, okc, out in results:
+            self.log.log("%s：%s" % (desc, "成功" if okc else "失败"),
+                         "done" if okc else "err")
+            if not okc and out:
+                self.log.log("    %s" % out.splitlines()[-1][:160], "warn")
+        self.log.log(msg, "done" if ok else "err")
+        self._refresh_env()
+
+    def _portable_remove(self):
+        """撤销：sc stop + sc delete，并解除解包目录绑定。"""
+        if not self.app.confirm("将执行 sc stop NPCAP → sc delete NPCAP，并解除解包目录。\n"
+                                "（解出来的临时文件不会自动删除，重启后系统也可能已清空。）\n\n继续？"):
+            return
+        self.app.bg.submit(lambda: ARP.portable_remove(),
+                           on_done=lambda res: (
+                               self.log.log(res[1], "done" if res[0] else "err"),
+                               self._refresh_env()),
+                           on_error=lambda e: self.log.log("撤销失败: %s" % e, "err"))
 
     def _npcap_done(self, res):
         ok, note = res

@@ -2812,3 +2812,104 @@ ARP 页的行为：**只有在「后端不可用且找得到安装器」时**，
 3. **装 32 位组件这件事**：证据是安装器自带的诊断脚本引用了 SysWOW64 路径 —— 属于强证据，但不是我亲眼看到文件落地。
 看环境行是否变绿，再对一个可断网的测试机点「试运行 → 开始投毒」。
 
+
+---
+
+## 48. 本版改进（1.20.0：解包免装 —— 不跑安装器、不重启也能用 64 位）
+
+两个要求都落实了：① 把安装器拆开看懂；② 按你的思路「直接解压出来给 Python 用」。
+（下文路径为可读性用 `/` 书写，实际是 Windows 反斜杠路径。）
+
+### 一、安装器逐层拆解（x64/npcapSetup.exe）
+
+```
+npcapSetup.exe  10,460,672 B  PE32+ (x86-64)  GUI
+|- 头部/代码      192 KB   <- 只是个启动器
+|- NSIS 脚本      1.0 MB   <- NSIS-3 Unicode；$PLUGINSDIR 里是 nsExec.dll / System.dll
+`- 数据区         8.4 MB   <- 真正的东西全在这里，能直接扫出 PE
+```
+
+数据区里扫出 44~48 个内嵌 PE，去重 16 个，有用的这几个：
+
+| 文件 | 偏移 | 大小 | 类型 | 判据 |
+|---|---|---|---|---|
+| **wpcap.dll** | `0x97EDA8` | **478,208 B** | x64 DLL | 119 个导出，含 `pcap_activate`/`pcap_open`/`pcap_sendpacket`/`bpf_*` |
+| **Packet.dll** | `0x7F8928` | **208,384 B** | x64 DLL | 39 个导出，含 `PacketSendPacket`/`PacketOpenAdapter` |
+| **NPCAP.sys** | `0x2ADA58` | **55,808 B** | x64 驱动 | `subsystem=native`，导入 `ntoskrnl.exe`/`NDIS.SYS`/`fwpkclnt.sys`/`HAL.dll` |
+| wpcap.dll（x86） | `0x2377C0` | 407,040 B | i386 DLL | 同一套导出 |
+| Packet.dll（x86） | `0xC8F40` | 162,304 B | i386 DLL | 同上 |
+| 驱动（x86） | `0x54D70` | 44,032 B | i386 驱动 | 同一套导入 |
+| NPFInstall.exe | 多处 | 246~297 KB | 控制台 | 安装引擎（x86/x64/ARM64 各一份） |
+
+**依赖关系才是关键：**
+
+```
+wpcap.dll  --导入-->  packet.dll  -->  Device/NPCAP（内核驱动）
+   (壳)                  (真正干活的)            ^
+                                                |
+                              NPCAP.sys（start= demand）
+```
+
+`wpcap.dll` 的导入表只有 3 个 DLL：`packet.dll` / `WS2_32.dll` / `KERNEL32.dll`。
+**只解出 wpcap.dll 没用**，必须连 Packet.dll 一起；而 Packet.dll 又要连驱动。
+
+从 `Packet.dll` 的字符串能读出它要什么：
+
+```
+SYSTEM/CurrentControlSet/Services/NPCAP/Parameters
+npcap-%d        Device/NPF_WIFI        drivers/NPCAP.sys
+1.71   <- 版本号，这套是 Npcap 1.71
+```
+
+四个文件都带 **21,528 B 证书表**（签名存在），所以驱动能在开签名强制的 Win10 x64 上加载。
+
+### 二、「解压出来直接用」—— 可行，且我已在真样本上验证
+
+`platform/win/arp_l2.py` 新增 `extract_payloads()`：不依赖 7z、不依赖安装器，
+自己扫 PE 头 + 导出名 + 导入表，把三个文件认出来并落盘。本机实测输出：
+
+```
+dir     /tmp/extracted_npcap
+driver  /tmp/extracted_npcap/NPCAP.sys     55808 B
+packet  /tmp/extracted_npcap/Packet.dll   208384 B
+wpcap   /tmp/extracted_npcap/wpcap.dll    478208 B
+```
+
+**这是纯 Python 解析，在 Linux 上就跑通了 —— 这条链路本身已验证，不是推测。**
+
+### 三、为什么「解包 + sc 起驱动」不需要重启
+
+| 顾虑 | 事实 |
+|---|---|
+| 装驱动要重启吗 | **不需要**。`start= demand` 的服务 `sc start` 当场把驱动载入内核；重启只在「WinPcap 升级到 Npcap」这种情形才被提示 |
+| 会改系统吗 | 只写 `HKLM/SYSTEM/CurrentControlSet/Services/NPCAP` 一项 + 复制一个 .sys。`sc stop` + `sc delete` 撤干净；你们那套硬件还原重启后本来也全清 |
+| 会动网卡吗 | 不会重新枚举/重置网卡。Npcap 的 WFP callout（loopback 之类）我们**不装** —— 发 ARP 用不到 |
+| 需要管理员吗 | 需要（`sc create`/`start`），UAC 一次 |
+
+页面里因此变成三个按钮（只在后端不可用时出现）：
+
+| 按钮 | 做什么 | 重启 |
+|---|---|---|
+| **解包并使用（不装安装器 / 不重启）** | 解出 3 个文件 → 复制 `NPCAP.sys` 到 `System32/drivers` → `sc create NPCAP type= kernel start= demand` → `sc start NPCAP` → 后端指向解包目录 | **不需要** |
+| 跑官方安装器（`/S` 静默） | `ShellExecuteExW` + `runas` + `/S` | 一般不需要 |
+| 撤销（删驱动服务） | `sc stop` + `sc delete` | — |
+
+### 四、验收
+
+| 检查 | 结果 |
+|---|---|
+| `test_npcap_extract_payloads`（新增，**真样本**） | 从 `x64/npcapSetup.exe` 解出三件套，体积必须 478208 / 208384 / 55808；解出的仍是有效 PE 且位数=64；`wpcap.dll` 含 `pcap_open_live`/`pcap_sendpacket` 且引用 `packet.dll` |
+| `test_npcap_driver_commands`（新增） | `sc create` 必带 `start= demand`、`type= kernel`、服务名 `NPCAP`；`remove_commands` 有 stop+delete；`run_commands` 支持注入 runner 不真跑 sc |
+| arch / undef | **166 模块** 0 违规、0 问题 |
+| smoke / gui_smoke | ALL PASS / OK |
+| 截图 | `screenshot-arp.png` 重拍（Linux 上修复按钮按设计隐藏） |
+
+### 本版仍未在真机验证的（诚实清单）
+
+1. **`sc start NPCAP` 是否一次成功**：依赖「demand 启动 + 已签名」两点，但驱动绑 NIC 的过程没在 Windows 上看过；
+2. **`Packet.dll` 是否需要额外注册表参数**（`AdminOnly`/`LoopbackSupport`）：字符串显示它会读 `Services/NPCAP/Parameters`，我们没写这些值，缺省行为未验证；
+3. **`os.add_dll_directory` + 绝对路径 `WinDLL` 在同目录有 `Packet.dll` 时能否解析**：按 Win10 行为应该可以，未实测；
+4. **`sc create` 之后是否要求重启才让 NDIS 绑定**：理论上不需要，未实测。
+
+如果第 1/4 条真需要重启，那是这条路的上限 —— 但那时**官方安装器也一样需要**，
+区别只是我们的做法能一条命令撤干净。

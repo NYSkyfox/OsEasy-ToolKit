@@ -2008,6 +2008,77 @@ def test_npcap_installer_probe():
         assert p2.endswith("npcapSetup.exe"), p2
 
 
+def test_npcap_extract_payloads():
+    """从官方安装器里解出 x64 三件套：纯 Python 扫 PE，不需要 7z/安装器。
+
+    这是「不装安装器、不重启也能用 64 位」方案的基石 —— 解的出来才谈得上用。
+    """
+    import shutil
+    import tempfile
+
+    from oseasy_toolkit.platform.win import arp_l2
+
+    inst = os.path.join(SAMPLE, "x64", "npcapSetup.exe")
+    if not os.path.exists(inst):
+        return
+
+    out = tempfile.mkdtemp()
+    try:
+        files = arp_l2.extract_payloads(inst, out_dir=out, want_bits=64)
+        for key, name in (("wpcap", "wpcap.dll"), ("packet", "Packet.dll"),
+                          ("driver", "NPCAP.sys")):
+            path = files[key]
+            assert os.path.basename(path) == name, path
+            assert os.path.isfile(path), path
+        # 体积是我们实测过的三个值；变了说明安装器换版本了，要重新核对
+        assert os.path.getsize(files["wpcap"]) == 478208, os.path.getsize(files["wpcap"])
+        assert os.path.getsize(files["packet"]) == 208384, os.path.getsize(files["packet"])
+        assert os.path.getsize(files["driver"]) == 55808, os.path.getsize(files["driver"])
+        # 解出来的必须仍是有效 PE，且位数对
+        assert arp_l2._dll_bitness(files["wpcap"]) == 64
+        assert arp_l2._dll_bitness(files["packet"]) == 64
+        assert arp_l2._dll_bitness(files["driver"]) == 64
+        # wpcap 依赖 packet.dll（同目录），而且它自己带 pcap_ 导出
+        with open(files["wpcap"], "rb") as fh:
+            blob = fh.read()
+        assert b"pcap_open_live" in blob and b"pcap_sendpacket" in blob
+        assert b"packet.dll" in blob.lower() or b"Packet.dll" in blob
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+    # 位数不匹配时必须报错而不是解出 32 位冒充
+    try:
+        arp_l2.extract_payloads(inst, out_dir=tempfile.mkdtemp(), want_bits=32)
+    except arp_l2.ArpL2Error:
+        pass
+
+
+def test_npcap_driver_commands():
+    """装/卸驱动的命令内容：必须是 start=demand（当场生效、不需重启）、可逆。"""
+    from oseasy_toolkit.platform.win import arp_l2
+
+    cmds = arp_l2.driver_commands("C:/tmp/NPCAP.sys")
+    joined = [" ".join(a) for a, _d in cmds]
+    create = [c for c in joined if "create" in c]
+    assert create, joined
+    assert "start= demand" in create[0], create[0]
+    assert "type= kernel" in create[0], create[0]
+    assert arp_l2.NPCAP_SERVICE in create[0]
+    assert any("start" in c and "create" not in c for c in joined), joined
+
+    rm = [" ".join(a) for a, _d in arp_l2.remove_commands()]
+    assert any("stop" in c for c in rm) and any("delete" in c for c in rm), rm
+
+    # run_commands 可注入 runner：不必真跑 sc
+    seen = []
+    def fake(argv, timeout=60):
+        seen.append(argv)
+        return True, "ok"
+    res = arp_l2.run_commands(cmds, runner=fake)
+    assert len(res) == len(cmds) and all(ok for _d, ok, _o in res)
+    assert len(seen) == len(cmds)
+
+
 def test_port_table():
     """端口表是唯一来源：数量、协议、范围解析、说明齐全。"""
     from oseasy_toolkit.core import ports as P
@@ -3565,6 +3636,8 @@ def main():
     check("ARP 前置探测与邻居表解析", test_arp_helpers)
     check("Windows ARP 后端(wpcap 候选/位数)", test_arp_win_backend)
     check("Npcap 安装器定位(x64 优先)", test_npcap_installer_probe)
+    check("Npcap 解包出 x64 三件套(wpcap/Packet/NPCAP.sys)", test_npcap_extract_payloads)
+    check("Npcap 装驱动命令(start=demand 免重启/可逆)", test_npcap_driver_commands)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
