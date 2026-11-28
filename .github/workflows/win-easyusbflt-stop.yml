@@ -1,0 +1,47 @@
+# easyusbflt（USB 管控过滤驱动）为什么连管理员都 sc stop 不掉。
+#
+# 静态分析已知：它注册了 DriverUnload（0x16694），所以不是「没有卸载例程」；
+# 它挂在 USBSTOR / usbhub / usbccgp 等设备栈上（WDM 设备过滤器，不是 minifilter）。
+# 这个工作流负责回答最后一个问题：失败到底是「权限」还是「驱动拒绝卸载」。
+name: easyusbflt / stop
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ci/easyusbflt_stop.ps1"
+      - ".github/workflows/win-easyusbflt-stop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  investigate:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: 取代码（稀疏：只拉驱动与脚本）
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ci
+            samples/os-easy/easyusbflt.sys
+          sparse-checkout-cone-mode: false
+
+      - name: 环境概况
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          "sys: " + (Get-Item samples/os-easy/easyusbflt.sys).Length
+
+      - name: 复现 stop
+        shell: pwsh
+        run: ./ci/easyusbflt_stop.ps1
+
+      - name: 留档
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: easyusbflt-report
+          path: easyusbflt-out
+          if-no-files-found: ignore

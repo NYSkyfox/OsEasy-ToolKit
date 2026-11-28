@@ -1,0 +1,119 @@
+# -*- coding: utf-8 -*-
+<#
+.SYNOPSIS
+    easyusbflt（USB 管控过滤驱动）为什么连管理员都 sc stop 不掉？
+
+.DESCRIPTION
+    要区分的两种可能：
+      (A) 服务的安全描述符不给管理员 SERVICE_STOP 权限 -> 报拒绝访问(5)；
+      (B) 驱动本身拒绝卸载（挂着的设备栈没摘干净 / Unload 返回失败）-> 报 1052/1053/31。
+
+    做法：先按普通方式注册并启动，然后：
+      1. 打印服务 DACL（sc sdshow），看管理员到底有没有 STOP 权限；
+      2. 当前管理员身份 sc stop，记录错误码；
+      3. 用计划任务以 SYSTEM 身份再 stop 一次 —— 若 SYSTEM 能停而管理员不能，就是 (A)；
+      4. 都停不掉就是 (B)，并把 System 事件日志里 SCM 的记录抓下来。
+#>
+
+$ErrorActionPreference = 'Continue'
+$Service = 'easyusbflt'
+$Work = Join-Path $env:RUNNER_TEMP 'easyusbflt'
+New-Item -ItemType Directory -Force -Path $Work | Out-Null
+$Log = Join-Path $Work 'report.txt'
+$Out = Join-Path $env:GITHUB_WORKSPACE 'easyusbflt-out'
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
+
+function Say($text) { Write-Host $text; Add-Content -Path $Log -Value $text -Encoding utf8 }
+
+function Run($exe, [string[]]$arguments, [int]$timeoutSec = 60) {
+    $stdout = Join-Path $Work 'cmd.out'; $stderr = Join-Path $Work 'cmd.err'
+    Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
+    Say ('  $ ' + $exe + ' ' + ($arguments -join ' '))
+    $code = -1
+    try {
+        $p = Start-Process -FilePath $exe -ArgumentList $arguments -NoNewWindow -PassThru `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        if (-not $p.WaitForExit($timeoutSec * 1000)) { try { $p.Kill($true) } catch {} ; Say '    !! 超时' }
+        else { $code = $p.ExitCode }
+    } catch { Say ('    !! 启动失败: ' + $_.Exception.Message) }
+    $out = ''
+    foreach ($f in $stdout, $stderr) { if (Test-Path $f) { $out += (Get-Content $f -Raw -ErrorAction SilentlyContinue) + "`n" } }
+    foreach ($line in ($out -split "`n")) { if ($line.Trim()) { Say ('    ' + $line.TrimEnd()) } }
+    Say ('    -> exit=' + $code)
+    return @{ code = $code; out = $out }
+}
+
+function Explain([int]$code) {
+    if ($code -eq 0) { return '成功' }
+    try { return ('{0}: {1}' -f $code, (New-Object System.ComponentModel.Win32Exception($code)).Message) }
+    catch { return ('{0}' -f $code) }
+}
+
+Say '=== 0. 准备 ==='
+$src = 'samples/os-easy/easyusbflt.sys'
+$sys = Join-Path $env:SystemRoot 'System32\drivers\easyusbflt.sys'
+Copy-Item $src $sys -Force
+Say ('  驱动: ' + $sys + ' (' + (Get-Item $sys).Length + ' 字节)')
+$sig = Get-AuthenticodeSignature $sys
+Say ('  签名: ' + $sig.Status + ' / ' + $sig.SignerCertificate.Subject)
+
+Say ''
+Say '=== 1. 注册并启动 ==='
+Run 'sc.exe' @('stop', $Service) 30 | Out-Null
+Run 'sc.exe' @('delete', $Service) 30 | Out-Null
+Start-Sleep -Seconds 1
+$c = Run 'sc.exe' @('create', $Service, 'type=', 'kernel', 'start=', 'demand', 'error=', 'normal', 'binPath=', $sys, 'DisplayName=', 'EasyUsbFilter')
+if ($c.code -ne 0) { Say ('注册失败: ' + (Explain $c.code)) }
+$s = Run 'sc.exe' @('start', $Service)
+Say ('  启动: ' + (Explain $s.code))
+Run 'sc.exe' @('query', $Service) 30 | Out-Null
+
+Say ''
+Say '=== 2. 服务配置与 DACL ==='
+Run 'sc.exe' @('qc', $Service) 30 | Out-Null
+Say '  --- sc sdshow（看 BA 有没有 STOP 权限）---'
+Run 'sc.exe' @('sdshow', $Service) 30 | Out-Null
+
+Say ''
+Say '=== 3. 管理员身份 sc stop ==='
+$stop1 = Run 'sc.exe' @('stop', $Service)
+Say ('  管理员 stop: ' + (Explain $stop1.code))
+Run 'sc.exe' @('query', $Service) 30 | Out-Null
+
+Say ''
+Say '=== 4. SYSTEM 身份 sc stop（用计划任务）==='
+$taskName = 'EasyUsbStopTest'
+Run 'schtasks.exe' @('/delete', '/tn', $taskName, '/f') 30 | Out-Null
+$tr = ('cmd.exe /c sc stop ' + $Service + ' > ' + (Join-Path $Work 'sysstop.txt') + ' 2>&1')
+Run 'schtasks.exe' @('/create', '/tn', $taskName, '/tr', $tr, '/sc', 'once', '/st', '00:00', '/ru', 'SYSTEM', '/rl', 'HIGHEST', '/f') 45 | Out-Null
+Run 'schtasks.exe' @('/run', '/tn', $taskName) 45 | Out-Null
+Start-Sleep -Seconds 5
+if (Test-Path (Join-Path $Work 'sysstop.txt')) {
+    Say '  --- SYSTEM 侧输出 ---'
+    foreach ($line in (Get-Content (Join-Path $Work 'sysstop.txt'))) { Say ('    ' + $line) }
+} else { Say '  没有拿到 SYSTEM 侧输出' }
+Run 'sc.exe' @('query', $Service) 30 | Out-Null
+Run 'schtasks.exe' @('/delete', '/tn', $taskName, '/f') 30 | Out-Null
+
+Say ''
+Say '=== 5. 它到底挂在哪些设备栈上 ==='
+Run 'fltmc.exe' @('filters') 30 | Out-Null
+Say '  （若上面没有 easyusbflt，说明它不是 minifilter，而是 WDM 设备过滤器 —— 与导入表一致）'
+
+Say ''
+Say '=== 6. System 事件日志（SCM / 内核）==='
+$since = (Get-Date).AddMinutes(-10)
+$events = Get-WinEvent -FilterHashtable @{ LogName = 'System'; StartTime = $since } -ErrorAction SilentlyContinue |
+    Where-Object { $_.ProviderName -match 'Service Control Manager|Kernel' }
+foreach ($e in ($events | Select-Object -First 25)) {
+    $msg = ($e.Message -replace "`r?`n", ' ')
+    if ($msg.Length -gt 320) { $msg = $msg.Substring(0, 320) }
+    Say ('  [' + $e.TimeCreated.ToString('HH:mm:ss') + '] ' + $e.ProviderName + ' #' + $e.Id + ' ' + $msg)
+}
+
+Say ''
+Say '=== 7. 收尾 ==='
+Run 'sc.exe' @('delete', $Service) 30 | Out-Null
+Copy-Item (Join-Path $Work '*') $Out -Force -ErrorAction SilentlyContinue
+Say ('产物: ' + $Out)
+exit 0
