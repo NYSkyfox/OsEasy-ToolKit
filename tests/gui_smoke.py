@@ -159,7 +159,7 @@ def main():
         assert count_fields(app.unlock) >= 1, "解锁页缺步骤等待输入框"
 
         # 学生端密码（原「退出密码」）在「OsEasy 配置」页；默认路径必须指向 <安装目录>/skin/core.conf
-        pw = app.oseasy_config.password
+        pw = app.oseasy_config.core.password
         modal = os.path.basename(pw.v_conf.get())
         assert modal == "core.conf", pw.v_conf.get()
         assert "skin" in pw.v_conf.get().replace("\\", "/"), pw.v_conf.get()
@@ -171,29 +171,29 @@ def main():
         assert app.patch.password is pw
         # 两个子页：配置 / 服务；MMPC 控制必须在「服务」里（不在配置里）
         assert [app.oseasy_config.nb.tab(i, "text") for i in (0, 1)] == ["配置", "服务"]
-        svc_path = str(app.oseasy_config.btn_svc)
-        assert svc_path.startswith(str(app.oseasy_config.page_svc) + "."), svc_path
+        svc_path = str(app.oseasy_config.service.btn_svc)
+        assert svc_path.startswith(str(app.oseasy_config.service) + "."), svc_path
 
         # OsEasy 配置：11 个键都渲染出控件，且已从样本读出当前值
         from oseasy_toolkit.features.oseasy_config import CoreConf
         app.oseasy_config.v_dir.set(SAMPLE)
         pump(app, 0.6)                       # 等目录防抖 reload
-        off = {f.key for form in app.oseasy_config.forms for f in form.fields}
-        off |= set(app.oseasy_config.network.values())
+        off = {f.key for form in app.oseasy_config.core.forms for f in form.fields}
+        off |= set(app.oseasy_config.core.network.values())
         assert len(off) == 11, off
-        assert app.oseasy_config._field_values()["channel"] == "2"
+        assert app.oseasy_config.core.field_values()["channel"] == "2"
 
         # 网络区：自动检测 / 手动设置 互斥，勾哪边另一边整行置灰
         #（官方保存时只写被选中那一半，两边都可填会骗人）
-        net = app.oseasy_config.network
-        assert app.oseasy_config._field_values()["SearchType"] == "1", "样本是自动检测"
+        net = app.oseasy_config.core.network
+        assert app.oseasy_config.core.field_values()["SearchType"] == "1", "样本是自动检测"
         assert str(net.e_ip.cget("state")) == "disabled", net.e_ip.cget("state")
         assert str(net.e_channel.cget("state")) != "disabled"
         net.v_mode.set("0")
         pump(app, 0.1)
         assert str(net.e_channel.cget("state")) == "disabled"
         assert str(net.e_ip.cget("state")) != "disabled"
-        assert app.oseasy_config._field_values()["SearchType"] == "0"
+        assert app.oseasy_config.core.field_values()["SearchType"] == "0"
         net.v_mode.set("1")
         pump(app, 0.1)
 

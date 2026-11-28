@@ -561,7 +561,7 @@ class PatchTab(ttk.Frame):
     # 学生端密码（原「退出密码」）搬到「OsEasy 配置」页；这里保留旧路径转发，外部脚本按
     # app.patch.read_pw() / v_conf 访问仍然可用。
     password = property(lambda self: getattr(self.app, "oseasy_config", None)
-                        and self.app.oseasy_config.password)
+                        and self.app.oseasy_config.core.password)
     v_conf = property(lambda self: self.password.v_conf)
     v_stu = property(lambda self: self.password.v_stu)
     v_bmp = property(lambda self: self.fake_screen.v_bmp)

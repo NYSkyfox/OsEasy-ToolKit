@@ -26,8 +26,8 @@ try:
     app.nb.select(app.oseasy_config)
     app.oseasy_config.v_dir.set(SAMPLE)
     pump(app, 0.5)
-    app.oseasy_config.nb.select(app.oseasy_config.page_svc)
-    app.oseasy_config._refresh_side()
+    app.oseasy_config.nb.select(app.oseasy_config.service)
+    app.oseasy_config.service.refresh()
     pump(app, 0.8)
     from PIL import ImageGrab
     ImageGrab.grab().save(OUT)

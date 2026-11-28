@@ -2447,3 +2447,48 @@ features/oseasy_config/   conf / schema / apply / service（原封不动，只�
 1. `ttk.Spinbox` 箭头点击在 Windows 上的手感与步进（Linux 上只验证了 `_clamp_channel` 逻辑与控件类型）；
 2. 服务子页两个按钮在 Linux 上按设计置灰，真机（Windows + 管理员）路径未跑过。
 
+---
+
+## 42. 本版重构（1.18.7：一个子页一个文件，`tab.py` 只做容器）
+
+你指出的问题很实在：`tab.py` 这个名字既没表达内容，又把安装目录、两个子页、日志、保存、
+服务控制全塞在一个 377 行的类里 —— 改配置要读服务代码，改服务要读配置代码。
+
+### 现在的文件划分
+
+| 文件 | 行数 | 职责 |
+|---|---|---|
+| `tab.py` | 148 | **只做容器**：安装目录行、Notebook、共用日志、目录输入防抖 |
+| `core_config.py` | 158 | 子页「配置」：网络 + 4 组字段 + 只读行 + 学生端密码 + 保存 |
+| `service.py` | 130 | 子页「服务」：MMPC 服务状态/重启 + 结束学生端进程 + 本机角色 |
+| `network.py` | 134 | 「网络」分组：自动检测 / 手动设置 两行互斥单选 + 频道 Spinbox |
+| `form.py` | 75 | 其余分组：按 schema 字段表生成控件 |
+| `password.py` | 125 | 学生端密码：读 / 写 `/Password/` |
+
+（`form.py` / `password.py` / `network.py` 本来就是独立文件，这次没动。）
+
+### 解耦怎么做的
+
+- **依赖单向注入**：子页在构造时拿到 `app` / `v_dir` / `log` 三个外部依赖，**兄弟页之间不互相 import、不互相访问**。
+  `CoreConfigPage` 不知道有 `ServicePage` 这回事，反之亦然。
+- **外层只留两个对外动作**：`reload()`（读盘 → 刷两个子页 → 回填状态文字）与 `save()`（转发 + 刷新）。
+  其余全部下沉到子页。
+- **状态文字通过返回值传递**，不用回调、不用共享变量：`CoreConfigPage.load()` 返回 `(文字, 颜色)`，
+  外层拿它更新安装目录行的 label。
+- **同一目录下两个 `service.py` 不冲突但要分清**：
+  `app/gui/pages/oseasy_config/service.py` 是**界面**，`features/oseasy_config/service.py` 是**逻辑**
+  （`sc query/stop/start` 与状态解析）。GUI 那份 import 时用 `service as mmpc_svc` 显式区分。
+
+### 兼容
+
+`app.patch.password` 的转发目标从 `app.oseasy_config.password` 改成 `app.oseasy_config.core.password`，
+`app.patch.read_pw()` / `set_pw()` 行为不变；`app.oseasy_config.save()` / `.reload()` 仍在外层可用。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| arch / undef | **163 模块** 0 违规、0 问题 |
+| selftest / smoke / gui_smoke | OK / ALL PASS / OK |
+| 截图 | 20 张重拍（源码指纹变了；界面像素未变，两张配置子页图仍与之前一致） |
+

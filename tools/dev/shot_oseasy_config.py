@@ -25,7 +25,7 @@ try:
     app.nb.select(app.oseasy_config)
     app.oseasy_config.v_dir.set(SAMPLE)
     pump(app, 0.5)
-    app.oseasy_config.password.load(silent=False)   # 密码已改成自动读取，这里强制刷一次并让日志可见
+    app.oseasy_config.core.password.load(silent=False)   # 密码已改成自动读取，这里强制刷一次并让日志可见
     pump(app, 1.0)
     from PIL import ImageGrab
     ImageGrab.grab().save(OUT)
