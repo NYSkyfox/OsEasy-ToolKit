@@ -1904,6 +1904,40 @@ def test_cli_end_to_end():
     assert text == "OSeasy", text
 
 
+def test_arp_helpers():
+    """ARP 页的前置探测与邻居表解析（界面据此自动填 MAC，不让人手抄）。
+
+    解析全是纯函数，用 /proc 的真实格式做样例；跨平台都能跑。
+    """
+    from oseasy_toolkit.features.discovery import arp
+
+    table = (
+        "IP address       HW type     Flags       HW address            Mask     Device\n"
+        "10.13.0.57       0x1         0x2         aa:bb:cc:dd:ee:57     *        eth0\n"
+        "10.13.0.200      0x1         0x0         00:00:00:00:00:00     *        eth0\n"
+        "10.13.0.9        0x1         0x2         00:00:00:00:00:00     *        eth0\n"
+        "garbage line\n"
+    )
+    rows = arp.parse_proc_net_arp(table)
+    assert len(rows) == 1, rows
+    assert rows[0] == {"ip": "10.13.0.57", "mac": "AA:BB:CC:DD:EE:57", "iface": "eth0"}
+
+    route = (
+        "Iface\tDestination\tGateway\t\tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+        "eth0\t00000000\t0100130A\t\t0003\t0\t0\t100\t00000000\t0\t0\t0\n"
+        "docker0\t0000110A\t00000000\t\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n"
+    )
+    assert arp.parse_proc_net_route(route) == "eth0"
+    assert arp.parse_proc_net_route("") == ""
+
+    ok, why = arp.available()
+    assert isinstance(ok, bool) and why
+    if not hasattr(socket, "AF_PACKET"):
+        assert ok is False and "AF_PACKET" in why
+    assert isinstance(arp.list_ifaces(), list)
+    assert arp.mac_of("192.0.2.123") == ""      # 查不到就是空串，不能瞎猜
+
+
 def test_port_table():
     """端口表是唯一来源：数量、协议、范围解析、说明齐全。"""
     from oseasy_toolkit.core import ports as P
@@ -3458,6 +3492,7 @@ def main():
     check("勾选符号统一(不用[x])", test_no_cross_mark_checkboxes)
     check("README 截图与界面对应(改了要重拍)", test_screenshots_fresh)
     check("CLI 端到端(patch --list / mmpc 发包 / 密码读写)", test_cli_end_to_end)
+    check("ARP 前置探测与邻居表解析", test_arp_helpers)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
