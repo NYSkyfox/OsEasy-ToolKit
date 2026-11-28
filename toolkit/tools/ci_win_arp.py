@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import traceback
 
 def _force_utf8():
@@ -240,6 +241,30 @@ def c_portable(install_dir):
     return msg
 
 
+def c_run_installer():
+    """跑官方安装器（/S 静默）：Npcap 是 NDIS LWF 驱动，必须经 INF 注册，
+    只 sc create/start 会报 error 31 —— 所以这条路才是「不重启」的现实选项。
+    """
+    if sys.platform != "win32":
+        raise Skip("非 Windows")
+    from oseasy_toolkit.features.discovery import arp
+    path = CTX.get("installer")
+    if not path:
+        raise Skip("没有安装器")
+    ok, note = arp.install(silent=True, timeout=300)
+    DETAIL.append("  提权运行（ShellExecuteEx runas）：%s → %s" % (ok, note))
+    if not ok:
+        # 已经是管理员时不必走 runas，直接起进程更可靠（CI 里没有交互桌面）
+        try:
+            proc = subprocess.run([path, "/S"], capture_output=True, timeout=300)
+            DETAIL.append("  直接运行 /S：返回码 %s" % proc.returncode)
+            ok = proc.returncode == 0
+        except Exception as exc:
+            DETAIL.append("  直接运行失败：%s" % exc)
+    time.sleep(8)      # 给驱动绑定留点时间
+    return "安装器%s" % ("完成" if ok else "未成功")
+
+
 def c_backend():
     from oseasy_toolkit.features.discovery import arp
     kind, note = arp.backend()
@@ -328,6 +353,8 @@ def main(argv=None):
     parser.add_argument("--installer", default="", help="直接指定安装器路径")
     parser.add_argument("--portable", action="store_true",
                         help="解包 + sc create/start（不跑安装器、不重启）")
+    parser.add_argument("--run-installer", action="store_true",
+                        help="跑官方安装器 /S（Npcap 必须经 INF 注册驱动）")
     parser.add_argument("--scan", action="store_true", help="扫描本机网段")
     parser.add_argument("--no-remove", action="store_true", help="验证完不撤销驱动服务")
     parser.add_argument("--json-out", default="", help="把结论写成 JSON")
@@ -356,6 +383,8 @@ def main(argv=None):
     if args.portable:
         check("解包并使用（sc create/start）", lambda: c_portable(args.installer_dir),
               severity="warn")
+    if args.run_installer:
+        check("官方安装器（/S 静默）", c_run_installer, severity="warn")
     check("后端可用", c_backend, severity="warn")
     check("Npcap 设备列表", c_devices, severity="warn")
     check("发帧", c_send, severity="warn")

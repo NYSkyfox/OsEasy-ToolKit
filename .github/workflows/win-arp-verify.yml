@@ -22,6 +22,10 @@ on:
         description: "扫描本机网段"
         type: boolean
         default: true
+      run_installer:
+        description: "跑官方安装器 /S（Npcap 必须经 INF 注册驱动，sc create/start 不够）"
+        type: boolean
+        default: true
   push:
     paths:
       - "toolkit/**"
@@ -72,6 +76,7 @@ jobs:
           $extra = @()
           if ("${{ inputs.portable }}" -ne "false") { $extra += "--portable" }
           if ("${{ inputs.scan }}" -ne "false") { $extra += "--scan" }
+          if ("${{ inputs.run_installer }}" -ne "false") { $extra += "--run-installer" }
           python toolkit/tools/ci_win_arp.py --installer samples/os-easy/x64/npcapSetup.exe --json-out arp-report.json @extra
           $code = $LASTEXITCODE
           if (Test-Path arp-report.json) { Get-Content arp-report.json | Select-Object -Last 6 }
@@ -82,6 +87,7 @@ jobs:
         shell: pwsh
         run: |
           sc.exe query NPCAP
+          arp -a
           ipconfig /all | Select-String -Pattern "Description|Physical Address|IPv4 Address|Default Gateway" | Select-Object -First 12
 
       - name: 报告留档
