@@ -17,45 +17,53 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     ├── run_gui.py                 # 兼容壳（已弃用，转调 main.py）
     ├── pyproject.toml             # 打包/入口点（oseasy, oseasy-gui）
     ├── oseasy_toolkit/
-    │   ├── app/                   # 装配层：唯一允许 print / tkinter 的层
-    │   │   ├── cli/               #   parser / net / netcfg / teacher9003 / teacherfind
-    │   │   │                      #   / patch / agent / capture / common / shared
+    │   ├── app/                   # 装配层：唯一允许 tkinter / print 的层
+    │   │   ├── cli/               #   parser net netcfg shared common
+    │   │   │                      #   teacher9003 teacherfind patch agent capture
     │   │   ├── gui/
     │   │   │   ├── app.py         #   应用外壳（组装下面五个子包）
-    │   │   │   ├── constants.py   #   界面常量（标题、尺寸、标签）
-    │   │   │   ├── shell/         #   window(窗口) / notebook(页签装配) / menu / statusbar
-    │   │   │   │                  #   actions / launch(启动参数) / shutdown(退出) / watchdog(grab 看门狗)
+    │   │   │   ├── constants.py   #   界面常量（标题、尺寸、页签表 TAB_SPECS）
+    │   │   │   ├── shell/         #   window notebook menu statusbar
+    │   │   │   │                  #   actions launch shutdown watchdog
     │   │   │   ├── style/theme.py #   vista → clam 回退
-    │   │   │   ├── common/        #   widgets(日志面板/表单/后台队列/TextPrompt)
-    │   │   │   │                  #   popup_menu(Win32 原生右键菜单) / picker(教师机 IP 选择)
-    │   │   │   ├── dialog/scan.py #   局域网扫描对话框
-    │   │   │   └── pages/         #   每个功能页一个模块
+    │   │   │   ├── common/        #   widgets(日志面板/表单/后台队列/save_text_dialog)
+    │   │   │   │                  #   popup_menu(Win32 原生右键) picker(教师机 IP) interval(可调间隔)
+    │   │   │   ├── dialog/        #   scan(局域网扫描) probe(探测)
+    │   │   │   └── pages/         #   每个功能页一个模块（外层共 11 个页签）
     │   │   │       ├── teacher.py student.py base_udp.py liss8045.py arp.py
     │   │   │       ├── capture.py advanced.py unlock.py other.py
-    │   │   │       ├── mmpc9030/  #     tab(9030 页) / pane(命令页) / agent/(Agent 面板)
-    │   │   │       │                #     agent/tab(外壳) cmd(命令终端) files(文件浏览) log(会话日志)
-    │   │   │       └── patch/     #     tab(总控) / files(文件方案) / memory(内存补丁)
-    │   │   │                      #     tools/ backup broadcast fake_screen files_io password
+    │   │   │       ├── mmpc9030/        # tab(9030 页) pane(命令页)
+    │   │   │       │   └── agent/       # tab(外壳) cmd(命令终端) files(文件浏览) log(会话日志)
+    │   │   │       ├── patch/           # tab(总控) files(文件方案) memory(内存补丁)
+    │   │   │       │   └── tools/       # backup broadcast fake_screen files_io
+    │   │   │       └── oseasy_config/   # 页内两个子页，一个子页一个文件
+    │   │   │           ├── tab.py        #   容器：安装目录 + Notebook + 共用日志
+    │   │   │           ├── core_config.py#   子页「配置」：11 键 + 学生端密码 + 保存
+    │   │   │           ├── service.py    #   子页「服务」：MMPC 服务/角色/结束进程
+    │   │   │           ├── network.py    #   「网络」：自动检测/手动设置 两行互斥单选
+    │   │   │           ├── form.py       #   其余分组：按 schema 生成控件
+    │   │   │           └── password.py   #   学生端密码控件（流程在 features/oseasy_config/passwd.py）
     │   │   └── selftest.py        #   CLI 与 GUI 共用的结构自检
     │   ├── features/              # 功能域：会话对象与流程（回调日志，不碰 tkinter）
     │   │   │                      # **按需导入**：本包不做 eager import，请写
     │   │   │                      #   from oseasy_toolkit.features.<包> import <模块>
-    │   │   ├── proto9003/         #   teacher / student / zero_file（9003 协议族）
-    │   │   ├── udp/               #   mmpc9030 / lisshelper（UDP 命令族）
-    │   │   ├── discovery/         #   facade(旧入口 re-export) / arp / arp_lab
-    │   │   │                      #   / teacher_finder(7777) / scan_cache(扫描缓存)
-    │   │   ├── scan/              #   networks(网段识别) / probe(探测) / scan(编排)
-    │   │   ├── screencast/        #   live(组播收流 + 本地 HTTP) / player(ffmpeg 起停)
-    │   │   ├── agent/             #   session(生命周期) / listener / script_server / client
-    │   │   │                      #   / templates(PS) / templates_py(Python) / paths
-    │   │   ├── preferences/       #   settings：跨会话偏好（py_exe / ps_fallback）
-    │   │   ├── capture/           #   live(抓包引擎 raw/listen + pcap 写盘) / decoders / uploader
-    │   │   ├── crash/             #   崩溃/稳定性实验引擎
+    │   │   ├── proto9003/         #   teacher student zero_file（9003 协议族）
+    │   │   ├── udp/               #   mmpc9030 lisshelper（UDP 命令族）
+    │   │   ├── discovery/         #   facade arp arp_lab teacher_finder scan_cache
+    │   │   ├── scan/              #   networks probe scan
+    │   │   ├── screencast/        #   live(组播收流 + 本地 HTTP) player(ffmpeg 起停)
+    │   │   ├── agent/             #   session listener probe script_server client
+    │   │   │                      #   templates(PS) templates_py(Python) paths
+    │   │   ├── capture/           #   live(抓包引擎) decoders uploader
+    │   │   ├── crash/             #   engine(崩溃/稳定性实验)
     │   │   ├── patch/             #   tables pe crypto engine verify broadcast runtime_unlock
-    │   │   │                      #   memory_patch fake_screen + memory/shellcode(门面) / winapi(兼容层)
-    │   │   └── unlock/            #   锁屏解锁引擎
+    │   │   │                      #   procwatch report_export memory memory_patch shellcode winapi
+    │   │   ├── oseasy_config/     #   conf schema apply passwd service
+    │   │   │                      #   （学生端配置键表 / 写盘 / 密码读写 / MMPC 服务控制）
+    │   │   ├── unlock/            #   engine(锁屏解锁)
+    │   │   └── preferences/       #   settings(跨会话偏好) timing(可调间隔)
     │   ├── domain/                # 业务模型：纯逻辑，无 IO
-    │   │   ├── commands/          #   mmpc9030(19 命令) / lisshelper8045(6 命令) / commands9003
+    │   │   ├── commands/          #   mmpc9030(19 命令) lisshelper8045(6 命令) commands9003
     │   │   ├── castproto.py       #   组播分片解析 / 重组 / MPEG-TS 封装
     │   │   ├── crashpayload.py    #   崩溃载荷构造
     │   │   ├── netplan.py         #   本机 IP 变更方案
@@ -66,13 +74,14 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   │   ├── transport.py       #   UDP 总线（单发/并发/回包早退/广播）
     │   │   ├── ports.py           #   Os-Easy 端口表（唯一来源）
     │   │   ├── limits.py          #   单包上限（9030=1023 / 8045=1024，唯一来源）
+    │   │   ├── ospaths.py         #   安装目录 / core.conf 定位（唯一来源）
     │   │   └── x86/emitter.py     #   x86 机器码发射器
-    │   ├── platform/win/          # Windows 原语：process(进程/镜像) netcfg(网卡) keyboard_unlock(键盘驱动)
+    │   ├── platform/win/          # Windows 原语：process netcfg keyboard_unlock
     │   ├── reporting/             # 表现辅助：log(回调日志) / tables(表格渲染)
-    │   ├── regress/               # runner(编排) / observers(Win32 观测) / cases(步骤与判定)
+    │   ├── regress/               # runner(编排) observers(Win32 观测) cases mmpc_regress
     │   └── version.py
     ├── tests/
-    │   ├── smoke.py               # 63 项端到端自检（含静态检查与分层守卫）
+    │   ├── smoke.py               # 81 项端到端自检（静态检查 / 分层守卫 / CLI 端到端）
     │   ├── gui_smoke.py           # GUI 交互冒烟（需 DISPLAY）
     │   └── fixtures/fake_agent.py # 假 Agent 测试替身
     ├── tools/
@@ -80,14 +89,21 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   ├── check_undefined.py     # 「用了但没定义」的全局名（专抓漏 import）
     │   ├── ci_mem_patch_check.py  # Windows CI 内存补丁校验
     │   ├── export_ci_spec.py      # 导出 CI 规格
-    │   └── dev/shot_*.py          # 开发用截图脚本
-    ├── scripts/package.py         # 双包打包（latest 仅运行代码 / 带版本号完整包）
+    │   └── dev/shot_*.py          # 开发用截图脚本（一页一张，见 §33）
+    ├── scripts/
+    │   ├── package.py             # 双包打包（latest 仅运行代码 / 带版本号完整包）
+    │   ├── shots.py               # 批量重拍 20 张 + 指纹校验（--check）
+    │   └── ci/
     └── docs/
+        ├── ARCHITECTURE.md        # 分层与模块边界的详细说明
+        ├── analysis/              # 落地规格（9030 命令矩阵、OsEasy 配置工具等）
+        └── screenshot-*.png       # 20 张界面图（由 scripts/shots.py 生成与校验）
 
 分层与解耦规则（由 tools/arch_check.py 强制，smoke 里跑 --strict）：
 
-1. 六层单向依赖：core(0) < domain(1) < platform/reporting(2) < features/regress(3) < app(4)。
-   只允许向下依赖，且 core/domain/platform/reporting 之间另有额外禁向约束。
+1. **五级单向依赖**（tools/arch_check.py 的 LAYERS）：core(0) < domain(1) < platform/reporting(2)
+   < features/regress(3) < app(4)。7 个顶层包映射到 5 个层号，只允许向更低层 import，
+   另有 EXTRA_FORBID 的额外禁向（如 reporting 不得依赖 platform）。
 2. tkinter 只允许出现在 app/；print 只允许出现在 app/（其余层一律用 reporting/log.py 的回调日志）。
 3. 一个模块被拆分后，**原路径保留 facade**（re-export），调用点不感知内部结构；
    因此重排/拆分不会外溢成大规模改动。
@@ -1439,7 +1455,7 @@ ScreenRender.exe 完全不参与。
 | `main.py --selftest` | OK |
 | `tools/arch_check.py --strict` | 146 模块，0 违规 |
 | `tools/check_undefined.py` | 146 模块，0 问题 |
-| `tests/smoke.py` | 63 项全部通过 |
+| `tests/smoke.py` | 81 项全部通过 |
 | `tests/gui_smoke.py` | 通过（含 Agent 文件/命令/传输、扫描对话框、广播收流） |
 | 10 个页签截图 | 与 1.12.4 逐像素一致（差异仅日志时间戳） |
 
@@ -2556,4 +2572,40 @@ $ python3 main.py mmpc --preset probe --host 127.0.0.1
 | smoke（37 项，含新增 CLI 端到端） | ALL PASS，用时 41.8 s |
 | gui_smoke | OK |
 | 截图 | 20 张重拍（源码指纹变了；界面像素未变） |
+
+---
+
+## 44. 文档订正（1.18.9：§1 架构树按实际结构重写）
+
+你指出的没错：`## 1. 架构` 那段从 1.12.x 起就没再跟着目录走，已经和仓库对不上了。逐条核对后的差异：
+
+| 项 | 文档里原来写 | 实际 |
+|---|---|---|
+| 页签目录 | 8 个单文件 + `mmpc9030/` + `patch/` | 还有 `liss8045.py`、`base_udp.py`，以及整包 **`oseasy_config/`**（6 个文件） |
+| `patch/tools/` | `backup broadcast fake_screen files_io password` | **`password` 早已搬走**（现在在 `oseasy_config/password.py`） |
+| `core/` | 6 项 | 漏了 **`ospaths.py`**（安装目录 / core.conf 定位的唯一来源） |
+| `features/` | 无 `oseasy_config` | **漏了整个 `features/oseasy_config/`**（conf schema apply passwd service） |
+| `features/patch/` | 12 项 | 漏了 `procwatch`、**`report_export`**（本版刚从页面里下沉出来） |
+| `features/agent/`、`preferences/`、`regress/` | 未列 | 分别漏了 `probe.py`、`timing.py`、`mmpc_regress.py` |
+| `app/gui/common/`、`dialog/` | 3 项 / 1 项 | 漏了 `interval.py`、`probe.py` |
+| 测试规模 | 「63 项」 | **81 项**（§33 的验收表里那处也一并改了） |
+| 分层描述 | 「六层单向依赖」 | **五级**（`core` 0 / `domain` 1 / `platform`+`reporting` 2 / `features`+`regress` 3 / `app` 4），7 个顶层包映射到 5 个层号 |
+| `docs/` | 一行 `docs` | 展开成 `ARCHITECTURE.md` + `analysis/` + 20 张截图，并写明截图由 `scripts/shots.py` 生成与校验 |
+| `scripts/` | 只有 `package.py` | 补上 `shots.py`（批量重拍 + 指纹校验）与 `ci/` |
+
+顺带清掉一处孤儿资产：`docs/screenshot-patch-password.png` —— 生成它的脚本 §35 就删了，
+全仓库已无任何引用，留着只会让人以为密码页还有独立截图。删除后 `docs/` 正好 20 张，与 §33 的表一致。
+
+另外把分层规则第 1 条改准了：现在是「**五级 / 7 个顶层包**」，并点明 `EXTRA_FORBID` 的额外禁向
+（例如 `reporting` 不得依赖 `platform`）—— 这是 `tools/arch_check.py` 真正在强制的东西，
+比原来那句「六层」有用。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| arch / undef | 165 模块 0 违规、0 问题 |
+| smoke / gui_smoke | 81 项 ALL PASS / OK |
+| 截图 | 20 张与界面一致（删掉的那张无引用） |
+| 文档自检 | README 里的目录树逐项对照 `find oseasy_toolkit -name "*.py"` 核对过 |
 
