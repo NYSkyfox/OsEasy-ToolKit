@@ -212,7 +212,11 @@ class TargetSection(ttk.LabelFrame):
         if not cidr:
             self.log("网卡 %s 没有 IPv4 地址，无法确定网段" % row["name"], "err")
             return
-        self.log("正在扫描 %s …（发 ARP 请求，1~2 秒）" % cidr, "info")
+        scope = ARP.scan_scope(cidr, row["ip"])
+        if scope != cidr:
+            self.log("网段 %s 太大（%d 个地址），收到 %s 扫 —— 同一广播域够用"
+                     % (cidr, 2 ** (32 - int(cidr.split("/")[-1])), scope), "info")
+        self.log("正在扫描 %s …（发 ARP 请求，1~2 秒）" % scope, "info")
         self.lbl_count.config(text="扫描中…")
 
         def progress(done, total):
@@ -220,7 +224,7 @@ class TargetSection(ttk.LabelFrame):
                 text="扫描中 %d/%d" % (done, total)))
 
         self.app.bg.submit(
-            lambda: ARP.scan_cidr(cidr, row["name"], timeout=1.6, on_progress=progress),
+            lambda: ARP.scan_cidr(scope, row["name"], timeout=1.6, on_progress=progress),
             on_done=lambda rows: self._scan_done(rows, cidr),
             on_error=lambda exc: (self.log("扫描失败：%s" % exc, "err"),
                                   self._sync_count()))

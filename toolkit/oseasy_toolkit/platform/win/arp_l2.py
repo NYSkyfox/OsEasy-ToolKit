@@ -486,6 +486,17 @@ def _scan_pes(blob, min_size=8192, max_size=8 * 1024 * 1024):
     return out
 
 
+def _cert_end(blob, dd):
+    """安全目录的结束偏移（相对 PE 头）；没有证书表返回 0。"""
+    try:
+        sec_off, sec_size = struct.unpack_from("<II", blob, dd + 8 * 4)
+    except Exception:                                  # noqa: BLE001 - 尽力而为
+        return 0
+    if not sec_size:
+        return 0
+    return sec_off + sec_size
+
+
 def _pe_at(blob, off, min_size, max_size):
     try:
         if blob[off:off + 2] != b"MZ":
@@ -517,6 +528,10 @@ def _pe_at(blob, off, min_size, max_size):
             rp = struct.unpack_from("<I", blob, base + 20)[0]
             secs.append((va, max(vs, rs), rp))
             end = max(end, rp + rs)
+        # 证书表（IMAGE_DIRECTORY_ENTRY_SECURITY，索引 4）用的是**文件偏移**，通常落在最后一个
+        # 节区之后。只按节区算长度会把它整段截掉 —— 截出来的驱动没有签名，Windows 会
+        # 直接拒绝加载（真机上 sc start 报 error 193）。真机跑过一次才发现的。
+        end = max(end, _cert_end(blob, dd))
         if not secs or not (min_size <= end <= max_size) or off + end > len(blob):
             return None
 

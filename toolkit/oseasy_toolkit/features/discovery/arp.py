@@ -462,6 +462,30 @@ def recv_l2(device, seconds=1.5, install_dir=None):
 # 以前让用户「先 ping 一下目标」——这就是典型的「加了个功能却没人会用」。
 # 现在直接发 ARP 请求把整段的活机器问出来，列表里点选即可。
 
+#: 单次扫描最多展开多少个主机地址（再多就只是慢，没有意义）
+SCAN_MAX_HOSTS = 1024
+
+
+def scan_scope(cidr, my_ip=""):
+    """实际要扫的范围：网段过大就收窄到本机所在的 /24。
+
+    机房/校园网常见 /16、/20，一次展开几千个地址既慢又吵，而「断网」从来只需要本网段。
+    收窄后仍能覆盖同广播域的目标；跨 /24 的目标本来也不在同一广播域，投毒对它无效。
+    """
+    try:
+        net = ipaddress.ip_network(cidr, strict=False)
+    except (TypeError, ValueError):
+        return cidr
+    if net.num_addresses <= SCAN_MAX_HOSTS + 2:
+        return cidr
+    if my_ip:
+        try:
+            return str(ipaddress.ip_network("%s/24" % my_ip, strict=False))
+        except ValueError:
+            return cidr
+    return cidr
+
+
 def scan_cidr(cidr, iface=None, timeout=1.6, on_progress=None):
     """扫描网段，返回 [{"ip","mac"}]（已排序，排除本机）。
 
@@ -473,8 +497,8 @@ def scan_cidr(cidr, iface=None, timeout=1.6, on_progress=None):
         raise ArpError("没有可用网卡（Linux 读 /sys/class/net，Windows 需要 Npcap）")
     if not row["mac"]:
         raise ArpError("网卡 %s 读不到 MAC" % row["name"])
-    hosts = expand_cidr(cidr)
     my_ip = row["ip"] or "0.0.0.0"
+    hosts = expand_cidr(scan_scope(cidr, my_ip))
     my_mac = row["mac"]
     for index, ip in enumerate(hosts):
         if my_ip and ip == my_ip:
@@ -729,5 +753,5 @@ __all__ = ["ArpError", "ETH_ARP", "backend", "available", "build_arp",
            "parse_arp_frames", "parse_ip_addr", "parse_proc_net_arp",
            "parse_proc_net_route", "parse_route_table", "parse_win_arp", "poison",
            "portable_available", "portable_install", "portable_remove", "recv_l2",
-           "restore", "run_lab", "scan_cidr", "send_l2", "subnet_of"]
+           "restore", "run_lab", "scan_cidr", "scan_scope", "send_l2", "subnet_of"]
 

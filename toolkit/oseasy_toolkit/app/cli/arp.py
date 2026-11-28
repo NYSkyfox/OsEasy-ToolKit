@@ -97,9 +97,12 @@ def _scan(args):
     if not cidr:
         print("网卡 %s 没有 IPv4 地址，无法确定网段；用 --cidr 指定" % row["name"])
         return 2
-    print("扫描 %s（%s）…" % (cidr, row["name"]))
+    scope = ARP.scan_scope(cidr, row["ip"])
+    if scope != cidr:
+        print("网段 %s 太大，收到 %s 扫（同一广播域够用）" % (cidr, scope))
+    print("扫描 %s（%s）…" % (scope, row["name"]))
     try:
-        rows = ARP.scan_cidr(cidr, row["name"], timeout=args.timeout)
+        rows = ARP.scan_cidr(scope, row["name"], timeout=args.timeout)
     except Exception as exc:
         print("扫描失败：%s" % exc)
         return 2

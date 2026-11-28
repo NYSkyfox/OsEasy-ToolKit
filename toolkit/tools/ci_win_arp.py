@@ -291,10 +291,11 @@ def c_scan():
     cidr = arp.subnet_of(row["name"])
     if not cidr:
         raise Skip("网卡没有 IPv4，算不出网段")
-    rows = arp.scan_cidr(cidr, row["name"], timeout=1.5)
+    scope = arp.scan_scope(cidr, row["ip"])
+    rows = arp.scan_cidr(scope, row["name"], timeout=1.5)
     for item in rows[:10]:
         DETAIL.append("  %s  %s" % (item["ip"], item["mac"]))
-    return "%s 扫到 %d 台" % (cidr, len(rows))
+    return "%s 扫到 %d 台" % (scope, len(rows))
 
 
 def c_remove():
