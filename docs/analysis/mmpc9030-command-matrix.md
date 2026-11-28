@@ -18,7 +18,7 @@
 | 6 | quit | 结束 MMPC io_context（服务主体返回） | **MMPC.exe 自身** `FUN_00426300` | SCM 发 `STOP(1)`/`SHUTDOWN(5)` | 中（可远程停服务，绕过 SCM） |
 | 7 | uninstall | 读 `add.map` 逐条删除 `MMC_*` 防火墙规则 | UnInstall.exe `0x413e3c` | 卸载器流程 | 中（解除防火墙管控痕迹） |
 | 8 | start-teacher | **写 `TeaSide.ini [TeaSide] Flag=1`** 后以登录用户身份启动 `Teacher.exe` | Student.exe `FUN_004a3c20` | **合法教师加密狗连接成功回调 `FUN_004b1680` → `FUN_004a5950`**；另一路 `FUN_004bcc60`（含 `TurnOffTeacher`） | **高**（远程改角色 + 拉起教师端） |
-| 9 | killallproc | 把 `cmd1`/`cmd3` 写入 `kill1.bat`/`kill3.bat` 并以 SYSTEM 执行 | Student.exe `FUN_004a3770` | **学生端弹出菜单项**：父函数 `FUN_00493a80` 在 `FUN_0049d230` 内登记为回调（`0x49ec03`/`0x49ec5a`），菜单 XML=`StudentPopuoMenu-*.xml`  [菜单项名 未验证] | **最高**（等价 SYSTEM 任意命令） |
+| 9 | killallproc | 把 `cmd1`/`cmd3` 写入 `kill1.bat`/`kill3.bat` 并以 SYSTEM 执行 | Student.exe `FUN_004a3770` | **不是菜单项**：`FUN_00493a80` 的 `param_1 == 0x29` 动作码分支（退出并清理），仅以回调注册于 `FUN_0049d230` | **最高**（等价 SYSTEM 任意命令） |
 | 10 | set-teaAndStu-ip | 存 `teaIp`/`stuIp`；在 winlogon 桌面时发 UDP `stop-deamon-multiclient` + 杀 4 个多媒体进程 | StudentLogic.dll `FUN_100831b0` | **登录后上课会话建立**：`FUN_1008d760 → FUN_10083d20 → FUN_10076160`（收卷/`udpSingle`） | 中 |
 | 11 | start-multiclient | 在 **winlogon 桌面**启动 `MultiClient.exe <teaIp> <stuIp>` | StudentLogic.dll `FUN_100835d0` | 会话准备阶段 `FUN_1007fb60`（登录前/锁屏期） | 中 |
 | 12 | regedit-broadcast | 写 `HKLM\SOFTWARE\OCloud\Broadcasting` (DWORD) | **MultiClient.exe** `0x418f0c`（UDP `sendto`） | 广播开关状态变化 | 低 |
@@ -38,7 +38,7 @@
 |---|---|---|
 | `multi-config` | 关闭学生端主窗口(X) → 弹「**安全退出**」对话框 → 确认 | [观测] 控件名 `MainWnd.h_SafeExit`=`/MainWnd.h_SafeExit/安全退出/`(`res.config:368`)、`"quit"` 分支 `0x49a0fc`、`push@0x49a187`；[推断] 确认按钮 |
 | `start-teacher` | 插入合法**教师加密狗**，连接成功后自动切教师端 | [观测] `FUN_004b1680`→`FUN_004a5950`→`FUN_004a3c20` |
-| `killallproc` | 学生端**弹出菜单**中的某一项（强杀/下线流程） | [观测] 回调登记 `0x49ec03`/`0x49ec5a`；[未验证] 具体菜单项名 |
+| `killallproc` | **不是菜单项**：主窗口动作码 `0x29`（退出并清理） | [观测] REA：`FUN_00493a80` 的 `param_1==0x29` 分支；菜单分发 `FUN_0049a0c0` 被调者不含 `0x493a80` |
 | `set-teaAndStu-ip` / `set-time` | 登录后**上课会话建立**（收卷 / `udpSingle` 阶段） | [观测] 调用链 + 串 `收取试卷`/`udpSingle` |
 | `desktop-type` / `terminal-mac` | **登录/上线**：先取终端标识，再决定 VDI 界面 | [观测] 调用链 + 串 `login ip %s,%s`/`GetTerminalMac:%s` |
 | 切回学生端（无命令） | 「**请先关闭老师端程序后，再开启学生端**」——本地人工动作 | [观测] `res.config:132` `/TurnOffTeacher/` |
@@ -191,7 +191,7 @@
       "senders": [
         "Student.exe!FUN_004a3770"
       ],
-      "trigger": "student popup menu item (handler FUN_00493a80 registered in FUN_0049d230 at 0x49ec03); menu XML StudentPopuoMenu-*.xml",
+      "trigger": "main-window action code 0x29 (param_1 == 0x29 in FUN_00493a80); NOT a menu item - menu items are dispatched by FUN_0049a0c0 whose callees never include 0x493a80",
       "risk": "critical",
       "va": "0x46b800",
       "cmp": "0x439037"
@@ -318,6 +318,86 @@
       "va": "0x46ba18",
       "cmp": "0x439826"
     }
-  ]
+  ],
+  "menu_map": {
+    "source": "skin/StudentPopuoMenu*.xml (external files, NOT in .rsrc) + skin/res.config",
+    "items": [
+      {
+        "name": "sendmsg",
+        "text": "收发消息",
+        "sends_9030": null
+      },
+      {
+        "name": "stuhomework",
+        "text": "学生作业",
+        "sends_9030": null,
+        "variant": "GeneralEducation only"
+      },
+      {
+        "name": "submitfile",
+        "text": "提交作业",
+        "sends_9030": null
+      },
+      {
+        "name": "handsup",
+        "text": "电子举手",
+        "sends_9030": null
+      },
+      {
+        "name": "screen",
+        "text": "屏幕录制",
+        "sends_9030": null
+      },
+      {
+        "name": "Whiteboard",
+        "text": "电子白板",
+        "sends_9030": null
+      },
+      {
+        "name": "surfInternet",
+        "text": "访问因特网",
+        "sends_9030": null,
+        "action": "launch explorer.exe with URL"
+      },
+      {
+        "name": "openfile",
+        "text": "打开接收作业",
+        "sends_9030": null,
+        "variant_text": "打开接收文件"
+      },
+      {
+        "name": "openfloder",
+        "text": "打开接收作业目录",
+        "sends_9030": null,
+        "variant_text": "打开接收文件目录"
+      },
+      {
+        "name": "openMainDlg",
+        "text": "打开主界面",
+        "sends_9030": null,
+        "variant": "Higher/General only"
+      },
+      {
+        "name": "setting",
+        "text": "设置",
+        "sends_9030": null
+      },
+      {
+        "name": "about",
+        "text": "关于",
+        "sends_9030": null,
+        "variant": "Higher/General only"
+      },
+      {
+        "name": "quit",
+        "text": "退出",
+        "sends_9030": "multi-config",
+        "chain": "FUN_0049a0c0 quit branch -> StuSafePassWord.xml -> MainWnd.h_SafeExit (ShowModal==1) -> FUN_004a2980 -> FUN_004a3b00"
+      }
+    ],
+    "not_in_menu": {
+      "killallproc": "triggered by action code 0x29 in FUN_00493a80 (exit/cleanup); see report 05 section 8.A"
+    }
+  }
 }
 ```

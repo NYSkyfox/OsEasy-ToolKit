@@ -337,7 +337,8 @@ SENDERS = {
     "daemon": (["Student.exe", "UnInstall.exe", "MultiMediaConfig.exe"],
                "同上（与 quit-daemon 同一函数成对发）"),
     "multi-config": (["Student.exe"],
-                     "点窗口关闭(X) → 弹「安全退出」对话框 → 确认（控件 MainWnd.h_SafeExit）"),
+                     "菜单「退出」→ 退出密码框(StuSafePassWord) → 「安全退出」对话框 → 确认"
+                     "（FUN_0049a0c0 的 quit 分支 → FUN_004a2980 → FUN_004a3b00）"),
     "vdi": (["StudentLogic.dll"], "会话/多媒体通道建立；需 assist + desktop 两字段"),
     "quit": (["MMPC.exe（自连）"],
              "服务收到 SERVICE_CONTROL_STOP / SHUTDOWN：自己给自己发一条 quit"),
@@ -345,7 +346,8 @@ SENDERS = {
     "start-teacher": (["Student.exe"],
                       "教师加密狗连接成功回调（FUN_004b1680 → FUN_004a5950）"),
     "killallproc": (["Student.exe"],
-                    "学生端弹出菜单项（处理函数 FUN_00493a80 在 FUN_0049d230 内登记）"),
+                    "主窗口动作码 0x29（不是菜单项）：先拼 taskkill explorer 的 cmd1，"
+                    "再在 FUN_00493a80 内发 killallproc，语义「退出并清理」"),
     "set-teaAndStu-ip": (["StudentLogic.dll"],
                          "登录后上课会话建立（FUN_1008d760 → FUN_10083d20 → FUN_10076160）"),
     "start-multiclient": (["StudentLogic.dll"], "登录前准备广播（在 winlogon 桌面启动）"),

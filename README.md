@@ -2213,3 +2213,44 @@ import 时并入 19 条命令（`senders` / `trigger` 两个键）。9030 页选
 - `killallproc` 的具体**菜单项名称**：已定位到处理函数与登记点，但菜单项文本要解析 `StudentPopuoMenu-*.xml` 与 `res.config` 的绑定，未展开。
 - `MultiMediaConfig.exe` 里 `Limit` 分支是否另有副作用：本版只确认了「读 Flag 选界面」与「两处写 0/1」，`Limit` 处理链未逐行读完。
 
+## 38. 本版修正（1.18.3：四项残余未知清零，结论改为「零未决」）
+
+### 收尾结果：又推翻两条
+
+| 项 | 上一版判断 | 最终结论（REA 反编译） |
+|---|---|---|
+| `killallproc` 由哪个菜单项触发 | 学生端弹出菜单项 | **不是菜单项**。判定量是**主窗口动作码 `param_1 == 0x29`**，不是 `msg.sType` 也不是控件名：该分支先 `GetUserNameW` 拼 `cmd1`（`taskkill /F /FI "USERNAME eq <user>" /IM explorer.exe`），再在 `0x495405` 调 `FUN_004a3770` 发 `killallproc`，语义是「退出并清理」。**菜单面唯一会发 9030 的是「退出」** → `multi-config` |
+| `Limit` 与角色切换 | 「无关」（未发现直接关系） | **有关**。`Limit` 业务键地址 `0x4a9ab0`，唯一引用 `0x43c845`，与两处 `Flag` 写入（`0x43c654`/`0x43c692`）**同在 `FUN_0043b910`**：只有「学生→教师」分支会启动 `Teacher.exe` 并在 `Limit != 0` 时再发 `{"type":"npd-auto"}` 拉起 DeviceControl；`Limit==0` 只是跳过这一步，`Teacher.exe` 照旧启动 |
+| `MultiClient` 里的 WS 代码 | WebSocket 客户端（目标未知） | **只是一张 HTTP 头名注册表**。`Sec-WebSocket-Key` 唯一引用点在 `FUN_004705a0`，唯一调用者为 `0x4a32d0`（`call_once` 懒初始化）；全二进制无 `ws://`，没有业务侧 WS 连接 |
+
+顺带纠正我上一版的一个**方法性错误**：我曾说「`0x495405` 与菜单项比较链在同一函数内、只是地址更早」。REA 解析显示两者根本不在同一函数 —— `0x49a0fd`（`quit` 名比较）属 `FUN_0049a0c0`（2240 B），`0x495405` 属 `FUN_00493a80`（11582 B），且 `FUN_0049a0c0` 的 48 个被调者里没有 `0x493a80`。手工反汇编的地址邻近判断在这里误导了我，REA 的函数边界一次就澄清了。
+
+### 我自己用 REA 复核的四处
+
+| 断言 | 复核结果 |
+|---|---|
+| 两个触发点不在同一函数 | ✅ `0x49a0fd` → `FUN_0049a0c0`；`0x495405` → `FUN_00493a80` |
+| `Limit` 引用与 `Flag` 写入同函数 | ✅ `0x43c845` 与 `0x43c654` 都落在 `FUN_0043b910` |
+| `Sec-WebSocket-Key` 不是连接点 | ✅ xref 唯一 `0x47172b`，属 `FUN_004705a0`（6067 B），唯一调用者 `0x4a32d0` |
+| 19 条 / TeaSide 单向 | 未变（前两版已复核，本版无新增反证） |
+
+### 工具箱同步
+
+- `domain/commands/mmpc9030.py`：`killallproc` 的触发改为「主窗口动作码 `0x29`（不是菜单项）」；`multi-config` 改为「菜单『退出』→ 退出密码框 → 『安全退出』对话框 → 确认」。9030 页选中命令即可看到这两条更正。
+- 报告：`reports/mmpc/05_9030_COMMAND_COVERAGE.md` 新增 §8（512 → 713 行），§6 重写为「零未决」，勘误补 **E11/E12/E13**（现 E1–E13）；`reports/README.md` 行数/日期更新。
+- 矩阵：`docs/analysis/mmpc9030-command-matrix.md` 的 `killallproc.trigger` 换成 REA 定论，新增 `menu_map`（13 项：控件名/中文/是否发 9030）与 `not_in_menu.killallproc`，19 条与字段名不变、JSON 自检通过。
+
+### 「零未决」的准确含义
+
+报告 §6 现在只剩**一条静态不可判定项**：`0x29` 这个动作码**由谁投递**（投递点位于 `std::function` 间接调用之后，静态追不到调用者）。已附可执行的动态实验：对 `0x4a3770` 下硬件执行断点，分别走「退出」与其余菜单项作对照，看命中与 `param_1 == 0x29`。
+**它不影响任何主结论**：19 条是否穷尽、19 条发送方归属、TeaSide 单向（不能远程推回学生端）。
+
+### 验收
+
+| 检查 | 结果 |
+|---|---|
+| `test_mmpc_command_senders` | 19 条均有发送方/触发；无 Teacher/MainLogic；无写 `Flag=0` 的命令 |
+| smoke / gui_smoke | ALL PASS / OK |
+| arch / undef / selftest | 159 模块 0 违规、0 问题、OK |
+| 截图 | 19 张重拍（9030 页两条触发条件文字已变） |
+
