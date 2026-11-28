@@ -121,6 +121,28 @@ Run 'sc.exe' @('query', $Service) 30 | Out-Null
 Run 'schtasks.exe' @('/delete', '/tn', $taskName, '/f') 30 | Out-Null
 
 Say ''
+Say '=== 4.5 决定性实验：绕过 SCM，直接 NtUnloadDriver ==='
+Say '  SCM 拒绝(1052) 与驱动能否卸载是两件事。直接调 NtUnloadDriver 可以分开它们：'
+Say '    返回 0            -> 驱动自己愿意卸，是 SCM 拦住的；'
+Say '    返回 0xC0000010   -> 运行时 DriverObject->DriverUnload 为空（与静态分析矛盾，需 WinDbg 复核）。'
+Add-Type -Namespace N -Name Un -MemberDefinition @'
+[DllImport("ntdll.dll")]
+public static extern int NtUnloadDriver(ref UNICODE_STRING driverServiceName);
+[StructLayout(LayoutKind.Sequential)]
+public struct UNICODE_STRING { public ushort Length; public ushort MaximumLength; public IntPtr Buffer; }
+'@
+$svcPath = '\Registry\Machine\System\CurrentControlSet\Services\' + $Service
+$us = New-Object N.Un+UNICODE_STRING
+$us.Buffer = [Runtime.InteropServices.Marshal]::StringToHGlobalUni($svcPath)
+$us.Length = [uint16]($svcPath.Length * 2)
+$us.MaximumLength = [uint16](($svcPath.Length + 1) * 2)
+$nt = [N.Un]::NtUnloadDriver([ref]$us)
+Say ('  NtUnloadDriver -> 0x{0:X8} (Win32 {1})' -f $nt, [N.Nt]::RtlNtStatusToDosError($nt))
+[Runtime.InteropServices.Marshal]::FreeHGlobal($us.Buffer)
+Start-Sleep -Seconds 2
+Run 'sc.exe' @('query', $Service) 30 | Out-Null
+
+Say ''
 Say '=== 5. 它到底挂在哪些设备栈上 ==='
 Run 'fltmc.exe' @('filters') 30 | Out-Null
 Say '  （若上面没有 easyusbflt，说明它不是 minifilter，而是 WDM 设备过滤器 —— 与导入表一致）'
