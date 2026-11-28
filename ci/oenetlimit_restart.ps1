@@ -131,7 +131,8 @@ if ($qc.code -eq 0) {
     Run 'sc.exe' @('delete', $Service) | Out-Null
     Start-Sleep -Seconds 1
 }
-$create = Run 'sc.exe' @('create', $Service, 'type=', 'kernel', 'start=', 'demand', 'error=', 'normal', 'binPath=', $sys, 'DisplayName=', 'OeEasy Net Limit')
+# DisplayName 不能带空格：sc 按空格切参数，带空格会被拆成多余参数（报 1639）
+$create = Run 'sc.exe' @('create', $Service, 'type=', 'kernel', 'start=', 'demand', 'error=', 'normal', 'binPath=', $sys, 'DisplayName=', 'OeEasyNetLimit')
 $startA = Run 'sc.exe' @('start', $Service)
 Say ('  A 结果: ' + (Explain $startA.code))
 
@@ -170,10 +171,10 @@ $inf = Join-Path $Work 'OeNetLimit.inf'
 Run 'sc.exe' @('stop', $Service) | Out-Null
 Run 'sc.exe' @('delete', $Service) | Out-Null
 Start-Sleep -Seconds 1
-$pnp = Run 'pnputil.exe' @('/add-driver', $inf, '/install') 60
+$pnp = Run 'pnputil.exe' @('/add-driver', $inf, '/install') 45
 Say ('  pnputil: ' + (Explain $pnp.code))
 if ($pnp.code -ne 0) {
-    $netcfg = Run 'netcfg.exe' @('-v', '-l', $inf, '-c', 'p', '-i', $Service) 90
+    $netcfg = Run 'netcfg.exe' @('-v', '-l', $inf, '-c', 'p', '-i', $Service) 45
     Say ('  netcfg: ' + (Explain $netcfg.code))
 }
 Run 'sc.exe' @('query', $Service)
@@ -190,14 +191,16 @@ if (-not $reproduced) {
 $bef = if ($reproduced) { Get-Service bfe -ErrorAction SilentlyContinue } else { $null }
 if ($bef) {
     Say ('  BFE 当前状态: ' + $bef.Status)
-    try {
-        Restart-Service bfe -Force -ErrorAction Stop
+    # BFE 是受保护服务，Restart-Service 会报 cannot open；改用 sc 并只记录结果
+    $stopBfe = Run 'sc.exe' @('stop', 'bfe') 20
+    if ($stopBfe.code -eq 0) {
         Start-Sleep -Seconds 3
-        Say ('  BFE 重启后: ' + (Get-Service bfe).Status)
+        Run 'sc.exe' @('start', 'bfe') 20 | Out-Null
+        Start-Sleep -Seconds 2
         $afterBfe = Run 'sc.exe' @('start', $Service)
         Say ('  BFE 重启后再启动: ' + (Explain $afterBfe.code))
-    } catch {
-        Say ('  BFE 重启失败（可能被策略禁止）: ' + $_.Exception.Message)
+    } else {
+        Say '  BFE 停不掉（受保护服务），本实验跳过 —— 不影响主结论'
     }
 } else {
     Say '  没有 BFE 服务'
