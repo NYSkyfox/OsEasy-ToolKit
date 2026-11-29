@@ -3930,6 +3930,64 @@ def test_unlock_cli_surface():
         raise AssertionError('未知动作应退出')
 
 
+def test_unlock_loop_runner():
+    """循环执行器：周期校验 + 按轮执行 + 无人可用时自动放弃 + 能停。"""
+    import threading
+
+    from oseasy_toolkit.features.unlock import loop as LOOP
+
+    assert LOOP.validate_interval('') == 400
+    assert LOOP.validate_interval('250') == 250
+    for bad in ('abc', '10', '999999', '1.5'):
+        try:
+            LOOP.validate_interval(bad)
+        except ValueError as exc:
+            assert '周期' in str(exc), exc
+        else:
+            raise AssertionError('非法周期未被拦: %r' % (bad,))
+
+    calls = []
+
+    class _Backend(object):
+        pass
+
+    from oseasy_toolkit.features.unlock.actions import Result
+
+    def fake_run_many(keys, backend=None, log=None, stop_on_error=False):
+        calls.append(list(keys))
+        return [Result(key, True, 'ok') for key in keys]
+
+    try:
+        runner = LOOP.LoopRunner(['kbd_alias', 'net_clear'], 50, runner=fake_run_many)
+        worker = threading.Thread(target=runner.run)
+        worker.start()
+        for _ in range(40):
+            if len(calls) >= 3:
+                break
+            threading.Event().wait(0.02)
+        runner.stop()
+        worker.join(5.0)
+        assert not worker.is_alive(), '循环未在 stop 后退出'
+        assert len(calls) >= 3, calls
+        assert all(one == ['kbd_alias', 'net_clear'] for one in calls), calls
+
+        # 全失败要放弃，不能无限打转
+        def failing(keys, backend=None, log=None, stop_on_error=False):
+            return [Result(key, False, 'boom') for key in keys]
+
+        bad = LOOP.LoopRunner(['kbd_alias'], 50, max_bad_rounds=2, runner=failing)
+        stats = bad.run()
+        assert stats['reason'] == 'giving-up', stats
+        assert stats['rounds'] == 2, stats
+
+        # 空勾选不启动
+        empty = LOOP.LoopRunner([], 50)
+        stats = empty.run()
+        assert stats['reason'] == 'empty' and stats['rounds'] == 0, stats
+    finally:
+        pass
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4019,6 +4077,7 @@ def main():
     check("网络策略块(布局/整块清零判定)", test_unlock_netlimit_block)
     check("解锁执行器(假后端/单步失败不拖垮)", test_unlock_actions_with_fake_backend)
     check("unlock 子命令接口(list/status/run 分组)", test_unlock_cli_surface)
+    check("解锁循环(周期校验/按轮执行/失败放弃)", test_unlock_loop_runner)
     check("ARP 二层帧与网段解析", test_arp_frames_and_parsers)
     check("Windows 网卡/邻居/ipconfig 解析", test_arp_win_netinfo)
     check("arp 子命令接口(五动作/无示例默认值)", test_arp_cli_surface)
