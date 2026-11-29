@@ -11,7 +11,8 @@ $tp = New-Object P.Tok+TP
 $tp.Count = 1
 $tp.Priv = New-Object P.Tok+LAA
 $tp.Priv.Luid = New-Object P.Tok+LUID
-$tp.Priv.Luid.LowPart = 10
+# SeLoadDriverPrivilege 的 LUID 是 11（10 是 SeTakeOwnershipPrivilege，写错会报 1300 未指派）
+$tp.Priv.Luid.LowPart = 11
 $tp.Priv.Luid.HighPart = 0
 $tp.Priv.Attributes = 0x2
 $ok = [P.Tok]::AdjustTokenPrivileges($tok, $false, [ref]$tp, 0, [IntPtr]::Zero, [IntPtr]::Zero)
