@@ -1,0 +1,37 @@
+# 不重启把 OeNetLimit 重新打开：清掉卸载时泄漏的两个 WFP callout 再 sc start。
+name: oenetlimit / reopen
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ci/oenetlimit_reopen.ps1"
+      - ".github/workflows/win-oenetlimit-reopen.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reopen:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ci
+            samples/os-easy/OeNetLimit.sys
+          sparse-checkout-cone-mode: false
+      - name: 环境
+        shell: pwsh
+        run: (Get-CimInstance Win32_OperatingSystem).Caption
+      - name: 复现 stop → 清理残留 → start
+        shell: pwsh
+        run: ./ci/oenetlimit_reopen.ps1
+      - name: 留档
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oenetlimit-reopen-report
+          path: oenetlimit-out
+          if-no-files-found: ignore
