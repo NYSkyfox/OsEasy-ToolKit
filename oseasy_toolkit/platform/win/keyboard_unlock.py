@@ -25,7 +25,13 @@ from __future__ import annotations
 import ctypes
 import sys
 
+#: 厂商客户端实际走的路径：把私有码 0xB2004/0xB2008 发给键盘类设备，
+#: 由挂在键盘类栈上的 KbFilter 过滤驱动拦下（客户端自己也是这么做的）。
+DEVICE_PATH_KBD = "\\\\.\\Kbd"
+#: 过滤器自己的控制设备：直连，不依赖键盘类栈上有没有挂过滤器。
 DEVICE_PATH = "\\\\.\\OeKbdFilter"
+#: 依次尝试的顺序：先按厂商方式，再直连过滤器设备。
+DEVICE_PATHS = (DEVICE_PATH_KBD, DEVICE_PATH)
 IOCTL_RELEASE = 0x000B2008
 IOCTL_DISABLE = 0x000B2004
 IOCTL_SPEC_MASK = 0x000B2048
@@ -37,6 +43,8 @@ _OPEN_EXISTING = 3
 _FILE_ATTRIBUTE_NORMAL = 0x80
 
 ERROR_FILE_NOT_FOUND = 2
+_DDD_RAW_TARGET_PATH = 0x00000001
+
 ERROR_ACCESS_DENIED = 5
 ERROR_INVALID_HANDLE = 6
 
@@ -70,14 +78,8 @@ def _last_error():
         return 0
 
 
-def open_device():
-    r"""打开 \\.\OeKbdFilter。返回 (handle, 说明)；失败时 handle 为 None。
-
-    共享模式给 READ|WRITE：客户端自己也会打开同一个设备，独占会把它的加锁/解锁
-    顶掉，反过来也可能被它顶掉。
-    """
-    if not is_supported():
-        return None, "非 Windows 平台，键盘解锁不可用"
+def _open_path(path):
+    """按指定路径开一个设备。返回 (handle, 说明)。"""
     try:
         k32 = _kernel32()
     except Exception as exc:  # 极少见：kernel32 加载失败
@@ -86,13 +88,60 @@ def open_device():
     k32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32,
                                 ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32,
                                 ctypes.c_void_p]
-    handle = k32.CreateFileW(DEVICE_PATH, _GENERIC_READ_WRITE,
+    handle = k32.CreateFileW(path, _GENERIC_READ_WRITE,
                              _FILE_SHARE_READ_WRITE, None, _OPEN_EXISTING,
                              _FILE_ATTRIBUTE_NORMAL, None)
     invalid = ctypes.c_void_p(-1).value
     if handle is None or handle == invalid or handle == 0xFFFFFFFFFFFFFFFF:
-        return None, "打开 %s 失败：%s" % (DEVICE_PATH, describe_error(_last_error()))
+        return None, "打开 %s 失败：%s" % (path, describe_error(_last_error()))
     return handle, ""
+
+
+def ensure_kbd_alias():
+    r"""临时把 Kbd 指到 \Device\KeyboardClass0（厂商客户端的做法）。
+
+    只在两条路径都打不开时兜底用：机器上从来没锁过键盘时，客户端不会留下这条
+    别名，而键盘类设备本身又没有开放设备名。返回 (ok, 说明)。
+    """
+    if not is_supported():
+        return False, "非 Windows 平台"
+    try:
+        k32 = _kernel32()
+        ok = k32.DefineDosDeviceW(_DDD_RAW_TARGET_PATH, "Kbd",
+                                  "\\Device\\KeyboardClass0")
+    except Exception as exc:  # 极少见
+        return False, "%s: %s" % (type(exc).__name__, exc)
+    if not ok:
+        return False, "DefineDosDeviceW 失败：%s" % describe_error(_last_error())
+    return True, "已临时建立 Kbd 别名"
+
+
+def open_device(path=None):
+    r"""打开键盘设备，返回 (handle, 说明)；失败时 handle 为 None。
+
+    顺序：\.Kbd（厂商方式）→ \.OeKbdFilter（直连过滤器）。两条都失败时
+    再尝试临时建立 Kbd 别名后重试一次。共享模式给 READ|WRITE：客户端自己也会
+    打开同一个设备，独占会把它的加锁/解锁顶掉，反过来也可能被它顶掉。
+    """
+    if not is_supported():
+        return None, "非 Windows 平台，键盘解锁不可用"
+    paths = (path,) if path else DEVICE_PATHS
+    errors = []
+    for item in paths:
+        handle, err = _open_path(item)
+        if handle is not None:
+            return handle, ""
+        errors.append(err)
+    if not path:
+        ok, msg = ensure_kbd_alias()
+        if ok:
+            handle, err = _open_path(DEVICE_PATH_KBD)
+            if handle is not None:
+                return handle, ""
+            errors.append(err)
+        else:
+            errors.append(msg)
+    return None, "；".join(errors)
 
 
 def _device_ioctl(code, in_bytes=b"", out_size=0):
@@ -135,7 +184,20 @@ def clear_spec_mask():
 
 
 def device_available():
-    """设备当前是否可打开（不代表解锁一定成功）。返回 (ok, 说明)。"""
+    """设备当前是否可打开（不代表解锁一定成功）。返回 (ok, 说明)。
+
+    说明里会带上到底哪条路径通了，现场排查时不用猜。
+    """
+    for item in DEVICE_PATHS:
+        handle, _err = _open_path(item)
+        if handle is not None:
+            try:
+                k32 = _kernel32()
+                k32.CloseHandle.argtypes = [ctypes.c_void_p]
+                k32.CloseHandle(ctypes.c_void_p(handle))
+            except Exception:
+                pass
+            return True, "通道 %s 可用" % item
     handle, err = open_device()
     if handle is None:
         return False, err

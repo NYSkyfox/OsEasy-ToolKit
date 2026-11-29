@@ -31,7 +31,8 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   │   │   ├── dialog/        #   scan(局域网扫描) probe(探测)
     │   │   │   └── pages/         #   每个功能页一个模块（外层共 11 个页签）
     │   │   │       ├── teacher.py student.py base_udp.py liss8045.py arp.py
-    │   │   │       ├── capture.py advanced.py unlock.py other.py
+    │   │   │       ├── capture.py advanced.py other.py
+    │   │   │       ├── unlock/          # tab(十个动作分四组) 见 §15
     │   │   │       ├── mmpc9030/        # tab(9030 页) pane(命令页)
     │   │   │       │   └── agent/       # tab(外壳) cmd(命令终端) files(文件浏览) log(会话日志)
     │   │   │       ├── patch/           # tab(总控) files(文件方案) memory(内存补丁)
@@ -60,12 +61,13 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   │   │                      #   procwatch report_export memory memory_patch shellcode winapi
     │   │   ├── oseasy_config/     #   conf schema apply passwd service
     │   │   │                      #   （学生端配置键表 / 写盘 / 密码读写 / MMPC 服务控制）
-    │   │   ├── unlock/            #   engine(锁屏解锁)
+    │   │   ├── unlock/            #   actions(执行器+体检) engine(键盘循环节奏)
     │   │   └── preferences/       #   settings(跨会话偏好) timing(可调间隔)
     │   ├── domain/                # 业务模型：纯逻辑，无 IO
     │   │   ├── commands/          #   mmpc9030(19 命令) lisshelper8045(6 命令) commands9003
     │   │   ├── castproto.py       #   组播分片解析 / 重组 / MPEG-TS 封装
     │   │   ├── crashpayload.py    #   崩溃载荷构造
+    │   │   ├── unlock_plan.py      #   解锁动作注册表（分组/顺序/默认勾选）
     │   │   ├── netplan.py         #   本机 IP 变更方案
     │   │   └── payloads.py        #   字段转换/报文构造/校验（9030 与 8045 共用）
     │   ├── core/                  # 纯函数与传输
@@ -77,6 +79,8 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   │   ├── ospaths.py         #   安装目录 / core.conf 定位（唯一来源）
     │   │   └── x86/emitter.py     #   x86 机器码发射器
     │   ├── platform/win/          # Windows 原语：process netcfg keyboard_unlock
+    │   │                          #   desktop_unlock / netlimit_ctl / usbflt_ctl
+    │   │                          #   procfw_ctl / scm / drv_ctl / netinfo / arp_l2
     │   ├── reporting/             # 表现辅助：log(回调日志) / tables(表格渲染)
     │   ├── regress/               # runner(编排) observers(Win32 观测) cases mmpc_regress
     │   └── version.py
@@ -488,7 +492,7 @@ listen 模式实测（截图里 7777 频道广播 / 7778 屏幕帧 / 8040 管控
 
 ### 4.10 解锁
 
-键盘放行 / USB / 网络三类运行时解锁，与「补丁」的区别是只对当前会话生效、不动磁盘（见 §15）。
+十个解锁动作分四组：**输入与桌面**（键盘放行 / 清特殊键掩码 / 切回默认桌面解黑屏 / 清理残留 Kbd 别名）、**网络**（OeNetLimit 策略块整块清零）、**USB**（管控关闭 / 存储重枚举）、**服务与进阶**（停 ProcFireWall、停标反杀的两个驱动）。每行右侧一个 ✓/✗ 表示本机当前能不能做，顶部「刷新状态」重新体检。与「补丁」的区别是只改运行时状态、不动磁盘（见 §15）。
 
 ![解锁](docs/screenshot-unlock.png)
 
@@ -1113,7 +1117,8 @@ delta 的求法最终采用"内存值 − 文件值"反推，而不是读 PE 头
 | GUI（vista 主题） | 可用 | 可用（clam 回退） |
 | 实时抓包 | raw 需管理员；listen 免管理员 | listen 可用（raw 仅 Windows） |
 | 文件补丁 / 密码 / 校验 | 可用 | 可用 |
-| 内存 patch / USB / 网络解锁 | 可用（管理员） | 不可用（有清晰报错） |
+| 内存 patch | 可用（管理员） | 不可用（有清晰报错） |
+| 解锁页十项（键盘/桌面/网络/USB/服务） | 可用（管理员） | 不可用，但体检会逐项说明「非 Windows 平台」 |
 | ARP 投毒 / netns 实验 | 不可用 | 可用（root） |
 | 9030 回归 / 8045 探针取证 | 可用 | 部分（依赖 tasklist/netstat） |
 | 局域网扫描 | 可用（系统 ping） | 可用（系统 ping；ARP 读 /proc/net/arp） |
@@ -1334,11 +1339,62 @@ delta 的求法最终采用"内存值 − 文件值"反推，而不是读 PE 头
 - 只在**自有或已获授权的设备**上使用。
 - 自检针对本地假服务端跑通了"仍存活"与"已崩溃"两条路径；**没有**对真实 9003 服务端验证过。
 
-## 15. 解锁页：键盘放行 / USB / 网络
+## 15. 解锁页：十个动作，四组
 
-学生机的键盘锁在**键盘过滤驱动**里（KbFilter.sys，设备 \\.\OeKbdFilter，
-DeviceType = 0x0B）：客户端加锁下发 0x000B2004（全禁），本页下发同一张 IOCTL
-表里的 0x000B2008（放行）。走的是驱动自己的开关，不依赖用户态钩子。
+学生端的「锁」分散在四个地方：用户态键鼠与锁屏、网络管控驱动、USB 过滤驱动、以及两个反杀驱动。本页把它们收到一起，**全部只改运行时状态**：不改文件、不动注册表、不停驱动。
+
+### 15.1 动作表
+
+| 组 | 动作 | 干了什么 | 生效对象 |
+|---|---|---|---|
+| 输入与桌面 | 键盘放行一次 | 向 `\\.\Kbd` 发 `0xB2008`（打不开就回落 `\\.\OeKbdFilter`） | KbFilter.sys |
+| | 清特殊键掩码 | `0xB2048` + 32 字节零填充 | KbFilter.sys |
+| | 切回默认桌面 | `OpenInputDesktop` → `SwitchDesktop` | 解除 `MCLOCK Desktop` 锁屏 |
+| | 清理残留 Kbd 别名 | `DefineDosDevice(DDD_REMOVE_DEFINITION)` | LockKeyboard 留下的映射 |
+| 网络 | 网络限制整块清零 | `0x122048` 写入 0xF534 字节全 0 | OeNetLimit.sys |
+| USB | USB 管控关闭 | `0x9C412410` | easyusbflt.sys |
+| | USB 存储重新枚举 | `CM_Reenumerate_DevNode` | 管控期间被标成 offline 的 U 盘 |
+| 服务与进阶 | 停止应用管控 ProcFireWall | `0x222008` | ProcFireWall.sys |
+| | 停止反杀进程保护 ssdtTookit | `sc stop` | mtpcpt.sys |
+| | 卸载反杀目录保护 mmcprotect | `fltmc unload` | mtdrpt.sys |
+
+### 15.2 怎么用
+
+1. 点顶部「刷新状态」：每行右侧出现 ✓/✗，顶栏给出「n/10 个动作当前可用」。
+2. 勾选要做的动作（默认已勾 4 个最常用的：键盘放行、切回桌面、网络清零、USB 关闭）。
+3. 点「执行勾选项」；不想逐项挑就点「一键全部解锁」，十项按固定顺序跑一遍。
+4. 右侧日志逐条给结果；失败的会写原因：设备不存在=组件没装，权限不足=没以管理员身份运行。
+5. 屏幕广播、黑屏肃静等动作会**反复重新加锁**，要长期顶住就用下半部分「键盘循环放行」（周期默认 400 ms）。
+
+### 15.3 两条容易踩的坑
+
+| 坑 | 真相 |
+|---|---|
+| 日志里有 error 行，是不是没锁上/没解开？ | `LockKeyboard` 的第二条通道（`KeyboardClass1`）在单键盘机器上**必然**失败，而末行 `success` 是无条件打印的。看 `✓/✗` 与「回读状态」，别只看那两行 error。 |
+| 网络清零是不是把两个 disable 位清 0 就行？ | **不是**。`+0x3F`/`+0x40` 是**选表开关**，清 0 反而切到表 A 做 DROP。本页写的是整块 0xF534 全 0 —— 那才是驱动的「无规则」状态。 |
+
+### 15.4 与补丁的区别
+
+本页**不改文件、不写内存**，只发 IOCTL / 调桌面 API；代价是状态对**整台机器**生效。
+想永久生效要走「补丁」页；想把管控彻底停掉，多数驱动只能重启（`FbdATS` 没有卸载例程、`easyusbflt` 一停就 1052），这正是本页改用「停管控」而不是「卸驱动」的原因。
+
+### 15.5 实现位置
+
+```
+domain/unlock_plan.py             动作注册表（分组/顺序/默认勾选），页面与 CLI 共用
+features/unlock/actions.py        执行器 + 状态体检（backend 可注入，非 Windows 也能测）
+features/unlock/engine.py         键盘循环节奏与失败退避
+platform/win/keyboard_unlock.py   键盘双通道 + 0xB2008 / 0xB2048
+platform/win/desktop_unlock.py    桌面切换与 Kbd 别名清理
+platform/win/netlimit_ctl.py      OeNetLimit 策略块读写（0x122044 / 0x122048）
+platform/win/usbflt_ctl.py        easyusbflt 开关与 USBSTOR 重枚举
+platform/win/procfw_ctl.py        ProcFireWall 停止（0x222008）
+platform/win/scm.py               sc / fltmc 结构化封装
+app/gui/pages/unlock/             「解锁」页
+app/cli/unlock.py                 oseasy unlock --list / --status / --run
+```
+
+CLI 与界面同一张动作表：`--run` 可给 `all`、组名（`input,net,usb,service`）或具体 key。
 
 ### 用法
 
@@ -3398,3 +3454,70 @@ GITHUB_TOKEN=*** python3 scripts/ci/push_arp_verify.py
 | 必须保留限制功能 | **不要停它** |
 | 机房有还原卡 | 重启会把驱动安装一起还原，等于回到初始状态 |
 | 需要频繁开关 | 不可行；厂商控制台走的是设备 IOCTL，不是 SCM |
+
+---
+
+## 56. 本版改进（1.22.0：解锁页从「三类」扩到「十个动作」，并且都按真机驱动码实现）
+
+### 为什么要改
+
+上一版解锁页只有三件事（键盘循环放行、USB、网络），而且在两处与真机不符：
+
+1. **网络清零只清了 `+0x3F`/`+0x40` 两个字节**。静态分析（`reports/drivers/30_KERNEL_USB_NET_MISC.md`）证明这两位是**选表开关**：清 0 会切到表 A 并按表 A 做 DROP，等于继续受限。正确做法是整块 `0xF534` 写 0。
+2. **键盘只认 `\\.\OeKbdFilter`**。全包扫描确认没有任何客户端用这个设备名——厂商客户端走的是 `\\.\Kbd`（`\Device\KeyboardClass0`），把同一个私有码 `0xB2004` 顺键盘类栈下发，由 `KbFilter` 过滤驱动拦下。只认过滤器设备，在「过滤器没挂上但别名还在」的机器上会误报不可用。
+
+顺带把「黑屏锁死」也覆盖了：那不是键盘锁，是 `systemoper.dll!SYS_LockScreen` 切到了空桌面 `MCLOCK Desktop`，得用 `SwitchDesktop` 切回来。
+
+### 新增的七个动作
+
+| 动作 | 依据 |
+|---|---|
+| 切回默认桌面（解黑屏/锁屏） | `OpenInputDesktop` → `SwitchDesktop`，对应 `MCLOCK Desktop` |
+| 清理残留 Kbd 别名 | `LockKeyboard` 用 `DefineDosDevice` 建映射却从不删除 |
+| 清特殊键掩码（原来藏在勾选项里，现在独立成行） | `0xB2048` + 32 字节零填充 |
+| USB 存储重新枚举（从 USB 解锁里拆出来） | 管控期间设备会被 PnP 标 offline |
+| 停止应用管控 ProcFireWall | `0x222008` 停止进程事件推送 |
+| 停止反杀进程保护 ssdtTookit | `sc stop`（MMPC 重启后会被装回，属临时解除） |
+| 卸载反杀目录保护 mmcprotect | `fltmc unload`（失活，镜像驻留到重启） |
+
+### 界面怎么变
+
+十行动作分四组（输入与桌面 / 网络 / USB / 服务与进阶），每行右侧一枚「可用 / 不可用」标记，顶部显示「n/10 个动作当前可用」并带「刷新状态」。默认勾选四个最常用的（键盘放行、切回桌面、网络清零、USB 关闭），另有「一键全部解锁」「全选 / 全不选」。
+
+下半部分保留原来的「键盘循环放行」（周期默认 400 ms），因为屏幕广播会反复加锁，单次放行顶不住。
+
+### 代码结构（页面不再直接碰 ctypes）
+
+```
+domain/unlock_plan.py            动作注册表（唯一事实来源，页面与 CLI 共用）
+features/unlock/actions.py       执行器 + survey 体检；backend 可注入，非 Windows 可测
+platform/win/drv_ctl.py          设备打开 / IOCTL / 错误码翻人话
+platform/win/netlimit_ctl.py     OeNetLimit 策略块读写
+platform/win/usbflt_ctl.py       easyusbflt 开关 + USBSTOR 重枚举
+platform/win/procfw_ctl.py       ProcFireWall 停止
+platform/win/desktop_unlock.py   桌面切换 + Kbd 别名清理
+platform/win/scm.py              sc / fltmc 结构化封装
+app/gui/pages/unlock/            页面（tab.py）
+app/cli/unlock.py                oseasy unlock --list / --status / --run
+```
+
+### 新增 CLI
+
+```
+python3 main.py unlock --list              # 十个动作与说明
+python3 main.py unlock                     # 体检（等价 --status）
+python3 main.py unlock --run net,usb       # 按组跑
+python3 main.py unlock --run kbd_release,desk_unlock
+python3 main.py unlock --run all --dry-run # 只看会跑哪些
+```
+
+### 自检
+
+新增 4 条：动作表（分组/顺序/未知键/默认勾选）、网络策略块布局与「整块清零才算放行」、执行器（假后端 + 单步异常不拖垮整批）、`unlock` 子命令接口。
+GUI 冒烟改为断言「十行勾选框 + 十枚状态标记 + 默认勾选与注册表一致 + 全不选会被拦 + 单项执行能收尾 + 刷新状态有结果 + 循环能起停」。截图已重拍。
+
+### 本版未能在本机验证的
+
+- 所有 IOCTL 都**没有**在真机跑过（本机 Linux）。设备打不开时页面会给「设备不存在 / 权限不足」的明确原因，但「清零后是否真的能上网」需要机房里验一次。
+- `0x9C412410` 与 `0x122048` 的语义来自驱动静态分析；`easyusbflt` 的控制设备是**按需创建**的，没有受管设备时打不开属正常。
+- `fltmc unload mmcprotect` 之后镜像仍在内存，能否删除 `.sys` 未验证（驱动里没有 `DriverUnload`）。

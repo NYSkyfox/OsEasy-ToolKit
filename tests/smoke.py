@@ -3727,6 +3727,209 @@ def test_arp_cli_surface():
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
     assert code in (0, 1), code       # 0=后端就绪；1=环境不支持（无 root / 非 Linux 都不算错）
 
+def test_unlock_plan_registry():
+    """解锁动作表：四组、顺序稳定、未知键要报、默认勾选不能空。
+
+    页面、CLI、测试共用这张表，它错就三处一起错。
+    """
+    from oseasy_toolkit.domain import unlock_plan as PLAN
+
+    assert len(PLAN.ACTIONS) == 10, len(PLAN.ACTIONS)
+    keys = list(PLAN.ACTION_KEYS)
+    assert len(set(keys)) == len(keys), '动作 key 重复'
+    assert keys[0] == 'kbd_release' and keys[-1] == 'svc_mmcpt', keys
+
+    groups = [title for title, _items in PLAN.by_group()]
+    assert groups == ['输入与桌面', '网络', 'USB', '服务与进阶'], groups
+
+    # 每个动作都要有 hint，页面上不能出现空说明
+    for action in PLAN.ACTIONS:
+        assert action.hint and len(action.hint) > 8, action.key
+        assert action.risk in ('low', 'mid'), action.key
+
+    defaults = PLAN.default_keys()
+    assert defaults and set(defaults) <= set(keys), defaults
+
+    assert PLAN.unknown(['kbd_release', 'nope']) == ['nope']
+    try:
+        PLAN.build(['nope'])
+    except KeyError as exc:
+        assert 'nope' in str(exc)
+    else:
+        raise AssertionError('未知动作应抛 KeyError')
+
+    # 传一部分也要按注册表顺序输出
+    picked = [a.key for a in PLAN.build(['svc_ssdt', 'kbd_release'])]
+    assert picked == ['kbd_release', 'svc_ssdt'], picked
+
+
+def test_unlock_netlimit_block():
+    """OeNetLimit 策略块：布局自洽 + 「整块清零」才算无规则。
+
+    这里锁住 0x533 头 + 两张 120×0x100 表的算术关系，以及「只清两个 disable 位
+    不等于放开」这条被静态分析推翻过的旧实现。
+    """
+    from oseasy_toolkit.platform.win import netlimit_ctl as NET
+
+    assert NET.HEADER_SIZE + 2 * NET.SLOT_COUNT * NET.SLOT_SIZE + 1 == NET.BLOCK_SIZE
+    assert NET.TABLE_B_OFFSET == NET.HEADER_SIZE
+    assert NET.TABLE_A_OFFSET == NET.TABLE_B_OFFSET + NET.SLOT_COUNT * NET.SLOT_SIZE
+    assert NET.IOCTL_GET == 0x122044 and NET.IOCTL_SET == 0x122048
+
+    empty = NET.empty_block()
+    assert len(empty) == NET.BLOCK_SIZE and not any(empty)
+    assert NET.is_unrestricted(empty)
+
+    info = NET.describe_block(empty)
+    assert info['table_a_used'] == 0 and info['table_b_used'] == 0
+
+    # 造一个「清了 disable 位、但表 A 里还有一条规则」的块：仍受限
+    block = bytearray(empty)
+    block[NET.OFF_DISABLE_INTERNET] = 0
+    block[NET.OFF_DISABLE_NET] = 0
+    block[NET.TABLE_A_OFFSET + 5] = 0x41
+    busy = bytes(block)
+    assert not NET.is_unrestricted(busy), '表 A 有规则时不能算放行'
+    assert NET.describe_block(busy)['table_a_used'] == 1
+
+
+def test_unlock_actions_with_fake_backend():
+    """执行器：动作能跑、单步异常不拖垮整批、状态体检不抛。"""
+    from types import SimpleNamespace
+
+    from oseasy_toolkit.features.unlock import actions
+
+    calls = []
+
+    class FakeKeyboard(object):
+        IOCTL_RELEASE = 0x0B2008
+
+        def release_once(self):
+            calls.append('kbd')
+            return True, '放行'
+
+        def clear_spec_mask(self):
+            calls.append('spec')
+            return True, '清掩码'
+
+        def device_available(self):
+            return True, '通道 ok'
+
+    class FakeNet(object):
+        def clear_all(self):
+            calls.append('net')
+            return True, '已清空', {'before': {'table_a_used': 3},
+                                    'after': {'table_a_used': 0}}
+
+        def probe(self):
+            return True, '可打开'
+
+    class FakeUsb(object):
+        def stop_working(self):
+            calls.append('usb')
+            return True, '已放行'
+
+        def is_working(self):
+            return True, 0, ''
+
+        def reenumerate_storage(self):
+            return 2, ''
+
+        def probe(self):
+            return True, '可打开'
+
+    class FakeProc(object):
+        def stop(self):
+            calls.append('procfw')
+            return False, '设备不存在'
+
+        def probe(self):
+            return False, '打不开'
+
+    class FakeDesktop(object):
+        def is_locked(self):
+            return True, False, 'Default'
+
+        def switch_to_input_desktop(self):
+            calls.append('desk')
+            return True, '已切回'
+
+        def cleanup_kbd_alias(self):
+            return True, '没有残留'
+
+        def desktop_name(self):
+            return True, 'Default', ''
+
+    class FakeScm(object):
+        def stop(self, name):
+            calls.append('stop:%s' % name)
+            return True, '已停止'
+
+        def unload_filter(self, name):
+            calls.append('unload:%s' % name)
+            return True, '已卸载'
+
+        def query(self, name):
+            return True, {'exists': True, 'running': True, 'state': 'RUNNING'}, ''
+
+    backend = SimpleNamespace(keyboard=FakeKeyboard(), netlimit=FakeNet(),
+                              usbflt=FakeUsb(), procfw=FakeProc(),
+                              desktop=FakeDesktop(), scm=FakeScm())
+
+    single = actions.run_one('kbd_release', backend=backend)
+    assert single.ok and single.title == '键盘放行一次', single
+
+    failed = actions.run_one('procfw_stop', backend=backend)
+    assert not failed.ok and '设备不存在' in failed.detail, failed
+
+    results = actions.run_many(['kbd_release', 'net_clear', 'usb_stop',
+                                'svc_ssdt'], backend=backend)
+    assert [r.key for r in results] == ['kbd_release', 'net_clear', 'usb_stop',
+                                       'svc_ssdt'], [r.key for r in results]
+    assert all(r.ok for r in results), [r for r in results if not r.ok]
+    assert 'table' in '' or calls
+
+    rows = actions.survey(backend=backend)
+    assert len(rows) == 10 and all(len(row) == 4 for row in rows), rows
+
+    breaker = SimpleNamespace(**vars(backend))
+
+    class _Boom(object):
+        def release_once(self):
+            raise RuntimeError('驱动炸了')
+
+    breaker.keyboard = _Boom()
+    broken = actions.run_one('kbd_release', backend=breaker)
+    assert (not broken.ok) and 'RuntimeError' in broken.detail, broken
+
+
+def test_unlock_cli_surface():
+    """unlock 子命令：--list/--status 可用，--run 支持分组与单键。"""
+    import argparse
+
+    from oseasy_toolkit.app.cli.parser import build_parser
+    from oseasy_toolkit.app.cli.unlock import _expand
+
+    parser = build_parser()
+    args = parser.parse_args(['unlock', '--list'])
+    assert args.func.__name__ == 'cmd_unlock' and args.list
+
+    args = parser.parse_args(['unlock', '--run', 'net,usb'])
+    assert args.run == 'net,usb'
+
+    assert _expand('all') == list(__import__('oseasy_toolkit.domain.unlock_plan',
+                                                fromlist=['ACTION_KEYS']).ACTION_KEYS)
+    assert _expand('net') == ['net_clear']
+    assert _expand('usb') == ['usb_stop', 'usb_reenum']
+    assert _expand('kbd_release,svc_ssdt') == ['kbd_release', 'svc_ssdt']
+    try:
+        _expand('bogus')
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError('未知动作应退出')
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -3812,6 +4015,10 @@ def main():
     check("Npcap 解包出 x64 三件套(wpcap/Packet/NPCAP.sys)", test_npcap_extract_payloads)
     check("Npcap 装驱动命令(start=demand 免重启/可逆)", test_npcap_driver_commands)
     check("ARP 场景计划(五场景/双向/缺信息报明确)", test_arp_plan_scenarios)
+    check("解锁动作表(四组/顺序/未知键/默认勾选)", test_unlock_plan_registry)
+    check("网络策略块(布局/整块清零判定)", test_unlock_netlimit_block)
+    check("解锁执行器(假后端/单步失败不拖垮)", test_unlock_actions_with_fake_backend)
+    check("unlock 子命令接口(list/status/run 分组)", test_unlock_cli_surface)
     check("ARP 二层帧与网段解析", test_arp_frames_and_parsers)
     check("Windows 网卡/邻居/ipconfig 解析", test_arp_win_netinfo)
     check("arp 子命令接口(五动作/无示例默认值)", test_arp_cli_surface)

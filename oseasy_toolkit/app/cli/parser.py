@@ -13,6 +13,7 @@ from oseasy_toolkit.app.cli.patch import cmd_patch
 from oseasy_toolkit.app.cli.capture import cmd_capture
 from oseasy_toolkit.app.cli.teacher9003 import cmd_student, cmd_teacher, cmd_zero
 from oseasy_toolkit.app.cli.teacherfind import cmd_find_teacher
+from oseasy_toolkit.app.cli.unlock import cmd_unlock
 
 
 def _add_target_args(parser, default_port, default_timeout):
@@ -297,5 +298,15 @@ def build_parser():
     nc.add_argument("--dry-run", action="store_true", help="只预览命令，不执行")
     nc.add_argument("--yes", action="store_true", help="确认真正应用")
     nc.set_defaults(func=cmd_netcfg)
+
+    ul = sub.add_parser("unlock", help="解锁：键盘/桌面/网络/USB/服务（只改运行时状态）")
+    ul.add_argument("--list", action="store_true", help="列出全部解锁动作")
+    ul.add_argument("--status", action="store_true", help="体检：每项当前是否可用（默认行为）")
+    ul.add_argument("--run", default=None, metavar="WHAT",
+                    help="要执行的动作：all（默认）/ input,net,usb,service / 具体 key")
+    ul.add_argument("--dry-run", action="store_true", help="只打印将执行哪些动作")
+    ul.add_argument("--stop-on-error", action="store_true", help="第一个失败就停")
+    ul.add_argument("--json", action="store_true", help="输出 JSON")
+    ul.set_defaults(func=cmd_unlock)
 
     return p
