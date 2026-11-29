@@ -144,6 +144,46 @@ Start-Sleep -Seconds 2
 Run 'sc.exe' @('query', $Service) 30 | Out-Null
 
 Say ''
+Say '=== 4.6 不重启方案验证：启用 SeLoadDriverPrivilege 后直接 NtUnloadDriver ==='
+Say '  sc stop 的 1052 是 SCM 的粘性状态（NOT_STOPPABLE），绕过它才能知道驱动到底能不能卸。'
+Add-Type -Namespace P -Name Tok -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)] public struct LUID { public uint LowPart; public int HighPart; }
+[StructLayout(LayoutKind.Sequential)] public struct LUID_AND_ATTRIBUTES { public LUID Luid; public uint Attributes; }
+[StructLayout(LayoutKind.Sequential)] public struct TOKEN_PRIVILEGES { public uint PrivilegeCount; public LUID_AND_ATTRIBUTES Privilege; }
+[DllImport("advapi32.dll", SetLastError=true)] public static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+[DllImport("advapi32.dll", SetLastError=true)] public static extern bool LookupPrivilegeValueW(string system, string name, out LUID luid);
+[DllImport("advapi32.dll", SetLastError=true)] public static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref TOKEN_PRIVILEGES state, uint len, IntPtr prev, IntPtr retLen);
+[DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr GetCurrentProcess();
+[DllImport("kernel32.dll", SetLastError=true)] public static extern bool CloseHandle(IntPtr handle);
+'@
+$tok = [IntPtr]::Zero
+$opened = [P.Tok]::OpenProcessToken([P.Tok]::GetCurrentProcess(), 0x28, [ref]$tok)
+$luid = New-Object P.Tok+LUID
+$found = [P.Tok]::LookupPrivilegeValueW($null, 'SeLoadDriverPrivilege', [ref]$luid)
+$tp = New-Object P.Tok+TOKEN_PRIVILEGES
+$tp.PrivilegeCount = 1
+$tp.Privilege = New-Object P.Tok+LUID_AND_ATTRIBUTES
+$tp.Privilege.Luid = $luid
+$tp.Privilege.Attributes = 0x2   # SE_PRIVILEGE_ENABLED
+$ok = [P.Tok]::AdjustTokenPrivileges($tok, $false, [ref]$tp, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+$lastErr = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+Say ('  OpenProcessToken=' + $opened + ' LookupPrivilege=' + $found + ' AdjustTokenPrivileges=' + $ok + ' (LastError=' + $lastErr + ')')
+if ($tok -ne [IntPtr]::Zero) { [void][P.Tok]::CloseHandle($tok) }
+
+Say '  重新注册并启动（清掉上一轮 SCM 的粘性状态）'
+Run 'sc.exe' @('delete', $Service) 30 | Out-Null
+Start-Sleep -Seconds 1
+Run 'sc.exe' @('create', $Service, 'type=', 'kernel', 'start=', 'demand', 'error=', 'normal', 'binPath=', $sys, 'DisplayName=', 'EasyUsbFilter') | Out-Null
+Run 'sc.exe' @('start', $Service) 30 | Out-Null
+Run 'sc.exe' @('query', $Service) 30 | Out-Null
+
+Say '  --- 直接 NtUnloadDriver（已启用 SeLoadDriverPrivilege）---'
+$nt2 = [N.Un]::NtUnloadDriver([ref]$us)
+Say ('  NtUnloadDriver -> 0x{0:X8} (Win32 {1})' -f $nt2, [N.Nt]::RtlNtStatusToDosError($nt2))
+Start-Sleep -Seconds 2
+Run 'sc.exe' @('query', $Service) 30 | Out-Null
+
+Say ''
 Say '=== 5. 它到底挂在哪些设备栈上 ==='
 Run 'fltmc.exe' @('filters') 30 | Out-Null
 Say '  （若上面没有 easyusbflt，说明它不是 minifilter，而是 WDM 设备过滤器 —— 与导入表一致）'
