@@ -1,0 +1,67 @@
+name: win-unlock-ioctl
+
+# 方案 A（我方）：直接对 \\.\OeNetLimit 发 IOCTL 0x122048 / 0x122044。
+# 判断依据不是返回值（两套实现都说成功），而是每一步之后真实外网通不通。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/win-unlock-ioctl.yml'
+      - 'ci/unlock_probe.py'
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 环境确认
+        shell: pwsh
+        run: |
+          python -c "import sys;print('Python',sys.version)"
+          (Get-WmiObject Win32_OperatingSystem).Caption
+          sc.exe query BFE | Select-String STATE
+          Get-ChildItem ci/payload | Select-Object Name,Length | Format-Table -AutoSize
+
+      - name: 方案A-网络（直连 IOCTL）
+        shell: pwsh
+        run: python ci/unlock_probe.py --mode ioctl --payload ci/payload --json-out ioctl.json
+
+      - name: USB 两路对照
+        shell: pwsh
+        continue-on-error: true
+        run: python ci/unlock_probe.py --mode usb --payload ci/payload --json-out usb.json
+
+      - name: 汇总
+        if: always()
+        shell: pwsh
+        run: |
+          "## 方案A · 直连 IOCTL" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          if (Test-Path ioctl.json) {
+            '```json' | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            Get-Content ioctl.json | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            '```' | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          }
+          "## USB" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          if (Test-Path usb.json) {
+            '```json' | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            Get-Content usb.json | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            '```' | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: 清理（无论如何都要恢复网络）
+        if: always()
+        shell: pwsh
+        run: |
+          sc.exe stop OeNetLimit
+          sc.exe delete OeNetLimit
+          sc.exe stop easyusbflt
+          sc.exe delete easyusbflt
+          Remove-Item -Force "$env:SystemRoot\System32\drivers\OeNetLimit.sys" -ErrorAction SilentlyContinue
+          Remove-Item -Force "$env:SystemRoot\System32\drivers\easyusbflt.sys" -ErrorAction SilentlyContinue
+          python -c "import urllib.request;print('外网:', urllib.request.urlopen('http://www.msftconnecttest.com/connecttest.txt', timeout=10).status)"

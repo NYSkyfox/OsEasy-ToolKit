@@ -50,7 +50,7 @@ shutdown -r -t 0
 | `0x122044` `GET_SpeedControl` | `0xF534` | 回读当前策略 |
 
 结构：`0x533` 头部 + 表 B（`+0x533`，120 槽 × 0x100）+ 表 A（`+0x7D33`，120 槽 × 0x100），合计 `0xF534`。
-头部里 `+0x02`=isDownLimit、`+0x3F`=disableInternet、`+0x40`=disableNet —— 注意这两个是**选表开关不是总开关**，清 0 反而走表 A 做 DROP，所以要整块清零，别只动这两位。
+头部里 `+0x02`=isDownLimit、`+0x3F`=disableInternet、`+0x40`=disableNet。**2026-11-29 实测**（windows-latest）：整块全 0 → 外网立即恢复；只置 `+0x3F=1` → 外网立即断。所以清整块是可靠的放开手段，别只动这两位。
 
 ### 3.3 「USB 不让用了」
 
