@@ -173,6 +173,17 @@ def describe(block):
             'nonzero_bytes': sum(1 for one in block if one)}
 
 
+def nonzero_offsets(block, limit=48):
+    '''列出非零字节的偏移（最多 limit 个），用来对比两边到底写了什么。'''
+    out = []
+    for index, value in enumerate(block or b''):
+        if value:
+            out.append('%#x=%#x' % (index, value))
+            if len(out) >= limit:
+                break
+    return out
+
+
 def drivers_dir():
     return os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32',
                         'drivers')
@@ -254,6 +265,11 @@ def plan_ioctl(payload):
         step('变体 %s 之后探测外网' % label, net_ok, net_note)
         if not net_ok:
             blocked_by = label
+            ok_mid, mid, msg_mid = read_block()
+            if ok_mid:
+                result['block_when_blocked'] = describe(mid)
+                result['block_when_blocked_offsets'] = nonzero_offsets(mid)
+                step('断网瞬间的策略块', True, nonzero_offsets(mid))
             break
         write_block(bytes(BLOCK_SIZE))
 
@@ -276,15 +292,18 @@ def plan_ioctl(payload):
 
 def call_child(dll_path, fn_name, argc, server_ip='192.168.1.200'):
     '''在子进程里调一次导出，崩溃不牵连父进程。'''
+    call = 'fn()' if argc == 0 else 'fn(ctypes.c_char_p(b"%s"))' % server_ip
     script = '\n'.join([
-        'import ctypes,sys',
+        'import ctypes',
         'dll=ctypes.WinDLL(r"%s")' % dll_path,
         'fn=getattr(dll,"%s")' % fn_name,
+        'fn.restype=ctypes.c_longlong',
         'try:',
-        '    rc=fn()' if argc == 0 else '    rc=fn(ctypes.c_char_p(b"%s"))' % server_ip,
+        '    rc=%s' % call,
         'except Exception as exc:',
         '    print("EXC",type(exc).__name__,exc);sys.exit(3)',
         'print("RC",rc)',
+        'print("GLE",ctypes.get_last_error())',
     ])
     return run([sys.executable, '-c', script], timeout=60)
 
@@ -345,6 +364,11 @@ def plan_vendor(payload):
             step('%s 之后探测外网' % fn_name, net_ok, net_note)
             if not net_ok:
                 blocked = fn_name
+                ok_mid, mid, msg_mid = read_block()
+                if ok_mid:
+                    result['block_when_blocked'] = describe(mid)
+                    result['block_when_blocked_offsets'] = nonzero_offsets(mid)
+                    step('断网瞬间的策略块', True, nonzero_offsets(mid))
                 break
         if blocked:
             break
@@ -364,7 +388,8 @@ def plan_vendor(payload):
     ok, after, msg = read_block()
     if ok:
         result['block_after'] = describe(after)
-        step('（旁证）驱动 GET 读回', True, describe(after))
+        result['block_after_offsets'] = nonzero_offsets(after)
+        step('（旁证）驱动 GET 读回', True, nonzero_offsets(after) or describe(after))
 
     uninstall_driver('OeNetLimit', 'OeNetLimit.sys')
     return result
