@@ -112,6 +112,21 @@ Say ('  清理后启动: ' + (Explain $retry))
 [void](Run 'sc.exe' @('query', $Service) 20)
 
 Say ''
+Say '=== 4.5 决定性对照：换一个映像文件名再注册 ==='
+Say '  如果换名能起来 -> 是「上一次的驱动映像还占着文件/节对象」；这本身就是一个免重启的办法。'
+$alt = Join-Path $env:SystemRoot 'System32\drivers\OeNetLimitAlt.sys'
+Copy-Item 'samples/os-easy/OeNetLimit.sys' $alt -Force
+Say ('  副本: ' + $alt + ' (' + (Get-Item $alt).Length + ' 字节)')
+$altSvc = 'OeNetLimitAlt'
+[void](Run 'sc.exe' @('stop', $altSvc) 20)
+[void](Run 'sc.exe' @('delete', $altSvc) 20)
+Start-Sleep -Seconds 1
+[void](Run 'sc.exe' @('create', $altSvc, 'type=', 'kernel', 'start=', 'demand', 'error=', 'normal', 'binPath=', $alt, 'DisplayName=', 'OeNetLimitAlt') 30)
+$altStart = Run 'sc.exe' @('start', $altSvc) 30
+Say ('  换名启动: ' + (Explain $altStart))
+[void](Run 'sc.exe' @('query', $altSvc) 20)
+
+Say ''
 Say '=== 5. 收尾 ==='
 [void](Run 'sc.exe' @('stop', $Service) 30)
 [void](Run 'sc.exe' @('delete', $Service) 30)
