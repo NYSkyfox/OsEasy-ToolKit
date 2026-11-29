@@ -127,6 +127,19 @@ Say ('  换名启动: ' + (Explain $altStart))
 [void](Run 'sc.exe' @('query', $altSvc) 20)
 
 Say ''
+Say '=== 4.6 直接问对象管理器：\Device\OeNetLimit 还在不在 ==='
+Add-Type -Namespace K -Name F -MemberDefinition '[DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)] public static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr tmpl); [DllImport("kernel32.dll", SetLastError=true)] public static extern bool CloseHandle(IntPtr h);'
+foreach ($dev in '\\.\OeNetLimit', '\??\GLOBALROOT\Device\OeNetLimit') {
+    $h = [K.F]::CreateFileW($dev, 0, 3, [IntPtr]::Zero, 3, 0, [IntPtr]::Zero)
+    $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    $ok = ($h -ne [IntPtr]::Zero -and $h.ToInt64() -ne -1)
+    if ($ok) { [void][K.F]::CloseHandle($h) }
+    Say ('  ' + $dev + ' -> 可打开=' + $ok + ' err=' + $err)
+}
+Say '  说明：GLOBALROOT 那条能打开 = 设备对象仍在内核里（驱动已卸载但它没被删），'
+Say '        这就是第二次 DriverEntry 里 IoCreateDevice 撞名、返回 31 的原因；用户态没有删除它的手段。'
+
+Say ''
 Say '=== 5. 收尾 ==='
 [void](Run 'sc.exe' @('stop', $Service) 30)
 [void](Run 'sc.exe' @('delete', $Service) 30)
