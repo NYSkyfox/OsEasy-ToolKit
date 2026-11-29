@@ -40,6 +40,10 @@
     Agent 侧的 HTTP「回传」端口已删除：两份模板都不会往它投递数据。
   - features/scan/：networks（平台网段识别）/ probe（icmp/tcp/9030/8045 探测与证据分级）/
     scan（模式矩阵、并发、聚合）；features/discovery.py 是兼容 facade。
+  - features/discovery/：arp（二层帧构造、网卡/网关/邻居发现、网段扫描、投毒与恢复、
+    内核转发开关；平台差异只收在 send_l2/recv_l2）、teacher_finder（7777 找教师机）、
+    scan_cache、arp_lab（netns 链路实验）。「场景 → 投毒方向」的映射在
+    domain/arp_plan.py（纯逻辑，界面与 CLI 共用同一份判断，不做 IO）。
   - features/capture/：live（实时抓包引擎：Windows raw socket / 免管理员 UDP 监听、
     pcap 写盘、IP/UDP/TCP 解析、9003 流重组）、decoders（载荷识别，纯函数）、
     uploader（攒批上传：默认 5s / 200 条一批，失败整批重试）。端口与 IP 两维过滤都在引擎内

@@ -1,0 +1,99 @@
+# 在真实 Windows runner 上验证 ARP 二层功能（不动仓库里已有的任何工作流）
+#
+# 验证什么：
+#   1. 纯逻辑：五种场景 → 投毒方向、42 字节帧构造与解析
+#   2. 真实网卡：GetAdaptersAddresses 枚举（开发机上唯一验证不了的关键点）、NPF 设备名映射
+#   3. Npcap：从仓库里自带的 samples/os-easy/x64/npcapSetup.exe 解出 wpcap.dll / Packet.dll /
+#      NPCAP.sys，再 sc create + sc start（**不跑安装器、不重启**）
+#   4. 收发：pcap_findalldevs → send 一帧广播 ARP → recv 1.5 秒 → 扫描本机网段
+#
+# 结论会写进 Job Summary（表格 + 明细）。环境相关项失败只记 WARN，不让整条流水线变红；
+# 纯逻辑与「Windows 上必须成立」的检查失败才会返回非 0。
+name: arp / win verify
+
+on:
+  workflow_dispatch:
+    inputs:
+      portable:
+        description: "解包 NPCAP.sys + sc create/start（不跑安装器、不重启）"
+        type: boolean
+        default: true
+      scan:
+        description: "扫描本机网段"
+        type: boolean
+        default: true
+      run_installer:
+        description: "跑官方安装器 /S（Npcap 必须经 INF 注册驱动，sc create/start 不够）"
+        type: boolean
+        default: true
+  push:
+    paths:
+      - "toolkit/**"
+      - ".github/workflows/win-arp-verify.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: win / py${{ matrix.python }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.8"]
+    steps:
+      # samples/ 有 330MB，只取要用到的那个安装器；toolkit 是本次要验证的代码
+      - name: 取代码（稀疏：只拉 toolkit 与安装器）
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            toolkit
+            samples/os-easy/x64/npcapSetup.exe
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: 环境概况
+        shell: pwsh
+        run: |
+          python -V
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          "sc: " + (Get-Command sc.exe).Source
+          "installer: " + (Get-Item samples/os-easy/x64/npcapSetup.exe).Length
+
+      - name: 验证 ARP 二层
+        shell: pwsh
+        env:
+          PYTHONPATH: toolkit
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
+        run: |
+          chcp 65001 > $null
+          $extra = @()
+          if ("${{ inputs.portable }}" -ne "false") { $extra += "--portable" }
+          if ("${{ inputs.scan }}" -ne "false") { $extra += "--scan" }
+          if ("${{ inputs.run_installer }}" -ne "false") { $extra += "--run-installer" }
+          python toolkit/tools/ci_win_arp.py --installer samples/os-easy/x64/npcapSetup.exe --json-out arp-report.json @extra
+          $code = $LASTEXITCODE
+          if (Test-Path arp-report.json) { Get-Content arp-report.json | Select-Object -Last 6 }
+          exit $code
+
+      - name: 驱动服务状态留档
+        if: always()
+        shell: pwsh
+        run: |
+          sc.exe query NPCAP
+          arp -a
+          ipconfig /all | Select-String -Pattern "Description|Physical Address|IPv4 Address|Default Gateway" | Select-Object -First 12
+
+      - name: 报告留档
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arp-report-py${{ matrix.python }}
+          path: arp-report.json
+          if-no-files-found: ignore

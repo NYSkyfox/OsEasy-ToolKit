@@ -1,0 +1,37 @@
+# 不重启能卸掉 easyusbflt 吗：SYSTEM 身份直接 NtUnloadDriver（绕过 SCM 的 1052 粘性状态）。
+name: easyusbflt / force unload
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ci/force_unload.ps1"
+      - ".github/workflows/win-easyusbflt-force-unload.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unload:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ci
+            samples/os-easy/easyusbflt.sys
+          sparse-checkout-cone-mode: false
+      - name: 环境
+        shell: pwsh
+        run: (Get-CimInstance Win32_OperatingSystem).Caption
+      - name: 强制卸载实验
+        shell: pwsh
+        run: ./ci/force_unload.ps1
+      - name: 留档
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: force-unload-report
+          path: easyusbflt-out
+          if-no-files-found: ignore

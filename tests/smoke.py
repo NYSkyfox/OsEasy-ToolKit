@@ -2030,10 +2030,21 @@ def test_npcap_extract_payloads():
             path = files[key]
             assert os.path.basename(path) == name, path
             assert os.path.isfile(path), path
-        # 体积是我们实测过的三个值；变了说明安装器换版本了，要重新核对
-        assert os.path.getsize(files["wpcap"]) == 478208, os.path.getsize(files["wpcap"])
-        assert os.path.getsize(files["packet"]) == 208384, os.path.getsize(files["packet"])
-        assert os.path.getsize(files["driver"]) == 55808, os.path.getsize(files["driver"])
+        # 体积是我们实测过的三个值（含证书表）；变了说明安装器换版本了，要重新核对
+        assert os.path.getsize(files["wpcap"]) == 499736, os.path.getsize(files["wpcap"])
+        assert os.path.getsize(files["packet"]) == 229912, os.path.getsize(files["packet"])
+        assert os.path.getsize(files["driver"]) == 77336, os.path.getsize(files["driver"])
+        # 必须带证书表：只按节区截断会切掉签名，Windows 拒绝加载（真机 sc start 报 193）
+        import struct as _struct
+        with open(files["driver"], "rb") as fh:
+            drv = fh.read()
+        e_lfanew = _struct.unpack_from("<I", drv, 0x3C)[0]
+        opt = e_lfanew + 24
+        magic = _struct.unpack_from("<H", drv, opt)[0]
+        dd = opt + (96 if magic == 0x10B else 112)
+        sec_off, sec_size = _struct.unpack_from("<II", drv, dd + 32)
+        assert sec_size > 0, "驱动没有签名（证书表被截掉）"
+        assert sec_off + sec_size == len(drv), (sec_off, sec_size, len(drv))
         # 解出来的必须仍是有效 PE，且位数对
         assert arp_l2._dll_bitness(files["wpcap"]) == 64
         assert arp_l2._dll_bitness(files["packet"]) == 64
@@ -3554,6 +3565,168 @@ def test_no_undefined_globals():
                          capture_output=True, text=True)
     assert res.returncode == 0, (res.stdout or "") + (res.stderr or "")
 
+def test_arp_plan_scenarios():
+    """ARP 场景 → 投毒方向：五个场景都要算出正确方向，缺信息要报得明确。
+
+    这一层是纯逻辑（domain/arp_plan.py），界面与 CLI 共用同一份判断 —— 所以它错，两边一起错。
+    """
+    from oseasy_toolkit.domain import arp_plan as PLAN
+
+    ctx = {"my_mac": "AA:BB:CC:DD:EE:01", "my_ip": "10.0.0.5", "prefix": 24,
+           "gateway_ip": "10.0.0.1", "gateway_mac": "AA:BB:CC:DD:EE:02",
+           "teacher_ip": "10.0.0.200", "teacher_mac": "AA:BB:CC:DD:EE:03",
+           "custom_ip": "10.0.0.66", "forward_ok": True,
+           "victims": [{"ip": "10.0.0.9", "mac": "AA:BB:CC:DD:EE:09"},
+                       {"ip": "10.0.0.10", "mac": "AA:BB:CC:DD:EE:0A"}]}
+
+    gateway = PLAN.build("gateway", ctx)
+    assert gateway["ok"] and len(gateway["dirs"]) == 2, gateway
+    assert {one["spoof_ip"] for one in gateway["dirs"]} == {"10.0.0.1"}
+    assert not gateway["forward"] and "外网" in gateway["summary"]
+
+    both = PLAN.build("both", ctx)
+    assert both["ok"] and len(both["dirs"]) == 4, both       # 2 台 × 双向
+    roles = [one["role"] for one in both["dirs"]]
+    assert roles.count(PLAN.ROLE_FORWARD) == 2 and roles.count(PLAN.ROLE_REVERSE) == 2
+    assert all(one["restorable"] for one in both["dirs"]), both   # 反向的真实 MAC 就是受害机本人
+    assert "2 台机器" in both["summary"], both["summary"]        # 说台数，不说方向数
+
+    teacher = PLAN.build("teacher", ctx)
+    assert teacher["ok"] and teacher["dirs"][0]["spoof_ip"] == "10.0.0.200"
+
+    mitm = PLAN.build("mitm", ctx)
+    assert mitm["ok"] and mitm["forward"]
+
+    # 缺网关 MAC：双向不可执行，且必须指名缺什么（不能只说"参数错误"）
+    broken = PLAN.build("both", dict(ctx, gateway_mac=""))
+    assert not broken["ok"] and any("网关 MAC" in one for one in broken["problems"]), broken
+
+    empty = PLAN.build("gateway", dict(ctx, victims=[]))
+    assert not empty["ok"] and any("受害机" in one for one in empty["problems"])
+
+    # 冒充本机自己的 IP 没有意义，直接拒绝
+    assert not PLAN.build("custom", dict(ctx, custom_ip="10.0.0.5"))["ok"]
+
+    # 五种场景的说明书不能有空段（界面直接把这三行贴出来给人看）
+    for one in PLAN.SCENARIOS:
+        need, impact, tail = PLAN.describe(one.key)
+        assert need and impact and tail, one.key
+    assert PLAN.norm_mac("aa-bb-cc-dd-ee-ff") == "AA:BB:CC:DD:EE:FF"
+    assert not PLAN.is_mac("zz") and PLAN.valid_ip("10.0.0.1")
+    assert PLAN.same_subnet("10.0.0.9", "10.0.0.5", 24)
+    assert not PLAN.same_subnet("10.0.1.9", "10.0.0.5", 24)
+    assert len(PLAN.LIMITS) >= 4
+
+
+def test_arp_frames_and_parsers():
+    """二层帧与网段解析：构造出来的字节必须能被自己的解析器读回来。
+
+    这条断言很关键 —— 帧字段错位时投毒是「静默失效」（发得出去、对方不认），
+    现场只会看到「没效果」，根本查不到原因。
+    """
+    from oseasy_toolkit.features.discovery import arp
+
+    request = arp.build_request("AA:BB:CC:DD:EE:01", "10.0.0.5", "10.0.0.9")
+    assert len(request) == 42 and request[:6] == b"\xff" * 6
+    assert request[12:14] == b"\x08\x06" and request[20:22] == b"\x00\x01"
+    assert request[28:32] == socket.inet_aton("10.0.0.5")
+    assert request[38:42] == socket.inet_aton("10.0.0.9")
+
+    reply = arp.build_reply("AA:BB:CC:DD:EE:09", "AA:BB:CC:DD:EE:01",
+                            "10.0.0.1", "10.0.0.9")
+    assert len(reply) == 42 and reply[20:22] == b"\x00\x02"      # op=2 reply
+    assert reply[28:32] == socket.inet_aton("10.0.0.1")
+    assert reply[38:42] == socket.inet_aton("10.0.0.9")
+    assert arp.parse_arp_frames([b"", reply[:20], reply]) == [("10.0.0.1", "AA:BB:CC:DD:EE:01")]
+
+    try:
+        arp.mac_bytes("zz")
+        raise AssertionError("非法 MAC 必须抛错")
+    except arp.ArpError:
+        pass
+
+    addr = ("2: eth0    inet 10.13.0.57/24 brd 10.13.0.255 scope global eth0\n"
+            "3: br0@eth1    inet 172.17.0.1/16 brd 172.17.255.255 scope global br0\n")
+    assert arp.parse_ip_addr(addr) == [
+        {"name": "eth0", "ip": "10.13.0.57", "prefix": 24},
+        {"name": "br0", "ip": "172.17.0.1", "prefix": 16}], arp.parse_ip_addr(addr)
+
+    route = ("Iface\tDestination\tGateway\t\tFlags\tRefCnt\tUse\tMetric\tMask\n"
+             "eth0\t00000000\t0100130A\t\t0003\t0\t0\t100\t00000000\t0\t0\t0\n")
+    table = arp.parse_route_table(route)
+    assert table[0]["gateway"] == "10.19.0.1", table       # 0100130A 小端序
+    assert arp.parse_proc_net_route(route) == "eth0"
+
+    # 计划 → 帧：两个方向就该有两帧，dry_run 只构造不发
+    dirs = [{"victim_ip": "10.0.0.9", "victim_mac": "AA:BB:CC:DD:EE:09",
+             "spoof_ip": "10.0.0.1", "real_mac": "AA:BB:CC:DD:EE:02"}]
+    preview = arp.dry_run(dirs, "AA:BB:CC:DD:EE:01")
+    assert preview and preview[0][0] == "10.0.0.9" and len(preview[0][2]) == 84
+
+
+def test_arp_win_netinfo():
+    """Windows 网卡/邻居/ipconfig 解析（纯文本，Linux 上同样能断言）。
+
+    为什么重要：Windows 上 `arp -a` 是 OEM 代码页、`ipconfig` 按空行分块还不稳，
+    解析错了会导致网卡列表为空 —— 上一版在 Windows 上根本选不到网卡。
+    """
+    from oseasy_toolkit.platform.win import netinfo
+
+    arp_text = (
+        "\n接口: 192.168.1.5 --- 0x5\n"
+        "  Internet 地址         物理地址              类型\n"
+        "  192.168.1.1           aa-bb-cc-dd-ee-ff     动态\n"
+        "  192.168.1.20          12-22-33-44-55-66     动态\n"
+        "  192.168.1.255         ff-ff-ff-ff-ff-ff     静态\n"
+        "  224.0.0.22            01-00-5e-00-00-16     静态\n")
+    rows = netinfo.parse_arp_a(arp_text)
+    assert [one["ip"] for one in rows] == ["192.168.1.1", "192.168.1.20"], rows
+    assert rows[0]["mac"] == "AA:BB:CC:DD:EE:FF"        # 广播/组播已过滤
+    assert rows[0]["iface"] == "192.168.1.5"
+
+    config = (
+        "以太网适配器 以太网:\n\n"
+        "   物理地址. . . . . . . . . . . . . : AA-BB-CC-DD-EE-FF\n"
+        "   IPv4 地址 . . . . . . . . . . . . : 192.168.1.5(首选)\n"
+        "   子网掩码  . . . . . . . . . . . . : 255.255.255.0\n"
+        "   默认网关. . . . . . . . . . . . . : 192.168.1.1\n")
+    cards = netinfo.parse_ipconfig(config)
+    assert cards and cards[0]["ip"] == "192.168.1.5", cards
+    assert cards[0]["prefix"] == 24 and cards[0]["gateway"] == "192.168.1.1"
+    assert netinfo.npf_device("{6B1E2A3C-1111-2222-3333-444455556666}").endswith(
+        "NPF_{6B1E2A3C-1111-2222-3333-444455556666}")
+    if not netinfo.is_windows():
+        assert netinfo.adapters() == [] and netinfo.reason()   # 非 Windows 优雅降级
+
+
+def test_arp_cli_surface():
+    """arp 子命令：五个动作都接到 cmd_arp，且不再带示例 IP 默认值。
+
+    旧实现默认 --victim 10.13.0.57 / --teacher-ip 10.13.0.200，用户直接 `arp poison` 就会对着
+    不存在的地址发帧，然后以为是网络问题。默认值必须是「空」，缺了就说缺什么。
+    """
+    from oseasy_toolkit.app.cli.parser import build_parser
+
+    parser = build_parser()
+    for action in ("env", "scan", "lab"):
+        args = parser.parse_args(["arp", action])
+        assert args.action == action and callable(args.func), action
+    poison = parser.parse_args(["arp", "poison", "--victim", "10.0.0.9"])
+    assert poison.scene == "gateway" and poison.victim == "10.0.0.9"
+    assert poison.count == 0 and not poison.no_restore      # 默认持续发 + 结束自动恢复
+    restore = parser.parse_args(["arp", "restore", "--victim", "10.0.0.9",
+                                 "--spoof", "10.0.0.1"])
+    assert restore.spoof == "10.0.0.1" and callable(restore.func)
+
+    with open(os.path.join(ROOT, "oseasy_toolkit", "app", "cli", "parser.py"),
+              encoding="utf-8") as handle:
+        source = handle.read()
+    assert "10.13.0.57" not in source and "10.13.0.200" not in source
+
+    code = subprocess.run([sys.executable, os.path.join(ROOT, "main.py"), "arp", "env"],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    assert code in (0, 1), code       # 0=后端就绪；1=环境不支持（无 root / 非 Linux 都不算错）
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -3638,6 +3811,10 @@ def main():
     check("Npcap 安装器定位(x64 优先)", test_npcap_installer_probe)
     check("Npcap 解包出 x64 三件套(wpcap/Packet/NPCAP.sys)", test_npcap_extract_payloads)
     check("Npcap 装驱动命令(start=demand 免重启/可逆)", test_npcap_driver_commands)
+    check("ARP 场景计划(五场景/双向/缺信息报明确)", test_arp_plan_scenarios)
+    check("ARP 二层帧与网段解析", test_arp_frames_and_parsers)
+    check("Windows 网卡/邻居/ipconfig 解析", test_arp_win_netinfo)
+    check("arp 子命令接口(五动作/无示例默认值)", test_arp_cli_surface)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)

@@ -283,25 +283,106 @@ OsEasy 配置 → 抓包 → 高级 → 解锁 → 其他，最后附扫描对�
 
 ### 4.5 ARP 二层
 
-**只能在 Linux + root 上发二层帧**（AF_PACKET），Windows 上没有替代方案 —— 页面顶部的
-「① 环境检查」会直接告诉你当前能不能用，不能用就把所有执行按钮置灰，而不是让你点了之后才报错。
+发的是**二层原始帧**：Linux 走 AF_PACKET（需 root）；Windows 没有 AF_PACKET，只能借系统里
+已装的 Npcap 驱动（`wpcap.dll`，需管理员）。两者都不需要装任何 Python 第三方包。
+页面顶部的「① 环境检查」直接告诉你当前能不能用；不能用就把执行按钮全灰，并在旁边写明原因。
 
-页面按「谁 → 在哪 → 怎么做」分三段，能自动取的都不让人手填：
+#### 它到底在做什么（先看这段，不然一定误用）
 
-| 段 | 内容 |
+它只做一件事：**让某台机器把某个 IP 解析成本机 MAC**。发出的帧只有这一种：
+
+```
+以太头  dst=受害机MAC  src=本机MAC  type=0x0806
+ARP     op=2(reply)  sha=本机MAC  spa=<要冒充的 IP>  tha=受害机MAC  tpa=受害机IP
+```
+
+42 字节、**单向** —— 只骗受害机，不骗对方。发出去之后，受害机发往那个 IP 的帧在二层投递到本机；
+本机内核发现「目的 IP 不是我」，且 `ip_forward` 默认关闭 → **直接丢弃**。代码里没有转发、没有 NAT、
+没有伪装（`arp_lab.py` 里那句 `ip_forward=0` 正是为了在实验网段里制造黑洞）。
+
+所以它的语义是 **黑洞，不是中间人**。唯一例外是「中间人」场景：显式打开内核转发（仅 Linux），
+进本机的包才会被转出去；即使如此本页也**不解析内容** —— 要看内容去「抓包」页。
+
+#### ② 要做什么：五种场景
+
+| 场景 | 冒充谁 | 效果 | 恢复时注意 |
+|---|---|---|---|
+| **只让它断外网** | 它的网关 | 出网全断；同网段互 ping 仍通 | 一个方向 |
+| **上下行都断（更彻底）** | 网关 + 反向冒充受害机 | 上下行都不通；对方看网关「还在」，只是不回包 | **两**个方向都要恢复 |
+| **只让它连不上教师机** | 教师机 | 教学系统广播/点名/下发全断，上网正常 | 一个方向 |
+| **冒充任意 IP** | 自定 | 发往该 IP 的流量进本机后被丢弃 | 一个方向 |
+| **中间人（仅 Linux）** | 网关 + 反向 | 流量经本机转发，不断网 | 两个方向 + 关回转发 |
+
+选完场景，下方立刻给出「需要什么 / 影响谁 / 怎么收尾」，并且**只显示该场景需要的输入行** ——
+不需要的框不会出现，省得填了一堆却不知道哪个才是关键。
+
+#### ③ 选目标：能自动取的不让人手抄
+
+| 项 | 怎么来的 |
 |---|---|
-| **① 环境检查** | AF_PACKET 是否可用、是否 root；不合格则按钮全灰并说明原因 |
-| **② 选目标** | **网卡下拉**（自动列出并显示 MAC，默认选默认路由那块）；**受害机下拉**来自 `/proc/net/arp`（IP+MAC 一起带，右侧提示「邻居表 N 条」）；**教师机 IP** 可用「从 7777 发现」自动填充，教师机同网段时它的 MAC 也会顺手补上 |
-| **③ 执行** | 「试运行（只构造帧）」→「开始投毒」→「停止」→「恢复」；投毒是循环，**停止按钮**是这一版补的（原来只能关窗口）；进度显示已发帧数 |
+| **网卡** | 自动列出并显示 MAC / IP / 前缀 / 网关，默认选默认路由那块 |
+| **受害机** | 进页面就读邻居表；点「**扫描网段**」主动发 ARP 请求把整段活机器问出来（1~2 秒）；**可多选**，带全选 / 全不选 |
+| **网关** | 从默认路由自动填 IP，再从邻居表补 MAC（双向与中间人必须要它） |
+| **教师机 IP** | 「从 7777 发现」直接抓教师端广播，同网段时 MAC 一起补上 |
+| **高级参数** | 手工 MAC 覆盖、间隔、次数（`0` = 一直发到点「停止」）—— 默认折叠 |
 
-MAC 取不到时按三级回退：下拉项里带的 MAC → 邻居表按 IP 查 → 「高级参数」里手填。
-高级参数（手工 MAC / 间隔 / 次数）与「netns 实验」默认折叠，不干扰主流程；
-实验在独立网络命名空间跑 baseline → poison → restore 三段，结果写 JSON，不碰真实网卡。
+网关**不会**出现在受害机列表里：它是「被冒充的对象」，不是「要断网的人」；双向场景已经自动
+为它生成反向方向。
 
-> 投毒会让受害机把「教师机 IP」解析到本机 MAC，它的流量因此经过本机 —— 做完务必点「恢复」，
-> 否则受害机要等 ARP 缓存过期才恢复。
+#### ④ 执行与收尾
+
+`试运行（只构造帧）` → `开始投毒` → `停止` → `恢复`。默认勾选「**停止后自动恢复**」，
+关窗口时也会兜底恢复一次 —— 忘了点恢复、把整间机房留在断网状态，是这类工具最容易造成的伤害。
+
+进度行显示已发帧数 / 轮次 / 用时；计划预览在按钮**上方**，点之前就能看到「会发生什么、影响几台」。
 
 ![ARP 二层](docs/screenshot-arp.png)
+
+切到「上下行都断」，需要填的东西、方向数、下方说明都会跟着变：
+
+![ARP 二层 · 双向](docs/screenshot-arp-both.png)
+
+#### 什么情况下会「点了没反应」
+
+这几条不是免责声明，是排障清单 —— 命中任何一条，ARP 投毒在这个环境里就是不成立：
+
+| 条件 | 说明 |
+|---|---|
+| 对端做过静态绑定 | `arp -s` / `netsh interface ipv4 add neighbors` 之后毒不动 |
+| 跨 VLAN / 跨网段 / 经路由器 | 必须同一广播域 |
+| 交换机开了 DAI + DHCP Snooping | 伪造帧被直接丢弃 |
+| 无线 | 客户端隔离 + 802.11 保护，成功率明显低 |
+| 对端走 IPv6 | ARP 无效，那要毒 NDP |
+| 只发了几帧 | 投毒是**维持型**：停发后对方缓存过期就自动恢复 |
+
+#### 命令行（与界面同一套判断）
+
+```bash
+python3 main.py arp env                                  # 体检：后端/网卡/网关/转发
+python3 main.py arp scan --cidr 192.168.1.0/24           # 主动扫网段，拿 IP+MAC
+python3 main.py arp poison --victim 192.168.1.9 --scene gateway
+python3 main.py arp poison --victim 192.168.1.9,192.168.1.10 --scene both
+python3 main.py arp restore --victim 192.168.1.9 --spoof 192.168.1.1
+python3 main.py arp lab                                  # netns 链路复现实验
+```
+
+`poison` 默认持续发送、Ctrl-C 后**自动恢复**（`--no-restore` 可关掉），`--dry-run` 只打印帧。
+刻意不给示例 IP：默认值对着不存在的地址发帧，报错会被误解成「对方没响应」。
+
+#### Windows：没有 Npcap 时怎么办
+
+「① 环境检查」右侧常驻两个按钮（后端已就绪时置灰并写明原因）：
+
+| 按钮 | 做什么 | 要不要重启 |
+|---|---|---|
+| **跑官方安装器（/S 静默 · 装完即用，无需重启）** | 运行安装目录里的 Npcap 1.71 安装器（会弹 UAC） | **不用**（实测） |
+| **撤销（删驱动服务）** | `sc stop` + `sc delete`，完全可逆 | 不用 |
+
+> **为什么没有「解包免装」这个按钮了**：早期版本试过「从安装器里解出 `wpcap.dll` / `Packet.dll` /
+> `NPCAP.sys`，复制 .sys 后 `sc create` + `sc start`」。在 CI 的 Windows runner 上实测：
+> `CreateService` 成功、`StartService` 报 **error 31（设备无法工作）**。原因是 Npcap 是 NDIS **LWF**
+> 驱动，必须经 INF 注册协议实例才会被绑定到网卡上，单靠服务注册起不来。所以这条路已从界面移除，
+> 解包代码保留给诊断与测试用（它能证明安装器里躺着签过名的三件套）。
 
 ### 4.6 补丁
 
@@ -2030,6 +2111,7 @@ python3 scripts/shots.py --check    # 只检查，不重拍（CI / 提交前）
 | `screenshot-agent-log.png` | ▸ SYSTEM Agent ▸ 会话日志 | `shot_agent.py` |
 | `screenshot-8045.png` | 8045 LissHelper | `shot_pages.py` |
 | `screenshot-arp.png` | ARP 二层 | `shot_arp.py` |
+| `screenshot-arp-both.png` | ARP 二层 ▸ 双向场景 | `shot_arp_both.py` |
 | `screenshot-patch-memory.png` | 补丁 ▸ 内存 patch | `shot_memory.py` |
 | `screenshot-patch.png` | 补丁 ▸ 文件 patch | `shot_patch.py` |
 | `screenshot-patch-backup.png` | 补丁 ▸ 备份管理 | `shot_patch_backup.py` |
@@ -2951,3 +3033,368 @@ wpcap   /tmp/extracted_npcap/wpcap.dll    478208 B
 
 Linux 上这三个按钮**永远是灰的**，这是对的：AF_PACKET 已经能用，再装 Npcap 没有意义。
 要在 Windows 上看到它们可点，得满足：不是 Linux、后端探测失败、且安装目录里有 `npcapSetup.exe`。
+
+## 50. 本版改进（1.21.0：ARP 从「一个动作」补成「一组能力」，并且不让用户猜）
+
+### 起因：两件互相印证的事
+
+1. 界面把参数叫「教师机 IP」，而机制的实质是「冒充任意 IP」。用户根本想不到**填网关就能断外网** ——
+   名字把通用机制锁死在一种叙事里；
+2. 想断网时才发现：只能毒一台、只能毒一个方向、MAC 得先自己 ping 出来、忘了点「恢复」就留个烂摊子。
+
+于是这一版补齐能力，同时把「怎么用」直接写在页面上。
+
+### 能力：五种场景
+
+| 场景 | 冒充谁 | 结果 |
+|---|---|---|
+| 只让它断外网 | 它的网关 | 出网全断，同网段互 ping 仍通 |
+| 上下行都断 | 网关 + 反向冒充受害机 | 上下行都不通（回程进不来） |
+| 只让它连不上教师机 | 教师机 | 教学系统掉线，上网正常 |
+| 冒充任意 IP | 自定 | 发往该 IP 的流量被丢弃 |
+| 中间人（仅 Linux） | 网关 + 反向 + 开转发 | 流量经本机转发，不断网 |
+
+「双向」是**两个相反方向**，所以恢复也必须两个方向都发对 —— 只恢复一边等于只通一半。
+计划层直接把每个方向列出来（`domain/arp_plan.py`），界面和 CLI 共用同一份判断。
+
+### 能力：主动扫描网段
+
+以前要先 `ping` 目标才有 MAC，这正是「加了功能却没人会用」的典型。现在直接发 ARP 请求把整段
+活机器问出来（1~2 秒），列表里勾选即可：
+
+| 平台 | 发 | 收 |
+|---|---|---|
+| Linux | AF_PACKET（`ETH_P_ARP`） | 同一个 socket，`settimeout(0.2)` 轮询 |
+| Windows | Npcap `pcap_sendpacket` | 本版新补 `pcap_next_ex` 接收循环（`arp_l2.recv`） |
+
+### 修复：Windows 上原来选不到网卡
+
+`list_ifaces()` 只读 `/sys/class/net`，在 Windows 上恒为空 —— 也就是说装了 Npcap 也选不到网卡，
+页面等于空的。本版新增 `platform/win/netinfo.py`：
+
+- `GetAdaptersAddresses`（ctypes，按 LLP64 宽度写死）拿 友好名 / GUID / MAC / IP / 前缀 / 网关；
+- Npcap 设备名由 GUID 拼成 `\Device\NPF_{GUID}`，**发帧用 device、显示用 name**，两者不再混用；
+- 退路：`getmac /v /fo csv` + `netsh interface ipv4 show interfaces`（拿不到 IP/网关，但至少能选）；
+- 邻居表走 `arp -a`，按 OEM 代码页解码（`cp936` → `mbcs` → `utf-8`），并过滤广播/组播。
+
+### 修复：三处「让人不知道该怎么用」
+
+| 问题 | 表现 | 改法 |
+|---|---|---|
+| 场景切换只隐藏输入框 | 「教师机 IP」「要冒充的 IP」标签还挂着，像是没填 | 标签与输入行一起 `grid_remove` |
+| 高级参数 / netns 实验本该折叠 | `_build` 里的 `grid()` 把 `grid_remove()` 覆盖了，两项常驻展开，把日志挤出屏幕 | 初始不 grid，由 `_toggle_*` 负责 |
+| 进页面受害机列表是空的 | 得先点「扫描网段」才知道有哪些机器 | 进页面即读邻居表，并按当前网卡过滤 |
+| **单栏布局把空间用反了** | 1500px 宽的窗口右侧空白一大片，而受害机列表和日志被压成一条 | 改双栏：左「要做什么 + 选目标」、右「执行 + 日志」；列表与日志都随栏高伸展（`sticky="nsew"` + 行权重） |
+
+另外网关不再出现在受害机列表里 —— 它是「被冒充的对象」，不是「要断网的人」，双向场景已自动为它
+生成反向方向；把它列出来只会多一条「与要冒充的 IP 相同，已跳过」的噪音。
+
+### 收尾：默认不留烂摊子
+
+- 「停止后自动恢复」默认**勾选**；
+- 关窗口时 `shutdown()` 再兜底恢复一次（每个方向 2 遍）；
+- 恢复按**实际投过的方向**逐条进行（`_dirs`），不是按当前界面上的选择；
+- 缺真实 MAC 的方向会跳过，并在计划阶段就提前警告「只能等缓存过期」。
+
+### CLI：去掉会误导人的演示默认值
+
+旧 `arp poison` 默认 `--victim 10.13.0.57 --teacher-ip 10.13.0.200`，直接跑就对着不存在的地址发帧，
+报错看起来像「对方没响应」。现在五个动作都不给示例 IP，缺参数就直接说缺什么：
+
+```bash
+python3 main.py arp env
+python3 main.py arp scan --cidr 192.168.1.0/24
+python3 main.py arp poison --victim 192.168.1.9 --scene gateway
+python3 main.py arp restore --victim 192.168.1.9 --spoof 192.168.1.1
+python3 main.py arp lab
+```
+
+### 结构：页面按四段拆成包
+
+`app/gui/pages/arp.py`（470 行，环境/修复/场景/目标/循环/实验全在一个文件）→ `pages/arp/`：
+`env.py`（① 环境与三条修复）、`target.py`（② 场景 + ③ 目标）、`run.py`（④ 执行）、`tab.py`（容器）。
+核心逻辑下沉到 `features/discovery/arp.py` 与 `domain/arp_plan.py`，GUI 只剩编排。
+
+### 验证：netns 里真跑了一遍
+
+不能只靠读代码判断「能不能断网」。在独立命名空间 + veth 对里实测：
+
+```
+me 3A:D3:D0:9D:A3:42   victim 72:12:DA:B3:3A:10   10.99.0.99 在网关侧
+ping 10.99.0.99 before          → True
+neigh before                    → lladdr 3a:d3:d0:9d:a3:42 REACHABLE
+poison(3 帧)                    → 受害机捕获 3 个 op=2 sha=AA:BB:CC:00:00:99
+neigh after poison              → lladdr aa:bb:cc:00:00:99 REACHABLE
+ping after poison               → False        ← 断网生效
+restore(3 帧)                   → neigh 回到 3a:d3:…  ping → True
+```
+
+顺带验证了扫描：`scan_cidr('10.99.0.0/24')` 只返回真实在线的那台，MAC 正确。
+
+### 验收
+
+| 项 | 结果 |
+|---|---|
+| arch / undef | **173 模块** 0 违规、0 问题 |
+| selftest | OK |
+| smoke（新增 4 条） | ALL PASS —— 场景计划、二层帧与网段解析、Windows 文本解析、CLI 接口 |
+| gui_smoke（新增断言） | OK —— 五场景单选、字段显隐、缺受害机禁点、双向缺网关 MAC 报错、自动恢复默认开 |
+| 截图 | 21 张；新增 `screenshot-arp-both.png` |
+| netns 端到端 | 投毒 → 缓存改写 + ping 失败；恢复 → 立刻通 |
+
+### Windows 真机验证：已用 GitHub Actions 跑过（结论见 §51）
+
+这个版本把「只能靠猜」的几项搬到 `windows-latest` 上实测了。结论如下，细节与日志见 §51：
+
+| 之前未验证的项 | 现在 |
+|---|---|
+| `GetAdaptersAddresses` 真实枚举 | ✅ 2 块网卡，MAC / IP / 前缀 / 网关 / NPF 设备名全对 |
+| 官方安装器 `/S` 是否需重启 | ✅ 返回 0，**立刻可用，不重启** |
+| `sc create` + `sc start` 装驱动 | ❌ `error 31`（LWF 必须经 INF）→ 已从界面移除该路径 |
+| `pcap_next_ex` 收包 | ✅ 1.5 秒内收到 ARP 帧 |
+| `pcap_sendpacket` 发帧 | ✅ 42 字节发出 |
+| 扫描网段 | ✅ `/20` 自动收窄到 `/24`，扫到 2 台 |
+| `Packet.dll` 是否要注册表值 | ✅ 不需要（wpcap 从 System32\Npcap 载入即可） |
+| 开了 DAI / DHCP Snooping 的交换机 | 仍未验证 —— 托管 runner 上没有这种交换机 |
+
+## 51. Windows 真机验证（1.21.0：GitHub Actions）
+
+ARP 页有一半代码是 Windows 专属路径，开发机是 Linux，只能靠「读代码」下结论 —— 这次把它们搬到
+真实的 Windows runner 上跑。仓库 `NYskyfox/Os-Easy`（私有）里新增：
+
+| 文件 | 作用 |
+|---|---|
+| `.github/workflows/win-arp-verify.yml` | `windows-latest` × Python 3.8/3.11 矩阵，稀疏检出（只拉 `toolkit/` 与安装器） |
+| `tools/ci_win_arp.py` | 19 项检查，结论写进 Job Summary，纯逻辑失败才让流水线变红 |
+| `scripts/ci/push_arp_verify.py` | 用 Git Trees API 提交（仓库 `samples/` 有 330MB，不值得为两百个小文件全量克隆） |
+
+### runner 环境
+
+```
+Microsoft Windows Server 2025 (10.0.26100) Datacenter
+Image: windows-2025-vs2026 / Python 3.11.9 与 3.8.10 / 管理员=True
+网卡: Ethernet 4 10.1.0.9/20 gw 10.1.0.1（Hyper-V），vEthernet (nat) 172.31.96.1/20
+```
+
+### 结果（py3.11 那次，py3.8 同样通过）
+
+| 检查 | 结论 | 说明 |
+|---|---|---|
+| 场景计划 | ✅ | 五场景方向数 `{gateway:1, both:2, teacher:1, custom:1, mitm:2}` |
+| 二层帧 | ✅ | 42 字节构造/解析一致 |
+| `GetAdaptersAddresses` | ✅ | **2 块网卡**，MAC/IP/前缀/网关全对 |
+| `arp.ifaces` | ✅ | NPF 设备名由 GUID 正确拼出 |
+| 官方安装器 `/S` | ✅ | **返回 0，装完立刻可用，不重启** |
+| 后端可用 | ✅ | `winpcap（System32\Npcap\wpcap.dll，NPCAP 驱动已加载）` |
+| `pcap_findalldevs` | ✅ | 3 个设备 |
+| `pcap_sendpacket` | ✅ | 向 10.1.0.1 发出 42 字节 |
+| `pcap_next_ex` | ✅ | 1.5 秒内收到 1 帧（ARP 1） |
+| 扫描网段 | ✅ | `/20` 收窄成 `/24`，扫到 2 台 |
+| `sc create` + `sc start` 装驱动 | ❌ 如预期 | `error 31`：LWF 必须经 INF 注册 |
+
+### 这次真机跑出来的四个 bug（都已修）
+
+| # | 问题 | 真机症状 | 修法 |
+|---|---|---|---|
+| 1 | `copy` 是 cmd.exe **内建命令**，`subprocess` 直接调会 `WinError 2` | 驱动没复制过去，`sc create` 却建了个空壳服务，`sc start` 报错 2 | `_run_cmd` 里把 `copy` 交给 `shutil.copyfile` |
+| 2 | 解包时按「节区末尾」算长度，**把证书表截掉了** | 驱动没签名 → `error 193`（不是有效 Win32 程序） | `_pe_at` 追加 `IMAGE_DIRECTORY_ENTRY_SECURITY`（文件偏移，非 RVA） |
+| 3 | `driver_state()` 只认旧 WinPcap 的 `npf` | 「解包」装好了 `NPCAP`，界面仍报「驱动文件不在」 | 同时识别 `NPCAP` / `npf` |
+| 4 | 扫描对 `/16`、`/20` 直接报错 | 机房/校园网常见这种掩码，等于扫不了 | 新增 `scan_scope()`：过大时收窄到本机 `/24` |
+
+另外两处是**验证脚本自己**的 bug，也一并修了：`import subprocess` 漏写（异常还被 `try` 吞掉，导致 ping 与安装器都「静默失败」）、
+以及把「非虚拟网卡」当成硬条件（托管 runner 上全是虚拟网卡）。
+
+### 被证伪的设计
+
+**「解包并用：不装安装器、不重启」不成立。** 依据是 `StartService` 返回 `error 31`，而同一台机器上
+官方安装器一次成功 —— 差别只在 INF 注册：
+
+- `sc create ... type= kernel` 只往 SCM 注册一个服务，不告诉 NDIS「这是个 LWF，请绑定到哪块网卡」；
+- 安装器走 `netcfg`/`pnputil` 装 INF，NDIS 才会创建协议实例。
+
+所以界面只留「跑官方安装器」这条路，并且它**确实不需要重启**（这也是机房那台「硬件还原」机器唯一能用的方式）。
+
+### 怎么复跑
+
+```bash
+# 本地：先把代码与工作流推到仓库（只新增文件，不改已有工作流）
+GITHUB_TOKEN=*** python3 scripts/ci/push_arp_verify.py
+# 或手动：Actions → arp / win verify → Run workflow
+```
+
+Workflow 支持 `portable` / `scan` / `run_installer` 三个开关；`run_installer` 默认开，
+因为它才是能真正把后端装起来的那一步。
+
+## 52. 附带查清：OeNetLimit 为什么「停得掉、起不来」（1.21.0）
+
+用户在真机上 `sc stop OeNetLimit` 之后无法 `sc start`，只记得报错和「路径」有关。这一轮用静态分析 +
+GitHub Actions 真机复现把它钉死了，完整记录见 [`docs/analysis/oenetlimit-reload.md`](docs/analysis/oenetlimit-reload.md)。
+
+### 结论
+
+**这是一个每次开机只能加载一次的驱动。** 报错是 `StartService FAILED 2`，
+而 2 并不是「文件找不到」，是内核返回的 `STATUS_OBJECT_NAME_NOT_FOUND` 被 SCM 映射的结果 ——
+在 runner 上实测的映射表可以证明这一点：
+
+| NTSTATUS | Win32 | 含义 |
+|---|---|---|
+| `0xC0000034` | **2** | 对象名未找到 ← 实际发生的 |
+| `0xC0000001` | 31 | 一般失败（驱动自己的 `CreateDevice failed` 分支） |
+| `0xC0000035` | 183 | 名字冲突 |
+| `0xC0220009` | 2150760457 | WFP 已存在（**不是 2**，所以与 WFP 冲突无关） |
+
+### 排除了什么
+
+| 猜测 | 证据 |
+|---|---|
+| 文件/路径不对 | 失败瞬间 `Test-Path=True`，`sc qc` 的 `BINARY_PATH_NAME` 正确 |
+| 签名问题 | 驱动与 `.cat` 均 `Valid`（签名者：武汉噢易云计算股份有限公司） |
+| 设备名冲突（第一次） | `\\.\OeNetLimit` 打不开（Win32 2），符号链接已删 |
+| 服务项坏了 | 删服务重建、甚至换服务名 `OeNetLimitAlt`，仍报 2（残留是全局的） |
+| WFP 注册冲突 | 映射表证明 FWP 错误码不是 2；且 sublayer 卸载后命中从 3 降到 0 |
+
+### 静态分析发现的两个真实缺陷
+
+1. **删 callout 的分支条件写反了**：`FUN_00011f88` 里删 filter 用 `JZ`（ID≠0 才删，正确），
+   删 callout 却用 `JNZ`，并且传入的 ID 恒为 0 —— 真实 callout 从不删除。运行时证据：
+   停止后 `netsh wfp show state` 里 callout GUID 命中 4→2，sublayer 命中 3→0。
+2. **失败路径没真正清掉设备对象**：第一次失败后再启动变成 31（`CreateDevice failed`），
+   说明 `\Device\OeNetLimit` 被占住了 —— 具体哪一次清理没生效需要 WinDbg `!object` 才能确认。
+
+### 实际怎么办
+
+| 做法 | 结果 |
+|---|---|
+| 停掉后不启动 | 网络限制失效，系统正常 |
+| 停掉后 `sc start` | 失败（错误 2），本次开机内不可恢复 |
+| 删服务重建 / 换服务名 | 仍失败 |
+| `pnputil` / `netcfg` 重装 | 在本环境挂起无响应（2009 年的 INF 不适配新系统） |
+| 重启 | 恢复 |
+
+所以：**要么别动这个服务，要么接受必须重启才能恢复**。如果将来要在工具箱里加相关功能，
+应该做成「检测到 OeNetLimit 处于 STOPPED 且本次开机曾运行过 → 提示需要重启」，而不是提供「重启服务」按钮。
+
+### 复现入口
+
+```bash
+GITHUB_TOKEN=*** python3 scripts/ci/push_arp_verify.py   # 推送 ci/oenetlimit_restart.ps1 与工作流
+# Actions → oenetlimit / restart → Run workflow
+```
+
+脚本会分别在 `System32\drivers` 与 `%TEMP%` 各装一轮、每次启动前记录 `Test-Path`/`sc qc`/设备探测、
+失败后换服务名对照，并打印上面的 NTSTATUS 映射表。
+
+## 53. 附带查清：easyusbflt 为什么管理员也 stop 不掉（1.21.0）
+
+完整记录见 [`docs/analysis/easyusbflt-not-stoppable.md`](docs/analysis/easyusbflt-not-stoppable.md)。
+
+### 结论
+
+`sc stop easyusbflt` 报 **1052（The requested control is not valid for this service）**，
+**不是拒绝访问**（那会是 5）。而且这是一个**一次性转折**：
+
+| 时点 | 状态标志 | 结果 |
+|---|---|---|
+| 刚启动 | `RUNNING (STOPPABLE, …)` | — |
+| 第一次 stop 之后 | `RUNNING (NOT_STOPPABLE, …)` | 1052 |
+| 之后任意次（含 SYSTEM） | 仍是 `NOT_STOPPABLE` | 立即 1052 |
+
+即：**第一次确实去卸载了、驱动侧没卸成功，SCM 随即把这个服务锁成「不可停」**，本次开机内不再尝试。
+
+### 排除项
+
+| 猜测 | 证据 |
+|---|---|
+| DACL 不给管理员 STOP 权限 | `sc sdshow` 里 BA 有 `RP`（SERVICE_STOP） |
+| 驱动没有卸载例程 | 静态：`MOV [RBX+0x68], 0x16694`（0x68 = DriverUnload），且 `RBX` 全程未被改写 |
+| 1052 来自某个 NTSTATUS | runner 实测映射：`0xC0000010→1`、`0xC000004F→282`、`0xC0000022→5`，**没有 1052** |
+| 它是 minifilter | `fltmc filters` 里没有它；导入表无 `fltmgr.sys` |
+| 设备名被占 | `\\.\easyusbflt` 打不开（Win32 2），没有 DOS 链接 |
+
+### 它是什么
+
+**WDM 设备过滤器**：按 `\DRIVER\*USB*` 模式往 `USBSTOR` / `usbhub` / `usbccgp` / `hidusb` /
+`usbprint` / `usbaudio` / `usbvideo` / `DisplayLinkUsbPort` 等驱动栈上挂过滤设备，做 USB 管控。
+自带设备对象 DACL `D:P(A;;GA;;;SY)(A;;GA;;;BA)`（只允许 SYSTEM 与管理员，正常写法）。
+
+卸载例程（0x16694）很短：取锁 → 调 `0x1225c`（摘设备栈/释放引用）→ 尾调用释放锁。
+最可能的原因是**摘链不完整**：还有设备栈挂着它的过滤设备，`NtUnloadDriver` 因此失败。
+
+### 实际怎么办
+
+| 做法 | 结果 |
+|---|---|
+| 再 `sc stop`（管理员或 SYSTEM） | 1052，直到重启 |
+| `fltmc unload` | 不适用（不是 minifilter） |
+| 直接 `NtUnloadDriver` | 管理员令牌缺 `SeLoadDriverPrivilege`，返回 1314；提权后仍受同一卸载失败限制 |
+| 重启 / 禁用开机启动 | 唯一可靠方式 |
+
+要精确到「哪个设备栈没摘掉」，需要真机 WinDbg：`!drvobj easyusbflt 2` + 在卸载例程下断点单步。
+
+### 复现入口
+
+```bash
+GITHUB_TOKEN=*** python3 scripts/ci/push_arp_verify.py
+# Actions → easyusbflt / stop → Run workflow
+```
+
+## 54. 不重启能否停掉 OeNetLimit / easyusbflt（1.21.0）
+
+完整记录见 [`docs/analysis/stop-drivers-without-reboot.md`](docs/analysis/stop-drivers-without-reboot.md)。
+
+| 服务 | 不重启能否停掉 | 依据 |
+|---|---|---|
+| **OeNetLimit**（WFP callout） | **能** | `sc stop` 成功，`STATE: STOPPED`，网络限制立即失效 |
+| **easyusbflt**（WDM 设备过滤器） | **不能** | SCM 1052 粘性 → `NtUnloadDriver` 被 `0xC0000061` 挡回 → 删服务也被 1072 卡住 |
+
+### 三层堵死（easyusbflt）
+
+1. **SCM 层**：第一次 `sc stop` 报 1052 后服务被标成 `NOT_STOPPABLE`，之后不再尝试。
+   1052 不是任何 NTSTATUS 映射来的（实测 `0xC0000010→1`、`0xC000004F→282`、`0xC0000022→5`），
+   服务 DACL 里 BA 有 `RP`，**不是权限问题**。
+2. **内核层**：以 SYSTEM 身份启用 `SeLoadDriverPrivilege`(LUID=11) 后直调 `NtUnloadDriver`，
+   仍返回 `0xC0000061`（STATUS_PRIVILEGE_NOT_HELD）。
+3. **服务层**：驱动还在跑时 `sc delete` 会把服务挂成 `DELETE_PENDING`，之后 `sc create` 报 1072。
+
+### 还能做什么
+
+| 方案 | 效果 | 代价 |
+|---|---|---|
+| `sc config easyusbflt start= disabled` | 下次开机不加载 | 需要一次重启；还原卡下要用穿透写入 |
+| `sc stop OeNetLimit` | 网络限制立即失效 | 不能再 start |
+| `Disable-PnpDevice` 禁 U 盘 | 绕过 USB 管控 | 该设备不可用 |
+| 逆出 `IRP_MJ_DEVICE_CONTROL`(0x167fc) 的放行控制码 | 最干净 | 需继续逆向 |
+
+**结论**：不重启时 `easyusbflt` 只能「下次不启动」或「绕过功能」，无法卸下已加载的驱动对象；
+`OeNetLimit` 可以直接停。若机器有还原卡，`start= disabled` 这类改动重启即丢，必须在穿透模式下写。
+
+## 55. OeNetLimit 停了之后能否不重启重新打开？（1.21.0）
+
+完整记录见 [`docs/analysis/oenetlimit-restart-without-reboot.md`](docs/analysis/oenetlimit-restart-without-reboot.md)。
+
+**结论：不能。** 停掉之后用户态没有任何手段让它重新加载，唯一办法是重启。
+
+| 尝试 | 结果 |
+|---|---|
+| `sc stop OeNetLimit` | ✅ 成功（网络限制立即失效） |
+| `sc start` | ❌ 错误 2（`STATUS_OBJECT_NAME_NOT_FOUND` 的映射） |
+| 清掉残留 WFP callout 后 `sc start` | ❌ 仍错误 2（删除本身返回 0，WFP 命中归零） |
+| 删服务重建 / 换服务名 | ❌ 仍错误 2 |
+| 换映像文件名（`OeNetLimitAlt.sys`） | ❌ 错误 **31**（DriverEntry 的 `InitWfp/CreateDevice failed` 返回码） |
+| `\??\GLOBALROOT\Device\OeNetLimit` 探测 | 打不开（err 2）→ **不是**设备名泄漏 |
+
+### 结论的边界
+
+- 静态分析确定：DriverEntry 两个失败分支都返回 `0xC0000001`(31)，只有 `PsSetCreateProcessNotifyRoutine`
+  会把 NTSTATUS 原样上抛——**第一次重启的「2」来自它**；之后每次失败都在内核留状态，于是变成 31。
+- 要精确定位是哪个内核对象，必须 WinDbg（`!drvobj OeNetLimit 2` + 在 `0x19008` 下断点）。
+  驱动只用 `DbgPrint`，CI 拿不到。
+
+### 实际建议
+
+| 场景 | 做法 |
+|---|---|
+| 只想临时解除网络限制 | `sc stop OeNetLimit`，到下次重启前限制一直关着 |
+| 必须保留限制功能 | **不要停它** |
+| 机房有还原卡 | 重启会把驱动安装一起还原，等于回到初始状态 |
+| 需要频繁开关 | 不可行；厂商控制台走的是设备 IOCTL，不是 SCM |

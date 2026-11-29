@@ -1,26 +1,12 @@
 # -*- coding: utf-8 -*-
-"""CLI 其它子命令：arp（二层）、mmpc-regress（回归）、selftest（自检）、gui（启动界面）。"""
+"""CLI 其余子命令：mmpc-regress（回归）、selftest（自检）、gui（启动界面）。
+
+arp 子命令已独立到 app/cli/arp.py —— 它有自己的五个动作与十几项参数，
+继续堆在这个「杂项」文件里会让两组无关的东西互相牵制。
+"""
 from __future__ import annotations
 
 from oseasy_toolkit.app.cli.shared import _log
-
-
-def cmd_arp(args):
-    from oseasy_toolkit.features.discovery import arp as A
-    if args.action == "lab":
-        return A.run_lab(out_path=args.out, keep=args.keep)
-    if args.action == "poison":
-        frame = A.poison(args.iface, args.victim, args.victim_mac, args.teacher_ip,
-                         interval=args.interval, count=args.count,
-                         dry_run=args.dry_run, on_log=_log)
-        if args.dry_run:
-            _log(frame.hex())
-        return 0
-    if args.action == "restore":
-        A.restore(args.iface, args.victim, args.victim_mac, args.teacher_ip,
-                  args.teacher_mac, on_log=_log)
-        return 0
-    return 2
 
 
 def cmd_regress(args):

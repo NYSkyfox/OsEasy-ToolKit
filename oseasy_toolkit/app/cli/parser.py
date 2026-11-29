@@ -5,7 +5,8 @@ from __future__ import annotations
 import argparse
 
 from oseasy_toolkit.app.cli.agent import cmd_agent
-from oseasy_toolkit.app.cli.common import cmd_arp, cmd_gui, cmd_regress, cmd_selftest
+from oseasy_toolkit.app.cli.arp import cmd_arp
+from oseasy_toolkit.app.cli.common import cmd_gui, cmd_regress, cmd_selftest
 from oseasy_toolkit.app.cli.net import cmd_liss, cmd_mmpc, cmd_scan
 from oseasy_toolkit.app.cli.netcfg import cmd_netcfg
 from oseasy_toolkit.app.cli.patch import cmd_patch
@@ -98,19 +99,53 @@ def build_parser():
     ls.add_argument("--outdir", default="probe8045_output")
     ls.set_defaults(func=cmd_liss)
 
-    a = sub.add_parser("arp")
-    a.add_argument("action", choices=["poison", "restore", "lab"])
-    a.add_argument("--iface", default="eth0")
-    a.add_argument("--victim", default="10.13.0.57")
-    a.add_argument("--victim-mac", default="02:00:00:00:00:0b")
-    a.add_argument("--teacher-ip", default="10.13.0.200")
-    a.add_argument("--teacher-mac", default="02:00:00:00:00:0c")
-    a.add_argument("--interval", type=float, default=2.0)
-    a.add_argument("--count", type=int, default=0)
-    a.add_argument("--dry-run", action="store_true")
-    a.add_argument("--out", default="/tmp/arp_lab.json")
-    a.add_argument("--keep", action="store_true")
-    a.set_defaults(func=cmd_arp)
+    # 二层：体检 / 扫网段 / 投毒 / 恢复 / netns 实验。
+    # 刻意不给任何示例 IP：默认值对着不存在的地址发帧，报错会误导成「对方没响应」。
+    a = sub.add_parser("arp", help="ARP 二层：体检 / 扫网段 / 投毒 / 恢复 / 实验")
+    a_sub = a.add_subparsers(dest="action", required=True)
+
+    arp_env = a_sub.add_parser("env", help="体检：后端、网卡、网关、内核转发")
+    arp_env.set_defaults(func=cmd_arp)
+
+    arp_scan = a_sub.add_parser("scan", help="主动扫描网段（发 ARP 请求，拿到 IP+MAC）")
+    arp_scan.add_argument("--iface", default=None, help="网卡名（空=默认路由那块）")
+    arp_scan.add_argument("--cidr", default="", help="网段如 192.168.1.0/24；空=本机网段")
+    arp_scan.add_argument("--timeout", type=float, default=1.6, help="收回复的秒数")
+    arp_scan.set_defaults(func=cmd_arp)
+
+    arp_poison = a_sub.add_parser("poison", help="投毒（Ctrl-C 后默认自动恢复）")
+    arp_poison.add_argument("--iface", default=None, help="网卡名（空=默认路由那块）")
+    arp_poison.add_argument("--scene", default="gateway",
+                            choices=["gateway", "both", "teacher", "custom", "mitm"],
+                            help="gateway=断外网 both=上下行全断 teacher=只断教师机 "
+                                 "custom=冒充任意IP mitm=中间人(仅Linux)")
+    arp_poison.add_argument("--victim", required=True, help="受害机 IP，逗号分隔可多台")
+    arp_poison.add_argument("--gateway", default="", help="网关 IP（空=从网卡取）")
+    arp_poison.add_argument("--gateway-mac", default="", help="网关真实 MAC（双向需要）")
+    arp_poison.add_argument("--teacher", default="", help="教师机 IP（scene=teacher）")
+    arp_poison.add_argument("--teacher-mac", default="")
+    arp_poison.add_argument("--spoof", default="", help="要冒充的 IP（scene=custom）")
+    arp_poison.add_argument("--spoof-mac", default="", help="该 IP 的真实 MAC（恢复用）")
+    arp_poison.add_argument("--interval", type=float, default=2.0, help="每轮间隔秒")
+    arp_poison.add_argument("--count", type=int, default=0, help="帧数上限，0=一直发")
+    arp_poison.add_argument("--dry-run", action="store_true", help="只打印帧，不发")
+    arp_poison.add_argument("--no-restore", action="store_true", help="结束时不要自动恢复")
+    arp_poison.add_argument("--yes", action="store_true", help="跳过交互确认")
+    arp_poison.set_defaults(func=cmd_arp)
+
+    arp_restore = a_sub.add_parser("restore", help="恢复：把正确的 MAC 发回去")
+    arp_restore.add_argument("--victim", required=True, help="受害机 IP，逗号分隔")
+    arp_restore.add_argument("--spoof", required=True, help="之前冒充的那个 IP")
+    arp_restore.add_argument("--spoof-mac", default="",
+                             help="该 IP 的真实 MAC（邻居表查不到时手填）")
+    arp_restore.add_argument("--iface", default=None)
+    arp_restore.add_argument("--repeat", type=int, default=3, help="每个方向发几遍")
+    arp_restore.set_defaults(func=cmd_arp)
+
+    arp_lab = a_sub.add_parser("lab", help="netns 链路复现实验")
+    arp_lab.add_argument("--out", default="/tmp/arp_lab.json")
+    arp_lab.add_argument("--keep", action="store_true", help="保留 netns 便于调试")
+    arp_lab.set_defaults(func=cmd_arp)
 
     sc = sub.add_parser("scan")
     # 两者都省略 = 自动识别本机所在网段；同时给出会被 argparse 直接拒绝

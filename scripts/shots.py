@@ -42,6 +42,7 @@ SHOTS = (
     ("8045", "shot_pages.py", "screenshot-8045.png"),
     # ---- ARP 二层 ----
     ("arp", "shot_arp.py", "screenshot-arp.png"),
+    ("arp-both", "shot_arp_both.py", "screenshot-arp-both.png"),
     # ---- 补丁（子页签：内存 → 文件 → 备份 → 密码 → 假截图 → 广播窗口化）----
     ("patch-memory", "shot_memory.py", "screenshot-patch-memory.png"),
     ("patch", "shot_patch.py", "screenshot-patch.png"),

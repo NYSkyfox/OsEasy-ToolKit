@@ -1,5 +1,5 @@
 {
- "fingerprint": "e18132dfe0d5166f66fd1c0797c2a74868e14ef0ff904a4cdd5b15eeb10fd492",
+ "fingerprint": "154172cb9ef078f2e7820a8321db8ca036e2c9321f450fe3ea4b29e06cff0be0",
  "images": [
   "screenshot-teacher.png",
   "screenshot-student.png",
@@ -9,6 +9,7 @@
   "screenshot-agent-log.png",
   "screenshot-8045.png",
   "screenshot-arp.png",
+  "screenshot-arp-both.png",
   "screenshot-patch-memory.png",
   "screenshot-patch.png",
   "screenshot-patch-backup.png",

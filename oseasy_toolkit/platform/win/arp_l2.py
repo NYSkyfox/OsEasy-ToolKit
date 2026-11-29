@@ -22,9 +22,11 @@ from __future__ import annotations
 
 import ctypes
 import os
+import shutil
 import struct
 import subprocess
 import sys
+import time
 
 #: pcap_open_live 的错误缓冲（PCAP_ERRBUF_SIZE）
 ERRBUF = 256
@@ -51,6 +53,20 @@ _PcapIf._fields_ = [
     ("addresses", ctypes.c_void_p),
     ("flags", ctypes.c_uint),
 ]
+
+
+class _PcapPkthdr(ctypes.Structure):
+    """pcap_pkthdr（Windows 是 LLP64：timeval 两个字段都是 32 位）。
+
+    为什么不用 c_long 直接对应 C 的 long：Windows 上 long 恒为 32 位，而 Linux x64 上是 64 位。
+    这里只在 Windows 用，写死 c_int32 反而不会错位。
+    """
+    _fields_ = [("ts_sec", ctypes.c_int32), ("ts_usec", ctypes.c_int32),
+                ("caplen", ctypes.c_uint32), ("len", ctypes.c_uint32)]
+
+
+#: 驱动服务名：官方安装器建 NPCAP；老 WinPcap 是 npf。driver_state() 两个都认。
+DRIVER_SERVICES = ("NPCAP", "npf")
 
 
 def _system_dir():
@@ -139,21 +155,33 @@ def probe(install_dir=None):
 
 
 def driver_state():
-    """npf 驱动/服务是否就绪：返回 (ok, 说明)。没有它 wpcap 也发不出帧。"""
+    """驱动/服务是否就绪：返回 (ok, 说明)。没有它 wpcap 也发不出帧。
+
+    两个服务名都要认：官方安装器建的是 `NPCAP`（Npcap 1.71），老 WinPcap 才是 `npf`。
+    只认 npf 的后果在真机上已经暴露过一次 —— 「解包并使用」把 NPCAP 装好了，这里仍报
+    「npf.sys 不在」，界面继续显示 ✘，用户以为装失败。
+    """
     if sys.platform != "win32":
         return False, "非 Windows"
-    drv = os.path.join(_system_dir(), "drivers", "npf.sys")
-    if not os.path.isfile(drv):
-        return False, "驱动文件不在：%s（跑一次安装目录里的 x64\\npcapSetup.exe）" % drv
-    try:
-        p = subprocess.run(["sc", "query", "npf"], capture_output=True,
-                           text=True, timeout=8, errors="replace")
-    except Exception:                                  # noqa: BLE001 - 探测性质
-        return False, "查询 npf 服务失败"
-    out = (p.stdout or "") + (p.stderr or "")
-    if "RUNNING" in out.upper():
-        return True, "npf 驱动已加载"
-    return False, "npf 服务存在但未运行（可能要先 sc start npf 或重启）"
+    drv_dir = os.path.join(_system_dir(), "drivers")
+    present = [name for name in DRIVER_SERVICES
+               if os.path.isfile(os.path.join(drv_dir, name + ".sys"))]
+    if not present:
+        return False, "驱动文件不在：%s（跑一次 x64\\npcapSetup.exe，或用「解包并使用」）" % (
+            os.path.join(drv_dir, NPCAP_SERVICE + ".sys"))
+    notes = []
+    for name in present:
+        try:
+            proc = subprocess.run(["sc", "query", name], capture_output=True,
+                                  text=True, timeout=8, errors="replace")
+        except Exception:                              # noqa: BLE001 - 探测性质
+            notes.append("%s 查询失败" % name)
+            continue
+        out = ((proc.stdout or "") + (proc.stderr or "")).upper()
+        if "RUNNING" in out:
+            return True, "%s 驱动已加载" % name
+        notes.append("%s 未运行" % name)
+    return False, "%s（可能要先 sc start，或用「解包并使用」）" % "；".join(notes)
 
 
 def set_portable_dir(path):
@@ -197,20 +225,7 @@ def load(install_dir=None):
         except OSError as exc:
             tried.append("%s：载入失败 %s" % (row["path"], exc))
             continue
-        lib.pcap_findalldevs.argtypes = [
-            ctypes.POINTER(ctypes.POINTER(_PcapIf)), ctypes.c_char_p]
-        lib.pcap_findalldevs.restype = ctypes.c_int
-        lib.pcap_freealldevs.argtypes = [ctypes.POINTER(_PcapIf)]
-        lib.pcap_freealldevs.restype = None
-        lib.pcap_open_live.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int,
-                                       ctypes.c_int, ctypes.c_char_p]
-        lib.pcap_open_live.restype = ctypes.c_void_p
-        lib.pcap_sendpacket.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
-        lib.pcap_sendpacket.restype = ctypes.c_int
-        lib.pcap_geterr.argtypes = [ctypes.c_void_p]
-        lib.pcap_geterr.restype = ctypes.c_char_p
-        lib.pcap_close.argtypes = [ctypes.c_void_p]
-        lib.pcap_close.restype = None
+        _declare(lib)
         _lib, _lib_path, _load_error = lib, row["path"], ""
         return lib, _lib_path, ""
     _load_error = "；".join(tried) or "未找到任何 wpcap.dll"
@@ -283,8 +298,45 @@ def send(device, frame, install_dir=None):
     return len(frame)
 
 
+def recv(device, seconds=1.5, install_dir=None, limit=4096):
+    """在 device 上收 seconds 秒的帧，返回裸帧列表（bytes）。
+
+    为什么要有它：投毒只要发，但**扫描网段**和「对方到底回没回帧」的诊断需要收。
+    没有收包能力时，用户只能看到「发了 N 帧」，永远不知道有没有生效 —— 这正是
+    界面最容易让人不知所措的地方。
+
+    pcap_open_live 的 timeout 给 200ms：pcap_next_ex 返回 0 表示这一轮没包，
+    继续等即可，不会把时间耗在一次阻塞调用里。
+    """
+    lib, _path, why = load(install_dir)
+    if lib is None:
+        raise ArpL2Error(why)
+    errbuf = ctypes.create_string_buffer(ERRBUF)
+    handle = lib.pcap_open_live(device.encode("utf-8"), 65536, 0, 200, errbuf)
+    if not handle:
+        raise ArpL2Error("打不开设备：%s"
+                         % errbuf.value.decode("utf-8", "replace").strip())
+    out = []
+    try:
+        end = time.time() + max(0.2, float(seconds or 0))
+        while time.time() < end and len(out) < limit:
+            header = ctypes.POINTER(_PcapPkthdr)()
+            data = ctypes.POINTER(ctypes.c_ubyte)()
+            rc = lib.pcap_next_ex(handle, ctypes.byref(header), ctypes.byref(data))
+            if rc == 1:
+                cap = header.contents.caplen
+                out.append(bytes(bytearray(data[:cap])))
+            elif rc == 0:
+                continue
+            else:
+                break
+    finally:
+        lib.pcap_close(handle)
+    return out
+
+
 __all__ = ["ArpL2Error", "available", "candidates", "devices", "driver_state",
-           "load", "probe", "send"]
+           "load", "probe", "recv", "send"]
 
 
 # ---------------------------------------------------------------- 安装 Npcap
@@ -434,6 +486,17 @@ def _scan_pes(blob, min_size=8192, max_size=8 * 1024 * 1024):
     return out
 
 
+def _cert_end(blob, dd):
+    """安全目录的结束偏移（相对 PE 头）；没有证书表返回 0。"""
+    try:
+        sec_off, sec_size = struct.unpack_from("<II", blob, dd + 8 * 4)
+    except Exception:                                  # noqa: BLE001 - 尽力而为
+        return 0
+    if not sec_size:
+        return 0
+    return sec_off + sec_size
+
+
 def _pe_at(blob, off, min_size, max_size):
     try:
         if blob[off:off + 2] != b"MZ":
@@ -465,6 +528,10 @@ def _pe_at(blob, off, min_size, max_size):
             rp = struct.unpack_from("<I", blob, base + 20)[0]
             secs.append((va, max(vs, rs), rp))
             end = max(end, rp + rs)
+        # 证书表（IMAGE_DIRECTORY_ENTRY_SECURITY，索引 4）用的是**文件偏移**，通常落在最后一个
+        # 节区之后。只按节区算长度会把它整段截掉 —— 截出来的驱动没有签名，Windows 会
+        # 直接拒绝加载（真机上 sc start 报 error 193）。真机跑过一次才发现的。
+        end = max(end, _cert_end(blob, dd))
         if not secs or not (min_size <= end <= max_size) or off + end > len(blob):
             return None
 
@@ -602,10 +669,36 @@ def run_commands(cmds, timeout=60, runner=None):
     return results
 
 
+def _copy_file(argv):
+    """`copy /Y 源 目标` 的 Python 实现。"""
+    # 只丢已知开关：路径本身可能以 / 开头（测试夹具、WSL 挂载），不能一律过滤
+    switches = ("/y", "/-y", "/v", "/b", "/a", "/d")
+    args = [one for one in argv[1:] if one.lower() not in switches]
+    if len(args) < 2:
+        return False, "copy 参数不完整：%s" % " ".join(argv)
+    src, dst = args[0], args[-1]
+    try:
+        folder = os.path.dirname(dst)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        shutil.copyfile(src, dst)
+    except OSError as exc:
+        return False, "复制失败：%s" % exc
+    return True, "已复制到 %s" % dst
+
+
 def _run_cmd(argv, timeout=60):
+    # copy / move / del 是 cmd.exe 的**内建命令**，不是可执行文件：
+    # subprocess 直接调会抛 WinError 2。真机上就是这么把复制驱动静默失败的 ——
+    # 服务建了、文件没到、sc start 报 1302/2，看起来像「驱动装不上」。
+    head = (argv[0] if argv else "").lower()
+    if head == "copy":
+        return _copy_file(argv)
     try:
         p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
                            errors="replace")
+    except FileNotFoundError:
+        return False, "找不到命令 %s" % head
     except Exception as exc:                           # noqa: BLE001
         return False, str(exc)
     out = ((p.stdout or "") + (p.stderr or "")).strip()
@@ -649,4 +742,9 @@ def _declare(lib):
     lib.pcap_geterr.restype = ctypes.c_char_p
     lib.pcap_close.argtypes = [ctypes.c_void_p]
     lib.pcap_close.restype = None
+    # 收包：扫描网段与「能不能收到对方回帧」的诊断都要它
+    lib.pcap_next_ex.argtypes = [ctypes.c_void_p,
+                                 ctypes.POINTER(ctypes.POINTER(_PcapPkthdr)),
+                                 ctypes.POINTER(ctypes.POINTER(ctypes.c_ubyte))]
+    lib.pcap_next_ex.restype = ctypes.c_int
     return lib
