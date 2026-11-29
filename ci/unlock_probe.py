@@ -36,8 +36,26 @@ FILE_ATTRIBUTE_NORMAL = 0x80
 INVALID_HANDLE = ctypes.c_void_p(-1).value
 
 
+def _utf8_stdout():
+    '''Windows 控制台默认 cp1252，写中文会 UnicodeEncodeError；统一成 utf-8。'''
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            try:
+                stream.reconfigure(encoding='utf-8', errors='replace')
+            except Exception:
+                pass
+
+
 def log(text=''):
-    sys.stdout.write(str(text) + '\n')
+    line = str(text)
+    try:
+        sys.stdout.write(line + '\n')
+    except UnicodeEncodeError:
+        buf = getattr(sys.stdout, 'buffer', None)
+        if buf is not None:
+            buf.write((line + '\n').encode('utf-8', 'replace'))
+        else:
+            sys.stdout.write(line.encode('ascii', 'replace').decode('ascii') + '\n')
     sys.stdout.flush()
 
 
@@ -394,6 +412,7 @@ def plan_usb(payload):
 
 
 def main(argv=None):
+    _utf8_stdout()
     parser = argparse.ArgumentParser()
     parser.add_argument('--mode', default='ioctl', choices=('ioctl', 'vendor', 'usb'))
     parser.add_argument('--payload', default='ci/payload')
