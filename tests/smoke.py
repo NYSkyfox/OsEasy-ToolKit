@@ -3988,6 +3988,45 @@ def test_unlock_loop_runner():
         pass
 
 
+def test_gui_menu_and_diagnose():
+    """菜单与诊断信息：条目齐、快捷键表可用、报告含关键字段（纯逻辑部分）。"""
+    from oseasy_toolkit.app.gui import constants
+    from oseasy_toolkit.app.gui.shell import diagnose
+
+    keys = [one[0] for one in constants.SHORTCUTS]
+    actions = [one[1] for one in constants.SHORTCUTS]
+    assert len(keys) == len(set(keys)) == len(constants.SHORTCUTS) >= 5, keys
+    for key, action in constants.SHORTCUTS:
+        assert key.strip() and action.strip(), (key, action)
+    assert 'Ctrl+S' in keys and 'Ctrl+Q' in keys and 'F5' in keys, keys
+
+    # 日志目录固定以 logs 结尾，且建目录函数不抛
+    assert diagnose.log_dir().endswith('logs'), diagnose.log_dir()
+
+    info = diagnose.collect_info()
+    for field, _label in diagnose.FIELDS:
+        assert field in info, field
+        assert str(info[field]).strip(), field
+
+    text = diagnose.format_report(info)
+    assert 'OsEasy-ToolKit' in text and '版本:' in text, text[:200]
+    assert info['version'] in text
+
+    rows = [('kbd_release', '键盘放行一次', True, '通道 ok'),
+            ('net_clear', '网络限制整块清零', False, '非 Windows')]
+    rich = diagnose.format_report(info, rows)
+    assert '可用' in rich and '不可用' in rich, rich
+    assert '键盘放行一次' in rich and '网络限制整块清零' in rich
+    assert '非 Windows' in rich
+    assert rich.count('\n') > text.count('\n'), '带体检行时应更长'
+
+    # 中文按两列补齐，否则报告对不齐
+    padded = diagnose.pad('版本:', 10)
+    width = sum(2 if ord(ch) > 0x2E80 else 1 for ch in padded)
+    assert width == 10, (padded, width)
+    assert len(diagnose.pad('', 6)) == 6
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4078,6 +4117,7 @@ def main():
     check("解锁执行器(假后端/单步失败不拖垮)", test_unlock_actions_with_fake_backend)
     check("unlock 子命令接口(list/status/run 分组)", test_unlock_cli_surface)
     check("解锁循环(周期校验/按轮执行/失败放弃)", test_unlock_loop_runner)
+    check("菜单/快捷键表/诊断报告", test_gui_menu_and_diagnose)
     check("ARP 二层帧与网段解析", test_arp_frames_and_parsers)
     check("Windows 网卡/邻居/ipconfig 解析", test_arp_win_netinfo)
     check("arp 子命令接口(五动作/无示例默认值)", test_arp_cli_surface)
