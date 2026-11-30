@@ -15,6 +15,7 @@ from tkinter import filedialog, messagebox
 
 from oseasy_toolkit.app.gui.constants import SHORTCUTS, TAB_SPECS
 from oseasy_toolkit.app.gui.shell import diagnose
+from oseasy_toolkit.config import app_info, ui as config_ui
 from oseasy_toolkit.version import __version__
 
 __all__ = ['build_menu', 'bind_shortcuts', 'save_current_log', 'open_log_dir',
@@ -194,11 +195,16 @@ def show_shortcuts(app):
 
 
 def show_about(app):
-    '''关于：版本 + 定位 + 授权，并指向诊断信息。'''
+    '''关于：版本 + 定位 + 授权，并指向诊断信息。
+
+    文案（版本日期、免责声明、主页）来自 config/app_info.py，这里只管排版。
+    '''
     messagebox.showinfo(
         '关于',
-        'OsEasy-ToolKit %s\n\n'
+        '%s\n\n'
         '9003 / 9030 / 8045 协议研究、补丁、抓包与分析工具集合。\n'
         '排障请用「帮助 → 诊断信息」，那里能一键复制环境与组件状态。\n\n'
-        '仅用于自有或已获授权的资产。' % __version__,
+        '%s\n%s\n\n'
+        '%s' % (app_info.credit(), app_info.DISCLAIMER, app_info.PROJECT_URL,
+               app_info.USAGE_NOTICE),
         parent=app)

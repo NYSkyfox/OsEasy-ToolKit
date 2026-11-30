@@ -12,6 +12,7 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from oseasy_toolkit.config import app_info, limits, paths
 from oseasy_toolkit.version import __version__
 
 __all__ = ['FIELDS', 'log_dir', 'ensure_log_dir', 'collect_info',
@@ -20,6 +21,7 @@ __all__ = ['FIELDS', 'log_dir', 'ensure_log_dir', 'collect_info',
 #: 报告里的字段顺序与中文标签（新增字段只改这里）
 FIELDS = (
     ('version', '版本'),
+    ('version_date', '版本日期'),
     ('python', 'Python'),
     ('platform', '系统'),
     ('admin', '管理员'),
@@ -32,12 +34,15 @@ FIELDS = (
 
 
 def log_dir():
-    '''日志目录：可执行文件旁边的 logs/（开发态即仓库根）。'''
+    '''日志目录：可执行文件旁边的 logs/（开发态即仓库根）。
+
+    目录名在 config/paths.py（LOG_DIRNAME），这里只决定「相对于谁」。
+    '''
     try:
         base = os.path.dirname(os.path.abspath(sys.argv[0] or '.'))
     except Exception:
         base = os.getcwd()
-    return os.path.join(base, 'logs')
+    return paths.log_dir(base)
 
 
 def ensure_log_dir():
@@ -65,6 +70,7 @@ def collect_info(app=None):
     '''收集本机事实。任何一项失败都不抛出，只在字段里写原因。'''
     info = {}
     info['version'] = __version__
+    info['version_date'] = app_info.VERSION_DATE
     info['python'] = '%s（%d 位）' % (sys.version.split()[0],
                                      64 if sys.maxsize > 2 ** 32 else 32)
     info['platform'] = platform.platform()
@@ -77,7 +83,7 @@ def collect_info(app=None):
     return info
 
 
-def pad(text, width):
+def pad(text, width=limits.DIAGNOSE_LABEL_WIDTH):
     '''按显示宽度补空格：中文算两列，西文算一列，否则报告里对不齐。'''
     used = 0
     for char in text:

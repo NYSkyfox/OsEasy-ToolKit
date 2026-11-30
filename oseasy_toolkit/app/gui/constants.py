@@ -1,15 +1,19 @@
 # -*- coding: utf-8 -*-
-"""GUI 常量：窗口标题与退出契约（页签属性表）。"""
+"""GUI 常量：窗口标题与退出契约（页签属性表）。
+
+标题/尺寸/快捷键这些「值」住在 config/ui.py 与 config/app_info.py，这里只是把
+它们接到 GUI 上，并保留 TAB_SPECS / TAB_ATTRS 这两张与 GUI 类强耦合的表。
+"""
 from __future__ import annotations
 
-from oseasy_toolkit.version import __version__
+from oseasy_toolkit.config import app_info, ui
 
-#: 主窗口标题
-TITLE = "OsEasy-ToolKit %s — 授权测试专用" % __version__
+#: 主窗口标题（由 config/app_info.py 的模板拼出）
+TITLE = app_info.title()
 
 #: 窗口初始尺寸与最小尺寸
-WINDOW_SIZE = "1360x860"
-MIN_SIZE = (1180, 720)
+WINDOW_SIZE = ui.WINDOW_SIZE
+MIN_SIZE = ui.MIN_SIZE
 
 #: 退出契约（R36）：页签属性名 → 每个页签都必须实现 shutdown()，停掉自己持有的
 #: 服务/线程/定时器。新增页签时同步加进这个元组即可，不要再写 hasattr 探测。
@@ -32,15 +36,7 @@ TAB_SPECS = (
 )
 
 #: 快捷键一览（「帮助 → 快捷键一览」直接读这张表，别再另写一份）
-SHORTCUTS = (
-    ('Ctrl+S', '保存当前页日志'),
-    ('Ctrl+Q', '退出'),
-    ('F5', '刷新当前页状态（解锁 / 补丁 / ARP 等页支持）'),
-    ('回车', '9030 命令输入框执行；文件树打开选中项'),
-    ('↑ / ↓', '9030 命令输入框翻历史'),
-    ('Ctrl+A', '扫描对话框全选'),
-    ('双击', '扫描列表切换勾选；文件树进入目录'),
-)
+SHORTCUTS = ui.SHORTCUTS
 
 
-__all__ = ["TITLE", "WINDOW_SIZE", "MIN_SIZE", "TAB_ATTRS", "TAB_SPECS"]
+__all__ = ["TITLE", "WINDOW_SIZE", "MIN_SIZE", "TAB_ATTRS", "TAB_SPECS", "SHORTCUTS"]

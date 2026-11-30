@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import sys
 
-#: --shot 截图前的等待毫秒数（等界面画完）
-SHOT_DELAY_MS = 1200
-#: 截图完成后延迟退出的毫秒数
-SHOT_EXIT_MS = 200
+from oseasy_toolkit.config import limits
+
+#: --shot 截图前的等待毫秒数（等界面画完）与退出延迟；值在 config/limits.py
+SHOT_DELAY_MS = limits.SHOT_DELAY_MS
+SHOT_EXIT_MS = limits.SHOT_EXIT_MS
 
 
 def _parse(argv):

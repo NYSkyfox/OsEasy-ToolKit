@@ -12,17 +12,12 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.app.gui.common.popup_menu import PopupMenu
+from oseasy_toolkit.config import limits, ui
 
-LOG_TAGS = {
-    "info": {"foreground": "#1f4e79"},
-    "done": {"foreground": "#1e7b34"},
-    "warn": {"foreground": "#b26a00"},
-    "err": {"foreground": "#b00020"},
-    # 具体字体在 LogPanel 里按运行时真实族名补上：TkDefaultFont 是"命名字体"，
-    # 不是族名，直接放进 font=("TkDefaultFont", 9) 在非 Windows 下会静默失效（R68）。
-    "head": {"foreground": "#333333"},
-    "dim": {"foreground": "#666666"},
-}
+#: 日志分级配色；具体内容在 config/ui.py（改颜色不必碰代码）
+#: 字体在 LogPanel 里按运行时真实族名补上：TkDefaultFont 是"命名字体"不是族名，
+#: 直接放进 font=("TkDefaultFont", 9) 在非 Windows 下会静默失效（R68）。
+LOG_TAGS = ui.LOG_TAGS
 
 
 def font_family(widget, name="TkDefaultFont"):
@@ -34,7 +29,7 @@ def font_family(widget, name="TkDefaultFont"):
         return None
 
 
-def trim_text(widget, max_lines=5000, cut=500):
+def trim_text(widget, max_lines=limits.LOG_MAX_LINES, cut=limits.LOG_TRIM_CHUNK):
     """Text 控件超过 max_lines 行时从顶部裁掉 cut 行。
 
     LogPanel 与 Agent 命令终端共用（R35）：两者都是"只追加"的输出区，长时间运行
@@ -49,10 +44,11 @@ def trim_text(widget, max_lines=5000, cut=500):
 
 
 class LogPanel(ttk.Frame):
-    def __init__(self, parent, height=14, **kw):
+    def __init__(self, parent, height=limits.LOG_PANEL_HEIGHT, **kw):
         ttk.Frame.__init__(self, parent, **kw)
         self.text = tk.Text(self, height=height, wrap="word", state="disabled",
-                            font=("Consolas", 9), background="#fbfbfb")
+                            font=(ui.MONO_FAMILIES[0], ui.BASE_FONT_SIZE),
+                            background=ui.LOG_BACKGROUND)
         bar = ttk.Scrollbar(self, orient="vertical", command=self.text.yview)
         self.text.configure(yscrollcommand=bar.set)
         self.text.grid(row=0, column=0, sticky="nsew")
@@ -85,7 +81,7 @@ class LogPanel(ttk.Frame):
         return self.text.get("1.0", "end")
 
 
-def add_log_panel(log, parent, height=8):
+def add_log_panel(log, parent, height=limits.LOG_SUB_HEIGHT):
     """在 parent 里建一块日志格并接到 log（LogFanout 也行，单个 LogPanel 也行）。
 
     工具子页（备份 / 密码 / 假截图 / 广播窗口化）都必须有自己的日志格：它们的

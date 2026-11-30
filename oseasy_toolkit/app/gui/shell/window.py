@@ -9,7 +9,8 @@ from oseasy_toolkit.app.gui.common.widgets import (Background,
                                                    install_context_menus,
                                                    install_entry_drag_scroll)
 from oseasy_toolkit.app.gui.constants import MIN_SIZE, TAB_ATTRS, TITLE, WINDOW_SIZE
-from oseasy_toolkit.app.gui.shell import actions, menu, notebook, shutdown, statusbar
+from oseasy_toolkit.app.gui.shell import (actions, hints, menu, notebook, shutdown,
+                                       statusbar)
 from oseasy_toolkit.app.gui.shell.watchdog import GrabWatchdog
 
 
@@ -29,8 +30,13 @@ class ToolKitApp(tk.Tk):
         # 回调自身的异常交给 report_internal_error（状态栏 + 日志 + stderr），不再静默
         self.bg = Background(self, on_internal_error=self._on_internal_error)
         menu.build_menu(self)
-        notebook.build_tabs(self)
+        # 顺序要紧：状态栏必须在 Notebook 之前 pack。Notebook 是 expand=True，先装它就会
+        # 把可用空间吃光，之后 side="bottom" 的底栏只能拿到 1x1（1.22.x 之前的状态栏就是
+        # 这样一直没显示出来）。这里先给底栏一块固定的横向空间，剩下的才给 Notebook。
         statusbar.build_status(self)
+        notebook.build_tabs(self)
+        # 悬停说明：装一次覆盖所有控件（含之后弹出的对话框），文字见 config/tooltips.py
+        self.hint_bar = hints.install(self)
         # 单行输入框拖选到边界后的自动滚动（ttk 默认 300ms/100ms 才滚 2 字符，很顿）
         self.entry_scroll = install_entry_drag_scroll(self)
         # 右键菜单：单行输入框 + 多行文本区（撤消/剪切/复制/粘贴/删除/全选/清空）

@@ -4077,6 +4077,129 @@ def test_dpi_awareness():
             os.environ[dpi.ENV_SWITCH] = old
 
 
+
+def test_config_package():
+    """配置集中化：版本/标题/安装目录/间隔/限值都从 config 取，且与旧入口是同一份。"""
+    import datetime
+    import io
+    import re
+
+    from oseasy_toolkit import version
+    from oseasy_toolkit.app.gui import constants
+    from oseasy_toolkit.config import app_info, limits, oseasy, paths, timings, ui
+    from oseasy_toolkit.core import ospaths
+    from oseasy_toolkit.features.preferences import timing as pref_timing
+    from oseasy_toolkit.platform.win import dpi
+
+    # ---- 版本号唯一来源：pyproject / version.py / app_info 三处必须一致 ----
+    text = io.open(os.path.join(ROOT, "pyproject.toml"), encoding="utf-8").read()
+    found = re.search(r"^\s*version\s*=\s*\"([^\"]+)\"", text, re.M)
+    assert found, "pyproject.toml 里找不到 version"
+    assert found.group(1) == app_info.VERSION == version.__version__, (
+        found.group(1), app_info.VERSION, version.__version__)
+    assert version.BUILD == app_info.APP_NAME
+    # 版本日期要是合法日期，且不能写成未来（发版日期写错是常见笔误）
+    day = datetime.datetime.strptime(app_info.VERSION_DATE, "%Y-%m-%d").date()
+    assert day <= datetime.date.today(), app_info.VERSION_DATE
+    assert app_info.version_tuple() == tuple(int(x) for x in app_info.VERSION.split("."))
+
+    # ---- 标题/尺寸/快捷键：改文案只动 config ----
+    assert app_info.APP_NAME in app_info.title()
+    assert app_info.VERSION in app_info.title()
+    assert app_info.AUTHOR and app_info.PROJECT_URL.startswith("http")
+    assert app_info.DISCLAIMER.strip() and app_info.USAGE_NOTICE.strip()
+    assert constants.TITLE == app_info.title()
+    assert constants.WINDOW_SIZE == ui.WINDOW_SIZE
+    assert constants.MIN_SIZE == ui.MIN_SIZE
+    assert constants.SHORTCUTS is ui.SHORTCUTS, "快捷键表不能各存一份"
+
+    # ---- 安装目录：必须是规范 Windows 路径（历史 bug：单反斜杠被当转义） ----
+    for path in oseasy.DEFAULT_INSTALL_DIRS:
+        assert not any(ord(ch) < 32 for ch in path), repr(path)
+        assert path[1:3] == ":\\", path
+        assert path.endswith(oseasy.INSTALL_DIRNAME), path
+    assert ospaths.DEFAULT_INSTALL_DIRS is oseasy.DEFAULT_INSTALL_DIRS
+    assert ospaths.PREFERRED_INSTALL_DIR is oseasy.PREFERRED_INSTALL_DIR
+    assert ospaths.SKIN_DIRNAME == oseasy.SKIN_DIRNAME
+    base = oseasy.PREFERRED_INSTALL_DIR
+    assert ospaths.core_conf_candidates(base)[0] == os.path.join(
+        base, oseasy.SKIN_DIRNAME, oseasy.CORE_CONF_NAME)
+    assert ospaths.core_conf_path(base, isfile=lambda p: False).endswith(oseasy.CORE_CONF_NAME)
+    # 设备路径要能被 CreateFile 用：\\\\.\\Name
+    for dev in (oseasy.DEVICE_NETLIMIT, oseasy.DEVICE_USBFLT, oseasy.DEVICE_KBD):
+        assert dev.startswith(chr(92) * 2 + "." + chr(92)), repr(dev)
+
+    # ---- 间隔默认值：config 与运行时入口是同一张表，不是各存一份 ----
+    assert pref_timing.SPECS is timings.SPECS
+    assert pref_timing.Spec is timings.Spec
+    assert pref_timing.SECTION == timings.SECTION == "timing"
+    assert len({spec.key for spec in timings.SPECS}) == len(timings.SPECS), "键名重复"
+    for spec in timings.SPECS:
+        assert spec.unit in ("ms", "s"), spec.unit
+        assert spec.key.endswith("_" + spec.unit), spec.key
+        assert spec.lo < spec.default <= spec.hi, (spec.key, spec.default)
+        assert spec.label.strip() and spec.note.strip(), spec.key
+
+    # ---- 限值/路径 ----
+    assert limits.LOG_TRIM_CHUNK < limits.LOG_MAX_LINES <= 100000
+    assert 20 <= limits.HINT_MAX_CHARS <= 400
+    assert limits.HINT_RESTORE_MS >= 100
+    assert limits.LOG_SUB_HEIGHT < limits.LOG_PANEL_HEIGHT
+    assert paths.LOG_DIRNAME == "logs"
+    assert paths.log_dir("/tmp/x") == os.path.join("/tmp/x", "logs")
+    assert paths.OUTPUT_DIRNAME and paths.DIST_DIRNAME
+    assert dpi.ENV_SWITCH == paths.NO_DPI_ENV, "同一个开关不能有两个名字"
+    assert paths.SCREENSHOT_ENV not in (paths.CACHE_ENV, paths.NO_DPI_ENV)
+    old = os.environ.get(paths.CACHE_ENV)
+    os.environ[paths.CACHE_ENV] = "/tmp/oseasy-cache-test"
+    try:
+        assert paths.cache_dir() == "/tmp/oseasy-cache-test"
+    finally:
+        if old is None:
+            os.environ.pop(paths.CACHE_ENV, None)
+        else:
+            os.environ[paths.CACHE_ENV] = old
+
+
+def test_tooltips_tables():
+    """悬停说明表：页签/页面/分组/控件类四层齐全，且每句都是正经说明。"""
+    from oseasy_toolkit.app.gui import constants
+    from oseasy_toolkit.config import tooltips as T
+
+    pages = {spec[0] for spec in constants.TAB_SPECS}
+    assert set(T.PAGES) == pages, (set(T.PAGES) ^ pages)
+    assert set(T.HINTS) == pages, (set(T.HINTS) ^ pages)
+    # 每个页签（外层 11 + 内层 12）都要有说明，否则悬停页签会没反应
+    for _attr, _cls, title in constants.TAB_SPECS:
+        assert title in T.TABS, title
+    assert len(T.TABS) >= 20, len(T.TABS)
+
+    # 每句说明：非空、不是把控件名回声一遍、不超长
+    for page, table in T.HINTS.items():
+        for key, val in table.items():
+            assert val.strip(), (page, key)
+            assert val.strip() != key.strip(), "回声式说明没有意义: %s" % key
+            assert len(val) <= 200, (page, key, len(val))
+            assert not key.strip() != key, "键名不要带首尾空格: %r" % key
+    for table in (T.GROUPS, T.BY_CLASS, T.MENU, T.PAGES):
+        for key, val in table.items():
+            assert val.strip(), key
+            assert len(val) <= 200, (key, len(val))
+
+    # 分组兜底要够用：页面上有 40 多个分组，少一个就有一块区域没说明
+    assert len(T.GROUPS) >= 30, len(T.GROUPS)
+    # 交互控件的四类兜底都要在（否则对话框里的新控件会没说明）
+    for cls in ("TButton", "TEntry", "TCombobox", "Treeview", "Text", "TNotebook"):
+        assert cls in T.BY_CLASS, cls
+    # 抽查关键项，防止以后被误删
+    for page, key in (("teacher", "启动"), ("capture", "开始抓包"),
+                      ("unlock", "键盘放行一次"),
+                      ("patch", "自动 Patch（全部内存补丁）"),
+                      ("oseasy_config", "重启 MMPC 服务")):
+        assert key in T.HINTS[page], (page, key)
+    for key in ("文件", "帮助", "退出", "关于", "快捷键一览", "诊断信息（可复制）"):
+        assert key in T.MENU, key
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4174,6 +4297,8 @@ def main():
     check("arp 子命令接口(五动作/无示例默认值)", test_arp_cli_surface)
     check("CI 资产(工作流/脚本/推送)", test_ci_assets)
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
+    check("配置集中化(config 包/单一来源)", test_config_package)
+    check("悬停说明表(页签/分组/兜底)", test_tooltips_tables)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:

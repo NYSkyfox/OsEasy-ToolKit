@@ -1,41 +1,41 @@
 # -*- coding: utf-8 -*-
-"""Os-Easy 安装位置的单一来源（补丁页目录、找教师 core.conf、播放器 ffmpeg 都取这里）。
+"""Os-Easy 安装位置的**探测逻辑**（值在 config/oseasy.py）。
+
+分工：目录候选、文件名都在 config/oseasy.py（那是厂商事实表）；本模块只做
+「哪一个真的存在」这种运行期判断，供补丁页、找教师 core.conf、播放器 ffmpeg 复用。
 
 客观事实：教学系统的服务端/客户端都是 **32 位程序**，默认安装在
+Program Files (x86) 下；运维口语里说的「装在 Program Files」指的就是那里。
+64 位安装与 D: 盘安装是少数派，只作后备候选，不排到候选表前面，
+否则现场探测会先命中错误目录。
 
-    C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system
-
-运维口语里说的"装在 Program Files"指的就是这个目录 —— 32 位进程看到的
-Program Files 本来就是 (x86)。64 位安装与 D: 盘安装是少数派，只作后备候选，
-不要把它们排在候选表前面，否则现场探测会先命中错误目录。
-
-本模块只描述"位置"，不含任何读写逻辑；需要现场探测就用 existing_install_dir()。
+历史遗留：这里的路径以前写成单反斜杠字面量（`\P`、`\O` 会被 Python 当成转义），
+实际值是 C:Program Files (x86)Os-Easy… 这种畸形串。现在统一从 config 取，
+并由 tests/smoke.py 断言不含控制字符。
 """
 from __future__ import annotations
 
 import os
 
+from oseasy_toolkit.config import oseasy
+
 #: 安装目录的最后一级（厂商目录 Os-Easy 之下）
-INSTALL_DIRNAME = "os-easy multicast teaching system"
+INSTALL_DIRNAME = oseasy.INSTALL_DIRNAME
 
 #: 厂商目录名
-VENDOR_DIRNAME = "Os-Easy"
+VENDOR_DIRNAME = oseasy.VENDOR_DIRNAME
 
 #: 配置目录名：core.conf 在安装目录的这个子目录里（不是根目录）
-SKIN_DIRNAME = "skin"
+SKIN_DIRNAME = oseasy.SKIN_DIRNAME
 
 #: 配置文件名
-CORE_CONF_NAME = "core.conf"
+CORE_CONF_NAME = oseasy.CORE_CONF_NAME
 
 #: 候选安装目录；顺序即优先级，第一个是默认值
-DEFAULT_INSTALL_DIRS = (
-    "C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system",
-    "C:\Program Files\Os-Easy\os-easy multicast teaching system",
-    "D:\Os-Easy\os-easy multicast teaching system",
-)
+DEFAULT_INSTALL_DIRS = oseasy.DEFAULT_INSTALL_DIRS
 
 #: 界面/CLI 未显式指定时的默认目录（32 位默认安装位置）
-PREFERRED_INSTALL_DIR = DEFAULT_INSTALL_DIRS[0]
+PREFERRED_INSTALL_DIR = oseasy.PREFERRED_INSTALL_DIR
 
 
 def install_dir_choices():
@@ -57,7 +57,7 @@ def existing_install_dir(candidates=None, isdir=None):
 
 def default_install_dir():
     """默认目录：即使目标机尚未安装也返回首选路径（界面预填用，绝不返回空）。"""
-    return PREFERRED_INSTALL_DIR
+    return oseasy.default_install_dir()
 
 
 def core_conf_candidates(install_dir):
@@ -81,3 +81,9 @@ def core_conf_path(install_dir, isfile=None):
         if probe(path):
             return path
     return cands[0] if cands else ""
+
+
+__all__ = ["INSTALL_DIRNAME", "VENDOR_DIRNAME", "SKIN_DIRNAME", "CORE_CONF_NAME",
+           "DEFAULT_INSTALL_DIRS", "PREFERRED_INSTALL_DIR", "install_dir_choices",
+           "existing_install_dir", "default_install_dir", "core_conf_candidates",
+           "core_conf_path"]

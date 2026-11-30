@@ -1224,6 +1224,89 @@ def main():
         assert int(_probe.index("end-1c").split(".")[0]) <= 60, _probe.index("end-1c")
         _probe.destroy()
 
+        # ---- 悬停说明（tooltip → 底部提示条）：全控件覆盖 + 页签 + 还原 ----
+        from oseasy_toolkit.app.gui.shell import hints as _hints
+        from oseasy_toolkit.config import limits as _limits
+        from oseasy_toolkit.config import tooltips as _tips
+        from oseasy_toolkit.config import ui as _ui
+
+        # ① 状态栏三件套：事件消息、悬停说明、实际显示文本
+        # 注意：xvfb 里指针默认停在窗口左上角，可能已经压在某个控件上并写入了说明，
+        # 所以这里只断言「显示的是 hint（有就优先）或 status」，不假定 hint 为空。
+        assert app.status.get(), "状态栏要有常驻文案"
+        assert app.bar_text.get() == (app.hint.get() or app.status.get()), app.bar_text.get()
+        # 底栏必须真的可见：pack 顺序写错时它会缩成 1x1（1.22.x 之前就是这样，界面上
+        # 一直没显示过状态栏，而所有断言都只读变量、看不出来）
+        assert app.hint_label.winfo_ismapped(), "状态栏没有显示出来（pack 顺序？）"
+        assert app.hint_label.winfo_height() >= 10, app.hint_label.winfo_geometry()
+        assert app.hint_label.winfo_width() > 200, app.hint_label.winfo_geometry()
+
+        # ② 全控件覆盖：每个交互控件都必须能查到一句说明（0 遗漏）
+        _inter = ("TButton", "TCheckbutton", "TRadiobutton", "TEntry", "TCombobox",
+                  "TSpinbox", "Treeview", "Listbox", "Text", "TNotebook",
+                  "TProgressbar", "TScale")
+        _missing = []
+
+        def _sweep(widget):
+            for child in widget.winfo_children():
+                if child.winfo_class() == "Toplevel":
+                    continue
+                if child.winfo_class() in _inter:
+                    if not _hints.describe(app, child):
+                        _missing.append("%s/%s/%s" % (
+                            _hints.page_key(app, child) or "-",
+                            child.winfo_class(),
+                            _hints._text_of(child) or _hints.row_label(child) or "?"))
+                _sweep(child)
+
+        for _name in ("teacher", "student", "mmpc", "liss", "arp", "patch",
+                      "oseasy_config", "capture", "advanced", "unlock", "other"):
+            _sweep(getattr(app, _name))
+        assert not _missing, "有控件没有悬停说明: %s" % _missing[:8]
+
+        # ③ 悬停实测：Enter 之后提示条显示「提示：…」，就是表里那一句
+        def _find(root, cls, text):
+            for child in root.winfo_children():
+                if child.winfo_class() == cls and _hints._text_of(child) == text:
+                    return child
+                hit = _find(child, cls, text)
+                if hit is not None:
+                    return hit
+            return None
+
+        btn = _find(app.teacher, "TButton", "启动")
+        assert btn is not None, "找不到 9003 教师页的「启动」按钮"
+        btn.event_generate("<Enter>")
+        app.update()
+        assert app.hint.get() == _ui.HINT_PREFIX + _tips.HINTS["teacher"]["启动"], app.hint.get()
+        assert app.bar_text.get() == app.hint.get(), "提示条要显示悬停说明而不是常驻文案"
+        # 事件消息不被覆盖：移开鼠标后回到原消息
+        before = app.status.get()
+        btn.event_generate("<Leave>")
+        pump(app, _limits.HINT_RESTORE_MS / 1000.0 + 0.6)
+        assert app.hint.get() == "", app.hint.get()
+        assert app.bar_text.get() == before, app.bar_text.get()
+
+        # ④ 页签悬停：外层与内层各自有说明
+        app.nb.event_generate("<Enter>")
+        app.update()
+        app.nb.event_generate("<Motion>", x=30, y=12)
+        app.update()
+        first_tab = app.nb.tab(app.nb.index("@30,12"), "text")
+        assert app.hint.get() == _ui.HINT_PREFIX + _tips.TABS[first_tab], (
+            first_tab, app.hint.get())
+        app.nb.select(app.mmpc)
+        pump(app, 0.2)
+        inner = [one for one in app.mmpc.winfo_children()
+                 if one.winfo_class() == "TNotebook"][0]
+        inner.event_generate("<Enter>")
+        app.update()
+        inner.event_generate("<Motion>", x=30, y=12)
+        app.update()
+        inner_tab = inner.tab(inner.index("@30,12"), "text")
+        assert app.hint.get() == _ui.HINT_PREFIX + _tips.TABS[inner_tab], (
+            inner_tab, app.hint.get())
+
         print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
               "memory patch, agent (files/cmd/transfer), scan dialog, live capture")
         return 0

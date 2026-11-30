@@ -64,7 +64,9 @@ SHOTS = (
 #: 参与指纹的路径（相对仓库根）
 #: 9030/8045 页的「命令表 + 触发条件」直接渲染 domain/commands 里的文字，
 #: 只哈希 app/gui 会让「改了命令目录、截图没重拍」逃过门禁。
-FINGERPRINT_DIRS = ("oseasy_toolkit/app/gui", "oseasy_toolkit/domain/commands")
+#: config/ 也进指纹：标题、配色、状态栏与悬停文案都由它决定，改了它截图就过期了
+FINGERPRINT_DIRS = ("oseasy_toolkit/app/gui", "oseasy_toolkit/domain/commands",
+                    "oseasy_toolkit/config")
 FINGERPRINT_GLOBS = ("tools/dev",)
 
 
@@ -136,7 +138,10 @@ def check(verbose=True):
 
 def run_one(script):
     cmd = ["xvfb-run"] + XVFB_ARGS + [sys.executable, os.path.join(ROOT, "tools", "dev", script)]
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    # 截图时不起悬停提示：xvfb 指针固定停在 (0,0)，底栏会显示那一个控件的说明，
+    # 每张图各不相同；统一显示「就绪 · 主题 · Python」更好读（功能见 README §61）。
+    env = dict(os.environ, OSEASY_SCREENSHOT="1")
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env)
     tail = (proc.stdout or "").strip().splitlines()[-1:] or [(proc.stderr or "").strip()[-160:]]
     return proc.returncode == 0, (tail[0] if tail else "")
 

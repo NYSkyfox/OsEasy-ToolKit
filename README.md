@@ -17,14 +17,22 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     ├── run_gui.py                 # 兼容壳（已弃用，转调 main.py）
     ├── pyproject.toml             # 打包/入口点（oseasy, oseasy-gui）
     ├── oseasy_toolkit/
+    │   ├── config/                # 第 0 层：全部可配置的「值」都住这里（见 §61）
+    │   │   ├── app_info.py        #   名称/标题/版本/版本日期/作者/免责声明（版本号唯一来源）
+    │   │   ├── oseasy.py          #   厂商事实：安装目录候选/文件名/服务名/设备路径
+    │   │   ├── ui.py              #   窗口尺寸/配色/字体/主题优先级/状态栏与快捷键文案
+    │   │   ├── tooltips.py        #   所有控件的悬停说明 + 页签/分组/兜底说明
+    │   │   ├── timings.py         #   可调间隔的出厂默认值（运行时可改的值在 prefs.json）
+    │   │   ├── limits.py          #   一次性动作的超时/行数/截断长度
+    │   │   └── paths.py           #   日志/输出/缓存目录名与环境变量名
     │   ├── app/                   # 装配层：唯一允许 tkinter / print 的层
     │   │   ├── cli/               #   parser net netcfg shared common
     │   │   │                      #   teacher9003 teacherfind patch agent capture
     │   │   ├── gui/
     │   │   │   ├── app.py         #   应用外壳（组装下面五个子包）
-    │   │   │   ├── constants.py   #   界面常量（标题、尺寸、页签表 TAB_SPECS）
-    │   │   │   ├── shell/         #   window notebook menu statusbar
-    │   │   │   │                  #   actions launch shutdown watchdog
+    │   │   │   ├── constants.py   #   把 config 的值接到 GUI（标题/尺寸/快捷键 + TAB_SPECS）
+    │   │   │   ├── shell/         #   window notebook menu statusbar hints(悬停说明)
+    │   │   │   │                  #   actions launch shutdown watchdog diagnose
     │   │   │   ├── style/theme.py #   vista → clam 回退
     │   │   │   ├── common/        #   widgets(日志面板/表单/后台队列/save_text_dialog)
     │   │   │   │                  #   popup_menu(Win32 原生右键) picker(教师机 IP) interval(可调间隔)
@@ -70,20 +78,20 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集。把原先
     │   │   ├── unlock_plan.py      #   解锁动作注册表（分组/顺序/默认勾选）
     │   │   ├── netplan.py         #   本机 IP 变更方案
     │   │   └── payloads.py        #   字段转换/报文构造/校验（9030 与 8045 共用）
-    │   ├── core/                  # 纯函数与传输
+    │   ├── core/                  # 纯函数与传输（值从 config 取，这里只留判断逻辑）
     │   │   ├── protocol.py        #   9003 帧/payload/TLV（含协议库构造器）
     │   │   ├── net.py             #   目标与网段解析
     │   │   ├── transport.py       #   UDP 总线（单发/并发/回包早退/广播）
     │   │   ├── ports.py           #   Os-Easy 端口表（唯一来源）
     │   │   ├── limits.py          #   单包上限（9030=1023 / 8045=1024，唯一来源）
-    │   │   ├── ospaths.py         #   安装目录 / core.conf 定位（唯一来源）
+    │   │   ├── ospaths.py         #   安装目录探测（值在 config/oseasy.py，这里只判断存不存在）
     │   │   └── x86/emitter.py     #   x86 机器码发射器
     │   ├── platform/win/          # Windows 原语：process netcfg keyboard_unlock
     │   │                          #   desktop_unlock / netlimit_ctl / usbflt_ctl
     │   │                          #   procfw_ctl / scm / drv_ctl / netinfo / arp_l2
     │   ├── reporting/             # 表现辅助：log(回调日志) / tables(表格渲染)
     │   ├── regress/               # runner(编排) observers(Win32 观测) cases mmpc_regress
-    │   └── version.py
+    │   └── version.py             # 兼容壳：re-export config/app_info.py 的 VERSION
     ├── tests/
     │   ├── smoke.py               # 81 项端到端自检（静态检查 / 分层守卫 / CLI 端到端）
     │   ├── gui_smoke.py           # GUI 交互冒烟（需 DISPLAY）
@@ -3724,3 +3732,169 @@ DPI 感知是 Windows 专属行为，本机（Linux）验不了，所以在 runn
 
 - DPI 感知只在 Windows 上生效，**本机（Linux）无法验证真实效果**；三档 API 的回退顺序也只在 Windows 才有意义。
 - 高分屏 + 多显示器拖动时 Tk 8.6 不处理 `WM_DPICHANGED`，跨屏拖动后字号可能不重新计算（这是 Tk 的限制，已被 DPI 感知改善但未根治）。若要彻底解决，只能换成支持 per-monitor 的 UI 框架。
+## 61. 配置集中化 + 全控件悬停说明（1.23.0）
+
+### 为什么要开一个 config 包
+
+这一版把你提的三件事一次做完，顺手把「配置该在哪儿」这件事定死。原来这些值散在七处，
+每处都有人踩过：
+
+| 症状 | 原来住哪 |
+| --- | --- |
+| 改窗口标题要动 GUI 代码 | `app/gui/constants.py` 里 `TITLE = "OsEasy-ToolKit %s — …" % __version__` |
+| 改版本号要同时改两处 | `version.py` 与 `pyproject.toml`，靠人眼对齐 |
+| 安装目录候选在低层、界面文案在高层 | `core/ospaths.py`（第 0 层）vs `app/gui`（第 4 层） |
+| 时间参数散在十几个模块 | `features/preferences/timing.py` 汇总了一半，另一半是裸字面量 |
+| 日志配色写死在控件里 | `common/widgets.py` 的 `LOG_TAGS` |
+| 没有任何悬停说明 | 全靠标签文字自己解释 |
+
+现在的原则只有一条：**值放 config，逻辑留在原来的层**。config 是第 0 层（`tools/arch_check.py`
+的 `LAYERS` 里登记为 0，并额外禁止它依赖任何其它层），所以任何层都能安全引用它，而它不可能
+反向把界面或驱动逻辑拖进来。
+
+### 七个文件各管什么
+
+| 文件 | 管什么 | 典型读者 |
+| --- | --- | --- |
+| `config/app_info.py` | 名称、窗口标题模板、**版本号（唯一来源）**、版本日期、作者、项目主页、用途声明、免责声明 | `version.py`、`constants.py`、关于框、诊断信息 |
+| `config/oseasy.py` | 厂商事实：安装目录候选、`core.conf`/`TeaSide.ini` 文件名、关键 exe/dll、MMPC 服务名、驱动名、设备对象路径 | `core/ospaths.py`、补丁页、服务页 |
+| `config/ui.py` | 窗口尺寸、主题优先级、字体、日志分级配色、状态栏文案、快捷键表 | `constants.py`、`style/theme.py`、`widgets.py` |
+| `config/tooltips.py` | **全部控件的悬停说明**（下面细说） | `shell/hints.py` |
+| `config/timings.py` | 18 项可调间隔的出厂默认值（键/标签/范围/说明） | `features/preferences/timing.py` |
+| `config/limits.py` | 一次性动作的护栏：日志行数、提示截断长度、截图等待、诊断列宽 | `widgets.py`、`launch.py`、`diagnose.py` |
+| `config/paths.py` | 本工具的落盘位置：`logs/`、`outputs/`、缓存目录、环境变量名 | `diagnose.py`、各处产物路径 |
+
+分工边界（三个容易搞混的地方）：
+
+- **`config/timings.py` vs `features/preferences/timing.py`**：前者是**出厂默认值**（发版才动），
+  后者是**运行时那一层**（读写 `prefs.json`、收敛非法值、提供 `get/get_int`）。自检里断言
+  `pref_timing.SPECS is timings.SPECS`——同一张表，不是两份拷贝。
+- **`config/limits.py` vs `core/limits.py`**：后者是协议层报文上限（9030 的 1023、8045 的 1024，
+  是逆向结论），前者是界面与 IO 的护栏，两者不是一个东西，别合并。
+- **`config/oseasy.py` vs `core/ports.py`**：端口表带方向与用途，属于协议知识，仍留在 `core/ports.py`。
+
+### 悬停说明：为什么不是「给每个控件挂 Tooltip」
+
+全工具 **790 个控件、318 个交互控件**。如果按常见做法给每个控件挂一个浮动小黄条：
+
+1. 要在几十个文件里各加一行，漏一个就是「有的地方有说明、有的地方没有」，而且以后新加的控件
+   还得记得加；
+2. 浮动提示会挡住控件、要算位置、要处理多显示器与 DPI，还容易和右键菜单打架；
+3. 对话框是运行时才创建的，静态挂载覆盖不到。
+
+所以这里反过来做：**装一次，覆盖全部**。
+
+- 用 `bind_all("<Enter>") / ("<Leave>")` 挂在 `all` 绑定上。Tk 的 all 绑定对**之后才创建**的
+  控件（扫描对话框、文件浏览、提示框）同样触发，等于一次安装永久全覆盖。
+- 说明文字写在**一个文件** `config/tooltips.py` 里；`shell/hints.py` 只负责「从控件倒推该查
+  哪一条」。
+- 显示位置是你说的**最底部**：底部提示条常驻、不遮挡任何东西，与浏览器状态栏观感一致。
+
+查表顺序（五层，从具体到笼统）：
+
+| 顺序 | 表 | 命中什么 |
+| --- | --- | --- |
+| 1 | `HINTS[页面][控件文字]` | 按钮/勾选/单选的可见文字，以及输入框左边那一格的标签（服务器、端口过滤…） |
+| 2 | `COMMON[控件文字]` | 跨页通用文字（清空/保存/刷新/停止…） |
+| 3 | `GROUPS[分组标题]` | LabelFrame 标题：组内**任意**控件（含静态标签）的兜底 |
+| 4 | `PAGES[页面]` | 整页兜底 |
+| 5 | `BY_CLASS[控件类]` | 纯控件类兜底（树/表格/文本区…） |
+
+**静态标签**故意不逐条写：给标签写「服务器 → 服务器」这种回声式说明没有意义。标签悬停时继承
+**所在分组**的说明（「网络」这一组在干嘛、「高级参数」这一组管什么），这比回声有用得多。
+
+### 底部提示条：两个变量分工
+
+| 变量 | 谁写 | 用途 |
+| --- | --- | --- |
+| `app.status` | 各处动作（已保存日志 / 内部错误…） | **事件消息** |
+| `app.hint` | `shell/hints.py` | **悬停说明**，前缀「提示：」 |
+| `app.bar_text` | 状态栏自己 | 实际显示：`hint or status` |
+
+这样悬停不会把刚发生的错误消息冲掉：鼠标移开 1.2 秒（`hint.restore_ms`，可在「间隔设置」里改）
+后提示条变回原消息（平时就是「就绪」）。`<Leave>` 不立刻清空是因为指针从子控件移到父容器
+时会先 Leave 再 Enter，清早了会闪一下。
+
+### 覆盖实测
+
+- 交互控件 **318 个，0 个查不到说明**（`tests/gui_smoke.py` 里遍历全部页签逐个 `describe()`，
+  缺一个就红）；
+- 说明表总量：11 页 + 244 条控件说明 + 23 个页签 + 40 个分组 + 15 条通用 + 12 个控件类 + 8 条菜单；
+- 悬停实测（xvfb）：
+
+```text
+HOVER 开始抓包          -> 提示：按当前设置开始抓包；raw 模式会用 Npcap 打开网卡。
+HOVER 自动 Patch（全部内存补丁） -> 提示：勾上后进程一启动就自动打全部内存补丁，进程重启也不怕。
+HOVER 一键全部解锁      -> 提示：勾上全部可用项并立即执行一次，用于快速救急。
+HOVER 标签「服务器」    -> 提示：教师端地址 host:port；连接前可先用「扫描局域网…」找。
+HOVER 分组「高级参数」  -> 提示：手工指定 MAC、发送间隔与次数：默认值由邻居表与内置节奏给出。
+NOTEBOOK 页签（第 1 个）-> 提示：在本机起 9003 服务端：收学生端连接、发命令与截屏。
+NOTEBOOK 页签（9030 命令）-> 提示：按命令目录逐条发送：左侧选命令，右侧填参数，底部看回包。
+移开鼠标 1.22s 后       -> ''（左边变回「就绪」，中段仍是「主题 clam · Python 3.11.2」）
+```
+
+页签的说明为什么要单独处理：页签的 `<Enter>` 落在 Notebook 本体上，具体是哪一个页签得看指针坐标，
+所以 `hints.py` 在 Notebook 上额外绑了 `<Motion>`，用 `index("@x,y")` 反查页签文字再查 `TABS`。
+
+README 的截图里底栏左边显示「就绪」而不是某条提示，这是故意的：截图在 xvfb 下
+跑，指针固定停在 (0,0)，悬停会命中那一个控件、而且随窗口重建顺序变化，21 张图各显示各的反而像
+状态栏坏了。`scripts/shots.py` 给子进程加 `OSEASY_SCREENSHOT=1`，`hints.install()` 见到这个变量
+就不装绑定（底栏照常渲染）。
+
+### 顺带修掉的四个历史坑
+
+1. **安装目录候选是畸形字符串**。`core/ospaths.py` 里原来写的是单反斜杠字面量：
+   `"C:\Program Files (x86)\Os-Easy\…"` 在 Python 里 `\P`、`\O` 是转义，实际值是
+   `C:Program Files (x86)Os-Easy…`——这种路径在真机上**永远不存在**，界面预填与探测都会落空。
+   现在值统一在 `config/oseasy.py`（正确转义），自检断言三个候选都不含控制字符且以 `:\` 开头。
+2. **分层守卫把「包 import 自己的子模块」误报成循环依赖**。`config/__init__.py` 一旦
+   `from oseasy_toolkit.config import app_info`，`arch_check` 会报 `config -> config`。自环不是环，
+   已在 `tools/arch_check.py` 的循环检测里跳过；同时 `config/__init__.py` 改成不 eager import
+   子模块（谁用谁取，包导入不该顺手拉起七个模块）。
+3. **截图指纹不含 `config/`**。标题、配色、状态栏、提示文案现在都由 `config` 决定，如果指纹还是
+   只覆盖 `app/gui`，改了 `config/ui.py` 就会「界面变了但截图检查说没过期」。已把
+   `oseasy_toolkit/config` 加进 `scripts/shots.py` 的 `FINGERPRINT_DIRS`。
+4. **状态栏从 1.22.x 起就没显示过**（做底栏时才发现）。`window.py` 里先 `pack` 了
+   `Notebook(expand=True)`、再 `pack` 状态栏，Tk 的 pack 是按顺序分空间的，Notebook 先吃光
+   可用空间，底栏只拿到 1x1 贴在 (0,0)——变量里文字一直在变，界面上却什么都看不到，而所有
+   断言都只读变量，谁也没发现。现在底栏在 Notebook **之前** pack（`1360x23+0+837`），并加了
+   一条冒烟断言 `hint_label.winfo_ismapped() and height >= 10 and width > 200`，这类「装了但
+   看不见」的问题以后会直接红。
+
+### 代码结构
+
+```text
+oseasy_toolkit/config/            第 0 层，只允许 import 标准库与自身子模块
+├── app_info.py   oseasy.py   ui.py   tooltips.py
+├── timings.py    limits.py   paths.py
+└── __init__.py   只写文档与 __all__，不 eager import 子模块
+
+oseasy_toolkit/app/gui/shell/hints.py   查表 + 悬停事件 + 延后还原（唯一碰 Tk 的地方）
+oseasy_toolkit/app/gui/shell/statusbar.py 三段式底栏：提示 / 环境 / 授权
+```
+
+消费方的改动都是一行：`constants.TITLE = app_info.title()`、`ospaths.DEFAULT_INSTALL_DIRS =
+oseasy.DEFAULT_INSTALL_DIRS`、`timing.SPECS` 从 config 取（并 re-export 保持旧导入可用）、
+`widgets.LOG_TAGS = ui.LOG_TAGS`……原有导入路径全部保留，没有破坏性改动。
+
+### 自检
+
+新增两项静态测试 + GUI 冒烟里的悬停断言：
+
+- `配置集中化(config 包/单一来源)`：pyproject 与 `app_info.VERSION` 一致、版本日期不是未来、
+  标题由模板拼出、安装目录是规范 Windows 路径、`timing.SPECS is config.timings.SPECS`、
+  间隔键名单位后缀与取值范围自洽、DPI 开关与 `paths.NO_DPI_ENV` 是同一个名字；
+- `悬停说明表(页签/分组/兜底)`：页面键与真实页签一一对应、每个页签文字都有说明、每条说明非空且
+  不是回声、关键项没被误删；
+- GUI 冒烟：318 个交互控件逐个 `describe()` 必须非空、悬停后提示条等于表里那句、移开后回到原
+  事件消息、内外层页签按指针位置取到各自的说明。
+
+门禁全绿：195 模块 0 违规、`--selftest` OK、`smoke.py` ALL PASS、`gui_smoke.py` OK、
+21 张 README 截图已重拍并与指纹一致。
+
+### 本版未能在本机验证的
+
+- 真机 Windows 上的悬停手感（本项目在 Linux/xvfb 下开发，指针事件是合成的）。`bind_all`
+  在 Windows 上行为一致，但「鼠标扫过一整排按钮时状态栏是否跟手」需要在真机上体感确认。
+- 双屏 + 125%/150% 缩放下提示条的行高与截断长度（`HINT_MAX_CHARS = 120` 是按 1360 宽窗口估的，
+  高 DPI 下可视字符数会变少；如果被截得太狠，改 `config/limits.py` 一个数即可）。

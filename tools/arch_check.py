@@ -22,6 +22,7 @@ PKG = os.path.join(ROOT, "oseasy_toolkit")
 
 # 层号：数值越大越靠上，只允许 import 相同或更低的层
 LAYERS = {
+    "config": 0,          # 纯配置：只允许 import 标准库与自身
     "core": 0,
     "domain": 1,
     "platform": 2,
@@ -33,6 +34,7 @@ LAYERS = {
 
 # 额外约束：某层不得依赖的层（比"只允许向下"更严的地方）
 EXTRA_FORBID = {
+    "config": {"core", "domain", "platform", "reporting", "features", "regress", "app"},
     "core": {"domain", "platform", "reporting", "features", "regress", "app"},
     "domain": {"platform", "features", "regress", "app"},
     "platform": {"reporting", "app"},
@@ -157,6 +159,10 @@ def main(argv):
 
     def dfs(start, node, stack):
         for nxt in edges.get(node, ()):
+            if nxt == node:
+                # 自环：包的 __init__ import 自己的子模块（config -> config.app_info 会
+                # 归一成同名的 base），这不是循环，不要报。
+                continue
             if nxt == start:
                 key = tuple(sorted(set(stack)))
                 if key not in seen:
