@@ -1,0 +1,38 @@
+name: win-dpi-probe
+
+# DPI 感知是 Windows 专属行为，Linux 上验不了。这里在真机上确认：
+# 三档 API 哪一档可用、本机 DPI 与 Tk scaling 换算是否正确。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/win-dpi-probe.yml'
+      - 'ci/dpi_probe.py'
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+      PYTHONPATH: toolkit
+    steps:
+      - uses: actions/checkout@v4
+      - name: 环境
+        shell: pwsh
+        run: |
+          python -c "import sys;print('Python',sys.version)"
+          (Get-WmiObject Win32_OperatingSystem).Caption
+      - name: DPI 探针
+        shell: pwsh
+        run: python ci/dpi_probe.py --json-out dpi.json
+      - name: 汇总
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path dpi.json) {
+            '```json' | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            Get-Content dpi.json | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            '```' | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          }
