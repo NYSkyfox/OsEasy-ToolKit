@@ -880,6 +880,12 @@ def main():
         # 抓包页的组播设置项存在（listen 要 join 才收得到 229.x）
         assert hasattr(app.capture, "v_groups"), "抓包页缺少组播组设置"
 
+        # ---- DPI：非 Windows 不启用，且绝不能偷偷改 scaling
+        from oseasy_toolkit.platform.win import dpi as _dpi
+        assert hasattr(app, 'dpi_scaling'), '窗口未记录 dpi_scaling'
+        if not _dpi.enabled():
+            assert app.dpi_scaling is None, app.dpi_scaling
+
         # ---- 菜单栏：文件/帮助两组，条目与快捷键都要真的挂上
         _bar = getattr(app, 'menubar', None)
         assert _bar is not None, "菜单栏未装配"

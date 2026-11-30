@@ -21,6 +21,10 @@ class ToolKitApp(tk.Tk):
         self.title(TITLE)
         self.geometry(WINDOW_SIZE)
         self.minsize(*MIN_SIZE)
+        # DPI 感知若已声明，把 Tk 的 scaling 调到真实 DPI：
+        # 不动的话 125%/150% 机器上字号会偏小（系统已经不再放大窗口了）
+        from oseasy_toolkit.platform.win import dpi as _dpi
+        self.dpi_scaling = _dpi.apply_scaling(self)
         self.theme_name, self.style = style.setup(self)
         # 回调自身的异常交给 report_internal_error（状态栏 + 日志 + stderr），不再静默
         self.bg = Background(self, on_internal_error=self._on_internal_error)

@@ -566,8 +566,11 @@ ARP 针对单个受害机，都不使用批量字段。
   （报文正文、Agent 命令输出、各页日志）都有；顺序照 Windows 惯例
   「撤消／剪切／复制／粘贴／删除 → 全选」，日志区末尾另加一项「清空」。
   未选中时“剪切/复制/删除”自动置灰，只读框里整列置灰，只读文本不出现剪切/粘贴
-- 菜单在 Windows 上就是**系统原生弹出菜单**（资源管理器里那种 vista/11 样式，不是 Tk 自绘的老样式）；
-  Linux/macOS 下 Tk 自己绘制，此时菜单配色取自当前 ttk 主题
+- **右键菜单**在 Windows 上走 `CreatePopupMenu + TrackPopupMenu`，是系统原生弹出菜单
+- **顶部菜单栏（文件/帮助）在 Windows 上同样是 Win32 原生菜单**：Tk 的 Windows 端口用
+  `CreateMenu / AppendMenu / SetMenu` 实现，不是 Tk 自绘；只有 Linux/macOS 才由 Tk 自己画，
+  配色取自当前 ttk 主题。**仓库里的截图是在 Linux/xvfb 下拍的**，所以看起来是平灰的一行——
+  那不是 Windows 上的实际观感
 - 单行输入框文字超长时，拖选到左右边界会**连续平滑滚动**：ttk 自带实现是“拖出边界先僵
   300 ms、之后每 100 ms 才跳 2 个字符”，本工具换成每 15 ms 一档、离边界越远越快
   （1~4 字符/档），并沿用 ttk 的选区委派逻辑（`ttk::entry::DragTo`），选中范围不受影响
@@ -3664,3 +3667,60 @@ Python:   3.11.2（64 位）
 
 - 「打开日志目录」在 Windows 走 `os.startfile`，本机（Linux）只验证了 `xdg-open` 分支不会抛。
 - 「保存当前页日志」的**文件对话框**在冒烟里没有真正点（会卡住无人值守），只验证了取日志与写文件两条纯逻辑。
+
+---
+
+## 60. Windows 上的菜单观感（1.22.4：澄清 + 补 DPI 感知）
+
+### 1. 菜单本来就是原生的，问题在别处
+
+Tk 的 Windows 端口用 `CreateMenu / AppendMenu / SetMenu / TrackPopupMenu` 实现菜单，**顶部菜单栏和右键菜单都是 Win32 原生菜单**，不是 Tk 自绘。所以「文件 / 帮助」在两台 Windows 机器上显示的就是系统菜单样式（跟随系统 DPI、深浅色）。
+
+仓库里的 21 张截图是 **Linux/xvfb** 拍的，那里 Tk 只能自绘，配色取自 clam 主题——平灰、方框、字小，看起来确实像老界面。这不是 Windows 上的实际样子。
+
+### 2. 真正让人以为「这是老 Tk 界面」的是 DPI
+
+项目此前**没有声明 DPI 感知**。没声明时 Windows 的做法是：按 96 DPI 画完整个窗口，再位图放大到 125%/150%。结果是文字发虚、菜单边框和字一起变糊——高分屏上尤其明显，观感比任何主题问题都重。
+
+新增 `platform/win/dpi.py`：
+
+| 项 | 内容 |
+|---|---|
+| 施加时机 | 建任何窗口之前（`shell/launch.py` 里、`ToolKitApp()` 之前） |
+| 尝试顺序 | `SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` → `SetProcessDpiAwareness(2)` → `SetProcessDPIAware()` |
+| 配套 | `window.py` 建完根后按真实 DPI 设 `tk scaling`（96→1.333、144→2.0）；**没启用感知就不动**，避免双重放大 |
+| 开关 | 环境变量 `OSEASY_NO_DPI=1` 可整体关闭（远程桌面/老机器排障用） |
+| 失败处理 | 非 Windows、user32 不可用、三步全失败都只返回 `(False, 原因)`，不影响启动 |
+
+### 3. 为什么不做「资源管理器那种浮层菜单」
+
+Win11 资源管理器右键是 XAML 浮层（`IExplorerCommand`），和 Win32 菜单是两套东西。要复刻只能整窗改用 WinUI/WPF，与现有的 tkinter + ttk 结构冲突，代价远超收益。**要的「vista 主题」其实就是现在的路径**：ttk 已经优先 `vista`，菜单是系统原生。
+
+### 4. 真机验证（windows-latest，run 46463114113）
+
+DPI 感知是 Windows 专属行为，本机（Linux）验不了，所以在 runner 上跑了一次探针：
+
+```json
+{
+  "python": "3.12.x",
+  "dpi_before": 96,
+  "enable_ok": true,
+  "enable_note": "PER_MONITOR_AWARE_V2",
+  "dpi_after": 96,
+  "scaling": 1.3333
+}
+```
+
+两点结论：
+
+1. **第一档 API 就生效**：`SetProcessDpiAwarenessContext(-4)` 返回真，说明调用签名（`argtypes=[c_void_p]`、`restype=c_bool`）是对的，不用退化到 shcore 或老 API。
+2. runner 本身是 96 DPI，所以 `scaling` 算出来 1.3333（等于 Tk 默认值）——**这正好说明「在 100% 缩放机器上不会改变原有观感」**；换到 144 DPI 就是 2.0，字会跟着变大而不是被位图拉伸。
+
+### 5. 自检
+
+新增单元测试：非 Windows 不宣称启用、`scaling_for` 换算（96/144/0/非法）、**未启用感知时 `apply_scaling` 绝不改 Tk**、环境开关生效。GUI 冒烟新增：`app.dpi_scaling` 存在且在本机为 `None`。
+
+### 本版未能在本机验证的
+
+- DPI 感知只在 Windows 上生效，**本机（Linux）无法验证真实效果**；三档 API 的回退顺序也只在 Windows 才有意义。
+- 高分屏 + 多显示器拖动时 Tk 8.6 不处理 `WM_DPICHANGED`，跨屏拖动后字号可能不重新计算（这是 Tk 的限制，已被 DPI 感知改善但未根治）。若要彻底解决，只能换成支持 per-monitor 的 UI 框架。

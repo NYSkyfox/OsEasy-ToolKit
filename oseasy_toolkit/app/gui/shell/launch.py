@@ -71,9 +71,15 @@ def main(argv=None):
         return run_selftest()
 
     from oseasy_toolkit.app.gui.shell.window import ToolKitApp
+    from oseasy_toolkit.platform.win import dpi
+
+    # 必须在建任何窗口之前声明 DPI 感知，否则高分屏下整窗会被位图拉伸
+    dpi_ok, dpi_note = dpi.enable()
 
     v_dir, v_tab, v_shot = _parse(argv)
     app = ToolKitApp()
+    if dpi_ok:
+        app.dpi_note = dpi_note
     _apply_dir(app, v_dir)
     _apply_tab(app, v_tab)
     _apply_shot(app, v_shot)

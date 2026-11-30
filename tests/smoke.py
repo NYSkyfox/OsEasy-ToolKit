@@ -4027,6 +4027,56 @@ def test_gui_menu_and_diagnose():
     assert len(diagnose.pad('', 6)) == 6
 
 
+def test_dpi_awareness():
+    """DPI 感知：非 Windows 不宣称成功、缩放换算正确、开关可关。"""
+    import os
+
+    from oseasy_toolkit.platform.win import dpi
+
+    ok, note = dpi.enable()
+    assert ok is False, (ok, note)
+    assert '非 Windows' in note or '关闭' in note, note
+
+    assert abs(dpi.scaling_for(96) - 4.0 / 3.0) < 1e-9
+    assert abs(dpi.scaling_for(144) - 2.0) < 1e-9
+    assert abs(dpi.scaling_for(0) - 4.0 / 3.0) < 1e-9, '非法 DPI 要回落到 96'
+    assert abs(dpi.scaling_for('abc') - 4.0 / 3.0) < 1e-9
+
+    # 未启用感知时绝不能去动 Tk 的 scaling（否则会双重放大）
+    class _Root(object):
+        def __init__(self):
+            self.calls = []
+
+        class _Tk(object):
+            def __init__(self, outer):
+                self.outer = outer
+
+            def call(self, *args):
+                self.outer.calls.append(args)
+
+        @property
+        def tk(self):
+            return _Root._Tk(self)
+
+    root = _Root()
+    assert dpi.apply_scaling(root) is None
+    assert root.calls == [], root.calls
+
+    # 开关只影响 Windows 分支，但属性必须存在
+    assert dpi.ENV_SWITCH == 'OSEASY_NO_DPI'
+    assert hasattr(dpi, 'PER_MONITOR_AWARE_V2')
+    old = os.environ.get(dpi.ENV_SWITCH)
+    try:
+        os.environ[dpi.ENV_SWITCH] = '1'
+        ok2, note2 = dpi.enable()
+        assert ok2 is False, note2
+    finally:
+        if old is None:
+            os.environ.pop(dpi.ENV_SWITCH, None)
+        else:
+            os.environ[dpi.ENV_SWITCH] = old
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4118,6 +4168,7 @@ def main():
     check("unlock 子命令接口(list/status/run 分组)", test_unlock_cli_surface)
     check("解锁循环(周期校验/按轮执行/失败放弃)", test_unlock_loop_runner)
     check("菜单/快捷键表/诊断报告", test_gui_menu_and_diagnose)
+    check("DPI 感知(非 Windows 不宣称/缩放换算/开关)", test_dpi_awareness)
     check("ARP 二层帧与网段解析", test_arp_frames_and_parsers)
     check("Windows 网卡/邻居/ipconfig 解析", test_arp_win_netinfo)
     check("arp 子命令接口(五动作/无示例默认值)", test_arp_cli_surface)
