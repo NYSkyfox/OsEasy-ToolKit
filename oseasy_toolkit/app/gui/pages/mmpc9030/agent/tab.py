@@ -226,12 +226,21 @@ class AgentPanel(ttk.Frame):
             return False
         return True
 
-    def run(self, fn, on_done=None):
-        """后台执行 + 回主线程（子页所有阻塞调用都走这里）。"""
+    def run(self, fn, on_done=None, on_error=None):
+        """后台执行 + 回主线程（子页所有阻塞调用都走这里）。
+
+        on_error 可选：文件浏览页要自己把失败原因显示在它那一行灰字上，只写会话
+        日志用户看不到（日志在另一个子页签里）；不传就退回默认的「写日志」。
+        """
         def work():
             return fn()
-        self.app.bg.submit(work, on_done=on_done,
-                           on_error=lambda exc: self.alog("失败: %s" % exc, "err"))
+
+        def failed(exc):
+            self.alog("失败: %s" % exc, "err")
+            if on_error is not None:
+                on_error(exc)
+
+        self.app.bg.submit(work, on_done=on_done, on_error=failed)
 
     def ask(self, title, prompt, initial=""):
         """单行输入框。用自绘的 ttk 输入框，simpledialog 的老式方角控件与整页风格不搭。"""

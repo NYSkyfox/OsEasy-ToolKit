@@ -194,7 +194,7 @@ def build(key, ctx):
             continue
         mac = norm_mac(row.get("mac"))
         if not mac:
-            warnings.append("受害机 %s 的 MAC 未知，先扫描网段或 ping 一次" % ip)
+            warnings.append("受害机 %s 的 MAC 未知，将自动解析（也可以先扫描网段）" % ip)
             continue
         if my_ip and ip == my_ip:
             warnings.append("跳过本机自己（%s）" % ip)
@@ -226,7 +226,7 @@ def build(key, ctx):
         if key in ("both", "mitm"):
             gw_mac = norm_mac(ctx.get("gateway_mac"))
             if not gw_mac:
-                problems.append("双向需要网关 MAC：先 ping 一次网关，或展开高级参数手填")
+                problems.append("双向需要网关 MAC：正在自动解析（解析不到就展开高级参数手填）")
             for v in victims:
                 dirs.append(_direction(spoof_ip, gw_mac, v["ip"],
                                       ROLE_REVERSE, ctx, real_mac=v["mac"]))

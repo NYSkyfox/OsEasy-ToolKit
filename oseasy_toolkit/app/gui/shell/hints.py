@@ -170,7 +170,9 @@ def describe(app, widget):
                 return hit
     group = group_text(widget)
     if group:
-        hit = tooltips.GROUPS.get(group)
+        # 分组名可能跨页重名（「网络」在解锁页与配置页都有），先查按页覆盖
+        hit = tooltips.GROUP_OVERRIDES.get(page, {}).get(group) \
+            or tooltips.GROUPS.get(group)
         if hit:
             return hit
     if page:

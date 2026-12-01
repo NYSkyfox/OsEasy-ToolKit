@@ -356,6 +356,46 @@ def neighbors(iface=None):
     return rows
 
 
+def resolve_mac(ip, iface=None, timeout=1.2, ping=True):
+    """主动解析一个 IP 的 MAC：邻居表 → 主动 ARP 请求 → （可选）ping 后重查。
+
+    为什么要这个：投毒的任何方向都必须先知道对方 MAC，而 /proc/net/arp 只有
+    「最近通过信」的条目——新开的机器、静默的网关都不在里面。旧版把这件事甩给
+    用户（「先 ping 一次网关」），实际上就是「功能摆在那儿但没人会用」。
+    现在界面在需要时自己解析：先查表（快），再发一个 ARP 请求（准），最后才
+    退化成 ping 一下再查表（应对开了 ARP 抑制/代理的交换机）。
+
+    返回 MAC 字符串；三种手段都没结果返回空串（绝不猜一个假 MAC）。
+    """
+    target = (ip or "").strip()
+    if not target or not PLAN.valid_ip(target):
+        return ""
+    hit = mac_of(target, iface)
+    if hit:
+        return hit
+    row = find_iface(iface)
+    if row is None or not row.get("mac") or not row.get("device"):
+        return ""
+    my_ip = row.get("ip") or "0.0.0.0"
+    try:
+        send_l2(row["device"], build_request(row["mac"], my_ip, target))
+        frames = recv_l2(row["device"], timeout)
+    except (ArpError, OSError):
+        frames = []
+    for spa, sha in parse_arp_frames(frames or []):
+        if spa == target and sha.upper() != row["mac"].upper():
+            return sha.upper()
+    if not ping:
+        return ""
+    try:
+        from oseasy_toolkit.features.scan.probe import ping as icmp_ping
+        if icmp_ping(target, timeout=timeout) is None:
+            return ""
+    except Exception:            # noqa: BLE001 - 探活失败只是少一层兜底
+        return ""
+    return mac_of(target, iface)
+
+
 def mac_of(ip, iface=None):
     """按 IP 在邻居表里查 MAC；查不到返回空串（绝不猜）。"""
     target = (ip or "").strip()
@@ -658,7 +698,7 @@ def diag(install_dir=None, iface=None):
     if not gateway["ip"]:
         notes.append("没有默认网关：断外网 / 双向 / 中间人三种场景用不了（自定 IP 仍可用）")
     elif not gateway["mac"]:
-        notes.append("网关 %s 的 MAC 未知：先 ping 一次网关（双向 / 中间人需要它）"
+        notes.append("网关 %s 的 MAC 未知：选双向/中间人时界面会自动解析"
                      % gateway["ip"])
     if not fwd_ok and fwd_note:
         notes.append(fwd_note)

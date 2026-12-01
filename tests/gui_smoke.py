@@ -13,6 +13,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from tkinter import filedialog
+
 from oseasy_toolkit.app.gui.app import ToolKitApp
 from oseasy_toolkit.features.proto9003 import student as S
 
@@ -1326,6 +1328,49 @@ def main():
         app.update()
         assert _hints._widget_of(_FakeEvent(".pop")) is None
         assert _hints._widget_of(_FakeEvent(btn)) is btn
+
+        # ---- 文件浏览：↑ 在路径左侧 + 目录下载走递归 + 失败要可见 ----
+        files = atab.agent_panel.files_page
+        assert files.btn_up.winfo_manager() == "grid"
+        up_col = int(files.btn_up.grid_info()["column"])
+        path_col = int(files.e_path.grid_info()["column"])
+        assert up_col < path_col, ("向上一层按钮应在路径左侧（资源管理器样式）", up_col, path_col)
+        assert files.btn_up.cget("text").strip().endswith("上一层")
+
+        # 目录下载：旧版对目录调单文件下载，size=0 → 立刻「成功」，用户拿到 0 字节空文件
+        seen = {}
+
+        class _FakeDirAgent(object):
+            alive = True
+
+            def download_dir(self, remote, local, progress=None, cancel=None):
+                seen.update(remote=remote, local=local)
+                return 2, 1234
+
+        _real_agent = files.host.agent
+        files.host.agent = _FakeDirAgent()
+        _askdir = filedialog.askdirectory
+        filedialog.askdirectory = lambda **_k: tempfile.mkdtemp(prefix="oseasy_dl_")
+        try:
+            files._entries = {"d1": {"name": "sub", "size": 0, "ticks": 0, "dir": True}}
+            files.tree.delete(*files.tree.get_children())
+            files.tree.insert("", "end", iid="d1", values=("sub", "目录", ""))
+            files.tree.selection_set("d1")
+            files.download()
+            pump_until(app, lambda: bool(seen), timeout=5.0)
+            assert seen.get("remote", "").endswith("sub"), seen
+            assert os.path.isdir(os.path.dirname(seen["local"])), seen
+        finally:
+            filedialog.askdirectory = _askdir
+            files.host.agent = _real_agent
+
+        # 操作失败必须有可见提示（红字 + 日志），不能只静默
+        files.show_error("测试：拒绝访问")
+        assert "拒绝访问" in files.lbl.cget("text")
+        assert str(files.lbl.cget("foreground")) == "#b00020"
+        files._op_failed("删除", r"C:\tmp\x", "拒绝访问。")
+        assert "删除失败" in files.lbl.cget("text")
+        assert "没有权限" in files.lbl.cget("text"), files.lbl.cget("text")
 
         print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
               "memory patch, agent (files/cmd/transfer), scan dialog, live capture")

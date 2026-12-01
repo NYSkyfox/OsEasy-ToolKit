@@ -309,7 +309,7 @@ class TargetSection(ttk.LabelFrame):
             elif mac:
                 row["lbl_mac"].config(text="MAC %s" % mac, foreground="#1e7b34")
             else:
-                row["lbl_mac"].config(text="MAC 未知：先 ping 一次，或展开高级参数手填",
+                row["lbl_mac"].config(text="MAC 未知：正在自动解析（也可展开高级参数手填）",
                                        foreground="#b26a00")
 
     # ---- 动作 ----------------------------------------------------------
@@ -320,6 +320,72 @@ class TargetSection(ttk.LabelFrame):
             return
         self.v_gateway.set(row["gateway"])
         self.v_gmac.set(ARP.mac_of(row["gateway"], row.get("name")))
+        self._sync_mac_labels()
+        self._on_change()
+        self.autofill_macs(["gateway"])
+
+    def autofill_macs(self, which=None, quiet=False):
+        """主动解析缺失的 MAC（网关 / 教师机 / 自定 IP / 受害机）。
+
+        为什么不要求用户先 ping：投毒任何方向都要对方 MAC，而邻居表只有「最近通过
+        信」的条目。这里直接发一个 ARP 请求问出来；失败才退化成 ping 一次再查表。
+        解析在后台线程做（一次最多 1.2 秒超时，串行几次会明显卡界面）。
+        """
+        row = self.iface() or {}
+        dev = row.get("name")
+        wanted = set(which or ("gateway", "teacher", "custom", "victims"))
+        jobs = []
+        if "gateway" in wanted and self.v_gateway.get().strip() \
+                and not self.v_gmac.get().strip():
+            jobs.append(("网关", self.v_gateway.get().strip(), self.v_gmac))
+        if "teacher" in wanted and self.v_teacher.get().strip() \
+                and not self.v_tmac.get().strip():
+            jobs.append(("教师机", self.v_teacher.get().strip(), self.v_tmac))
+        if "custom" in wanted and self.v_custom.get().strip() \
+                and not self.v_cmac.get().strip():
+            jobs.append(("自定 IP", self.v_custom.get().strip(), self.v_cmac))
+        missing = [one for one in (self.rows or [])
+                   if one.get("ip") and not one.get("mac")] if "victims" in wanted else []
+        for one in missing:
+            jobs.append(("受害机", one["ip"], None))
+        if not jobs:
+            return
+
+        def work():
+            out = []
+            for label, ip, var in jobs:
+                mac = ARP.resolve_mac(ip, dev)
+                out.append((label, ip, mac, var))
+            return out
+
+        if not quiet:
+            self.log("正在自动解析 %d 个 MAC（邻居表 → ARP 请求 → ping 兜底）…"
+                     % len(jobs), "info")
+        self.app.bg.submit(work, on_done=self._macs_resolved,
+                           on_error=lambda exc: self.log("自动解析 MAC 失败：%s" % exc,
+                                                         "warn"))
+
+    def _macs_resolved(self, results):
+        filled, failed = [], []
+        victim_mac = {}
+        for label, ip, mac, var in results or []:
+            if not mac:
+                failed.append("%s %s" % (label, ip))
+                continue
+            if var is not None:
+                var.set(mac)
+            else:
+                victim_mac[ip] = mac
+            filled.append("%s %s = %s" % (label, ip, mac))
+        if victim_mac:
+            # 走 _merge 而不是直接改 rows：列表控件要重画，且 _merge 会保留原勾选
+            self._merge([{"ip": ip, "mac": mac}
+                         for ip, mac in victim_mac.items()])
+        if filled:
+            self.log("已解析：" + "；".join(filled), "done")
+        if failed:
+            self.log("解析不到 MAC：%s（目标可能关机/不同网段，或被交换机 ARP 抑制；"
+                     "确认真实 MAC 后可在高级参数手填）" % "、".join(failed), "warn")
         self._sync_mac_labels()
         self._on_change()
 

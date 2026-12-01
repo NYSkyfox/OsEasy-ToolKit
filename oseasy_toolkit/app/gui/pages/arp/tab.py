@@ -154,6 +154,12 @@ class ArpTab(ttk.Frame):
         self.target.set_scene_key(self.scene.key())
         self.target.sync_rows()
         self._recompute()
+        # 换了场景就意味着可能要用到新的 MAC（双向要网关、断教学要教师机）：
+        # 自动去解析，别让用户自己去 ping —— 那一步从来没人会做。
+        need = PLAN.needs(self.scene.key())
+        which = [key for key in ("gateway", "teacher", "custom") if key in need]
+        if which:
+            self.target.autofill_macs(which)
 
     def _recompute(self):
         """任何输入变化都重算一次计划：按钮能不能点、预览说什么，全由它决定。"""
@@ -194,6 +200,11 @@ class ArpTab(ttk.Frame):
             self.log("已经在投毒中，先点「停止」", "warn")
             return
         plan = self._plan or {}
+        if not plan.get("ok") and self._missing_macs():
+            # 计划就差 MAC：现场解析一次再重算，而不是把「先 ping 一次网关」甩给用户
+            self.log("计划缺 MAC，先自动解析一遍…", "info")
+            self.target.autofill_macs(quiet=False)
+            return
         if not plan.get("ok"):
             self.log("还不能开始：" + "；".join(plan.get("problems") or ["计划无效"]),
                      "err")
@@ -230,6 +241,11 @@ class ArpTab(ttk.Frame):
                                interval=interval, count=count,
                                stop_event=self._stop, on_tick=tick),
             on_done=self._poison_done, on_error=self._poison_error)
+
+    def _missing_macs(self):
+        """计划是否只差 MAC（是的话值得先自动解析再重算）。"""
+        problems = (self._plan or {}).get("problems") or []
+        return any("MAC" in one for one in problems)
 
     def _confirm_text(self, plan):
         lines = [plan.get("summary", ""), ""]

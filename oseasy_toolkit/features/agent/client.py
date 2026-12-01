@@ -12,6 +12,10 @@ from oseasy_toolkit.features.agent.paths import remote_join, split_path
 CHUNK = 49152
 UP_CHUNK = 3072
 
+#: 递归下载的最大目录深度：给 junction / 符号链接兜底，避免远端配出环时无限展开
+MAX_DEPTH = 64
+
+
 
 def _remove_quiet(path):
     """删除本地半成品文件；失败静默（真正要报的是传输错误）。"""
@@ -295,11 +299,62 @@ class Agent(object):
             return self._blob("XB").decode("utf-8", "replace")
 
     def op(self, name, *paths):
+        """执行远端文件操作（MKDIR / RM / REN / CP），失败抛 AgentError。"""
         args = " ".join(self._b64(p) for p in paths)
         with self.lock:
             self._send(name + (" " + args if args else ""))
             line = self._err(self._line())
+        # 成功应答必须是 OK：老版本脚本出错时可能回半句别的（或者回空行），
+        # 以前这里原样返回、调用方无条件写「已完成」，界面上就成了「静默失败」。
+        if line.strip().split(" ")[0] != "OK":
+            raise AgentError("%s 未确认成功：%r" % (name, line))
         return line
+
+    def download_dir(self, remote_dir, local_dir, progress=None, cancel=None):
+        """递归下载整个远端目录，返回 (文件数, 总字节)。
+
+        为什么先遍历再下载：界面的进度条是按字节算比例的，不先算总数就只能
+        显示一个假的 100%。多一轮 LS 换来的是真实进度，值得。
+        目录深度上限与 visited 保护是给 junction/符号链接用的：远端可能配出环。
+        """
+        plan = []
+        total = 0
+        stack = [(remote_dir, local_dir, 0)]
+        visited = set()
+        while stack:
+            rdir, ldir, depth = stack.pop()
+            key = rdir.lower()
+            if key in visited or depth > MAX_DEPTH:
+                continue
+            visited.add(key)
+            for entry in self.ls(rdir):
+                rpath = remote_join(rdir, entry["name"])
+                lpath = os.path.join(ldir, entry["name"])
+                if entry["dir"]:
+                    stack.append((rpath, lpath, depth + 1))
+                else:
+                    plan.append((rpath, lpath, entry["size"]))
+                    total += entry["size"]
+        os.makedirs(local_dir, exist_ok=True)
+        done = 0
+        count = 0
+        for rpath, lpath, size in plan:
+            if cancel is not None and cancel.is_set():
+                raise AgentError("已取消")
+            parent = os.path.dirname(lpath)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent, exist_ok=True)
+
+            def sub(got, _whole, _base=done):
+                if progress:
+                    progress(_base + got, total)
+
+            self.download(rpath, lpath, size=size, progress=sub, cancel=cancel)
+            done += size
+            count += 1
+        if progress:
+            progress(total, total)
+        return count, done
 
     def bye(self):
         try:

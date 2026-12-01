@@ -59,26 +59,31 @@ class FilesPage(ttk.Frame):
     def _build(self):
         bar = ttk.Frame(self)
         bar.grid(row=0, column=0, sticky="we")
-        ttk.Label(bar, text="路径").grid(row=0, column=0, sticky="w")
+        # 按钮顺序照 Windows 资源管理器：向上一层在路径**左边**，路径框吃掉剩余宽度。
+        # 旧版把 ↑ 放在路径右边、名称只有一个箭头，既不像资源管理器，也容易和
+        # 「命令终端」页的 ↑（翻历史）混淆，所以这里写成带文字的「↑ 上一层」。
+        self.btn_up = ttk.Button(bar, text="↑ 上一层", width=10,
+                                 command=self.up_dir)
+        self.btn_up.grid(row=0, column=0)
         # R34：raw 字符串里写 "\\\\" 实际是两个字面反斜杠，默认路径会畸形
         self.v_remote_path = tk.StringVar(value=r"C:\Windows")
         self.e_path = ttk.Entry(bar, textvariable=self.v_remote_path)
         self.e_path.grid(row=0, column=1, sticky="we", padx=4)
         self.e_path.bind("<Return>", lambda _e: self.refresh())
-        ttk.Button(bar, text="↑", width=3,
-                   command=self.up_dir).grid(row=0, column=2)
         ttk.Button(bar, text="进入", width=6,
-                   command=self.refresh).grid(row=0, column=3, padx=2)
+                   command=self.refresh).grid(row=0, column=2, padx=2)
         ttk.Button(bar, text="刷新", width=6,
-                   command=self.refresh).grid(row=0, column=4, padx=2)
+                   command=self.refresh).grid(row=0, column=3, padx=2)
         bar.columnconfigure(1, weight=1)
 
         box = ttk.Frame(self)
         box.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
         self.tree = ttk.Treeview(box, columns=("name", "size", "mtime"),
                                  show="headings", height=10)
-        for col, width in (("name", 320), ("size", 90), ("mtime", 150)):
-            self.tree.heading(col, text=col)
+        # 表头用中文：整页其他文案都是中文，留 name/size/mtime 三个英文字段名很突兀
+        for col, title, width in (("name", "名称", 320), ("size", "大小", 90),
+                                  ("mtime", "修改时间", 150)):
+            self.tree.heading(col, text=title)
             self.tree.column(col, width=width, anchor="w")
         fbar = ttk.Scrollbar(box, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=fbar.set)
@@ -103,6 +108,12 @@ class FilesPage(ttk.Frame):
         self.columnconfigure(0, weight=1)
 
     # ---- 列表 ----
+    def show_error(self, text):
+        """把失败原因显示在按钮下面那行灰字上（红色），否则只在日志里，很容易漏看。"""
+        self.lbl.config(text=text, foreground="#b00020")
+        self.host.alog(text, "err")
+        self.host.echo("[err] %s\n" % text)
+
     def refresh(self, initial=False):
         """刷新远端目录。initial=True 时以 Agent 当前目录为起点。"""
         if not self.host.need():
@@ -135,7 +146,7 @@ class FilesPage(ttk.Frame):
                 "目录" if entry["dir"] else S.natural_size(entry["size"]),
                 S.ticks_to_str(entry["ticks"])))
         self.lbl.config(text="%s · %d 项（双击目录进入 / 双击文件下载）"
-                        % (path, len(entries)))
+                        % (path, len(entries)), foreground="#666666")
 
     def up_dir(self):
         if not self.host.need():
@@ -173,10 +184,13 @@ class FilesPage(ttk.Frame):
     def download(self):
         if not self.host.need():
             return
-        remote = self._selected_remote()
-        if not remote:
+        entry = self._selected_entry(quiet=False)
+        if entry is None:
             return
-        entry = self._selected_entry()
+        remote = S.remote_join(self._cur_path, entry["name"])
+        if entry["dir"]:
+            self._download_dir(entry, remote)
+            return
         local = filedialog.asksaveasfilename(initialfile=entry["name"])
         if not local:
             return
@@ -186,7 +200,40 @@ class FilesPage(ttk.Frame):
         self.host.run(
             lambda: agent.download(remote, local, size=size, progress=self.host.progress),
             on_done=lambda n: self.host.xfer_done(
-                "下载完成 %s，%s" % (local, S.natural_size(n))))
+                "下载完成 %s，%s" % (local, S.natural_size(n))),
+            on_error=lambda exc: self._xfer_failed("下载 %s" % entry["name"], exc))
+
+    def _download_dir(self, entry, remote):
+        """目录走递归下载。
+
+        旧版对目录也调 agent.download(..., size=entry["size"])，而目录的 size 是 0，
+        下载循环一次都不进就「成功」返回 0 —— 用户得到的就是一个 0 字节空文件。
+        """
+        local = filedialog.askdirectory(title="选择保存到哪个目录")
+        if not local:
+            return
+        target = os.path.join(local, entry["name"])
+        agent = self.host.agent
+        self.host.xfer_start("下载目录 %s → %s" % (entry["name"], target))
+        self.host.alog("开始递归下载 %s → %s（先遍历目录算总量）" % (remote, target),
+                       "info")
+
+        def work():
+            return agent.download_dir(remote, target, progress=self.host.progress)
+
+        self.host.run(work, on_done=lambda res: self._dir_done(target, res),
+                      on_error=lambda exc: self._xfer_failed(
+                          "下载目录 %s" % entry["name"], exc))
+
+    def _dir_done(self, target, res):
+        files, size = res if isinstance(res, tuple) else (res, 0)
+        self.host.xfer_done("目录下载完成 %s：%d 个文件，%s"
+                            % (target, files, S.natural_size(size)))
+
+    def _xfer_failed(self, what, exc):
+        """传输失败的统一出口：进度条复位、红字提示、日志留痕。"""
+        self.host.xfer_done("%s 失败" % what)
+        self.show_error("%s 失败：%s" % (what, exc))
 
     def upload(self):
         if not self.host.need():
@@ -215,7 +262,8 @@ class FilesPage(ttk.Frame):
         remote = S.remote_join(self._cur_path, name)
         agent = self.host.agent
         self.host.run(lambda: agent.op("MKDIR", remote),
-                      on_done=lambda _r: self._op_done("已创建 %s" % remote))
+                      on_done=lambda _r: self._op_done("已创建 %s" % remote),
+                      on_error=lambda exc: self._op_failed("新建目录", remote, exc))
 
     def rename(self):
         if not self.host.need():
@@ -232,7 +280,8 @@ class FilesPage(ttk.Frame):
             return
         agent = self.host.agent
         self.host.run(lambda: agent.op("REN", src, dst),
-                      on_done=lambda _r: self._op_done("已重命名为 %s" % dst))
+                      on_done=lambda _r: self._after_rename(dst),
+                      on_error=lambda exc: self._op_failed("重命名/移动", src, exc))
 
     def copy_to(self):
         if not self.host.need():
@@ -247,7 +296,9 @@ class FilesPage(ttk.Frame):
             return
         agent = self.host.agent
         self.host.run(lambda: agent.op("CP", remote, target_dir),
-                      on_done=lambda _r: self._op_done("已复制到 %s" % target_dir))
+                      on_done=lambda _r: self._op_done("已复制到 %s" % target_dir),
+                      on_error=lambda exc: self._op_failed(
+                          "复制", remote + " → " + target_dir, exc))
 
     def delete(self):
         if not self.host.need():
@@ -262,7 +313,8 @@ class FilesPage(ttk.Frame):
             return
         agent = self.host.agent
         self.host.run(lambda: agent.op("RM", remote),
-                      on_done=lambda _r: self._after_delete(remote))
+                      on_done=lambda _r: self._after_delete(remote),
+                      on_error=lambda exc: self._op_failed("删除", remote, exc))
 
     def _after_delete(self, remote):
         self._op_done("已删除 %s" % remote)
@@ -295,8 +347,50 @@ class FilesPage(ttk.Frame):
         self.host.alog("已复制路径 %s" % remote, "info")
 
     def _op_done(self, text):
+        self.lbl.config(text=text, foreground="#1e7b34")
         self.host.alog(text, "done")
         self.host.echo("[ok] %s\n" % text)
 
+    def _op_failed(self, action, target, exc):
+        """文件操作失败的统一出口：红字 + 会话日志 + 命令终端。
 
-__all__ = ["FilesPage", "norm_remote"]
+        以前失败只会落到会话日志（agent.op 返回 'OK'/异常都被忽略），文件浏览页
+        自己的那行灰字不会变，于是一堆「点了删除什么反应都没有」的反馈。
+        这里把常见原因翻译成人话，原始异常照样附在后面，方便对日志。
+        """
+        self.show_error("%s失败：%s\n%s" % (action, target, _explain(exc)))
+
+    def _after_rename(self, dst):
+        self._op_done("已重命名为 %s" % dst)
+        self.refresh()
+
+
+#: PowerShell / Python 远端报错的常见措辞 -> 人话。命中就补一句「怎么办」，
+#: 没命中就把原始异常原样放出来（绝不吞掉，原始信息是排查的唯一依据）。
+_REASONS = (
+    ("拒绝访问", "没有权限：该文件/目录受 ACL 保护，或需要 SYSTEM 之外的权限"),
+    ("access is denied", "没有权限：目标受 ACL 保护"),
+    ("being used by another process", "被占用：有程序正打开它，先关掉那个程序"),
+    ("另一个程序正在使用", "被占用：有程序正打开它"),
+    ("cannot find", "路径不存在：可能已被删除或改名"),
+    ("找不到路径", "路径不存在：可能已被删除或改名"),
+    ("already exists", "目标已存在：改名/新建时撞名了"),
+    ("已存在", "目标已存在：改名/新建时撞名了"),
+    ("read-only", "目标是只读的"),
+    ("只读", "目标是只读的"),
+    ("目录不是空的", "目录非空：Windows 下需逐项删除（本工具已用递归，仍失败说明有受保护项）"),
+    ("not empty", "目录非空：有受保护项删不掉"),
+)
+
+
+def _explain(exc):
+    """把远端异常翻成人话；识别不了就返回原文。"""
+    text = str(exc or "").strip() or "未知原因"
+    low = text.lower()
+    for needle, human in _REASONS:
+        if needle.lower() in low:
+            return "%s（原始信息：%s）" % (human, text)
+    return text
+
+
+__all__ = ["FilesPage", "norm_remote", "_explain"]

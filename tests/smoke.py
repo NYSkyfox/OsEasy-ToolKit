@@ -4216,6 +4216,153 @@ def test_tooltips_tables():
     for key in ("文件", "帮助", "退出", "关于", "快捷键一览", "诊断信息（可复制）"):
         assert key in T.MENU, key
 
+
+def test_agent_file_ops():
+    """Agent 文件操作：失败必须报错，目录下载必须递归（不再产出 0 字节空文件）。"""
+    import shutil
+    import tempfile
+    import threading
+
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import _explain, norm_remote
+    from oseasy_toolkit.features.agent import templates as TPS
+    from oseasy_toolkit.features.agent.client import MAX_DEPTH, Agent, AgentError
+
+    # ① 生成的目标端脚本：删除/改名/复制必须 -ErrorAction Stop + 事后 Test-Path 复核。
+    #    旧版没有 Stop，PowerShell 默认 ErrorAction=Continue，部分失败只往错误流打一行，
+    #    脚本照样 Send OK —— 这就是「点了删除什么都没发生，也没有任何提示」的根因。
+    script = TPS.build_agent_script("10.0.0.1", 4444).decode("utf-8")
+    assert script.count("-ErrorAction Stop") >= 6, script.count("-ErrorAction Stop")
+    for op in ("MKDIR", "RM", "REN", "CP"):
+        assert op in script, op
+    assert "Test-Path -LiteralPath" in script
+    for word in ("新建目录失败", "删除失败", "改名/移动失败", "复制失败"):
+        assert word in script, word
+
+    # ② op()：应答不是 OK 就抛错（以前原样返回，调用方无条件写「已完成」）
+    class _Fake(object):
+        def __init__(self, reply):
+            self.lock = threading.Lock()
+            self.reply = reply
+            self.sent = []
+
+        def _send(self, line):
+            self.sent.append(line)
+
+        def _line(self):
+            return self.reply
+
+        # op() 用到 Agent 的两个静态工具：base64 编码与 ERR 行解析
+        _b64 = staticmethod(Agent._b64)
+        _err = staticmethod(Agent._err)
+
+    fake = _Fake("OK")
+    assert Agent.op(fake, "RM", "C:/tmp/x") == "OK"
+    assert fake.sent and fake.sent[0].startswith("RM ")
+    for bad in ("", "RMOK", "OKAY?"):
+        try:
+            Agent.op(_Fake(bad), "RM", "x")
+        except AgentError:
+            pass
+        else:
+            raise AssertionError("非 OK 应答没有报错: %r" % bad)
+
+    # ③ download_dir：递归建目录、按文件下载、总字节正确
+    tree = {
+        "C:/data": [{"name": "a.txt", "size": 3, "ticks": 0, "dir": False},
+                    {"name": "sub", "size": 0, "ticks": 0, "dir": True}],
+        "C:/data/sub": [{"name": "b.bin", "size": 5, "ticks": 0, "dir": False}],
+    }
+
+    class _TreeAgent(object):
+        def __init__(self):
+            self.downloads = []
+
+        def ls(self, path):
+            # 远端路径是 Windows 反斜杠，测试表用正斜杠写：归一后再查
+            return list(tree.get(path.replace(chr(92), '/'), []))
+
+        def download(self, remote, local, size=None, progress=None, cancel=None):
+            self.downloads.append((remote, local, size))
+            parent = os.path.dirname(local)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent)
+            with open(local, "wb") as fh:
+                fh.write(b"x" * (size or 0))
+            if progress:
+                progress(size or 0, size or 0)
+            return size or 0
+
+    fake_tree = _TreeAgent()
+    local_root = tempfile.mkdtemp(prefix="oseasy_dir_")
+    try:
+        count, total = Agent.download_dir(fake_tree, "C:/data", local_root)
+        assert (count, total) == (2, 8), (count, total)
+        names = sorted(os.path.basename(one[1]) for one in fake_tree.downloads)
+        assert names == ["a.txt", "b.bin"], names
+        assert os.path.isfile(os.path.join(local_root, "sub", "b.bin"))
+        assert os.path.getsize(os.path.join(local_root, "a.txt")) == 3
+    finally:
+        shutil.rmtree(local_root, ignore_errors=True)
+    assert MAX_DEPTH >= 8
+
+    # ④ 环保护：A→B→A 这种 junction 不会无限展开
+    loop = {
+        "C:/loop": [{"name": "back", "size": 0, "ticks": 0, "dir": True}],
+        "C:/loop/back": [{"name": "up", "size": 0, "ticks": 0, "dir": True}],
+    }
+
+    class _LoopAgent(_TreeAgent):
+        def ls(self, path):
+            return list(loop.get(path.replace(chr(92), '/'), []))
+
+    out = tempfile.mkdtemp(prefix="oseasy_loop_")
+    try:
+        assert Agent.download_dir(_LoopAgent(), "C:/loop", out) == (0, 0)
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+    # ⑤ 远端报错翻人话：认得出来就补一句怎么办，认不出来原样放行（绝不吞）
+    assert "没有权限" in _explain("拒绝访问。")
+    assert "被占用" in _explain("The process cannot access the file because it is "
+                              "being used by another process.")
+    assert "路径不存在" in _explain("Cannot find path C:/nope")
+    assert _explain("SomeWeirdError") == "SomeWeirdError"
+    assert _explain("") == "未知原因"
+    assert norm_remote("C:/Windows/") == "C:" + chr(92) + "Windows"
+
+
+def test_tooltips_no_ambiguity():
+    """悬停说明表：不能有重复键，跨页重名的分组必须有按页覆盖。"""
+    import ast
+    import io
+
+    from oseasy_toolkit.config import tooltips as T
+
+    path = os.path.join(ROOT, "oseasy_toolkit", "config", "tooltips.py")
+    tree = ast.parse(io.open(path, encoding="utf-8").read())
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Dict):
+            continue
+        keys = [k.value for k in node.keys
+                if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+        dup = sorted({k for k in keys if keys.count(k) > 1})
+        # 重复键会被后者静默覆盖：曾经「下载」写了两条，前一条永远不生效
+        assert not dup, "tooltips.py 第 %d 行有重复键：%s" % (node.lineno, dup)
+
+    # 分组名跨页重名时必须有 GROUP_OVERRIDES，否则悬停会显示另一个页面的说明
+    page_groups = {}
+    for page, hints in T.HINTS.items():
+        pass
+    for page, table in T.GROUP_OVERRIDES.items():
+        assert page in T.HINTS, page
+        for key in table:
+            assert key in T.GROUPS, (page, key)
+    # 解锁页与配置页都有「网络」分组：两页的说明必须不同且都在覆盖表里
+    assert "网络" in T.GROUP_OVERRIDES["unlock"]
+    assert "网络" in T.GROUP_OVERRIDES["oseasy_config"]
+    assert (T.GROUP_OVERRIDES["unlock"]["网络"]
+            != T.GROUP_OVERRIDES["oseasy_config"]["网络"])
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4315,6 +4462,8 @@ def main():
     check("反连后 agent 立即可用(时序)", test_agent_ready_after_wait)
     check("配置集中化(config 包/单一来源)", test_config_package)
     check("悬停说明表(页签/分组/兜底)", test_tooltips_tables)
+    check("Agent 文件操作(失败报错/目录递归下载)", test_agent_file_ops)
+    check("悬停说明表无歧义(重复键/按页覆盖)", test_tooltips_no_ambiguity)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:

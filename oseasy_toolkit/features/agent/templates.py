@@ -146,17 +146,41 @@ while ($true) {
         }
         SendBlob 'XB' ([Text.Encoding]::UTF8.GetBytes($out))
     } elseif ($c -eq 'MKDIR') {
-        try { New-Item -ItemType Directory -Path (B64D($sp[1])) -Force | Out-Null; Send 'OK' }
-        catch { Send 'ERR ' + (B64S $_.Exception.Message) }
+        # 删除/移动/复制的旧实现一律没写 -ErrorAction Stop：PowerShell 默认 ErrorAction=Continue，
+        # 单个文件被占用/无权限只是往错误流打一行就继续，循环体里没有任何东西把它变成异常，
+        # 于是照样 Send 'OK' —— 界面上就是「点了删除，什么都没发生，也没有任何提示」。
+        # 现在两份都做：① -ErrorAction Stop 让部分失败直接抛；② 事后 Test-Path 复核终态。
+        $p = B64D($sp[1])
+        try {
+            New-Item -ItemType Directory -Path $p -Force -ErrorAction Stop | Out-Null
+            if (-not (Test-Path -LiteralPath $p)) {
+                Send 'ERR ' + (B64S ('创建后目录不存在: ' + $p))
+            } else { Send 'OK' }
+        } catch { Send 'ERR ' + (B64S ('新建目录失败: ' + $_.Exception.Message)) }
     } elseif ($c -eq 'RM') {
-        try { Remove-Item -LiteralPath (B64D($sp[1])) -Recurse -Force; Send 'OK' }
-        catch { Send 'ERR ' + (B64S $_.Exception.Message) }
+        $p = B64D($sp[1])
+        try {
+            Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $p) {
+                Send 'ERR ' + (B64S ('删除未完成，路径仍存在（被占用或无权限）: ' + $p))
+            } else { Send 'OK' }
+        } catch { Send 'ERR ' + (B64S ('删除失败: ' + $_.Exception.Message)) }
     } elseif ($c -eq 'REN') {
-        try { Move-Item -LiteralPath (B64D($sp[1])) -Destination (B64D($sp[2])) -Force; Send 'OK' }
-        catch { Send 'ERR ' + (B64S $_.Exception.Message) }
+        $s = B64D($sp[1]); $d = B64D($sp[2])
+        try {
+            Move-Item -LiteralPath $s -Destination $d -Force -ErrorAction Stop
+            if (-not (Test-Path -LiteralPath $d)) {
+                Send 'ERR ' + (B64S ('移动后目标不存在: ' + $d))
+            } else { Send 'OK' }
+        } catch { Send 'ERR ' + (B64S ('改名/移动失败: ' + $_.Exception.Message)) }
     } elseif ($c -eq 'CP') {
-        try { Copy-Item -LiteralPath (B64D($sp[1])) -Destination (B64D($sp[2])) -Recurse -Force; Send 'OK' }
-        catch { Send 'ERR ' + (B64S $_.Exception.Message) }
+        $s = B64D($sp[1]); $d = B64D($sp[2])
+        try {
+            Copy-Item -LiteralPath $s -Destination $d -Recurse -Force -ErrorAction Stop
+            if (-not (Test-Path -LiteralPath $d)) {
+                Send 'ERR ' + (B64S ('复制后目标不存在: ' + $d))
+            } else { Send 'OK' }
+        } catch { Send 'ERR ' + (B64S ('复制失败: ' + $_.Exception.Message)) }
     } elseif ($c -eq 'BYE') {
         break
     }
