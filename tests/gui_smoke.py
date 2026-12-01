@@ -554,9 +554,13 @@ def main():
         atab._mode_changed()
         assert atab._py_exe() == r"C:\Python39\python.exe", atab._py_exe()
         assert atab.lbl_exe_hint.cget("text") == "", atab.lbl_exe_hint.cget("text")
+        # 空提示必须整行撤掉，否则路径与下面勾选框之间会多一条空白带
+        # 用 grid_info 而不是 winfo_ismapped：这一页此刻可能没被选中，ismapped 恒为 0
+        assert atab.lbl_exe_hint.grid_info() == {}, "空提示行没有隐藏"
         atab.v_py_exe.set("")
         atab._mode_changed()
         assert "探测" in atab.lbl_exe_hint.cget("text"), atab.lbl_exe_hint.cget("text")
+        assert atab.lbl_exe_hint.grid_info(), "有提示时这一行要显示出来"
 
         # 「探测」必须真的下发探测命令（桩掉 UDP 发送，不依赖真实目标机）
         # 「探测」不再往目标机写文件：本机起收集端口，目标机回传报告后直接弹结论窗
@@ -1306,6 +1310,22 @@ def main():
         inner_tab = inner.tab(inner.index("@30,12"), "text")
         assert app.hint.get() == _ui.HINT_PREFIX + _tips.TABS[inner_tab], (
             inner_tab, app.hint.get())
+
+        # ⑤ Tk 自建控件没有 Python 包装对象：下拉列表窗（ttk::combobox::PopdownWindow）、
+        #    tk_messageBox 的对话框等在事件里 event.widget 是 Tk 路径**字符串**。
+        #    真机上鼠标划过下拉列表会每划一次刷一条 AttributeError traceback。
+        class _FakeEvent(object):
+            def __init__(self, widget):
+                self.widget = widget
+
+        for _weird in (".ttk::combobox::PopdownWindow", ".__tk__messagebox", None, 123):
+            app.hint_bar._on_enter(_FakeEvent(_weird))
+            app.hint_bar._on_leave(_FakeEvent(_weird))
+            app.hint_bar._on_destroy(_FakeEvent(_weird))
+            app.hint_bar._on_notebook_motion(_FakeEvent(_weird))
+        app.update()
+        assert _hints._widget_of(_FakeEvent(".pop")) is None
+        assert _hints._widget_of(_FakeEvent(btn)) is btn
 
         print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
               "memory patch, agent (files/cmd/transfer), scan dialog, live capture")

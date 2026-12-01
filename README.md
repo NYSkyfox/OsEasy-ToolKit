@@ -3762,7 +3762,8 @@ DPI 感知是 Windows 专属行为，本机（Linux）验不了，所以在 runn
 | `config/tooltips.py` | **全部控件的悬停说明**（下面细说） | `shell/hints.py` |
 | `config/timings.py` | 18 项可调间隔的出厂默认值（键/标签/范围/说明） | `features/preferences/timing.py` |
 | `config/limits.py` | 一次性动作的护栏：日志行数、提示截断长度、截图等待、诊断列宽 | `widgets.py`、`launch.py`、`diagnose.py` |
-| `config/paths.py` | 本工具的落盘位置：`logs/`、`outputs/`、缓存目录、环境变量名 | `diagnose.py`、各处产物路径 |
+| `config/paths.py` | 本工具的落盘位置：`logs/`、`outputs/`、缓存目录、环境变量名 |
+| `config/agent.py` | SYSTEM Agent 投放默认值：目标端 python 路径、模式、端口、等待、回退（1.23.1 加入） | `diagnose.py`、各处产物路径 |
 
 分工边界（三个容易搞混的地方）：
 
@@ -3898,3 +3899,99 @@ oseasy.DEFAULT_INSTALL_DIRS`、`timing.SPECS` 从 config 取（并 re-export 保
   在 Windows 上行为一致，但「鼠标扫过一整排按钮时状态栏是否跟手」需要在真机上体感确认。
 - 双屏 + 125%/150% 缩放下提示条的行高与截断长度（`HINT_MAX_CHARS = 120` 是按 1360 宽窗口估的，
   高 DPI 下可视字符数会变少；如果被截得太狠，改 `config/limits.py` 一个数即可）。
+## 62. 真机反馈的两处修复（1.23.1）
+
+### 1. 悬停提示在真机上刷屏：`event.widget` 有时是个字符串
+
+现场日志（Windows + Python 3.8）：
+
+```text
+Exception in Tkinter callback
+  File "...\oseasy_toolkit\app\gui\shell\hints.py", line 222, in _on_enter
+    if not widget.winfo_exists():
+AttributeError: 'str' object has no attribute 'winfo_exists'
+```
+
+鼠标每划过一次就刷一条——因为 1.23.0 的悬停说明挂在 `bind_all("<Enter>")` 上，而
+**`bind_all` 会把所有界面元素的事件都送过来**，其中包括 Tk 自己在 Tcl 侧创建的、
+Python 侧根本没有包装对象的那些：
+
+| 元素 | Tk 里的路径 |
+| --- | --- |
+| ttk 下拉列表的弹出窗 | `ttk::combobox::PopdownWindow` |
+| `messagebox` 的对话框 | `.__tk__messagebox*` |
+| 菜单、滚动条内部件 | Tcl 内建 |
+
+对这些元素，`event.widget` 是 Tk 路径**字符串**，不是控件对象；直接调 `winfo_exists()`
+就抛 `AttributeError`。本工具到处是下拉框，鼠标一划过弹出的列表就报一条，屏幕上很快
+就是一片 traceback。
+
+修法（`shell/hints.py`）：所有事件回调统一先过一道收敛
+
+```python
+def _widget_of(event):
+    widget = getattr(event, "widget", None)
+    return widget if isinstance(widget, tk.Misc) else None
+```
+
+`_on_enter` / `_on_leave` / `_on_destroy` / `_on_notebook_motion` 全部改用它；拿不到控件
+就直接返回（这类元素本来也没有说明可查）。**不是**加 `try/except` 把异常吃掉——那样
+真出了别的错也会被吞，而是明确「这事件不是给我看的」。
+
+为什么自检没抓到：`tests/gui_smoke.py` 用 `event_generate` 合成事件，合成的
+`event.widget` 永远是真实的控件对象，走不到这条路径。现在补了直调断言：
+
+```python
+class _FakeEvent(object):
+    def __init__(self, widget):
+        self.widget = widget
+
+for _weird in (".ttk::combobox::PopdownWindow", ".__tk__messagebox", None, 123):
+    app.hint_bar._on_enter(_FakeEvent(_weird))
+    app.hint_bar._on_leave(_FakeEvent(_weird))
+    app.hint_bar._on_destroy(_FakeEvent(_weird))
+    app.hint_bar._on_notebook_motion(_FakeEvent(_weird))
+app.update()          # 任何一条抛异常，冒烟就红
+```
+
+### 2. Agent 解释器路径改成可配置的默认值
+
+现场确认机房镜像里的 python 在：
+
+```text
+C:\Users\Administrator\AppData\Local\Programs\Python\Python38\python.exe
+```
+
+以前这一栏是**空的**，要每次手填；而 SYSTEM 账户解析不到用户目录、也不一定继承 PATH，
+留空时 Python 模式几乎必然失败。现在新增 `config/agent.py`：
+
+| 常量 | 值 | prefs 键 |
+| --- | --- | --- |
+| `PY_EXE_DEFAULT` | `C:\Users\Administrator\AppData\Local\Programs\Python\Python38\python.exe` | `py_exe` |
+| `TARGET_MODE_DEFAULT` | `PowerShell` | `mode` |
+| `INTERP_DEFAULT` | `auto` | `interp` |
+| `PS_FALLBACK_DEFAULT` | `False`（默认关，理由见原注释） | `ps_fallback` |
+| `HTTP_PORT_DEFAULT` / `REV_PORT_DEFAULT` / `WAIT_S_DEFAULT` | `8080` / `4444` / `120` | `http_port` / `rev_port` / `wait_s` |
+
+**优先级是 prefs 优先、config 兜底**：`str(prefs.get("py_exe", "") or agent_cfg.PY_EXE_DEFAULT)`。
+这样升级包不会把现场已经调过的值覆盖掉，而新装的机器开箱就是可用的。顺带把以前只存
+`py_exe` / `ps_fallback` 两项的持久化补全到模式、解释器、两个端口与等待秒数——这些也是
+「下次打开还要用」的值，之前每次启动都要重填。
+
+### 自检
+
+- `smoke.py` 的「配置集中化」新增：解释器路径是规范 Windows 绝对路径（不含控制字符、
+  以 `.exe` 结尾）、模式在可选值内、端口/等待是纯数字、**config 包的 `__all__` 与目录里
+  实际存在的子模块必须一致**（以后加配置文件忘了登记会直接红）；
+- `gui_smoke.py` 新增上面那段字符串 widget 回归断言。
+
+门禁全绿：195 模块 0 违规、`--selftest` OK、`smoke.py` ALL PASS、`gui_smoke.py` OK、
+21 张截图与指纹一致。
+
+### 本版未能在本机验证的
+
+- 修复后的悬停效果只在 Linux/xvfb 下验证过「不再抛异常」；Windows 上**下拉列表弹开时
+  划过**是否还有别的杂音，需要你在真机上再扫一遍。
+- 预填的解释器路径是按你给的镜像位置写死的。如果别的机房把 Python 装在非
+  `Administrator` 账户或别的版本目录下，改 `config/agent.py` 一行即可，或在该页直接改输入框
+  （改完会存进 `prefs.json`，下次启动仍用你填的）。

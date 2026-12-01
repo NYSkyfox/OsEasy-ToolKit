@@ -4140,6 +4140,22 @@ def test_config_package():
         assert spec.lo < spec.default <= spec.hi, (spec.key, spec.default)
         assert spec.label.strip() and spec.note.strip(), spec.key
 
+    # ---- SYSTEM Agent 投放默认值：解释器路径必须可直接用于 CreateProcess ----
+    from oseasy_toolkit.config import agent as agent_cfg
+    py_exe = agent_cfg.PY_EXE_DEFAULT
+    assert not any(ord(ch) < 32 for ch in py_exe), repr(py_exe)
+    assert py_exe[1:3] == ":\\" and py_exe.lower().endswith(".exe"), py_exe
+    assert agent_cfg.TARGET_MODE_DEFAULT in agent_cfg.MODE_CHOICES
+    assert agent_cfg.INTERP_DEFAULT and not agent_cfg.PS_FALLBACK_DEFAULT
+    for port in (agent_cfg.HTTP_PORT_DEFAULT, agent_cfg.REV_PORT_DEFAULT,
+                 agent_cfg.WAIT_S_DEFAULT):
+        assert str(int(port)) == port, port
+    # 配置包的 __all__ 要把每个子模块都列上（漏一个就等于新加的配置没人知道）
+    import oseasy_toolkit.config as config_pkg
+    on_disk = {name[:-3] for name in os.listdir(os.path.dirname(config_pkg.__file__))
+               if name.endswith(".py") and name != "__init__.py"}
+    assert on_disk == set(config_pkg.__all__), (on_disk ^ set(config_pkg.__all__))
+
     # ---- 限值/路径 ----
     assert limits.LOG_TRIM_CHUNK < limits.LOG_MAX_LINES <= 100000
     assert 20 <= limits.HINT_MAX_CHARS <= 400

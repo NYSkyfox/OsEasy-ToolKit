@@ -26,6 +26,19 @@ TEXT_CLASSES = ("TButton", "TCheckbutton", "TRadiobutton", "TLabel", "TLabelfram
 FIELD_CLASSES = ("TEntry", "TCombobox", "TSpinbox", "TScale", "TProgressbar")
 
 
+def _widget_of(event):
+    """把事件里的 widget 收敛成控件对象；不是控件就返回 None。
+
+    为什么要这层：bind_all 会把**所有**控件的事件都送到这里，其中包括 Tk 自己在
+    Tcl 侧创建的界面元素——ttk 的下拉列表窗（ttk::combobox::PopdownWindow）、
+    tk_messageBox 的对话框、菜单等。这些在 Python 侧没有包装对象，event.widget
+    是个 Tk 路径**字符串**，直接调 winfo_exists() 会抛 AttributeError；鼠标每划过
+    一次下拉列表就刷一条 traceback（真机上满屏都是）。
+    """
+    widget = getattr(event, "widget", None)
+    return widget if isinstance(widget, tk.Misc) else None
+
+
 def _text_of(widget):
     """取控件可见文字；取不到返回空串。"""
     try:
@@ -213,11 +226,14 @@ class HintBar(object):
     # ---- 事件 ----
     def _on_destroy(self, event):
         """控件销毁时（如切换页面后重建）把它的页签绑定丢掉，顺便停计时器。"""
-        if event.widget is self.app:
+        if _widget_of(event) is self.app:
             self.stop()
 
     def _on_enter(self, event):
-        widget = event.widget
+        widget = _widget_of(event)
+        if widget is None:
+            # Tk 在 Tcl 侧建的界面元素（下拉列表窗/消息框/菜单）：没有说明可查，跳过
+            return
         try:
             if not widget.winfo_exists():
                 return
@@ -246,7 +262,9 @@ class HintBar(object):
             pass
 
     def _on_notebook_motion(self, event):
-        book = event.widget
+        book = _widget_of(event)
+        if book is None:
+            return
         try:
             index = book.index("@%d,%d" % (event.x, event.y))
             text = str(book.tab(index, "text"))

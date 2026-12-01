@@ -18,6 +18,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.app.gui.common.widgets import labeled_entry
+from oseasy_toolkit.config import agent as agent_cfg
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.cmd import PRESETS, CmdPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import FilesPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.log import LogPage
@@ -131,9 +132,13 @@ class AgentPanel(ttk.Frame):
         self.v_auto_port = tk.BooleanVar(value=True)
         ttk.Checkbutton(adv, text="自动端口", variable=self.v_auto_port,
                         command=self._toggle_ports).grid(row=0, column=0, sticky="w")
-        self.v_http = tk.StringVar(value="8080")
-        self.v_rev = tk.StringVar(value="4444")
-        self.v_wait = tk.StringVar(value="120")
+        # 出厂默认值在 config/agent.py；用户改过的值存 prefs.json，prefs 优先
+        self.v_http = tk.StringVar(
+            value=str(prefs.get("http_port", "") or agent_cfg.HTTP_PORT_DEFAULT))
+        self.v_rev = tk.StringVar(
+            value=str(prefs.get("rev_port", "") or agent_cfg.REV_PORT_DEFAULT))
+        self.v_wait = tk.StringVar(
+            value=str(prefs.get("wait_s", "") or agent_cfg.WAIT_S_DEFAULT))
         # R55：「回传端口」(exfil) 是幽灵功能——Agent 脚本与 AgentSession 都没用它，
         # 输入框与端口展示一并删除，只留脚本端口/反连端口。
         ttk.Label(adv, text="脚本HTTP").grid(row=0, column=1, padx=(8, 2))
@@ -149,14 +154,16 @@ class AgentPanel(ttk.Frame):
         self.lbl_ports.grid(row=0, column=7, padx=(10, 0))
 
         ttk.Label(adv, text="目标端模式").grid(row=2, column=0, sticky="w", pady=(4, 0))
-        self.v_mode = tk.StringVar(value="PowerShell")
+        self.v_mode = tk.StringVar(
+            value=str(prefs.get("mode", "") or agent_cfg.TARGET_MODE_DEFAULT))
         self.cb_mode = ttk.Combobox(adv, textvariable=self.v_mode,
-                                    values=["PowerShell", "Python"],
+                                    values=list(agent_cfg.MODE_CHOICES),
                                     state="readonly", width=11)
         self.cb_mode.grid(row=2, column=1, columnspan=2, sticky="w", pady=(4, 0))
         self.cb_mode.bind("<<ComboboxSelected>>", self._mode_changed)
         ttk.Label(adv, text="解释器").grid(row=2, column=3, padx=(8, 2), pady=(4, 0))
-        self.v_interp = tk.StringVar(value="auto")
+        self.v_interp = tk.StringVar(
+            value=str(prefs.get("interp", "") or agent_cfg.INTERP_DEFAULT))
         self.cb_interp = ttk.Combobox(adv, textvariable=self.v_interp,
                                       values=list(AP.PY_INTERPS), state="disabled",
                                       width=9)
@@ -170,25 +177,34 @@ class AgentPanel(ttk.Frame):
         # 目标机 python 的绝对路径。PY 模式在 SYSTEM 里解析不到 PATH 上的
         # python 时（机房里 python 常装在某个用户的 LocalAppData 下），
         # 填一次绝对路径即可，所有配置相同的机器通用。
-        ttk.Label(adv, text="解释器路径").grid(row=3, column=0, sticky="w", pady=(4, 0))
-        self.v_py_exe = tk.StringVar(value=str(prefs.get("py_exe", "") or ""))
-        self.e_py_exe = ttk.Entry(adv, textvariable=self.v_py_exe, width=48)
-        self.e_py_exe.grid(row=3, column=1, columnspan=3, sticky="we",
-                           padx=(0, 4), pady=(4, 0))
-        self.btn_probe = ttk.Button(adv, text="探测", width=6,
+        # 单开一行 Frame 而不是继续往 adv 的 grid 里塞：路径约 80 个字符，塞在 grid
+        # 的固定列宽里会被截断成「...\Python\Pyth」，看不出填的对不对。
+        # 默认给机房镜像里 Python 3.8 的绝对路径：SYSTEM 账户解析不到用户目录、
+        # 也不一定继承 PATH，留空时 PY 模式几乎必然失败（见 config/agent.py）。
+        self.v_py_exe = tk.StringVar(
+            value=str(prefs.get("py_exe", "") or agent_cfg.PY_EXE_DEFAULT))
+        exe_row = ttk.Frame(adv)
+        exe_row.grid(row=3, column=0, columnspan=8, sticky="we", pady=(4, 0))
+        ttk.Label(exe_row, text="解释器路径").pack(side="left")
+        self.e_py_exe = ttk.Entry(exe_row, textvariable=self.v_py_exe)
+        self.e_py_exe.pack(side="left", fill="x", expand=True, padx=(6, 4))
+        self.btn_probe = ttk.Button(exe_row, text="探测", width=6,
                                     command=self.probe_python)
-        self.btn_probe.grid(row=3, column=4, sticky="w", pady=(4, 0))
+        self.btn_probe.pack(side="left")
         self.lbl_exe_hint = ttk.Label(adv, text="", foreground="#666666")
-        self.lbl_exe_hint.grid(row=3, column=5, columnspan=4, sticky="w",
-                               padx=(8, 0), pady=(4, 0))
-
+        self.lbl_exe_hint.grid(row=4, column=0, columnspan=8, sticky="w",
+                               pady=(2, 0))
+        # 没有提示时把这一行整个撤掉：留一个空 Label 会在「解释器路径」和下面的勾选框
+        # 之间撑出一条空白带（ttk.Label 即使 text="" 也占一行高度）。
+        self.lbl_exe_hint.grid_remove()
         # 默认关：换 Python 模式就是为了绕开 powershell 报毒，兜底里带 powershell
         # 会把同样的拦截请回来。需要时再手动勾。
-        self.v_ps_fallback = tk.BooleanVar(value=bool(prefs.get("ps_fallback", False)))
+        self.v_ps_fallback = tk.BooleanVar(
+            value=bool(prefs.get("ps_fallback", agent_cfg.PS_FALLBACK_DEFAULT)))
         self.chk_ps_fallback = ttk.Checkbutton(
             adv, text="失败时回退 PowerShell（会重新引入 powershell 进程，可能被杀软拦截）",
             variable=self.v_ps_fallback)
-        self.chk_ps_fallback.grid(row=4, column=0, columnspan=8, sticky="w",
+        self.chk_ps_fallback.grid(row=5, column=0, columnspan=8, sticky="w",
                                   pady=(2, 0))
         self._toggle_ports()
         self._mode_changed()
@@ -260,11 +276,23 @@ class AgentPanel(ttk.Frame):
                      "全都不行时回退 PowerShell")
             tip = ("SYSTEM 找不到 python 时先点「探测」；仍不行就填 python.exe "
                    "的绝对路径") if not self.v_py_exe.get().strip() else ""
-            self.lbl_exe_hint.config(text=tip, foreground="#b26a00")
+            self._exe_hint(tip)
         else:
             self.lbl_mode_hint.config(
                 text="PowerShell：IEX 内存执行，兼容性最好")
-            self.lbl_exe_hint.config(text="", foreground="#666666")
+            self._exe_hint("")
+
+    def _exe_hint(self, tip, color="#b26a00"):
+        """更新「解释器路径」下面的提示；空提示就整行撤掉。
+
+        空 Label 也会占一行高度，一直 grid 着会在路径与下面的勾选框之间撑出一条
+        空白带（1.23.1 beta 的截图里就有）。
+        """
+        self.lbl_exe_hint.config(text=tip or "", foreground=color)
+        if tip:
+            self.lbl_exe_hint.grid()
+        else:
+            self.lbl_exe_hint.grid_remove()
 
     def _py_exe(self):
         return self.v_py_exe.get().strip()
@@ -397,6 +425,11 @@ class AgentPanel(ttk.Frame):
                          "，绝对路径" if py_exe else ""), "info")
             prefs.put("py_exe", py_exe)
             prefs.put("ps_fallback", bool(self.v_ps_fallback.get()))
+            prefs.put("mode", self.v_mode.get())
+            prefs.put("interp", self.v_interp.get())
+            prefs.put("http_port", self.v_http.get())
+            prefs.put("rev_port", self.v_rev.get())
+            prefs.put("wait_s", self.v_wait.get())
         else:
             self.alog("目标端模式：%s" % mode, "info")
 

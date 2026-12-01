@@ -13,6 +13,7 @@ common/widgets.py —— 想改一句文案得翻四五个文件，而这些文�
     oseasy.py     Os-Easy 教学系统的固有事实：安装目录候选、文件名、服务名、设备路径
     ui.py         界面外观：窗口尺寸、日志配色、字体、主题优先级、状态栏与快捷键文案
     tooltips.py   全部控件的悬停说明（底部提示条显示的就是这里的文字）
+    agent.py      SYSTEM Agent 投放默认值：目标端解释器路径、端口、等待、回退策略
     timings.py    可调间隔的「出厂默认值」（运行时可改的值存在 prefs.json）
     limits.py     一次性动作的超时 / 上限 / 阈值（不进偏好设置界面）
     paths.py      本工具自己的输出位置：日志目录、输出目录、缓存目录
@@ -29,4 +30,5 @@ common/widgets.py —— 想改一句文案得翻四五个文件，而这些文�
 与自身的子模块；任何「配置要读环境 / 读注册表」的需求都属于消费方，不属于这里。
 """
 
-__all__ = ["app_info", "oseasy", "ui", "tooltips", "timings", "limits", "paths"]
+__all__ = ["app_info", "oseasy", "ui", "tooltips", "timings", "limits", "paths",
+           "agent"]
