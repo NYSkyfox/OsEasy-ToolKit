@@ -1354,7 +1354,7 @@ def main():
         try:
             files._entries = {"d1": {"name": "sub", "size": 0, "ticks": 0, "dir": True}}
             files.tree.delete(*files.tree.get_children())
-            files.tree.insert("", "end", iid="d1", values=("sub", "目录", ""))
+            files.tree.insert("", "end", iid="d1", text=" sub", values=("目录", ""))
             files.tree.selection_set("d1")
             files.download()
             pump_until(app, lambda: bool(seen), timeout=5.0)
@@ -1407,10 +1407,35 @@ def main():
         files.v_remote_path.set("D:/new")
         files.tree.delete(*files.tree.get_children())
         files._entries = {"x1": {"name": "a.txt", "size": 1, "ticks": 0, "dir": False}}
-        files.tree.insert("", "end", iid="x1", values=("a.txt", "1 B", ""))
+        files.tree.insert("", "end", iid="x1", text=" a.txt", values=("1 B", ""))
         files.tree.selection_set("x1")
         assert files._synced_path() is None, "路径与列表不一致时必须拒绝操作"
         assert "刷新" in files.lbl.cget("text"), files.lbl.cget("text")
+
+        # ---- 文件图标（Q1 方案 A）：树列 + 名称在 #0 + 图标可退化 ----
+        t = files.tree
+        show = str(t.cget("show"))
+        assert "tree" in show and "headings" in show, show
+        assert t.heading("#0", "text") == "名称"
+        assert tuple(t.cget("columns")) == ("size", "mtime"), t.cget("columns")
+        icons = files.icons
+        assert hasattr(icons, "get") and hasattr(icons, "count")
+        # 非 Windows：必须「没有图标但一切正常」，不能抛异常、不能挡住列目录
+        if sys.platform != "win32":
+            assert icons.enabled is False
+            assert icons.get({"name": "a.txt"}) is None
+            assert icons.get({"name": "d", "dir": True}) is None
+        else:
+            img = icons.get({"name": "a.txt"})
+            assert img is not None and int(img.width()) >= 16, img
+            # 同一扩展名必须复用同一个对象：PhotoImage 被回收后图标会整片消失
+            assert icons.get({"name": "b.txt"}) is img
+        # 图标挂上去之后，条目文字仍在 #0（不能把名字丢给已删除的 name 列）
+        files.tree.insert("", "end", iid="ic1", text=" readme.txt",
+                          image=icons.get({"name": "readme.txt"}) or "",
+                          values=("1 B", ""))
+        assert files.tree.item("ic1", "text").strip() == "readme.txt"
+        assert files.tree.item("ic1", "values")[0] == "1 B"
 
         print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
               "memory patch, agent (files/cmd/transfer), scan dialog, live capture")

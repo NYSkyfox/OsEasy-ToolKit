@@ -4258,3 +4258,94 @@ ACL 拒绝的子目录就会让整个下载失败，前面的进度全白做。
 - ①③⑥ 的行为在 GUI 冒烟里用替身验证过逻辑；真实 Windows 上「ACL 拒绝的目录」「正在被写的
   日志文件」这两类现场没跑过。
 - ⑤ 的复核只在假 Agent 上验证（远端大小 5→9），真实慢链路上多一次 `STAT` 往返的耗时没测。
+## 66. 文件浏览加上系统图标（1.24.0）+ 挂载为网络驱动器的可行性评估
+
+### 一、图标：已实现（方案 A，本机 shell 图标）
+
+思路：**不向被控机要图标**。远端文件名在本机并不存在，也不需要存在——
+`SHGetFileInfoW` 加 `SHGFI_USEFILEATTRIBUTES` 只按扩展名问「这种类型长什么样」，
+返回系统关联的图标（**操作者自己那台 Windows 的样式**）。机房镜像统一，观感和
+被控机一致，但零往返、零协议改动。
+
+链路：
+
+```text
+扩展名 → SHGetFileInfoW(USEFILEATTRIBUTES|SMALLICON) → HICON
+       → GetIconInfo（颜色位图 + 掩码位图）→ GetDIBits(32bpp) → RGBA
+       → core/png.encode_rgba → tk.PhotoImage(data=base64)
+```
+
+| 文件 | 职责 |
+| --- | --- |
+| `core/png.py` | 最小 PNG 编码器（8 位 RGBA、filter 0）。**不引 Pillow**——只为 16×16 图标加一个第三方依赖不值 |
+| `platform/win/shell_icons.py` | HICON → PNG 字节；`available()` / `small_icon_size()` / `icon_png(key)`，带按类型缓存 |
+| `app/.../agent/icons.py` | `IconSet`：扩展名 → `PhotoImage`，**缓存的是 PhotoImage 本身** |
+| `app/.../agent/files.py` | 树改成 `show="tree headings"`，名称移到 `#0`、图标跟着它走 |
+
+三个必须记住的点：
+
+1. **`PhotoImage` 必须自己保活**。Tk 不持有引用，局部变量一回收图标就整片消失
+   （表现为「刚打开有图标，过一会儿全没了」）。`IconSet` 缓存的就是 PhotoImage。
+2. **`show="headings"` 放不了图标**。图标只能挂在 `#0` 树列上，所以名称挪到 `#0`，
+   size/mtime 仍是普通表头列。
+3. **行高跟随 DPI**。已声明 PMv2，`GetSystemMetrics(SM_CXSMICON)` 给的是缩放后的尺寸
+   （100% = 16、150% = 24）；`IconSet` 启动时把全局 `Treeview` 行高调到放得下。
+
+#### 真机验证（windows-latest，run 46916543450）
+
+Linux 上只能验证「不崩、退化成没图标」，所以整条链路又推了一次 CI 探针
+（`scripts/ci/icon_probe.py` + `.github/workflows/win-icon-probe.yml`）：
+
+```json
+{ "available": true, "icon_size": 16, "cache_stable": true,
+  ".txt":  { "ok": true, "width": 16, "height": 16, "bytes": 158, "distinct_colours": 11,  "alpha_ratio": 0.738 },
+  ".exe":  { "ok": true, "bytes": 344, "distinct_colours": 53,  "alpha_ratio": 0.738 },
+  ".zip":  { "ok": true, "bytes": 655, "distinct_colours": 162, "alpha_ratio": 0.766 },
+  "<dir>": { "ok": true, "bytes": 404, "distinct_colours": 65,  "alpha_ratio": 0.473 } }
+```
+
+`alpha_ratio` 0.47–0.89、`distinct_colours` 10–162，说明是真图标且有真实透明
+（文件夹圆角占比更小，符合预期）。
+
+**这次 CI 抓到了两个本机绝对发现不了的 bug**，值得记下来：
+
+| # | 症状 | 根因 |
+| --- | --- | --- |
+| 1 | 8 个图标全是 `alpha_ratio: 0.0`（全透明，界面上等于没有图标） | 只处理了「32 位图标自带 alpha」这一种情况。24 位 + 掩码的老式图标颜色位图 alpha 全是 0，透明信息只在掩码里。修法：先看颜色位图有没有非零 alpha，没有才用掩码推导 |
+| 2 | 修完 1 之后 `alpha_ratio` 变 1.0、PNG 只有 81 字节、首像素纯黑 | `GetDIBits` 对图标这种 DDB 必须传兼容 DC，`hdc=NULL` 只在位图是 DIB section 时合法。传 NULL 会**静默失败返回 0**，整张图读成 0 → 纯黑方块。修法：`CreateCompatibleDC` 后再读 |
+
+探针现在把这两类症状都当失败：`alpha_ratio == 0`（全透明）与
+`distinct_colours <= 1`（纯色 = 位图没读到）。
+
+### 二、把被控机映射成网络驱动器：只评估，不实现
+
+前提是**被控机完全静默**：不弹窗、不新增可见状态、不改它的账户与共享。按这个标准筛：
+
+| 方案 | 被控机要不要动 | 静默程度 | 结论 |
+| --- | --- | --- | --- |
+| ① 直连 `\\host\C$` | **不用动**（管理员共享本就存在） | 目标机无弹窗、无新状态 | **首选**，但需 445 通 + 有效管理员凭据 |
+| ② Agent 建共享 / 建账户 | 要动 | 无弹窗，但新增共享表项、账户状态、防火墙规则；`net share`/`net user` 是高危行为，EDR 必记 | **不建议** |
+| ③ 操作机侧 WebDAV 代理 | **完全不动** | 目标机零痕迹（仍走已有反连通道） | 可行，工作量 3–5 天 |
+| ④ WinFsp 用户态文件系统 | **完全不动** | 同上 | 体验最好，但要在操作机装驱动，1–2 周 |
+| ⑤ RDP 驱动器重定向 | 要开会话 | 会锁被控机桌面 | 机房场景排除 |
+
+**只有 ① 在条件满足时能"既静默又零开发"**：
+
+- SMB 客户端在被控机上不显示任何界面（`net use` 是命令行工具，不给目标机发通知）；
+- 但前提是：445 可达（Windows 防火墙的「文件和打印机共享 (SMB-In)」默认**阻断入站**）、
+  存在可用管理员凭据。
+- 两个现实拦路石：Win10/11 起**内置 Administrator 默认是禁用状态**；机房里同口令
+  镜像能用，不同口令就得动目标机（启用账户/改密码/放开防火墙）——那就不是"静默"了。
+
+**③ 是唯一在"被控机完全不动"前提下能保证实现的路线**，代价与边界：
+
+- 实现 PROPFIND/GET/PUT/MKCOL/DELETE/MOVE/COPY/**LOCK·UNLOCK**。Explorer 对 WebDAV
+  的经典坑是缺 LOCK，Office/WPS 打开文档会报"只读"或卡住；
+- 操作机侧要开 `WebClient` 服务并置 `BasicAuthLevel=2`（明文 HTTP 的 Basic 认证），
+  这是**操作机自己**的注册表，与被控机无关；
+- 吞吐受现有行协议限制（上行 3072 字节/行、base64）。改配置文件、看日志、拷图片够用，
+  搬 GB 级镜像很难受——真要提速得换成长度前缀二进制帧。
+
+**务实替代**：把目录递归拉到本地临时目录 → `explorer.exe` 打开 → 改完按 mtime 增量回传。
+零协议改动、零风险，对"改配置/换 DLL/看日志"这类排障足够用。
+

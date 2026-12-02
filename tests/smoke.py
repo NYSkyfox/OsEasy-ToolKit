@@ -4533,6 +4533,65 @@ def test_agent_download_guards():
     finally:
         shutil.rmtree(out, ignore_errors=True)
 
+
+def test_icon_pipeline():
+    """图标管线：PNG 编码器正确、类型键映射正确、非 Windows 优雅退化。
+
+    真机链路（SHGetFileInfoW → GetIconInfo → GetDIBits → PNG）只能在 Windows 上验，
+    由 .github/workflows/win-icon-probe.yml 负责；这里锁住不依赖平台的部分。
+    """
+    import struct
+    import zlib
+
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.icons import _key_of
+    from oseasy_toolkit.core import png
+    from oseasy_toolkit.platform.win import shell_icons
+
+    # ① 编码器：签名 / IHDR / IDAT 可解回原像素
+    pixels = bytes((255, 0, 0, 255, 0, 255, 0, 128,
+                    0, 0, 255, 0, 9, 9, 9, 255))
+    data = png.encode_rgba(2, 2, pixels)
+    assert data[:8] == png.SIGNATURE
+    pos, idat, dims = 8, b"", None
+    while pos + 8 <= len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        kind = data[pos + 4:pos + 8]
+        payload = data[pos + 8:pos + 8 + length]
+        if kind == b"IHDR":
+            dims = struct.unpack(">II", payload[:8])
+        elif kind == b"IDAT":
+            idat += payload
+        pos += 12 + length
+    assert dims == (2, 2), dims
+    raw = zlib.decompress(idat)
+    # 每行前面有 1 个 filter 字节（0 = None）：一行的字节数 = 宽*4 + 1
+    assert len(raw) == 2 * (2 * 4 + 1), len(raw)
+    assert raw[0] == 0 and raw[9] == 0, (raw[0], raw[9])
+    assert raw[1:5] == bytes((255, 0, 0, 255))        # 第 1 行第 1 像素
+    assert raw[5:9] == bytes((0, 255, 0, 128))        # 第 1 行第 2 像素
+    assert raw[10:14] == bytes((0, 0, 255, 0))        # 第 2 行第 1 像素（全透明）
+    # 非法输入必须抛错（图标坏掉可以退化成没图标，但不能画出花屏）
+    for bad in ((0, 2, b""), (2, 2, b"abc"), (-1, 1, b"")):
+        try:
+            png.encode_rgba(*bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("非法输入没有报错: %r" % (bad,))
+
+    # ② 类型键：目录单独一个键，扩展名小写，开头的点不算扩展名
+    assert _key_of({"name": "a.TXT"}) == ".txt"
+    assert _key_of({"name": "noext"}) == ""
+    assert _key_of({"name": ".gitignore"}) == ""
+    assert _key_of({"name": "dir", "dir": True}) == shell_icons.DIR_KEY
+    assert _key_of({}) == ""
+
+    # ③ 非 Windows 上必须「能用但没有图标」，不能抛异常
+    if sys.platform != "win32":
+        assert shell_icons.available() is False
+        assert shell_icons.icon_png(".txt") == b""
+        assert shell_icons.small_icon_size() >= 1
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4636,6 +4695,7 @@ def main():
     check("悬停说明表无歧义(重复键/按页覆盖)", test_tooltips_no_ambiguity)
     check("Python 版 Agent 文件操作(端到端/回环)", test_agent_python_script_ops)
     check("Agent 下载护栏(大小复核/跳过无权限目录)", test_agent_download_guards)
+    check("文件图标(PNG 编码/类型键/平台退化)", test_icon_pipeline)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:

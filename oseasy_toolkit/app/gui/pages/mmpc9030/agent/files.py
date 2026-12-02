@@ -18,6 +18,7 @@ import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.icons import IconSet
 from oseasy_toolkit.features.udp import mmpc9030 as S
 
 
@@ -78,11 +79,16 @@ class FilesPage(ttk.Frame):
 
         box = ttk.Frame(self)
         box.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
-        self.tree = ttk.Treeview(box, columns=("name", "size", "mtime"),
-                                 show="headings", height=10)
+        # show="tree headings"：图标只能挂在 #0（树列）上，所以名字放 #0、图标跟着它走；
+        # size/mtime 仍是普通表头列。只写 show="headings" 的话 image 无处可放。
+        self.tree = ttk.Treeview(box, columns=("size", "mtime"),
+                                 show="tree headings", height=10)
+        self.icons = IconSet(self.winfo_toplevel())
         # 表头用中文：整页其他文案都是中文，留 name/size/mtime 三个英文字段名很突兀
-        for col, title, width in (("name", "名称", 320), ("size", "大小", 90),
-                                  ("mtime", "修改时间", 150)):
+        self.tree.heading("#0", text="名称")
+        self.tree.column("#0", width=320, anchor="w",
+                         stretch=True)
+        for col, title, width in (("size", "大小", 90), ("mtime", "修改时间", 150)):
             self.tree.heading(col, text=title)
             self.tree.column(col, width=width, anchor="w")
         fbar = ttk.Scrollbar(box, orient="vertical", command=self.tree.yview)
@@ -141,10 +147,12 @@ class FilesPage(ttk.Frame):
         for idx, entry in enumerate(entries):
             iid = "f%d" % idx
             self._entries[iid] = entry
-            self.tree.insert("", "end", iid=iid, values=(
-                entry["name"],
-                "目录" if entry["dir"] else S.natural_size(entry["size"]),
-                S.ticks_to_str(entry["ticks"])))
+            # 图标按扩展名缓存（一个目录通常只有十几种），取不到就留空
+            self.tree.insert("", "end", iid=iid, text=" " + entry["name"],
+                             image=self.icons.get(entry) or "",
+                             values=("目录" if entry["dir"]
+                                     else S.natural_size(entry["size"]),
+                                     S.ticks_to_str(entry["ticks"])))
         self.lbl.config(text="%s · %d 项（双击目录进入 / 双击文件下载）"
                         % (path, len(entries)), foreground="#666666")
 
