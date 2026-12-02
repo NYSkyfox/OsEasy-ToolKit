@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>{{TITLE}} · 下载</title>
+<style>
+:root{
+  --md-primary:#6750a4; --md-on-primary:#ffffff;
+  --md-primary-container:#eaddff; --md-on-primary-container:#21005d;
+  --md-secondary-container:#e8def8; --md-on-secondary-container:#1d192b;
+  --md-surface:#fef7ff; --md-on-surface:#1d1b20;
+  --md-on-surface-variant:#49454e; --md-outline:#79747e; --md-outline-variant:#cac4d0;
+  --md-surface-c-lowest:#ffffff; --md-surface-c-low:#f7f2fa;
+  --md-surface-c:#f3edf7; --md-surface-c-high:#ece6f0; --md-surface-c-highest:#e6e0e9;
+  --md-err:#b3261e;
+  --md-elev:0 1px 2px rgba(0,0,0,.10), 0 1px 3px 1px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --md-primary:#d0bcff; --md-on-primary:#381e72;
+    --md-primary-container:#4f378b; --md-on-primary-container:#eaddff;
+    --md-secondary-container:#4a4458; --md-on-secondary-container:#e8def8;
+    --md-surface:#141218; --md-on-surface:#e6e0e9;
+    --md-on-surface-variant:#cac4d0; --md-outline:#938f99; --md-outline-variant:#49454e;
+    --md-surface-c-lowest:#0f0d13; --md-surface-c-low:#1d1b20;
+    --md-surface-c:#211f26; --md-surface-c-high:#2b2930; --md-surface-c-highest:#36343b;
+    --md-err:#f2b8b5;
+    --md-elev:0 1px 2px rgba(0,0,0,.5);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--md-surface); color:var(--md-on-surface);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif;
+  font-size:14px; line-height:20px; -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace}
+.wrap{max-width:920px;margin:0 auto;padding:0 16px 56px}
+
+/* ---- top app bar ---- */
+.topbar{
+  position:sticky;top:0;z-index:5;
+  background:color-mix(in srgb,var(--md-surface) 92%,transparent);
+  backdrop-filter:saturate(180%) blur(8px);
+  border-bottom:1px solid var(--md-outline-variant);
+}
+.topbar .inner{max-width:920px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand svg{flex:0 0 auto}
+.brand .name{font-size:16px;line-height:24px;font-weight:500;letter-spacing:.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .sub{font-size:12px;line-height:16px;color:var(--md-on-surface-variant)}
+.spacer{flex:1}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;
+  background:var(--md-secondary-container);color:var(--md-on-secondary-container);
+  font-size:13px;font-weight:500;letter-spacing:.1px;white-space:nowrap;
+}
+
+/* ---- headings ---- */
+h1{font-size:28px;line-height:36px;font-weight:400;letter-spacing:0;margin:32px 0 8px}
+h2{font-size:16px;line-height:24px;font-weight:500;letter-spacing:.15px;margin:40px 0 12px;
+   color:var(--md-on-surface)}
+.lede{color:var(--md-on-surface-variant);margin:0 0 8px;max-width:64ch}
+
+/* ---- cards ---- */
+.card{
+  /* filled 卡片：容器色 + 16dp 圆角，不加描边（描边是 outlined 变体才有的） */
+  background:var(--md-surface-c);border:0;
+  border-radius:16px;padding:24px;
+}
+.card.hero{box-shadow:var(--md-elev);background:var(--md-surface-c-low)}
+.hero .row{display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.hero .meta{flex:1;min-width:260px}
+.hero .ver{font-size:22px;line-height:28px;font-weight:400;letter-spacing:0}
+.hero .file{color:var(--md-on-surface-variant);font-size:13px;margin-top:2px;word-break:break-all}
+.hero .facts{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--md-on-surface-variant)}
+.hero .facts b{color:var(--md-on-surface);font-weight:500}
+
+/* ---- buttons ---- */
+.btn{
+  position:relative;isolation:isolate;overflow:hidden;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  height:40px;padding:0 24px;border-radius:20px;border:1px solid transparent;
+  font-size:14px;font-weight:500;letter-spacing:.1px;cursor:pointer;
+  background:var(--md-primary);color:var(--md-on-primary);
+  transition:box-shadow .15s ease;
+}
+/* 状态层：M3 的悬停/按下反馈是叠加 currentColor 的透明层，不是改亮度 */
+.btn::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:currentColor;opacity:0;transition:opacity .12s ease;pointer-events:none;
+}
+.btn:hover::after{opacity:.08}
+.btn:focus-visible::after,.btn:active::after{opacity:.10}
+.btn:focus-visible{outline:2px solid var(--md-primary);outline-offset:2px}
+.btn:hover{box-shadow:var(--md-elev)}
+.btn.tonal{background:var(--md-primary-container);color:var(--md-on-primary-container)}
+.btn.outline{background:transparent;border-color:var(--md-outline);color:var(--md-primary)}
+.btn.small{height:32px;padding:0 16px;font-size:13px}
+.btn svg{flex:0 0 auto}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.iconbtn{
+  display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;
+  border-radius:50%;border:0;background:transparent;color:var(--md-on-surface-variant);cursor:pointer;
+  transition:background-color .15s ease;
+}
+.iconbtn:hover{background:color-mix(in srgb,var(--md-on-surface) 8%,transparent)}
+.iconbtn:focus-visible{outline:2px solid var(--md-primary);outline-offset:2px}
+
+/* ---- hash ---- */
+.hashline{
+  margin-top:16px;padding:12px;border-radius:12px;background:var(--md-surface-c);
+  display:flex;align-items:center;gap:8px;
+}
+.hashline .k{font-size:11px;letter-spacing:.5px;color:var(--md-on-surface-variant);text-transform:uppercase}
+.hashline .v{flex:1;min-width:0;font-size:12px;line-height:18px;word-break:break-all;color:var(--md-on-surface)}
+.hashline .v.dim{color:var(--md-on-surface-variant)}
+
+/* ---- list ---- */
+.list{background:var(--md-surface-c);border:0;border-radius:16px;overflow:hidden}
+.list .head,.list .item{
+  display:grid;grid-template-columns:1fr 96px 132px 84px;align-items:center;gap:12px;
+  padding:12px 20px;
+}
+.list .head{font-size:12px;line-height:16px;letter-spacing:.15px;font-weight:500;
+  color:var(--md-on-surface-variant);
+  background:transparent;border-bottom:1px solid var(--md-outline-variant)}
+.list .item{border-top:1px solid var(--md-outline-variant);min-height:56px}
+.list .item:first-of-type{border-top:0}
+.list .item:hover{background:color-mix(in srgb,var(--md-on-surface) 4%,transparent)}
+.list .item .fname{min-width:0}
+.list .item .fname .n{font-size:14px;font-weight:500;word-break:break-all}
+.list .item .fname .h{font-size:11px;color:var(--md-on-surface-variant);margin-top:2px}
+.list .item .size,.list .item .date{font-size:12px;color:var(--md-on-surface-variant);
+  font-variant-numeric:tabular-nums}
+.list .item .date{white-space:nowrap}
+.list .item .ops{display:flex;gap:4px;justify-content:flex-end}
+.tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:500;
+  background:var(--md-primary-container);color:var(--md-on-primary-container);vertical-align:1px}
+.tag.old{background:var(--md-surface-c-high);color:var(--md-on-surface-variant)}
+
+/* ---- notes ---- */
+.note{display:grid;grid-template-columns:20px 1fr;gap:12px;padding:16px 20px;
+  background:var(--md-surface-c);border:0;border-radius:16px;
+  color:var(--md-on-surface-variant);font-size:13px;line-height:20px}
+.note b{color:var(--md-on-surface);font-weight:500}
+.note code{background:var(--md-surface-c);padding:2px 6px;border-radius:6px;font-size:12px;
+  color:var(--md-on-surface);word-break:break-all}
+.more{margin-top:12px}
+.more summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:8px;
+  height:36px;padding:0 16px;border-radius:18px;border:1px solid var(--md-outline);
+  color:var(--md-primary);font-size:13px;font-weight:500}
+.more summary::-webkit-details-marker{display:none}
+.more summary:hover{background:color-mix(in srgb,var(--md-primary) 8%,transparent)}
+.more[open] summary{margin-bottom:12px}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--md-outline-variant);
+  color:var(--md-on-surface-variant);font-size:12px;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;pointer-events:none;
+  background:var(--md-surface-c-highest);color:var(--md-on-surface);border-radius:8px;
+  padding:10px 16px;font-size:13px;box-shadow:var(--md-elev);transition:opacity .18s,transform .18s;z-index:9;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+/* 溢出兜底：任何一个子元素都不能把整页撑宽（手机上是横向滚动条 + 内容被裁） */
+html,body{overflow-x:hidden}
+.actions,.facts,.hashline{flex-wrap:wrap}
+.hashline .v,.hero .file,.hero .meta{min-width:0}
+.btn{max-width:100%}
+@media (max-width:680px){
+  .list .head{display:none}
+  .list .item{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .list .item .size,.list .item .date{display:none}
+  h1{font-size:24px;line-height:32px}
+  .card{padding:16px}
+  .hero .meta{min-width:0}
+  .btn{padding:0 16px}
+  .topbar .inner{padding:10px 12px;gap:8px}
+  .chip{padding:0 8px;font-size:11px}
+  .hashline{padding:10px}
+}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="inner">
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--md-primary)">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>
+    </svg>
+    <div>
+      <div class="name">{{TITLE}}</div>
+      <div class="sub">下载站 · 构建产物归档</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <span class="chip">仅限自有 / 授权资产</span>
+</div></div>
+
+<div class="wrap">
+  <h1>下载 {{TITLE}}</h1>
+  <p class="lede">Os-Easy 教学系统工具箱的发布包。压缩包里是源码 + 说明，解压后按 README 运行即可；不需要安装，也不写注册表。</p>
+
+  {{HERO}}
+
+  <h2>历史版本</h2>
+  {{LIST}}
+
+  <h2>使用与校验</h2>
+  <div class="note">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="color:var(--md-primary)">
+      <circle cx="12" cy="12" r="9"/><path d="M12 8h.01"/><path d="M11 12h1v4h1"/>
+    </svg>
+    <div>
+      <p style="margin:0 0 8px"><b>运行要求</b>：Windows 10/11 x64，Python 3.8+（或直接用带 <code>pythonw</code> 的解释器运行 <code>main.py</code>）。截图里的界面在 Linux 下生成，实际以 Windows 观感为准。</p>
+      <p style="margin:0 0 8px"><b>校验下载</b>：PowerShell 里执行
+        <code>certutil -hashfile .\{{LATEST_FILE}} SHA256</code>，与页面上的哈希逐位比对。</p>
+      <p style="margin:0"><b>版本说明</b>：<code>{{LATEST_FILE}}</code> 是固定链接（永远指向最新构建），带版本号的文件不会变化，便于留档复现问题。</p>
+    </div>
+  </div>
+
+  <footer>
+    <span>本页由构建脚本生成 · {{UPDATED}}</span>
+    <span>共 {{COUNT}} 个发布包 · {{TOTAL}}</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+  var toast=document.getElementById('toast'),timer=0;
+  function say(msg){
+    toast.textContent=msg;toast.classList.add('on');
+    clearTimeout(timer);timer=setTimeout(function(){toast.classList.remove('on');},1600);
+  }
+  function copy(text,label){
+    var done=function(){say((label||'已复制')+'  '+(text.length>24?text.slice(0,24)+'…':text));};
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done,function(){fallback();});
+    }else{fallback();}
+    function fallback(){
+      var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+      document.body.appendChild(ta);ta.select();
+      try{document.execCommand('copy');done();}catch(e){say('复制失败，请手动选择');}
+      document.body.removeChild(ta);
+    }
+  }
+  document.addEventListener('click',function(ev){
+    var el=ev.target.closest('[data-copy]');
+    if(!el)return;
+    ev.preventDefault();
+    copy(el.getAttribute('data-copy'),el.getAttribute('data-label'));
+  });
+})();
+</script>
+</body>
+</html>
+

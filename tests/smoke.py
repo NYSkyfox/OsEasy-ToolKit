@@ -4592,6 +4592,22 @@ def test_icon_pipeline():
         assert shell_icons.icon_png(".txt") == b""
         assert shell_icons.small_icon_size() >= 1
 
+
+def _mount_domain():
+    import mount_cases
+    mount_cases.test_netdrive_domain()
+
+
+def _mount_webdav():
+    import mount_cases
+    mount_cases.test_webdav_endpoint()
+
+
+def _mount_probe():
+    import mount_cases
+    mount_cases.test_mount_service_probe()
+
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4696,6 +4712,9 @@ def main():
     check("Python 版 Agent 文件操作(端到端/回环)", test_agent_python_script_ops)
     check("Agent 下载护栏(大小复核/跳过无权限目录)", test_agent_download_guards)
     check("文件图标(PNG 编码/类型键/平台退化)", test_icon_pipeline)
+    check("挂载三方案(命令构造/错误翻译/盘符)", _mount_domain)
+    check("WebDAV 代理端点(PROPFIND/Range/PUT/LOCK/只读)", _mount_webdav)
+    check("挂载前置体检(Agent/WebClient/目标校验)", _mount_probe)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:

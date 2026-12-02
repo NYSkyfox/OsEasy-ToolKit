@@ -4349,3 +4349,204 @@ Linux 上只能验证「不崩、退化成没图标」，所以整条链路又�
 **务实替代**：把目录递归拉到本地临时目录 → `explorer.exe` 打开 → 改完按 mtime 增量回传。
 零协议改动、零风险，对"改配置/换 DLL/看日志"这类排障足够用。
 
+## 67. 下载站（与工具本体无关的一条部署记录）
+
+发版包越来越多，靠聊天工具传来传去很别扭，所以给 `dist/` 挂了一个下载页：
+**https://dl.nyxfox.top/**（另有 IP 直连 `http://45.207.220.121:8092/` 作应急）。
+
+### 架构：服务在前，nginx 在后
+
+```text
+用户 ──► nginx :443 (TLS, dl.nyxfox.top) ──► 127.0.0.1:8092
+                                                    │
+      os-easy-dl.service (python3, 标准库) ──────────┘
+        ├─ GET /            → 扫描 dist/ 现渲染 Material 3 页面
+        └─ GET /<name>.zip  → 直发文件（只放行 *.zip / *.sha256）
+```
+
+先有服务、再由 nginx 反代，是为了留一条**不依赖域名与证书**的路：证书出问题、DNS
+抽风时，`http://IP:8092/` 照样能下包。
+
+为什么不是「nginx 直接 root 到 dist」：那样只能给裸目录索引，或者要在构建时预生成静态页。
+服务端渲染的好处是**包一落地，刷新就能看到**，不需要任何重新生成步骤；而且同一份 URL
+两条路都通。整个服务只读、无状态、零第三方依赖（机房 pip 源未必通）。
+
+### 三个文件
+
+| 文件 | 职责 |
+| --- | --- |
+| `scripts/site_render.py` | 扫描目录 → 渲染 HTML。**纯函数**，不写文件、不碰网络，能被单测直接调 |
+| `scripts/dl_server.py` | HTTP 服务（`ThreadingHTTPServer`）。路由、白名单、页面缓存、下载日志 |
+| `scripts/site.py` | 可选的静态导出（留档 / 想临时改回 nginx 直发时用）。日常发版**不需要**跑 |
+
+渲染逻辑只有一份：线上页面与静态导出用同一个模块，不会出现「服务端和导出页长得不一样」。
+
+### 几个刻意的选择
+
+- **白名单而不是黑名单**：只放行 `^/[A-Za-z0-9._-]+\.(zip|sha256)$`，从协议层就堵死
+  `../` 与盘符逃逸（实测 `/.site-cache.json`、`/../dist/index.html` 均 404，`%2e%2e%2f` 400）。
+- **页面缓存 2 秒 + 目录签名失效**：渲染要算 80 个包的 SHA-256，不能每个请求都算；
+  但目录 mtime 一变就立刻重算，避免「发了新版页面还是旧的」。
+- **哈希直接发给前端**：页面上每个包都能一键复制 SHA-256，配合说明里的
+  `certutil -hashfile ... SHA256` 让用户自己核对。
+- **下载打一行日志**：时间 / 真实 IP（取 nginx 的 `X-Real-IP`）/ 文件名 / 体积，走 journald。
+- **`Cache-Control` 分流**：页面 `no-cache`；`-latest.zip` 会变所以也 `no-cache`；带版本号的
+  文件其实可以长缓存，但为了不给人「下到旧包」的错觉，统一短缓存。
+
+### 界面
+
+<p align="center">
+  <img src="docs/screenshot-dl-site.png" alt="下载站（桌面宽度）" width="760">
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-dl-site-narrow.png" alt="下载站（窄屏）" width="340">
+  <img src="docs/screenshot-dl-site-dark.png" alt="下载站（深色）" width="420">
+</p>
+
+### 前端
+
+Material 3 baseline（紫系）令牌，并且按 M3 的规范选变体，不是「套个紫色」：
+
+| 元素 | M3 变体 | 做法 |
+| --- | --- | --- |
+| 主卡片 | elevated | `surface-container-low` + 轻阴影，**无描边** |
+| 列表 / 说明块 | filled | `surface-container`，**无描边** |
+| 按钮 | filled / tonal / outlined | 40dp 高、20dp 全圆角；悬停与按下是**状态层**（叠加 `currentColor` 8% / 10%），不是调亮度 |
+| chip | assist | `secondary-container` 底、32dp 高、8dp 圆角 |
+| 列表表头 | label-large | 12/16、`.15px` 字距，**不全大写**（全大写是网页习惯，不是 M3） |
+| 分隔线 | — | `outline-variant`，只在行之间，不给容器加外框 |
+
+**零外部依赖**——没有 CDN 字体、没有图标库，图标是内联 SVG，机房断外网也能正常打开。
+浅色/深色跟随 `prefers-color-scheme`，两套都实测过。最近 8 个版本直接列出，
+其余 73 个收进 `<details>`，不至于一屏铺成墙。
+
+首页顶部有两个包，**含义不同**（文案一度写反过，点错一次就会以为下载坏了）：
+
+| 按钮 | 文件 | 内容 |
+| --- | --- | --- |
+| 下载精简版 | `OsEasy-ToolKit-latest.zip`（固定链接） | 不含 `docs/` 截图，约 0.5 MB，永远指向最新构建 |
+| 下载完整版（vX.Y.Z） | `OsEasy-ToolKit-vX.Y.Z-<时间>.zip` | 含 `docs` 与 21 张截图，约 3.4 MB，内容不再变化 |
+
+窄屏实测：485px 视口下无横向溢出（截图里的「被裁」是 Chromium 无头模式把布局宽度
+锁在 485、而截图窗口设成 390 造成的裁剪错觉，`scrollWidth == clientWidth` 已确认）。
+
+### 服务与证书
+
+```text
+systemd:  os-easy-dl.service   (enabled, Restart=always, PrivateTmp, ProtectSystem=full)
+证书:     Let's Encrypt ECC，acme.sh webroot 方式，与 dsh/alist 同一套 CA
+续期:     已有 cron  "18 5,11,17,23 * * *  acme.sh --cron"（装证书时带了 nginx -s reload）
+nginx:    /www/server/panel/vhost/nginx/dl.nyxfox.top.conf（80 只留 ACME + 跳转，443 反代）
+```
+
+证书**用 Let's Encrypt 而不是 acme.sh 默认的 ZeroSSL**：与这台机器上已有站点保持同一条
+信任链，少一个依赖。装证书时容易踩的坑是「先装证书、后换 CA」——文件还是旧的，
+必须重跑一次 `--install-cert`。
+
+### 还没做的
+
+- 没有统计/访问分析，只有 journald 里的下载日志（够看「有没有人在下」）。
+- 没有 Range 支持：断点续传会用不上，3 MB 的包影响很小，真要加是十几行的事。
+- 包体从 3 MB 往上涨的时候，可以考虑给 `/latest` 加个 302 到具体版本，省一次重命名。
+
+## 68. 挂载页：三种方案把被控机挂成本机盘符（1.25.0）
+
+新增第 12 个页签「挂载」。三种方案都实现，用户自己选：
+
+| 方案 | 怎么连 | 被控机动不动 | 前置条件 |
+| --- | --- | --- | --- |
+| **1. 管理员共享（C$）** | 直接 `net use Z: \\\\host\\C$` | **零改动** | 445 可达 + 管理员口令 |
+| **2. 临时 SMB 共享** | Agent 以 SYSTEM 执行 `net share`，再挂那个共享 | 多一条共享记录（卸载自动删） | 445 + 口令 + Agent 在线 |
+| **3. WebDAV 代理** | 本机起 WebDAV 端点，请求经 Agent 通道转发 | **完全不动** | Agent 在线 + 本机 WebClient |
+
+### 为什么三种都要做
+
+三种不是「三个近似选项」，而是三种**代价结构**不同的取舍：
+
+- 方案 1 最快、零痕迹，但要求 445 通且你知道口令——机房里常用镜像同口令，往往直接可用；
+- 方案 2 适合「445 通、但 C$ 被策略关掉」的机器，代价是目标机多一条共享（可见、可审计）；
+- 方案 3 适合「445 被安全组封死」或「不允许在目标机留任何东西」，代价是本机要开 WebClient、
+  吞吐低于 SMB。
+
+界面把「被控机会不会被改动」写在方案描述里，由使用者决定，而不是替他们选。
+
+### 方案 3 的实现（三方案里唯一有真正工程量的）
+
+`features/mount/webdav.py` 是一个 480 行的 WebDAV 服务，把 Agent 的 `stat/ls/get_chunk/
+put_file/op` 包装成 HTTP：
+
+| 方法 | 说明 |
+| --- | --- |
+| `OPTIONS` | 声明 `DAV: 1,2`、`MS-Author-Via: DAV` |
+| `PROPFIND` Depth 0/1 | 返回 `getcontentlength`/`getlastmodified`/`resourcetype`/**`Win32FileAttributes`** —— 少最后一项 Explorer 分不出文件夹 |
+| `GET`/`HEAD` | 支持 `Range`（206 + `Content-Range`），断点续传与 Office 的局部读都靠它 |
+| `PUT` | 落到临时文件再走 `agent.put_file` |
+| `MKCOL`/`DELETE`/`MOVE`/`COPY` | 分别映射到 `MKDIR`/`RM`/`REN`/`CP` |
+| `LOCK`/`UNLOCK` | **假实现**：发一个固定 token，不真加锁 |
+
+`LOCK` 为什么故意不做真锁：Explorer 与 Office 保存前都会 LOCK，真锁会让「两个窗口同时
+打开」变成一连串 423 Locked；而本工具的用途是运维排障，不是多用户并发编辑。假 token
+让「编辑器认为拿到了锁」，实际仍然允许别的连接读。
+
+### 被控机零改动这件事，具体是哪些
+
+方案 3 挂载时，**目标机上不会发生任何事**：不开端口（请求走已有的反连 TCP）、不建共享、
+不改防火墙、不建账户。所有改动都在操作者本机：
+
+- 启动 `WebClient` 服务（默认是手动触发，通常没在跑）；
+- `HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters\\BasicAuthLevel` 设为 2
+  ——不设这个，Windows 拒绝在 http（非 SSL）上做 Basic 认证，`net use` 只会报一个与真实
+  原因无关的「系统发生 67 错误」；
+- 卸载时**自动还原**原值（`MountService.unmount` 里记了原 level）。界面上的「准备 WebClient」
+  按钮做前两步，「检测前置条件」只检查不改。
+
+### 失败必须能回滚
+
+`features/mount/service.py` 的规则：**建了什么就负责清什么**。
+
+- 方案 2 建了共享但 `net use` 失败 → 立刻 `net share /delete`，不在目标机留垃圾；
+- 方案 3 端点起来了但挂载失败 → 关掉端点，并还原 BasicAuthLevel；
+- 卸载失败不会把异常抛给界面，而是回一句可操作的话（比如「盘符还被占用，先关掉打开着的
+  资源管理器窗口」）。
+
+### 错误翻译
+
+`domain/netdrive.py` 把 `net use` 的错误码翻成「下一步该干什么」，而不是复述原文：
+
+| 码 | 含义 |
+| --- | --- |
+| 53 | 找不到网络路径：445 被防火墙/安全组挡住，或目标机文件共享服务没开 |
+| 67 | SMB：共享名不存在（C$ 可能被策略关闭）／WebDAV：WebClient 没启动或基本认证被禁 |
+| 1219 | 已有同名连接用不同凭据打开：先卸载那个盘符，或换一个 |
+| 1326 | 用户名或口令不对（也可能目标机禁用了该账户） |
+| 85 | 盘符已被占用 |
+| 5 | 拒绝访问：凭据有效但权限不足（需要管理员组） |
+
+同一个错误码在 SMB 与 WebDAV 下含义不同（67 就是典型），所以翻译表按方案分开查。
+
+### 自检
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `挂载三方案(命令构造/错误翻译/盘符)` | 盘符归一化、空闲盘符过滤、目标校验、UNC 拼装、`net use` argv（**口令作为独立参数，不拼 shell 串**）、两套错误表、`net use` 输出解析 |
+| `WebDAV 代理端点(PROPFIND/Range/PUT/LOCK/只读)` | 真起 HTTP 服务 + 假 Agent：401 带 WWW-Authenticate、OPTIONS 能力、Depth 1 列表含大小与 `collection`、Range 206、PUT 回写、MKCOL/MOVE/COPY/DELETE、LOCK token、路径逃逸 400、只读 403 |
+| `挂载前置体检(Agent/WebClient/目标校验)` | 缺 Agent / 缺 WebClient / 非法主机各自报清楚；未知方案拒绝 |
+| GUI 冒烟 | 三个单选都在、盘符下拉非空且默认值合法、方案 1 与方案 3 的控件启用状态相反、方案 3 无 Agent 时检测即报缺 Agent、卸载空会话不抛 |
+
+门禁：207 模块 0 违规、`--selftest` OK、`smoke.py` ALL PASS、`gui_smoke.py` OK。
+
+<p align="center">
+  <img src="docs/screenshot-mount.png" alt="挂载页" width="900">
+</p>
+
+### 本版未能在本机验证的
+
+- **方案 1/2 的 `net use` 没有真机跑过**：Linux 上没有 net.exe，只有命令构造与错误翻译
+  被单测覆盖。真实环境要验的是「445 通不通、口令对不对」——这两件事本机无从得知。
+- **方案 3 只在 Linux 上验证了 WebDAV 协议层**（服务端就是普通 HTTP，跨平台一致）；
+  **Windows 侧的两件前置没验**：WebClient 服务能否被 `sc start` 起来、BasicAuthLevel 改动
+  是否被策略覆盖。这两步在机房机上点一次「准备 WebClient」就能确认。
+- Explorer 的兼容性有已知风险：它对 `PROPFIND` 的属性集很挑，某些 Windows 版本会额外请求
+  `quota-available-bytes` 等属性；本实现靠「不认识的属性回 200 空值」蒙混，是否够用需要
+  在真机上开一次资源管理器才算数。

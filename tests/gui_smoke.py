@@ -1437,8 +1437,45 @@ def main():
         assert files.tree.item("ic1", "text").strip() == "readme.txt"
         assert files.tree.item("ic1", "values")[0] == "1 B"
 
+
+        # ---- 挂载页：三方案可选、盘符候选、按钮随方案启用/禁用 ----
+        mount = app.mount
+        from oseasy_toolkit.domain import netdrive as _nd
+        assert len(mount._method_buttons) == 3, mount._method_buttons.keys()
+        for one in _nd.METHODS:
+            assert one["key"] in mount._method_buttons, one["key"]
+        assert mount.v_method.get() in _nd.METHOD_KEYS
+        # 盘符下拉只列空闲字母，且一定有一个默认值
+        values = list(mount.cb_drive.cget("values"))
+        assert values, "盘符候选为空"
+        assert mount.v_drive.get() in values, (mount.v_drive.get(), values[:3])
+        # 方案 1：不需要 Agent，凭据可填，共享目录/只读禁用
+        mount.v_method.set("admin_share")
+        mount._method_changed()
+        assert str(mount.e_user.cget("state")) == "normal"
+        assert str(mount.e_share.cget("state")) == "disabled"
+        assert str(mount.chk_ro.cget("state")) == "disabled"
+        assert str(mount.btn_prepare.cget("state")) == "disabled"
+        # 方案 3：凭据禁用、只读与 WebClient 相关控件启用
+        mount.v_method.set("webdav")
+        mount._method_changed()
+        assert str(mount.e_user.cget("state")) == "disabled"
+        assert str(mount.chk_ro.cget("state")) == "normal"
+        assert str(mount.btn_prepare.cget("state")) == "normal"
+        assert str(mount.btn_agent.cget("state")) == "normal"
+        # 检测：没有 Agent 时方案 3 必须报 Agent 缺失（而不是到挂载才炸）
+        mount.v_target.set("10.13.0.5")
+        report = mount.probe()
+        assert report["ok"] is False, report
+        assert any("Agent" in one for one in report["problems"]), report
+        # 方案 1 在只校验目标时应当通过（不需要 Agent）
+        mount.v_method.set("admin_share")
+        mount._method_changed()
+        assert mount.probe()["ok"] is True
+        # 卸载空会话不报错（退出流程会调它）
+        assert mount.service.unmount()[0] is True
         print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
-              "memory patch, agent (files/cmd/transfer), scan dialog, live capture")
+              "memory patch, agent files, scan dialog, live capture, mount page")
         return 0
     finally:
         app.destroy()

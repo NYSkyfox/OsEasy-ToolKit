@@ -21,6 +21,7 @@ def _tab_classes():
         "CaptureTab": pages.CaptureTab,
         "AdvancedTab": pages.AdvancedTab,
         "UnlockTab": pages.UnlockTab,
+        "MountTab": pages.MountTab,
         "OtherTab": pages.OtherTab,
     }
 

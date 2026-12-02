@@ -1,0 +1,245 @@
+# -*- coding: utf-8 -*-
+"""「挂载」页：把被控机挂成本机网络驱动器，三种方案由用户选。
+
+页面只负责收集参数与展示结果，所有流程在 features/mount/service.py。
+Agent 从 9030 页的 Agent 面板取——方案 2/3 需要它，方案 1 不需要。
+"""
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk
+
+from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.config import tooltips
+from oseasy_toolkit.domain import netdrive
+from oseasy_toolkit.features.mount.service import MountService
+from oseasy_toolkit.platform.win import netuse, webclient
+
+
+class MountTab(ttk.Frame):
+    """挂载页：方案选择 + 参数 + 操作 + 日志。"""
+
+    def __init__(self, parent, app):
+        ttk.Frame.__init__(self, parent, padding=6)
+        self.app = app
+        self.service = MountService(agent=None, on_log=self.log)
+        self.v_method = tk.StringVar(value="admin_share")
+        self.v_target = tk.StringVar(value="")
+        self.v_drive = tk.StringVar(value="")
+        self.v_user = tk.StringVar(value="Administrator")
+        self.v_pass = tk.StringVar(value="")
+        self.v_share_path = tk.StringVar(value="C:" + chr(92))
+        self.v_readonly = tk.BooleanVar(value=True)
+        self._build()
+        self._refresh_drives()
+        self._method_changed()
+
+    # ---- 装配 ----
+    def _build(self):
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(3, weight=1)
+
+        pick = ttk.LabelFrame(self, text="选方案", padding=6)
+        pick.grid(row=0, column=0, sticky="we")
+        self._method_buttons = {}
+        for index, one in enumerate(netdrive.METHODS):
+            btn = ttk.Radiobutton(pick, text="%d. %s" % (index + 1, one["label"]),
+                                  value=one["key"], variable=self.v_method,
+                                  command=self._method_changed)
+            btn.grid(row=0, column=index, sticky="w", padx=(0, 16))
+            self._method_buttons[one["key"]] = btn
+        self.lbl_desc = ttk.Label(pick, text="", foreground="#666666",
+                                  justify="left", wraplength=980)
+        self.lbl_desc.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
+
+        form = ttk.LabelFrame(self, text="参数", padding=6)
+        form.grid(row=1, column=0, sticky="we", pady=(6, 0))
+        labeled_entry(form, "目标机", self.v_target, width=18, row=0)
+        ttk.Button(form, text="从 9030 取", width=11,
+                   command=self.fill_from_9030).grid(row=0, column=2, padx=(4, 0))
+        ttk.Label(form, text="盘符").grid(row=0, column=3, padx=(12, 2))
+        self.cb_drive = ttk.Combobox(form, textvariable=self.v_drive, width=6,
+                                     state="readonly")
+        self.cb_drive.grid(row=0, column=4)
+        ttk.Button(form, text="刷新盘符", width=9,
+                   command=self._refresh_drives).grid(row=0, column=5, padx=(4, 0))
+        self.btn_open = ttk.Button(form, text="打开", width=6, command=self.open_drive)
+        self.btn_open.grid(row=0, column=6, padx=(12, 0))
+        self.lbl_state = ttk.Label(form, text="未挂载", foreground="#666666")
+        self.lbl_state.grid(row=0, column=7, padx=(10, 0))
+
+        ttk.Label(form, text="账号").grid(row=1, column=0, sticky="w", pady=(6, 0))
+        self.e_user = ttk.Entry(form, textvariable=self.v_user, width=18)
+        self.e_user.grid(row=1, column=1, sticky="w", pady=(6, 0))
+        ttk.Label(form, text="口令").grid(row=1, column=2, padx=(8, 2), pady=(6, 0))
+        self.e_pass = ttk.Entry(form, textvariable=self.v_pass, width=18, show="*")
+        self.e_pass.grid(row=1, column=3, sticky="w", pady=(6, 0))
+        ttk.Label(form, text="共享目录").grid(row=1, column=4, padx=(8, 2), pady=(6, 0))
+        self.e_share = ttk.Entry(form, textvariable=self.v_share_path, width=16)
+        self.e_share.grid(row=1, column=5, sticky="w", pady=(6, 0))
+        self.chk_ro = ttk.Checkbutton(form, text="只读（WebDAV 拒绝写入）",
+                                      variable=self.v_readonly)
+        self.chk_ro.grid(row=1, column=6, columnspan=2, sticky="w", padx=(12, 0),
+                         pady=(6, 0))
+
+        btns = ttk.Frame(self)
+        btns.grid(row=2, column=0, sticky="we", pady=(6, 0))
+        self.btn_probe = ttk.Button(btns, text="检测前置条件", command=self.probe)
+        self.btn_probe.pack(side="left")
+        self.btn_prepare = ttk.Button(btns, text="准备 WebClient",
+                                      command=self.prepare_webclient)
+        self.btn_prepare.pack(side="left", padx=(6, 0))
+        self.btn_mount = ttk.Button(btns, text="挂载", command=self.mount)
+        self.btn_mount.pack(side="left", padx=(6, 0))
+        self.btn_unmount = ttk.Button(btns, text="卸载", command=self.unmount)
+        self.btn_unmount.pack(side="left", padx=(6, 0))
+        self.btn_agent = ttk.Button(btns, text="检查 Agent", command=self.check_agent)
+        self.btn_agent.pack(side="left", padx=(6, 0))
+
+        logbox = ttk.LabelFrame(self, text="日志", padding=4)
+        logbox.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
+        logbox.rowconfigure(0, weight=1)
+        logbox.columnconfigure(0, weight=1)
+        self.panel = LogPanel(logbox, height=12)
+        self.panel.grid(row=0, column=0, sticky="nsew")
+
+    # ---- 状态 ----
+    def log(self, text, tag="info"):
+        self.app.bg.post(lambda: self.panel.log(text, tag))
+
+    def _refresh_drives(self):
+        letters = netuse.free_letters() or list(netdrive.DRIVE_LETTERS)
+        letters = [one + ":" for one in letters] if letters[0].strip(":").isalpha() \
+            and not letters[0].endswith(":") else letters
+        self.cb_drive.configure(values=letters)
+        if not self.v_drive.get() or self.v_drive.get() not in letters:
+            self.v_drive.set(letters[0] if letters else "Z:")
+
+    def _agent(self):
+        """方案 2/3 用 9030 页投放出来的 Agent。"""
+        panel = getattr(getattr(self.app, "mmpc", None), "agent_panel", None)
+        agent = getattr(panel, "agent", None) if panel is not None else None
+        if agent is None or not getattr(agent, "alive", True):
+            return None
+        return agent
+
+    def _method_changed(self):
+        key = self.v_method.get()
+        one = netdrive.method(key) or {}
+        needs = "、".join(one.get("needs") or [])
+        self.lbl_desc.config(text="%s（需要：%s）" % (one.get("desc", ""), needs))
+        uses_agent = key in ("smb_share", "webdav")
+        uses_creds = key in ("admin_share", "smb_share")
+        for widget in (self.e_user, self.e_pass):
+            widget.configure(state="normal" if uses_creds else "disabled")
+        self.e_share.configure(state="normal" if key == "smb_share" else "disabled")
+        self.chk_ro.configure(state="normal" if key == "webdav" else "disabled")
+        self.btn_prepare.configure(state="normal" if key == "webdav" else "disabled")
+        self.btn_agent.configure(state="normal" if uses_agent else "disabled")
+
+    # ---- 动作 ----
+    def check_agent(self):
+        agent = self._agent()
+        if agent is None:
+            self.log("9030 页没有在线 Agent：先到「9030 命令/Agent → SYSTEM Agent」投放",
+                     "err")
+            return
+        self.log("Agent 在线：%s" % (agent.greeting or "已连接"), "done")
+
+    def fill_from_9030(self):
+        panel = getattr(getattr(self.app, "mmpc", None), "agent_panel", None)
+        host = (panel.v_ahost.get().strip() if panel is not None else "")
+        if not host:
+            self.log("9030 页「目标」为空，先在那填一个地址", "warn")
+            return
+        self.v_target.set(host.split(",")[0].strip())
+        self.log("已填入目标 %s" % self.v_target.get(), "info")
+
+    def prepare_webclient(self):
+        def work():
+            return self.service.prepare_webclient()
+
+        def done(_res):
+            self.log("WebClient 已准备（卸载时会还原 BasicAuthLevel）", "done")
+
+        self.app.bg.submit(work, on_done=done,
+                           on_error=lambda exc: self.log("准备 WebClient 失败：%s" % exc,
+                                                         "err"))
+
+    def probe(self):
+        key = self.v_method.get()
+        self.service.agent = self._agent()
+        result = self.service.probe(key, self.v_target.get())
+        for note in result["notes"]:
+            self.log(note, "info")
+        for problem in result["problems"]:
+            self.log("前置条件不满足：%s" % problem, "warn")
+        self.log("检测完成：%s" % ("可以挂载" if result["ok"] else "还有问题待处理"),
+                 "done" if result["ok"] else "warn")
+        return result
+
+    def mount(self):
+        key = self.v_method.get()
+        target = self.v_target.get().strip()
+        self.service.agent = self._agent()
+        if key in ("smb_share", "webdav") and self.service.agent is None:
+            self.log("方案「%s」需要 Agent：先到 9030 页投放" % key, "err")
+            return
+        self.lbl_state.config(text="挂载中…", foreground="#b26a00")
+        args = dict(target=target, drive=self.v_drive.get(),
+                    user=self.v_user.get().strip(), password=self.v_pass.get(),
+                    share_path=self.v_share_path.get(),
+                    read_only=bool(self.v_readonly.get()))
+
+        def work():
+            return self.service.mount(key, **args)
+
+        self.app.bg.submit(work, on_done=self._mounted, on_error=self._mount_failed)
+
+    def _mounted(self, payload):
+        ok, note = payload
+        if not ok:
+            return self._mount_failed(RuntimeError(note))
+        self.lbl_state.config(text="已挂载 %s" % self.v_drive.get(), foreground="#1e7b34")
+        self.log(note, "done")
+        self._refresh_drives()
+
+    def _mount_failed(self, exc):
+        self.lbl_state.config(text="挂载失败", foreground="#b00020")
+        self.log("挂载失败：%s" % exc, "err")
+
+    def unmount(self):
+        def work():
+            return self.service.unmount()
+
+        def done(payload):
+            ok, note = payload
+            self.lbl_state.config(text="未挂载" if ok else "卸载未完全成功",
+                                  foreground="#666666" if ok else "#b00020")
+            self.log(note, "done" if ok else "warn")
+            self._refresh_drives()
+
+        self.app.bg.submit(work, on_done=done,
+                           on_error=lambda exc: self.log("卸载失败：%s" % exc, "err"))
+
+    def open_drive(self):
+        letter = netdrive.normal_drive(self.v_drive.get())
+        if not letter:
+            self.log("盘符不合法", "err")
+            return
+        if not netuse.mounted_target(letter):
+            self.log("%s 还没有挂载，先点「挂载」" % letter, "warn")
+            return
+        if not netuse.open_in_explorer(letter + chr(92)):
+            self.log("打开资源管理器失败（可能不是 Windows）", "warn")
+
+    # ---- 退出 ----
+    def shutdown(self):
+        try:
+            self.service.unmount(silent=True)
+        except Exception:            # noqa: BLE001 - 退出流程不抛
+            pass
+
+
+__all__ = ["MountTab"]
+

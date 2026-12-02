@@ -1,5 +1,5 @@
 {
- "fingerprint": "d814847061e94af1054429009d902dbb07454d25f8e004dd804aa1737f746eaa",
+ "fingerprint": "94806680fa744c18da23a0572d334553cce09c406ef213b6f97b10af6d5d8195",
  "images": [
   "screenshot-teacher.png",
   "screenshot-student.png",
@@ -20,6 +20,7 @@
   "screenshot-capture.png",
   "screenshot-advanced.png",
   "screenshot-unlock.png",
+  "screenshot-mount.png",
   "screenshot-other.png",
   "screenshot-scan.png"
  ]

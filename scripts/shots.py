@@ -56,6 +56,7 @@ SHOTS = (
     ("capture", "shot_capture.py", "screenshot-capture.png"),
     ("advanced", "shot_advanced.py", "screenshot-advanced.png"),
     ("unlock", "shot_unlock.py", "screenshot-unlock.png"),
+    ("mount", "shot_mount.py", "screenshot-mount.png"),
     ("other", "shot_other.py", "screenshot-other.png"),
     # ---- 对话框（不是页签，附在扫描小节）----
     ("scan", "shot_scan.py", "screenshot-scan.png"),
