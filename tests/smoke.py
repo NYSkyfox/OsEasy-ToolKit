@@ -4281,7 +4281,8 @@ def test_agent_file_ops():
             # 远端路径是 Windows 反斜杠，测试表用正斜杠写：归一后再查
             return list(tree.get(path.replace(chr(92), '/'), []))
 
-        def download(self, remote, local, size=None, progress=None, cancel=None):
+        def download(self, remote, local, size=None, progress=None, cancel=None,
+                     verify=True):
             self.downloads.append((remote, local, size))
             parent = os.path.dirname(local)
             if parent and not os.path.isdir(parent):
@@ -4457,6 +4458,81 @@ def test_agent_python_script_ops():
         sess.stop()
         shutil.rmtree(work, ignore_errors=True)
 
+
+def test_agent_download_guards():
+    """下载护栏：远端大小变化要报错（不能静默给截断文件）、子目录读不到要跳过并记账。
+
+    两条都是「看起来成功、实际数据不对」的类型，最难被用户发现，所以单独锁住。
+    """
+    import shutil
+    import tempfile
+
+    from oseasy_toolkit.features.agent.client import Agent, AgentError
+
+    class _Changing(object):
+        """远端文件在下载途中变大：快照 size=5，实际下完是 5，真实大小 9。"""
+
+        def stat(self, path):
+            # 界面给的快照是 5（调用方显式传 size=5），此刻远端实际已是 9
+            return {"path": path, "size": 9, "ticks": 0, "dir": False}
+
+        def get_chunk(self, path, offset, length):
+            return b"x" * min(length, 5 - offset)
+
+        def size_of(self, path):
+            return self.stat(path)["size"]
+
+    work = tempfile.mkdtemp(prefix="oseasy_dlchk_")
+    try:
+        target = os.path.join(work, "grow.bin")
+        agent = _Changing()
+        try:
+            Agent.download(agent, "C:/grow.bin", target, size=5)
+        except AgentError as exc:
+            assert "发生变化" in str(exc), str(exc)
+        else:
+            raise AssertionError("远端变大却没报错（会给出截断文件）")
+        assert not os.path.exists(target), "复核失败时必须删掉半成品"
+
+        # verify=False 时不做复核（目录下载用这条路，几千个文件不该翻倍往返）
+        agent2 = _Changing()
+        agent2.stat = lambda path: {"path": path, "size": 5, "ticks": 0,
+                                   "dir": False}
+        got = Agent.download(agent2, "C:/x.bin", target, size=5, verify=False)
+        assert got == 5 and os.path.isfile(target)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+    # 子目录读不到：跳过、继续下载其余部分、把跳过的目录记在 last_skipped
+    tree = {
+        "C:/root": [{"name": "ok.txt", "size": 2, "ticks": 0, "dir": False},
+                    {"name": "denied", "size": 0, "ticks": 0, "dir": True}],
+    }
+
+    class _Partial(object):
+        def __init__(self):
+            self.last_skipped = []
+
+        def ls(self, path):
+            key = path.replace(chr(92), "/")
+            if key == "C:/root/denied":
+                raise AgentError("拒绝访问")
+            return list(tree.get(key, []))
+
+        def download(self, remote, local, size=None, progress=None, cancel=None,
+                     verify=True):
+            with open(local, "wb") as fh:
+                fh.write(b"y" * (size or 0))
+            return size or 0
+
+    out = tempfile.mkdtemp(prefix="oseasy_partial_")
+    try:
+        count, total = Agent.download_dir(_Partial(), "C:/root", out)
+        assert (count, total) == (1, 2), (count, total)
+        assert os.path.isfile(os.path.join(out, "ok.txt"))
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4559,6 +4635,7 @@ def main():
     check("Agent 文件操作(失败报错/目录递归下载)", test_agent_file_ops)
     check("悬停说明表无歧义(重复键/按页覆盖)", test_tooltips_no_ambiguity)
     check("Python 版 Agent 文件操作(端到端/回环)", test_agent_python_script_ops)
+    check("Agent 下载护栏(大小复核/跳过无权限目录)", test_agent_download_guards)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:

@@ -1372,6 +1372,46 @@ def main():
         assert "删除失败" in files.lbl.cget("text")
         assert "没有权限" in files.lbl.cget("text"), files.lbl.cget("text")
 
+        # ---- 命令终端：失败要可见 + 历史有上限（1.23.4）----
+        cmd = atab.agent_panel.cmd_page
+        cmd.clear()
+        cmd.v_cmd.set("whoami")
+        cmd.host.agent = _FakeDirAgent()   # 下面换成会抛错的替身
+
+        class _BoomAgent(object):
+            alive = True
+
+            def exec_cmd(self, text):
+                raise IOError("模拟：远端执行失败")
+
+        files.host.agent = _BoomAgent()
+        cmd._exec()
+        pump_until(app, lambda: "[错误]" in cmd.out_text.get("1.0", "end"), timeout=5.0)
+        out = cmd.out_text.get("1.0", "end")
+        assert "[错误]" in out and "远端执行失败" in out, out[-200:]
+
+        # 历史裁剪：超过 CMD_HISTORY_MAX 后只留最近的，且 ↑ 仍能取到内容
+        from oseasy_toolkit.config import limits as _lim
+        cmd._hist = []
+        for i in range(_lim.CMD_HISTORY_MAX + 17):
+            cmd._remember("cmd%d" % i)
+        assert len(cmd._hist) == _lim.CMD_HISTORY_MAX, len(cmd._hist)
+        assert cmd._hist[-1] == "cmd%d" % (_lim.CMD_HISTORY_MAX + 16)
+        assert cmd._hist_pos == len(cmd._hist)
+        cmd._hist_up()
+        assert cmd.v_cmd.get() == cmd._hist[-1], cmd.v_cmd.get()
+
+        # ---- 文件浏览：路径框改了但没刷新时，操作必须被拦下（否则会动错目录）----
+        files.host.agent = _real_agent
+        files._cur_path = "C:/old"
+        files.v_remote_path.set("D:/new")
+        files.tree.delete(*files.tree.get_children())
+        files._entries = {"x1": {"name": "a.txt", "size": 1, "ticks": 0, "dir": False}}
+        files.tree.insert("", "end", iid="x1", values=("a.txt", "1 B", ""))
+        files.tree.selection_set("x1")
+        assert files._synced_path() is None, "路径与列表不一致时必须拒绝操作"
+        assert "刷新" in files.lbl.cget("text"), files.lbl.cget("text")
+
         print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
               "memory patch, agent (files/cmd/transfer), scan dialog, live capture")
         return 0

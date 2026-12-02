@@ -15,7 +15,7 @@ APP_NAME = "OsEasy-ToolKit"
 APP_NAME_CN = "OsEasy 教学系统工具箱"
 
 #: 版本号：本项目唯一的版本定义
-VERSION = "1.23.3"
+VERSION = "1.23.4"
 
 #: 版本日期（发版当天，格式 YYYY-MM-DD）
 VERSION_DATE = "2026-12-01"

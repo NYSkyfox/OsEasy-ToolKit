@@ -303,6 +303,32 @@ class AgentPanel(ttk.Frame):
         else:
             self.lbl_exe_hint.grid_remove()
 
+    def _remember_fields(self, py_exe, interp):
+        """把这一栏的输入记进 prefs，下次打开原样带回。
+
+        以前这段写在「Python 模式」分支里，于是 PowerShell 模式下改的端口/等待从不保存；
+        而且每次投放都无脑写 7 个键（每个键一次读改写盘）。现在两种模式都记，且只写
+        真正变了的项。
+        """
+        wanted = {
+            "mode": self.v_mode.get(),
+            "interp": interp,
+            "py_exe": py_exe,
+            "ps_fallback": bool(self.v_ps_fallback.get()),
+            "http_port": self.v_http.get(),
+            "rev_port": self.v_rev.get(),
+            "wait_s": self.v_wait.get(),
+        }
+        stored = prefs.load()
+        changed = dict((key, value) for key, value in wanted.items()
+                       if stored.get(key) != value)
+        if not changed:
+            return
+        stored.update(changed)
+        if not prefs.save(stored):
+            self.alog("保存投放设置失败（偏好文件不可写？）：%s"
+                      % "、".join(sorted(changed)), "warn")
+
     def _py_exe(self):
         return self.v_py_exe.get().strip()
 
@@ -432,15 +458,9 @@ class AgentPanel(ttk.Frame):
             self.alog("目标端模式：%s（解释器 %s%s）"
                       % (mode, py_exe or interp,
                          "，绝对路径" if py_exe else ""), "info")
-            prefs.put("py_exe", py_exe)
-            prefs.put("ps_fallback", bool(self.v_ps_fallback.get()))
-            prefs.put("mode", self.v_mode.get())
-            prefs.put("interp", self.v_interp.get())
-            prefs.put("http_port", self.v_http.get())
-            prefs.put("rev_port", self.v_rev.get())
-            prefs.put("wait_s", self.v_wait.get())
         else:
             self.alog("目标端模式：%s" % mode, "info")
+        self._remember_fields(py_exe, interp)
 
         # R37：旧会话在主线程取出后交给 worker 关，避免主线程阻塞、也避免
         # 投放线程与「断开」交叉写 self.session

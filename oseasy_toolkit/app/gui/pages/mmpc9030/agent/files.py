@@ -164,11 +164,32 @@ class FilesPage(ttk.Frame):
             return None
         return self._entries.get(sel[0])
 
+    def _synced_path(self):
+        """当前列表真正对应的目录；与路径框不一致时先刷新并拒绝操作。
+
+        为什么必须挡：列表内容是上一次 refresh 的结果，操作却按 _cur_path 拼远端路径。
+        用户把路径框改成 D:\ 却没按「进入」就点删除，删掉的其实是 C:\ 旧目录下的同名
+        文件——看起来「我明明在 D 盘」，实际动了别的盘。宁可不做，也不能删错。
+        """
+        typed = norm_remote(self.v_remote_path.get().strip())
+        if not typed:
+            self.show_error("路径为空：请填写远端目录后按「进入」")
+            return None
+        if typed != self._cur_path:
+            self.show_error("路径已改成 %s，但列表还是 %s：正在按新路径刷新，请刷新后重新选择"
+                            % (typed, self._cur_path or "（未加载）"))
+            self.refresh()
+            return None
+        return self._cur_path
+
     def _selected_remote(self):
         entry = self._selected_entry(quiet=False)
         if entry is None:
             return None
-        return S.remote_join(self._cur_path, entry["name"])
+        base = self._synced_path()
+        if base is None:
+            return None
+        return S.remote_join(base, entry["name"])
 
     def _open_selected(self, _evt=None):
         entry = self._selected_entry()
@@ -187,7 +208,10 @@ class FilesPage(ttk.Frame):
         entry = self._selected_entry(quiet=False)
         if entry is None:
             return
-        remote = S.remote_join(self._cur_path, entry["name"])
+        base = self._synced_path()
+        if base is None:
+            return
+        remote = S.remote_join(base, entry["name"])
         if entry["dir"]:
             self._download_dir(entry, remote)
             return
@@ -227,8 +251,17 @@ class FilesPage(ttk.Frame):
 
     def _dir_done(self, target, res):
         files, size = res if isinstance(res, tuple) else (res, 0)
+        skipped = getattr(self.host.agent, "last_skipped", None) or []
         self.host.xfer_done("目录下载完成 %s：%d 个文件，%s"
                             % (target, files, S.natural_size(size)))
+        if skipped:
+            # 部分目录读不到时不能只报「完成」：用户会以为整个目录都拿到了
+            detail = "；".join("%s（%s）" % (path, why) for path, why in skipped[:5])
+            more = "…共 %d 个" % len(skipped) if len(skipped) > 5 else ""
+            self.show_error("有 %d 个目录没下下来：%s%s" % (len(skipped), detail, more))
+        else:
+            self.lbl.config(text="目录下载完成：%d 个文件，%s"
+                            % (files, S.natural_size(size)), foreground="#1e7b34")
 
     def _xfer_failed(self, what, exc):
         """传输失败的统一出口：进度条复位、红字提示、日志留痕。"""
@@ -242,7 +275,10 @@ class FilesPage(ttk.Frame):
         if not local:
             return
         name = os.path.basename(local)
-        remote = S.remote_join(self._cur_path, name)
+        base = self._synced_path()
+        if base is None:
+            return
+        remote = S.remote_join(base, name)
         agent = self.host.agent
         self.host.xfer_start("上传 %s → %s" % (name, remote))
         self.host.run(
@@ -259,7 +295,10 @@ class FilesPage(ttk.Frame):
         name = self.host.ask("新建目录", "目录名")
         if not name:
             return
-        remote = S.remote_join(self._cur_path, name)
+        base = self._synced_path()
+        if base is None:
+            return
+        remote = S.remote_join(base, name)
         agent = self.host.agent
         self.host.run(lambda: agent.op("MKDIR", remote),
                       on_done=lambda _r: self._op_done("已创建 %s" % remote),
@@ -274,8 +313,11 @@ class FilesPage(ttk.Frame):
         new = self.host.ask("重命名", "新名称", initial=entry["name"])
         if not new or new == entry["name"]:
             return
-        src = S.remote_join(self._cur_path, entry["name"])
-        dst = S.remote_join(self._cur_path, new)
+        base = self._synced_path()
+        if base is None:
+            return
+        src = S.remote_join(base, entry["name"])
+        dst = S.remote_join(base, new)
         if not self.host.confirm("重命名\n%s\n→ %s" % (src, dst)):
             return
         agent = self.host.agent
@@ -289,7 +331,8 @@ class FilesPage(ttk.Frame):
         remote = self._selected_remote()
         if not remote:
             return
-        target_dir = self.host.ask("复制到", "目标目录", initial=self._cur_path)
+        target_dir = self.host.ask("复制到", "目标目录",
+                                   initial=self._cur_path or self.v_remote_path.get())
         if not target_dir:
             return
         if not self.host.confirm("复制\n%s\n→ %s" % (remote, target_dir)):
@@ -306,7 +349,10 @@ class FilesPage(ttk.Frame):
         entry = self._selected_entry(quiet=False)
         if entry is None:
             return
-        remote = S.remote_join(self._cur_path, entry["name"])
+        base = self._synced_path()
+        if base is None:
+            return
+        remote = S.remote_join(base, entry["name"])
         kind = "目录（含全部内容）" if entry["dir"] else "文件"
         if not self.host.confirm("删除%s\n%s\n\n此操作不可恢复，确定继续？"
                                  % (kind, remote)):
@@ -333,8 +379,14 @@ class FilesPage(ttk.Frame):
                       on_done=lambda data: self._after_shot(path, data))
 
     def _after_shot(self, path, data):
-        with open(path, "wb") as fh:
-            fh.write(data)
+        try:
+            with open(path, "wb") as fh:
+                fh.write(data)
+        except OSError as exc:
+            # 保存到只读/无权限目录：以前异常直接抛进 Tk 回调，用户看不到任何提示
+            self.show_error("截图保存失败 %s：%s" % (path, exc))
+            return
+        self.lbl.config(text="截图已保存 %s" % path, foreground="#1e7b34")
         self.host.alog("截图已保存 %s (%s)"
                        % (path, S.natural_size(len(data))), "done")
 

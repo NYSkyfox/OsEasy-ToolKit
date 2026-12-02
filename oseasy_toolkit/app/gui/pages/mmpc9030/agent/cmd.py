@@ -17,6 +17,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.app.gui.common.widgets import trim_text
+from oseasy_toolkit.config import limits
 
 #: 预设命令（标签, 命令）。顺序照运维排障习惯：身份 → 系统 → 网络 → 服务。
 PRESETS = (
@@ -131,11 +132,27 @@ class CmdPage(ttk.Frame):
         cmd = self.v_cmd.get().strip()
         if not cmd:
             return
-        self._hist.append(cmd)
-        self._hist_pos = len(self._hist)
+        self._remember(cmd)
         self.append("\n$ %s\n" % cmd, tag="prompt")
         agent = self.host.agent
-        self.host.run(lambda: agent.exec_cmd(cmd), on_done=self.append)
+        self.host.run(lambda: agent.exec_cmd(cmd), on_done=self.append,
+                      on_error=self._failed)
+
+    def _failed(self, exc):
+        """执行失败写进终端（红字），而不是只留在另一个子页签的日志里。"""
+        self.append("\n[错误] %s\n" % exc, tag="err")
+        self.host.alog("命令执行失败: %s" % exc, "err")
+
+    def _remember(self, cmd):
+        """记一条历史，并裁到上限（config/limits.py 的 CMD_HISTORY_MAX）。
+
+        以前 _hist 只增不减：长时间排障一下午，翻历史要按几十次 ↑，而且占内存。
+        裁完必须同步 _hist_pos，否则第一次按 ↑ 会取到空字符串（索引越界）。
+        """
+        self._hist.append(cmd)
+        if len(self._hist) > limits.CMD_HISTORY_MAX:
+            del self._hist[:len(self._hist) - limits.CMD_HISTORY_MAX]
+        self._hist_pos = len(self._hist)
 
     def append(self, text, tag=None):
         """追加输出（主线程调用）。"""
@@ -169,9 +186,16 @@ class CmdPage(ttk.Frame):
                                             filetypes=[("文本", "*.txt"), ("全部", "*.*")])
         if not path:
             return
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(self.out_text.get("1.0", "end"))
-        self.host.alog("会话已保存 %s" % path, "done")
+        text = self.out_text.get("1.0", "end")
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        except OSError as exc:
+            # 目标路径只读/被占用/无权限：必须说出来，否则用户以为存好了
+            self.append("\n[错误] 保存失败: %s\n" % exc, tag="err")
+            self.host.alog("会话保存失败 %s: %s" % (path, exc), "err")
+            return
+        self.host.alog("会话已保存 %s（%d 字符）" % (path, len(text)), "done")
 
 
 __all__ = ["CmdPage", "PRESETS"]

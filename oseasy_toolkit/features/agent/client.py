@@ -44,6 +44,8 @@ class Agent(object):
         self.last_ping = 0.0
         self.stat_supported = True
         self._stat_probed = False      # STAT 能力是否已探测过（只降级一次）
+        #: 上一次 download_dir 因权限/占用而跳过的目录 [(远端路径, 原因)]
+        self.last_skipped = []
 
     # ---- 基础 IO -----------------------------------------------------
     def close(self):
@@ -220,11 +222,18 @@ class Agent(object):
             return self._blob("DB", self._line())
 
     def download(self, remote_path, local_path, size=None, progress=None,
-                 cancel=None):
+                 cancel=None, verify=True):
         """下载远端文件；size=None 时自动 stat（不再要求用户手填）。
 
         字节数对不上（短读）或用户取消时删除本地半成品再抛错，绝不返回
-        “成功”让上层把截断的文件当完整文件用。"""
+        “成功”让上层把截断的文件当完整文件用。
+
+        verify：显式传了 size（界面拿的是 LS 时的快照）时，结束时再 stat 一次复核。
+        不做这一步的话，下载一个**正在被写入**的文件会停在快照大小、done == size，
+        于是「成功」返回一个被截断的文件——日志文件、正在录制的视频都会踩到。
+        代价是一次额外往返，单文件下载值得；目录下载由调用方关掉（几千个文件翻倍太贵）。
+        """
+        snap = size
         if size is None:
             size = self.size_of(remote_path)
         done = 0
@@ -250,6 +259,12 @@ class Agent(object):
         if done != size:
             _remove_quiet(local_path)
             raise AgentError("下载不完整：%d / %d 字节" % (done, size))
+        if verify and snap is not None:
+            real = self.size_of(remote_path)
+            if real != done:
+                _remove_quiet(local_path)
+                raise AgentError("远端文件在下载期间发生变化（%d → %d 字节），"
+                                 "已丢弃这份不完整的副本，请重试" % (done, real))
         return done
 
     def put_file(self, local_path, remote_path, progress=None, cancel=None):
@@ -319,6 +334,7 @@ class Agent(object):
         """
         plan = []
         total = 0
+        skipped = []
         stack = [(remote_dir, local_dir, 0)]
         visited = set()
         while stack:
@@ -327,7 +343,17 @@ class Agent(object):
             if key in visited or depth > MAX_DEPTH:
                 continue
             visited.add(key)
-            for entry in self.ls(rdir):
+            try:
+                entries = self.ls(rdir)
+            except AgentError as exc:
+                # 单个子目录读不到（ACL 拒绝/被占用）不该让整次下载作废：
+                # 记下来继续，最后统一报告哪些目录被跳过。
+                if not getattr(self, "alive", True):
+                    # 连接已经断了：这不是「某个目录没权限」，必须整体失败
+                    raise
+                skipped.append((rdir, str(exc)))
+                continue
+            for entry in entries:
                 rpath = remote_join(rdir, entry["name"])
                 lpath = os.path.join(ldir, entry["name"])
                 if entry["dir"]:
@@ -349,11 +375,15 @@ class Agent(object):
                 if progress:
                     progress(_base + got, total)
 
-            self.download(rpath, lpath, size=size, progress=sub, cancel=cancel)
+            # verify=False：目录下载的文件数可能成千上万，每个都多一次 stat 不值得；
+            # 真要严格校验就单独下载那一个文件（那里会复核）。
+            self.download(rpath, lpath, size=size, progress=sub, cancel=cancel,
+                          verify=False)
             done += size
             count += 1
         if progress:
             progress(total, total)
+        self.last_skipped = skipped
         return count, done
 
     def bye(self):
