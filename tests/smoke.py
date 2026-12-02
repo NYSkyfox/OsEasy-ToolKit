@@ -4363,6 +4363,100 @@ def test_tooltips_no_ambiguity():
     assert (T.GROUP_OVERRIDES["unlock"]["网络"]
             != T.GROUP_OVERRIDES["oseasy_config"]["网络"])
 
+
+def test_agent_python_script_ops():
+    """端到端：真的把 Python 版 Agent 跑起来，验证四个文件操作的语义。
+
+    PS 版与 Python 版是两份独立实现，改一边很容易漏另一边（1.23.2 就只改了 PS）。
+    这里起一个回环监听，把 build_py_script 生成的脚本当子进程跑起来连回来，
+    再用同一个 Agent 客户端调 op()，两边行为必须一致：成功回 OK、失败回 ERR。
+    """
+    import shutil
+    import socket as _socket
+    import subprocess
+    import sys as _sys
+    import tempfile
+
+    from oseasy_toolkit.features.agent import AgentSession
+    from oseasy_toolkit.features.agent.client import AgentError
+    from oseasy_toolkit.features.agent.templates_py import build_py_script
+
+    sess = AgentSession(bind="127.0.0.1", accept_timeout=10,
+                        on_log=lambda *a, **k: None)
+    ports = sess.start("127.0.0.1")
+    work = tempfile.mkdtemp(prefix="oseasy_agent_py_")
+    script = os.path.join(work, "agent.py")
+    proc = None
+    try:
+        with open(script, "wb") as fh:
+            fh.write(build_py_script("127.0.0.1", ports["rev"]))
+        proc = subprocess.Popen([_sys.executable, script], cwd=work,
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL)
+        assert sess.wait(10), "Python 版 Agent 没有回连"
+        agent = sess.agent
+        assert agent is not None
+
+        base = os.path.join(work, "data")
+        # ① MKDIR 成功
+        assert agent.op("MKDIR", base) == "OK"
+        assert os.path.isdir(base)
+        # ② 建文件、CP、REN
+        src = os.path.join(base, "a.txt")
+        with open(src, "w") as fh:
+            fh.write("hello")
+        assert agent.op("CP", src, os.path.join(base, "b.txt")) == "OK"
+        assert os.path.isfile(os.path.join(base, "b.txt"))
+        assert agent.op("REN", os.path.join(base, "b.txt"),
+                        os.path.join(base, "c.txt")) == "OK"
+        assert os.path.isfile(os.path.join(base, "c.txt"))
+        # ③ RM 成功
+        assert agent.op("RM", os.path.join(base, "c.txt")) == "OK"
+        assert not os.path.exists(os.path.join(base, "c.txt"))
+
+        # ④ 关键回归：删一个**不存在**的路径必须报错。
+        #    旧版两个分支都不进，直接回 OK —— 什么都没删也说成功。
+        missing = os.path.join(base, "nope.txt")
+        try:
+            agent.op("RM", missing)
+        except AgentError as exc:
+            assert "路径不存在" in str(exc) or "删除失败" in str(exc), str(exc)
+        else:
+            raise AssertionError("删除不存在的路径居然返回成功")
+
+        # ⑤ 目录递归删除（含只读文件）：与 PS 的 -Recurse -Force 对齐
+        deep = os.path.join(base, "sub")
+        assert agent.op("MKDIR", deep) == "OK"
+        locked = os.path.join(deep, "ro.txt")
+        with open(locked, "w") as fh:
+            fh.write("x")
+        os.chmod(locked, 0o444)
+        assert agent.op("RM", deep) == "OK", "只读文件挡不住递归删除"
+        assert not os.path.exists(deep)
+
+        # ⑥ 目录下载：只在 Windows 上跑。remote_join 用反斜杠拼远端路径（远端永远是
+        #    Windows），在 Linux 上把本地路径当远端根传进去会得到 \tmp\... 这种畸形路径——
+        #    那是测试写法的问题，不是产品问题，所以非 Windows 跳过；递归逻辑本身由
+        #    test_agent_file_ops 里的假 Agent 覆盖。
+        if _sys.platform == "win32":
+            with open(os.path.join(base, "1.bin"), "wb") as fh:
+                fh.write(b"123")
+            with open(os.path.join(base, "2.bin"), "wb") as fh:
+                fh.write(b"45678")
+            dest = os.path.join(work, "got")
+            count, total = agent.download_dir(base, dest)
+            assert (count, total) == (2, 8), (count, total)
+            assert os.path.getsize(os.path.join(dest, "2.bin")) == 5
+    finally:
+        if proc is not None:
+            try:
+                proc.terminate()
+                proc.wait(5)
+            except Exception:
+                pass
+        sess.stop()
+        shutil.rmtree(work, ignore_errors=True)
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4464,6 +4558,7 @@ def main():
     check("悬停说明表(页签/分组/兜底)", test_tooltips_tables)
     check("Agent 文件操作(失败报错/目录递归下载)", test_agent_file_ops)
     check("悬停说明表无歧义(重复键/按页覆盖)", test_tooltips_no_ambiguity)
+    check("Python 版 Agent 文件操作(端到端/回环)", test_agent_python_script_ops)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:

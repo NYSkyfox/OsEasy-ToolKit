@@ -4096,3 +4096,65 @@ OsEasy 配置页都有叫「网络」的分组，字典只能留一份，结果�
   多级子目录）的耗时与进度条观感需要你在机房机上跑一次。
 - **`-ErrorAction Stop` 的报错文案**随 Windows 语言版本不同（中文「拒绝访问」/英文
   "Access is denied"），`_explain()` 两种都认；其他语言会退回原始信息，不会吞掉。
+## 64. 你问的那句是对的：1.23.2 只改了 PowerShell 版（1.23.3）
+
+### 我漏了什么
+
+Agent 有两份**独立实现**：`features/agent/templates.py`（PowerShell）与
+`features/agent/templates_py.py`（Python）。1.23.2 修「删除/移动/复制失败没有任何提示」时，
+我只改了 PS 那份，Python 那份一行没动 —— 于是 Python 模式下同样的毛病还在，而且更难看：
+
+| 命令 | Python 版旧行为 | 后果 |
+| --- | --- | --- |
+| `RM` 删除**不存在**的路径 | `if _isdir` / `elif exists` 两个分支都不进，直接 `_send OK` | 什么都没删，界面报「已删除」 |
+| `RM` 删只读文件 | `shutil.rmtree` 抛 `PermissionError` | PS 的 `-Recurse -Force` 能删，Python 模式删不掉 —— 同一个按钮两种结果 |
+| `MKDIR/REN/CP` | 完全依赖库自己抛异常，没有终态复核 | 部分失败可能仍回 `OK` |
+
+### 现在两边是同一套语义、同一套文案
+
+| 层 | PowerShell 版 | Python 版 |
+| --- | --- | --- |
+| 失败即报错 | `-ErrorAction Stop` | 每个操作 `try/except` + `_err()` + `continue` |
+| 终态复核 | `Test-Path -LiteralPath` | `os.path.exists` / `os.path.isdir` |
+| 路径不存在 | `Remove-Item` 抛 → `ERR 删除失败: …` | 显式 `raise OSError("路径不存在: …")` |
+| 只读文件 | `-Force` 自动清属性 | 新增 `_force_remove_tree()`：`onerror` 里 `os.chmod` 后重试，清不掉仍抛原始错误 |
+| 文案 | `删除失败 / 删除未完成，路径仍存在（被占用或无权限） / 改名/移动失败 / 复制失败 / 新建目录失败` | 完全相同（`_explain()` 的翻译表对两边通用） |
+
+### 这次是真的跑起来验的
+
+光比对脚本文本不够 —— 上一轮就是「改了 PS 忘了 Python」。新增
+`test_agent_python_script_ops`：起一个回环 `AgentSession`，把 `build_py_script()` 生成的
+脚本当**子进程真跑**，等它回连，再用同一个 `Agent` 客户端调 `op()`：
+
+```text
+MKDIR 新目录            -> OK，目录真的存在
+CP / REN / RM           -> OK，文件状态与预期一致
+RM 一个不存在的路径     -> ERR（旧版会回 OK）
+RM 含只读文件的目录     -> OK（旧版 PermissionError）
+```
+
+测试过程里还抓到一处**测试写法**的问题（不是产品问题）：`download_dir` 用 `remote_join` 拼远端
+路径、分隔符是 Windows 的反斜杠（远端永远是 Windows），而我把 Linux 的 `/tmp/...` 当远端根传进去，
+代理脚本收到 `\\tmp\\...` 自然找不到。所以「端到端下载」这一段只在 Windows 上跑；递归逻辑本身由
+假 Agent 的 `test_agent_file_ops` 覆盖。
+
+### 自检
+
+`smoke.py` 现在有两条互补的 Agent 测试：
+
+| 测试 | 覆盖 |
+| --- | --- |
+| `Agent 文件操作(失败报错/目录递归下载)` | 脚本**文本**断言（PS 必须有 `-ErrorAction Stop`/`Test-Path`）+ `op()` 判据 + 假 Agent 的递归与环保护 |
+| `Python 版 Agent 文件操作(端到端/回环)` | 真子进程 + 真 socket，四个操作的成功/失败双向断言 |
+
+门禁全绿：196 模块 0 违规、`--selftest` OK、`smoke.py` ALL PASS、`gui_smoke.py` OK、
+21 张截图与指纹一致。
+
+### 本版未能在本机验证的
+
+- **PowerShell 版仍然只有文本断言**：Linux 上没有 pwsh，跑不了端到端。PS 与 Python 两边的
+  操作语义现在逐条对齐，但「`-ErrorAction Stop` 在真实 Windows 上确实会抛」这一条只能靠
+  平台文档与既有经验；真正的验证要等你在机房机上删一个被占用的文件。
+- `_force_remove_tree` 的只读处理在 Linux 上无法复现 Windows 的 ReadOnly 语义（Linux 看目录
+  写位），只验证了「不会因只读文件失败」；Windows 上清属性后能否删掉受 ACL 保护的文件，
+  取决于 ACL 本身，超出 `chmod` 能力。

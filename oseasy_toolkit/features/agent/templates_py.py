@@ -72,6 +72,24 @@ def _isdir(path):
         return False
 
 
+def _force_remove_tree(path):
+    """递归删除目录，遇到只读文件先清属性再删。
+
+    为什么需要：Windows 上 ReadOnly 属性的文件 os.remove/rmtree 一律 PermissionError，
+    而 PowerShell 的 Remove-Item -Force 会自动清只读。两种模式行为不一致，用户会以为是
+    「Python 模式的删除坏了」。这里对齐 -Force 的语义。
+    """
+    def onerror(func, target, exc_info):
+        try:
+            os.chmod(target, 0o700)      # 清只读（Windows 只看写位）
+            func(target)
+        except Exception:
+            raise exc_info[1]            # 清不掉就把原始错误抛出去，别假装成功
+
+    # onerror 在 3.12 起被 onexc 取代，但现场是 3.8，用 onerror（两版都认）
+    shutil.rmtree(path, onerror=onerror)
+
+
 def _shot_png():
     """Windows 下用 GDI 抓全屏并存成 PNG（标准库 zlib + ctypes）。"""
     if os.name != "nt":
@@ -281,29 +299,65 @@ def main():
                     _err(sock, "shot failed: " + str(exc))
             elif cmd == "EXEC":
                 _blob(sock, "XB", _exec(_unb64(parts[1])))
+            # ---- 文件操作：与 PowerShell 版同一套语义与同一套文案 ----
+            # 旧版只有「出错就靠外层 except 回 ERR」，三处会假成功：
+            #   ① RM 对**不存在**的路径两个分支都不进，直接 OK（什么都没删也说成功）；
+            #   ② 没有任何终态复核，部分失败要靠库自己抛；
+            #   ③ 目录里全是只读文件时抛 PermissionError，而 PS 的 -Force 能删 —— 两边不一致。
             elif cmd == "MKDIR":
-                os.makedirs(_unb64(parts[1]), exist_ok=True)
-                _send(sock, "OK")
+                path = _unb64(parts[1])
+                try:
+                    os.makedirs(path, exist_ok=True)
+                except Exception as exc:
+                    _err(sock, "新建目录失败: %s" % exc)
+                    continue
+                if not os.path.isdir(path):
+                    _err(sock, "新建目录失败: 创建后目录不存在: %s" % path)
+                else:
+                    _send(sock, "OK")
             elif cmd == "RM":
                 path = _unb64(parts[1])
-                if _isdir(path):
-                    # 不要 ignore_errors：删除失败必须回 ERR（PS 版同样回 ERR）
-                    shutil.rmtree(path)
-                elif os.path.exists(path):
-                    os.remove(path)
-                _send(sock, "OK")
-            elif cmd == "REN":
-                # shutil.move 可跨卷（os.replace 跨盘会直接失败）
-                shutil.move(_unb64(parts[1]), _unb64(parts[2]))
-                _send(sock, "OK")
-            elif cmd == "CP":
-                src = _unb64(parts[1])
-                dst = _unb64(parts[2])
-                if _isdir(src):
-                    shutil.copytree(src, dst, dirs_exist_ok=True)
+                try:
+                    if _isdir(path):
+                        # 不要 ignore_errors：删除失败必须回 ERR（PS 版同样回 ERR）
+                        _force_remove_tree(path)
+                    elif os.path.exists(path):
+                        os.remove(path)
+                    else:
+                        raise OSError("路径不存在: %s" % path)
+                except Exception as exc:
+                    _err(sock, "删除失败: %s" % exc)
+                    continue
+                if os.path.exists(path):
+                    _err(sock, "删除未完成，路径仍存在（被占用或无权限）: %s" % path)
                 else:
-                    shutil.copy2(src, dst)
-                _send(sock, "OK")
+                    _send(sock, "OK")
+            elif cmd == "REN":
+                src, dst = _unb64(parts[1]), _unb64(parts[2])
+                try:
+                    # shutil.move 可跨卷（os.replace 跨盘会直接失败）
+                    shutil.move(src, dst)
+                except Exception as exc:
+                    _err(sock, "改名/移动失败: %s" % exc)
+                    continue
+                if not os.path.exists(dst):
+                    _err(sock, "移动后目标不存在: %s" % dst)
+                else:
+                    _send(sock, "OK")
+            elif cmd == "CP":
+                src, dst = _unb64(parts[1]), _unb64(parts[2])
+                try:
+                    if _isdir(src):
+                        shutil.copytree(src, dst, dirs_exist_ok=True)
+                    else:
+                        shutil.copy2(src, dst)
+                except Exception as exc:
+                    _err(sock, "复制失败: %s" % exc)
+                    continue
+                if not os.path.exists(dst):
+                    _err(sock, "复制后目标不存在: %s" % dst)
+                else:
+                    _send(sock, "OK")
             elif cmd == "BYE":
                 break
             else:
