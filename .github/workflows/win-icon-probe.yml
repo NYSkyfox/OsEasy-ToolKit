@@ -1,0 +1,39 @@
+name: win-icon-probe
+
+# shell 图标整条链（SHGetFileInfoW / GetIconInfo / GetDIBits / PNG 编码）只有 Windows
+# 有；Linux 上只能验证「不崩、退化成无图标」。这里在真机上确认每种扩展名都取得到，
+# 且 PNG 能被正确解出（宽高、不透明像素占比）。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/win-icon-probe.yml'
+      - 'ci/icon_probe.py'
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+      PYTHONPATH: toolkit
+    steps:
+      - uses: actions/checkout@v4
+      - name: 环境
+        shell: pwsh
+        run: |
+          python -c "import sys;print('Python',sys.version)"
+          (Get-WmiObject Win32_OperatingSystem).Caption
+      - name: 图标探针
+        shell: pwsh
+        run: python ci/icon_probe.py --json-out icon.json
+      - name: 汇总
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path icon.json) {
+            '```json' | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            Get-Content icon.json | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            '```' | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          }
