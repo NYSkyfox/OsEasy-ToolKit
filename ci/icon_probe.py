@@ -58,8 +58,12 @@ def png_info(data):
                 transparent += 1
             else:
                 opaque += 1
+    # 第一个像素的原始 RGBA：全透明故障时靠它判断是「alpha 通道没读到」还是
+    # 「掩码判断反了」，比只看 alpha_ratio 有用
+    first = tuple(raw[1:5]) if raw else ()
     return {"ok": True, "width": width, "height": height, "bytes": len(data),
             "opaque": opaque, "transparent": transparent,
+            "first_pixel_rgba": list(first),
             "alpha_ratio": round(opaque / float(max(1, opaque + transparent)), 3)}
 
 
@@ -95,6 +99,13 @@ def main(argv=None):
     bad = [k for k, v in report["files"].items() if not v.get("ok")]
     if report["available"] and bad:
         print("有图标取不到: %s" % bad, file=sys.stderr)
+        return 1
+    # 全透明 = 图标在界面上等于不存在，必须当失败处理（第一版就是栽在这里：
+    # PNG 合法、尺寸正确、alpha_ratio 却是 0，只看 ok 字段完全发现不了）
+    blank = [k for k, v in report["files"].items()
+             if v.get("ok") and not v.get("alpha_ratio")]
+    if report["available"] and blank:
+        print("图标内容全透明（读到了但画不出来）: %s" % blank, file=sys.stderr)
         return 1
     return 0
 

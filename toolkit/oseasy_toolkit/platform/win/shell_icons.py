@@ -168,22 +168,40 @@ def _hicon_to_rgba(hicon):
         colour = b""
         if info.hbmColor:
             colour = _read_bitmap(info.hbmColor, width, height, 32)
-        mask = _read_bitmap(info.hbmMask, width, height, 1) if info.hbmMask else b""
-        mask_stride = ((width + 31) // 32) * 4
+        # 掩码也按 32bpp 读：GetDIBits 会替我们做 1bpp→32bpp 的转换，
+        # 省掉手工构造 bmiColors 调色板（少了它，1bpp 的 GetDIBits 直接失败）。
+        # 转换后：掩码位 1 → 白色(非零) = 透明；位 0 → 黑色 = 不透明。
+        mask = b""
+        if info.hbmMask:
+            mask = _read_bitmap(info.hbmMask, width, height, 32)
+
+        # 关键判断：不是所有图标都有 alpha 通道。
+        # 32 位图标（现代）alpha 里带透明信息；24 位 + 掩码的老图标，颜色位图的
+        # alpha 全是 0，透明信息只在掩码里。第一版没做这个区分，于是所有图标都
+        # 被读成 alpha=0 —— PNG 合法、尺寸也对，但整张图全透明，界面上等于没有图标
+        # （GitHub windows-latest 上 alpha_ratio=0.0 就是这么发现的）。
+        has_alpha = False
+        for i in range(3, len(colour), 4):
+            if colour[i]:
+                has_alpha = True
+                break
+
         out = bytearray(width * height * 4)
         for y in range(height):
-            cbase = y * width * 4
-            mbase = y * mask_stride
+            crow = y * width * 4
             for x in range(width):
                 o = (y * width + x) * 4
                 if colour:
-                    b, g, r, a = colour[cbase + x * 4:cbase + x * 4 + 4]
+                    b, g, r, a = colour[crow + x * 4:crow + x * 4 + 4]
                 else:
                     b = g = r = a = 0
-                if mask and mbase + (x // 8) < len(mask):
-                    bit = (mask[mbase + (x // 8)] >> (7 - (x % 8))) & 1
-                    if bit:
-                        a = 0            # 掩码为 1 = 透明（老式 16 色图标没有 alpha）
+                if not has_alpha:
+                    if mask:
+                        m = crow + x * 4
+                        transparent = bool(mask[m] or mask[m + 1] or mask[m + 2])
+                        a = 0 if transparent else 255
+                    else:
+                        a = 255
                 out[o:o + 4] = bytes((r, g, b, a))
         return width, height, bytes(out)
     finally:
