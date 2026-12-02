@@ -51,10 +51,12 @@ def png_info(data):
         return {"ok": False, "reason": "IDAT 解不开: %s" % exc}
     stride = width * 4 + 1
     opaque = transparent = 0
+    colours = set()
     for row in range(height):
         line = raw[row * stride + 1:(row + 1) * stride]
-        for i in range(3, len(line), 4):
-            if line[i] == 0:
+        for x in range(0, len(line), 4):
+            colours.add(bytes(line[x:x + 4]))
+            if line[x + 3] == 0:
                 transparent += 1
             else:
                 opaque += 1
@@ -64,6 +66,7 @@ def png_info(data):
     return {"ok": True, "width": width, "height": height, "bytes": len(data),
             "opaque": opaque, "transparent": transparent,
             "first_pixel_rgba": list(first),
+            "distinct_colours": len(colours),
             "alpha_ratio": round(opaque / float(max(1, opaque + transparent)), 3)}
 
 
@@ -106,6 +109,12 @@ def main(argv=None):
              if v.get("ok") and not v.get("alpha_ratio")]
     if report["available"] and blank:
         print("图标内容全透明（读到了但画不出来）: %s" % blank, file=sys.stderr)
+        return 1
+    # 纯色 = 位图没读到（GetDIBits 失败时全是 0），比 alpha 检查更早暴露问题
+    flat = [k for k, v in report["files"].items()
+            if v.get("ok") and v.get("distinct_colours", 0) <= 1]
+    if report["available"] and flat:
+        print("图标是纯色（位图没读到）: %s" % flat, file=sys.stderr)
         return 1
     return 0
 

@@ -105,6 +105,9 @@ def _load():
                                  wintypes.UINT]
     _gdi32.GetDIBits.restype = ctypes.c_int
     _gdi32.DeleteObject.argtypes = [ctypes.c_void_p]
+    _gdi32.CreateCompatibleDC.argtypes = [ctypes.c_void_p]
+    _gdi32.CreateCompatibleDC.restype = ctypes.c_void_p
+    _gdi32.DeleteDC.argtypes = [ctypes.c_void_p]
     # 结构体类存到模块级：每次 _fetch 都要 new 一个实例，别再从 DLL 对象上翻
     _SH_FILEINFO = SHFILEINFOW
     _ICON_INFO = ICONINFO
@@ -144,8 +147,17 @@ def _read_bitmap(hbm, width, height, bpp):
     header.biCompression = BI_RGB
     stride = ((width * bpp + 31) // 32) * 4
     buf = ctypes.create_string_buffer(stride * height)
-    got = _gdi32.GetDIBits(None, hbm, 0, height, buf,
-                           ctypes.byref(header), DIB_RGB_COLORS)
+    # 必须给一个兼容 DC：图标里的位图是 DDB（设备相关位图），GetDIBits 只有在
+    # 目标是 DIB section 时才允许 hdc=NULL。传 NULL 会静默失败并返回 0，
+    # 于是整张图读成 0 —— 表现为「PNG 合法、尺寸正确、内容纯黑」。
+    hdc = _gdi32.CreateCompatibleDC(None)
+    if not hdc:
+        return b""
+    try:
+        got = _gdi32.GetDIBits(hdc, hbm, 0, height, buf,
+                               ctypes.byref(header), DIB_RGB_COLORS)
+    finally:
+        _gdi32.DeleteDC(hdc)
     if got == 0:
         return b""
     return buf.raw
