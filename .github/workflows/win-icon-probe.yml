@@ -27,7 +27,17 @@ jobs:
           (Get-WmiObject Win32_OperatingSystem).Caption
       - name: 图标探针
         shell: pwsh
-        run: python ci/icon_probe.py --json-out icon.json
+        run: python ci/icon_probe.py --json-out icon.json --dump-dir icons
+      # 数值只能证明"不是纯色/不是全透明"；颜色对不对必须看图。
+      # 把每个图标原样存成 PNG 传回来，肉眼核对文件夹是不是黄色的。
+      - name: 上传图标
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: icons
+          path: icons/
+          if-no-files-found: warn
+          retention-days: 7
       - name: 汇总
         if: always()
         shell: pwsh
