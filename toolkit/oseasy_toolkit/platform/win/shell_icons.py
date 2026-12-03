@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import sys
 
 from oseasy_toolkit.core import png
@@ -240,21 +241,22 @@ def icon_png(name_or_key):
     return data
 
 
-def _fetch(key):
+def icon_png_for(path, is_dir=False, use_attributes=True):
+    """低层入口：按给定路径/属性取图标 PNG。取不到返回 b""。
+
+    is_dir 只影响 dwFileAttributes；use_attributes=False 时要求 path 真实存在，
+    换来的是「用户本机那种类型」的真实图标（例如他会话里的文件夹图标可能被
+    主题改过）。探针与自检都走这个入口，避免两处各写一份 SHGetFileInfo 调用。
+    """
     _load()
     if _shell32 is None:
         return b""
-    is_dir = key == DIR_KEY
-    if is_dir:
-        path = ""
-        attrs = FILE_ATTRIBUTE_DIRECTORY
-    else:
-        # 造一个假文件名交给 shell：它只看扩展名，配合 USEFILEATTRIBUTES 不会碰磁盘
-        path = "x" + key
-        attrs = FILE_ATTRIBUTE_NORMAL
+    attrs = FILE_ATTRIBUTE_DIRECTORY if is_dir else FILE_ATTRIBUTE_NORMAL
+    flags = SHGFI_ICON | SHGFI_SMALLICON
+    if use_attributes:
+        flags |= SHGFI_USEFILEATTRIBUTES
     info = _SH_FILEINFO()
-    flags = SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES
-    if not _shell32.SHGetFileInfoW(path, attrs, ctypes.byref(info),
+    if not _shell32.SHGetFileInfoW(path or "", attrs, ctypes.byref(info),
                                    ctypes.sizeof(info), flags):
         return b""
     hicon = info.hIcon
@@ -269,9 +271,48 @@ def _fetch(key):
         _user32.DestroyIcon(hicon)
 
 
+#: 「文件夹」图标的候选取法，按可靠性排序；folder_icon_png() 依次尝试。
+#: 真机上必须用一条**真实存在的目录**（默认 %SystemRoot%）：
+#:   * 传空路径 + FILE_ATTRIBUTE_DIRECTORY 时，Windows 会给出盘符/未知设备图标
+#:     （用户反馈的就是这个：文件夹显示成 C 盘那种图标）；
+#:   * 传一个不存在的目录名也一样，shell 只能退回通用图标。
+FOLDER_PATHS = ("SystemRoot", "windir", "ProgramFiles")
+
+
+def folder_icon_png():
+    """目录图标：优先用真实存在的系统目录，拿不到再退回假路径。
+
+    为什么不是「造一个假目录名交给 USEFILEATTRIBUTES」：试过，Windows 对目录
+    不看扩展名，只按属性查表，假路径反而可能落到驱动器的通用图标上。
+    """
+    seen = set()
+    for key in FOLDER_PATHS:
+        path = os.environ.get(key) or ""
+        if path and path not in seen and os.path.isdir(path):
+            seen.add(path)
+            data = icon_png_for(path, is_dir=True, use_attributes=False)
+            if data:
+                return data
+    # 系统目录都取不到（几乎不会发生）：留一个显式兜底，别静默返回空
+    for guess in ("C:" + chr(92) + "Windows", "C:" + chr(92) + "Program Files"):
+        if os.path.isdir(guess):
+            data = icon_png_for(guess, is_dir=True, use_attributes=False)
+            if data:
+                return data
+    return icon_png_for("folder", is_dir=True, use_attributes=True)
+
+
+def _fetch(key):
+    if key == DIR_KEY:
+        return folder_icon_png()
+    # 造一个假文件名交给 shell：它只看扩展名，配合 USEFILEATTRIBUTES 不会碰磁盘
+    return icon_png_for("x" + key, is_dir=False, use_attributes=True)
+
+
 def clear_cache():
     """清缓存（DPI 变化后图标尺寸会变，需要重新取）。"""
     _cache.clear()
 
 
-__all__ = ["available", "small_icon_size", "icon_png", "clear_cache", "DIR_KEY"]
+__all__ = ["available", "small_icon_size", "icon_png", "icon_png_for",
+           "folder_icon_png", "FOLDER_PATHS", "clear_cache", "DIR_KEY"]
