@@ -4550,3 +4550,84 @@ put_file/op` 包装成 HTTP：
 - Explorer 的兼容性有已知风险：它对 `PROPFIND` 的属性集很挑，某些 Windows 版本会额外请求
   `quota-available-bytes` 等属性；本实现靠「不认识的属性回 200 空值」蒙混，是否够用需要
   在真机上开一次资源管理器才算数。
+## 69. 文件夹图标显示成盘符图标（1.25.1，真机 bug）
+
+### 症状
+
+用户反馈：9030 → SYSTEM Agent → 文件浏览里，**文件图标正常，文件夹却是 Windows Logo / 盘符那种图标**，
+不是黄色文件夹。
+
+### 根因：给目录传了空路径
+
+`platform/win/shell_icons.py` 里取目录图标用的是：
+
+```python
+SHGetFileInfoW("", FILE_ATTRIBUTE_DIRECTORY, ..., SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES)
+```
+
+当时想的是「目录不看扩展名，路径给空就行，反正有 USEFILEATTRIBUTES 不会碰磁盘」。
+**但空路径会被 shell 当成「盘根」**，于是返回驱动器图标。Linux 上完全测不出来：那边压根没有
+shell 图标，走的是退化路径（返回 none），截图里也看不到图标。
+
+### 用 CI 把几种取法实测了一遍
+
+在 windows-latest 上对同一批候选逐个取图标，解码 PNG 后统计「黄色像素占比」
+（`yellow_ratio`：R>140 且 R+G>2B+60 的像素 / 不透明像素）：
+
+| 取法 | PNG 字节 | 颜色数 | yellow_ratio | 结论 |
+| --- | --- | --- | --- | --- |
+| **`""` + DIRECTORY**（旧实现） | 404 | 65 | **0.0** | 盘符 / Logo 图标 ← 就是这个 bug |
+| `"C:\\"` + DIRECTORY | 404 | 65 | 0.0 | 与空路径**完全相同**，证实空路径等于盘根 |
+| `"folder"` + DIRECTORY | 604 | 148 | 1.0 | 黄色文件夹 |
+| `C:\\Windows` + DIRECTORY | 604 | 148 | 1.0 | 黄色文件夹 |
+| `C:\\Windows` 真实目录（不带 USEFILEATTRIBUTES） | 604 | 148 | 1.0 | 黄色文件夹 |
+
+两行 404 字节的数据是关键证据：空路径与 `C:\\` 得到**逐字节相同**的图标，不是巧合，
+说明 shell 把空字符串按盘根解析了。
+
+### 修法
+
+`folder_icon_png()` 优先用**真实存在的系统目录**（`%SystemRoot%` → `%windir%` →
+`%ProgramFiles%`），并且**不带** `USEFILEATTRIBUTES`——这样拿到的是「本机这种类型的真实图标」，
+用户改过文件夹外观也跟着走；都取不到才退回 `"folder"` 这个假名 + 属性查询。
+
+```python
+FOLDER_PATHS = ("SystemRoot", "windir", "ProgramFiles")
+```
+
+同时把底层取图收敛成一个入口 `icon_png_for(path, is_dir, use_attributes)`，探针、自检与
+正式代码共用同一段 `SHGetFileInfo` 调用，不再各写一份。
+
+### 探针加了硬门禁
+
+`scripts/ci/icon_probe.py` 现在会把六种取法全跑一遍写进 `folder_strategies`，并对**最终选用**的
+图标断言 `yellow_ratio >= 0.15`：
+
+```text
+文件夹图标不是黄色（更像盘符图标）：yellow_ratio=0.0，各取法见 folder_strategies
+```
+
+之前的探针只查「全透明」与「纯色」，而这次的 bug 图标既不透明也不是纯色（65 种颜色），
+所以那种检查方式根本发现不了——必须看**色相**。
+
+### 回归测试
+
+新增 `目录图标取法(不给目录传空路径)`：
+
+- `FOLDER_PATHS` 不能有空串；
+- 用替身记录 `folder_icon_png()` 实际传下去的每个路径，**都必须非空且 is_dir=True**；
+- `DIR_KEY` 必须走 `folder_icon_png`，不能走通用文件那条路；
+- 文件那条路仍要带 `USEFILEATTRIBUTES`（远端文件本机不存在，不能碰磁盘）。
+
+### 自检
+
+207 模块 0 违规、`--selftest` OK、`smoke.py` ALL PASS、`gui_smoke.py` OK、22 张截图一致。
+
+### 本版未能在本机验证的
+
+- 修好后的**视觉结果**仍只能在真机确认：Linux 上 `folder_icon_png()` 直接返回空（走退化路径），
+  自检只能证明「调用参数正确」。CI 已证明同样参数在 Windows 上得到 yellow_ratio 1.0 的图标，
+  但你那台机器的主题/自定义文件夹外观是否影响结果，需要你刷一次页面看一眼。
+- 如果目标机的文件夹图标被定制过（比如某个目录设了自定义图标），本工具统一用
+  `%SystemRoot%` 的图标，不会跟随每个目录的个性化外观——那样要为每个目录单独取图标，
+  代价太高且远端路径在本机并不存在。

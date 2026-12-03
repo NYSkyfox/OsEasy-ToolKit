@@ -63,10 +63,21 @@ def png_info(data):
     # 第一个像素的原始 RGBA：全透明故障时靠它判断是「alpha 通道没读到」还是
     # 「掩码判断反了」，比只看 alpha_ratio 有用
     first = tuple(raw[1:5]) if raw else ()
+    # 黄色占比：Windows 的文件夹图标是黄橙色；盘符图标是灰蓝色。
+    # 真机 bug 就是"文件夹显示成盘符图标"，只看 alpha/颜色数发现不了，必须看色相。
+    yellowish = 0
+    for row in range(height):
+        line = raw[row * stride + 1:(row + 1) * stride]
+        for x in range(0, len(line), 4):
+            r, g, b, a = line[x], line[x + 1], line[x + 2], line[x + 3]
+            if a and r > 140 and g > 90 and r + g > 2 * b + 60 and r >= g:
+                yellowish += 1
+    total = max(1, opaque)
     return {"ok": True, "width": width, "height": height, "bytes": len(data),
             "opaque": opaque, "transparent": transparent,
             "first_pixel_rgba": list(first),
             "distinct_colours": len(colours),
+            "yellow_ratio": round(yellowish / float(total), 3),
             "alpha_ratio": round(opaque / float(max(1, opaque + transparent)), 3)}
 
 
@@ -94,6 +105,27 @@ def main(argv=None):
         first = shell_icons.icon_png(".txt")
         second = shell_icons.icon_png(".txt")
         report["cache_stable"] = first == second
+
+        # ---- 文件夹图标：几种取法逐个实测，选出真正给出黄色文件夹的那一种 ----
+        # 现场 bug：传空路径 + FILE_ATTRIBUTE_DIRECTORY 时 Windows 给的是盘符图标。
+        strategies = (
+            ("empty+attr", "", True, True),
+            ("folder-fake+attr", "folder", True, True),
+            ("drive-root+attr", "C:" + chr(92), True, True),
+            ("systemroot+attr", os.environ.get("SystemRoot", ""), True, True),
+            ("systemroot-real", os.environ.get("SystemRoot", ""), True, False),
+            ("windir-real", os.environ.get("windir", ""), True, False),
+        )
+        folder = {}
+        for label, path, is_dir, use_attr in strategies:
+            data = shell_icons.icon_png_for(path, is_dir=is_dir,
+                                            use_attributes=use_attr)
+            info = png_info(data)
+            info["path"] = path
+            folder[label] = info
+        report["folder_strategies"] = folder
+        chosen = png_info(shell_icons.folder_icon_png())
+        report["folder_chosen"] = chosen
     text = json.dumps(report, ensure_ascii=False, indent=1)
     print(text)
     if args.json_out:
@@ -116,6 +148,14 @@ def main(argv=None):
     if report["available"] and flat:
         print("图标是纯色（位图没读到）: %s" % flat, file=sys.stderr)
         return 1
+    # 文件夹图标必须是黄色：现场 bug 是它被盘符图标顶替，只看 alpha 发现不了
+    if report["available"]:
+        chosen = report.get("folder_chosen") or {}
+        ratio = chosen.get("yellow_ratio") or 0
+        if ratio < 0.15:
+            print("文件夹图标不是黄色（更像盘符图标）：yellow_ratio=%s，各取法见 "
+                  "folder_strategies" % ratio, file=sys.stderr)
+            return 1
     return 0
 
 

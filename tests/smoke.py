@@ -4608,6 +4608,71 @@ def _mount_probe():
     mount_cases.test_mount_service_probe()
 
 
+
+def test_folder_icon_strategy():
+    """目录图标不能传空路径：真机上空路径会让 shell 返回盘符图标。
+
+    GitHub windows-latest 实测（run 47136641725）：
+      "" + DIRECTORY        -> 404 字节、65 色、yellow_ratio 0.0（盘符/Logo 图标）
+      "C:" + 反斜杠 + DIRECTORY -> 完全相同的 404/65/0.0（说明空路径等价于盘根）
+      "folder" + DIRECTORY  -> 604 字节、148 色、yellow_ratio 1.0（黄色文件夹）
+      C:\\Windows 真实目录   -> 604/148/1.0
+    所以这里锁住两件事：**不给目录传空路径**、**DIR_KEY 走 folder_icon_png**。
+    """
+    from oseasy_toolkit.platform.win import shell_icons
+
+    # ① 候选路径表里不能有空串（空串就是这次的 bug 源头）
+    assert shell_icons.FOLDER_PATHS, "文件夹图标的候选路径不能为空"
+    for key in shell_icons.FOLDER_PATHS:
+        assert key and key.strip(), repr(key)
+
+    # ② 记下 folder_icon_png 实际传下去的每一个路径，必须都非空
+    calls = []
+    real_for = shell_icons.icon_png_for
+
+    def spy(path, is_dir=False, use_attributes=True):
+        calls.append({"path": path, "is_dir": is_dir, "attr": use_attributes})
+        return b"PNG"
+
+    shell_icons.icon_png_for = spy
+    try:
+        data = shell_icons.folder_icon_png()
+    finally:
+        shell_icons.icon_png_for = real_for
+    assert data == b"PNG"
+    assert calls, "没有尝试任何路径"
+    for one in calls:
+        assert one["path"].strip(), "给目录传了空路径（会拿到盘符图标）: %r" % one
+        assert one["is_dir"] is True, one
+
+    # ③ DIR_KEY 必须走 folder_icon_png，而不是通用文件那条路
+    shell_icons.clear_cache()
+    hits = []
+    real_folder = shell_icons.folder_icon_png
+    shell_icons.folder_icon_png = lambda: hits.append(1) or b"DIRPNG"
+    try:
+        assert shell_icons.icon_png(shell_icons.DIR_KEY) == b"DIRPNG"
+    finally:
+        shell_icons.folder_icon_png = real_folder
+        shell_icons.clear_cache()
+    assert hits, "DIR_KEY 没有走 folder_icon_png"
+
+    # ④ 文件那条路仍要带 USEFILEATTRIBUTES（不碰磁盘，远端文件本机不存在）
+    file_calls = []
+
+    def spy_file(path, is_dir=False, use_attributes=True):
+        file_calls.append((path, is_dir, use_attributes))
+        return b"F"
+
+    shell_icons.icon_png_for = spy_file
+    try:
+        shell_icons.clear_cache()
+        assert shell_icons.icon_png(".txt") == b"F"
+    finally:
+        shell_icons.icon_png_for = real_for
+        shell_icons.clear_cache()
+    assert file_calls == [("x.txt", False, True)], file_calls
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4715,6 +4780,7 @@ def main():
     check("挂载三方案(命令构造/错误翻译/盘符)", _mount_domain)
     check("WebDAV 代理端点(PROPFIND/Range/PUT/LOCK/只读)", _mount_webdav)
     check("挂载前置体检(Agent/WebClient/目标校验)", _mount_probe)
+    check("目录图标取法(不给目录传空路径)", test_folder_icon_strategy)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:
