@@ -4673,6 +4673,54 @@ def test_folder_icon_strategy():
         shell_icons.clear_cache()
     assert file_calls == [("x.txt", False, True)], file_calls
 
+
+def test_remote_parent_boundary():
+    """「上一级」的边界：盘根与 UNC 共享都要停下来，且再点不变（幂等）。
+
+    现场问题：文件浏览里连点「上一层」，UNC 路径会越过共享退成单个反斜杠，
+    而单个反斜杠不是合法远端路径——PowerShell 当它是「当前驱动器根」，
+    于是从目标共享目录莫名掉到 C 盘根，并且再也回不去。
+    """
+    from oseasy_toolkit.features.agent.paths import remote_parent
+
+    bs = chr(92)
+    drive = "C:" + bs
+    unc = bs * 2 + "10.13.0.5" + bs + "C$"
+
+    # ① 盘符路径：逐级向上，最终停在盘根
+    path = "C:" + bs + "Windows" + bs + "Temp"
+    walked = [path]
+    for _ in range(8):
+        nxt = remote_parent(walked[-1])
+        walked.append(nxt)
+        if nxt == walked[-2]:
+            break
+    assert walked[-1] == drive, walked
+    assert remote_parent(drive) == drive, "盘根必须幂等"
+    assert walked.count(drive) >= 2, walked
+
+    # ② UNC：共享就是边界，绝不能退到 host 或单个反斜杠
+    path = unc + bs + "Windows" + bs + "System32"
+    walked = [path]
+    for _ in range(8):
+        nxt = remote_parent(walked[-1])
+        walked.append(nxt)
+        if nxt == walked[-2]:
+            break
+    assert walked[-1] == unc, walked
+    assert remote_parent(unc) == unc, "共享层必须幂等"
+    for step in walked:
+        assert step.startswith(bs * 2) or step == bs, step
+        assert step != bs, "退到了单个反斜杠（旧 bug）: %s" % walked
+
+    # ③ 共享根下的第一层，一步就回到共享
+    assert remote_parent(unc + bs + "data") == unc
+    # ④ 空/根输入不炸
+    assert remote_parent("") == bs
+    assert remote_parent(bs) == bs
+    # ⑤ 正斜杠写法等价（远端是 Windows，但用户可能粘 / 分隔的路径）
+    assert remote_parent("C:/Windows/System32") == "C:" + bs + "Windows"
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4781,6 +4829,7 @@ def main():
     check("WebDAV 代理端点(PROPFIND/Range/PUT/LOCK/只读)", _mount_webdav)
     check("挂载前置体检(Agent/WebClient/目标校验)", _mount_probe)
     check("目录图标取法(不给目录传空路径)", test_folder_icon_strategy)
+    check("上一层边界(盘根/UNC 共享幂等)", test_remote_parent_boundary)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:
