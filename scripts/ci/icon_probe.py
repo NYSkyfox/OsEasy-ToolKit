@@ -84,6 +84,8 @@ def png_info(data):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="shell 图标管线探针")
     ap.add_argument("--json-out", default="")
+    ap.add_argument("--dump-dir", default="",
+                    help="把每个图标写成 PNG（配合 artifact 上传，肉眼核对颜色）")
     args = ap.parse_args(argv)
     _utf8_stdout()
 
@@ -124,8 +126,34 @@ def main(argv=None):
             info["path"] = path
             folder[label] = info
         report["folder_strategies"] = folder
+        report["_strategies"] = [list(one) for one in strategies]
         chosen = png_info(shell_icons.folder_icon_png())
         report["folder_chosen"] = chosen
+    # 把图标原样落盘：数值只能证明"不是纯色/不是全透明"，
+    # 颜色对不对（是不是黄色文件夹）必须看图。
+    if args.dump_dir:
+        os.makedirs(args.dump_dir, exist_ok=True)
+        for key in (".txt", ".png", ".exe", ".dll", ".zip", ".pdf", "",
+                    shell_icons.DIR_KEY):
+            data = shell_icons.icon_png(key)
+            name = "dir.png" if key == shell_icons.DIR_KEY else (
+                "noext.png" if not key else key.lstrip(".") + ".png")
+            if data:
+                with open(os.path.join(args.dump_dir, "type-" + name), "wb") as fh:
+                    fh.write(data)
+        for label, path, is_dir, use_attr in report.get("_strategies", ()):
+            data = shell_icons.icon_png_for(path, is_dir=is_dir,
+                                            use_attributes=use_attr)
+            if data:
+                with open(os.path.join(args.dump_dir, "folder-%s.png" % label),
+                          "wb") as fh:
+                    fh.write(data)
+        data = shell_icons.folder_icon_png()
+        if data:
+            with open(os.path.join(args.dump_dir, "folder-CHOSEN.png"), "wb") as fh:
+                fh.write(data)
+
+    report.pop("_strategies", None)
     text = json.dumps(report, ensure_ascii=False, indent=1)
     print(text)
     if args.json_out:

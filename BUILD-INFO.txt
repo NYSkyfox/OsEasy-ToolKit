@@ -1,7 +1,7 @@
 包名: OsEasy-ToolKit
-版本: 1.25.1
-打包时间: 2026-12-03 23:25:20
-文件数: 322
+版本: 1.25.2
+打包时间: 2026-12-03 23:58:06
+文件数: 323
 运行要求: Python 3.8+，GUI 需 tkinter
 入口: python3 main.py（无参=GUI）/ python3 main.py <子命令>（CLI）
 兼容: python3 run_gui.py、python3 -m oseasy_toolkit 仍可用

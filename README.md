@@ -3542,6 +3542,31 @@ python3 main.py unlock --run kbd_release,desk_unlock
 python3 main.py unlock --run all --dry-run # 只看会跑哪些
 ```
 
+
+### 视觉核验：把图标存成 PNG 传回来
+
+数值能证明「不是纯色、不是全透明」，但**证明不了颜色对不对**——这次的 bug 图标有 65 种颜色、
+alpha 正常，只有看色相才发现。所以在探针里加了 `--dump-dir`：把每个图标原样写成 PNG，
+工作流用 `actions/upload-artifact` 传回来，下载后直接看图。
+
+<p align="center">
+  <img src="docs/screenshot-icon-check.png" alt="Windows 真机取到的图标（8 倍放大）" width="760">
+</p>
+
+这张图就是 windows-latest 上的实拍（8 倍最近邻放大）：
+
+| 图标 | 内容 | 结论 |
+| --- | --- | --- |
+| `folder-CHOSEN` | 黄色文件夹 | 当前实现 |
+| `folder-empty+attr` | 蓝方块 + 灰硬盘 | **旧实现**，就是用户看到的样子 |
+| `folder-drive-root+attr` | 与上一张逐像素相同 | 证实空路径等于盘根 |
+| `folder-systemroot-real` / `windir-real` / `folder-fake+attr` | 黄色文件夹 | 三种可用取法 |
+| `type-dir` | 黄色文件夹 | 列表里真正用的那个 |
+| `type-*` | dll 齿轮 / exe 窗口 / PDF / PNG / TXT / ZIP | 文件图标都正常 |
+
+有了这条通道，「图标对不对」这类问题以后不必等真机反馈：推一次工作流、下载 artifact、
+看图即可判定。
+
 ### 自检
 
 新增 4 条：动作表（分组/顺序/未知键/默认勾选）、网络策略块布局与「整块清零才算放行」、执行器（假后端 + 单步异常不拖垮整批）、`unlock` 子命令接口。
