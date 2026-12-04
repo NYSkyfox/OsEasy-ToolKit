@@ -548,7 +548,46 @@ def main():
         atab._mode_changed()
         assert atab._mode() == "python", atab._mode()
         assert str(atab.cb_interp.cget("state")) == "readonly"
-        assert "Python" in atab.lbl_mode_hint.cget("text")
+        # 1.26.0：长说明进悬停提示，界面上由折叠区摘要交代当前模式
+        assert "Python" in atab.lbl_summary.cget("text"), atab.lbl_summary.cget("text")
+
+
+        # ---- 1.26.0 布局：命令栏一行 + 高级设置折叠 + 日志常驻 + 进度按需 ----
+        # 私有方法在 AgentPanel 上（atab 只是转发属性的外壳）
+        panel = atab.agent_panel
+        # ① 折叠区默认收起，摘要行交代当前配置
+        assert atab.v_adv.get() is False
+        assert atab.adv.winfo_manager() == "", "高级设置默认应收起"
+        summary = atab.lbl_summary.cget("text")
+        assert "端口" in summary and "等待" in summary, summary
+        atab.v_adv.set(True)
+        panel._toggle_adv()
+        assert atab.adv.winfo_manager() == "grid", "展开后应显示"
+        atab.v_adv.set(False)
+        panel._toggle_adv()
+        assert atab.adv.winfo_manager() == "", "收起后应隐藏"
+        # ② 取消按钮只在投放过程中出现
+        assert atab.btn_cancel.winfo_manager() == "", "空闲时取消按钮不该占位"
+        panel._show_cancel(True)
+        assert atab.btn_cancel.winfo_manager() == "grid"
+        panel._show_cancel(False)
+        assert atab.btn_cancel.winfo_manager() == ""
+        # ③ 会话日志不再是页签，而是底部面板
+        tabs = [atab.agent_nb.tab(i, "text") for i in range(len(atab.agent_nb.tabs()))]
+        assert tabs == ["命令终端", "文件浏览"], tabs
+        assert atab.split.winfo_class() == "TPanedwindow"
+        assert len(atab.split.panes()) == 2, atab.split.panes()
+        # ④ 进度条空闲时不占高度
+        assert atab.prog.winfo_manager() == "", "空闲进度条仍在布局里"
+        assert atab.lbl_xfer.winfo_manager() == ""
+        panel.xfer_start("测试传输")
+        assert atab.prog.winfo_manager() == "grid"
+        assert atab.lbl_xfer.winfo_manager() == "grid"
+        panel.xfer_done("完成")
+        assert panel._xfer_hide_id is not None, "完成后应安排收起"
+        panel._cancel_xfer_hide()
+        panel._xfer_hide()
+        assert atab.prog.winfo_manager() == "", "进度条收不回去"
 
         # 解释器路径：Python 模式下可编辑；填了绝对路径就不再提示「去探测」
         assert str(atab.e_py_exe.cget("state")) == "normal"
@@ -558,11 +597,11 @@ def main():
         assert atab.lbl_exe_hint.cget("text") == "", atab.lbl_exe_hint.cget("text")
         # 空提示必须整行撤掉，否则路径与下面勾选框之间会多一条空白带
         # 用 grid_info 而不是 winfo_ismapped：这一页此刻可能没被选中，ismapped 恒为 0
-        assert atab.lbl_exe_hint.grid_info() == {}, "空提示行没有隐藏"
+        assert atab.lbl_exe_hint.winfo_manager() == "", "空提示行没有隐藏"
         atab.v_py_exe.set("")
         atab._mode_changed()
         assert "探测" in atab.lbl_exe_hint.cget("text"), atab.lbl_exe_hint.cget("text")
-        assert atab.lbl_exe_hint.grid_info(), "有提示时这一行要显示出来"
+        assert atab.lbl_exe_hint.winfo_manager() == "pack", "有提示时这一行要显示出来"
 
         # 「探测」必须真的下发探测命令（桩掉 UDP 发送，不依赖真实目标机）
         # 「探测」不再往目标机写文件：本机起收集端口，目标机回传报告后直接弹结论窗

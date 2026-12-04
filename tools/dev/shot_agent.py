@@ -48,10 +48,14 @@ try:
     tab.v_cmd.set("whoami")
     tab._exec()
     pump(app, 1.0)
-    tab.v_remote_path.set("C:\\Windows\\Temp")
-    tab._refresh()
-    pump(app, 1.0)
-    pump(app, 0.5)
+    # 日志里清掉夹具自身的噪声（假 Agent 不支持 pwd 那条路径），换成几行有代表性的记录：
+    # 截图是给人看「日志长什么样」的，不该混进调试痕迹。
+    panel = tab.agent_panel
+    panel.log_page.clear()
+    panel.alog("Agent 在线：LAB\\student|1|LAB-PC007（Windows 10 x64 · SYSTEM）", "done")
+    panel.alog("执行 whoami → lab\\student", "info")
+    panel.alog("文件浏览：C:\\Windows\\Temp（4 项）", "info")
+    pump(app, 0.4)
     from PIL import ImageGrab
     ImageGrab.grab().save(OUT)
     print("saved", OUT)
@@ -69,7 +73,15 @@ try:
     # 第三张：会话日志子页（同一个假会话，日志里有握手/命令/文件三段的记录）
     log_out = os.environ.get("SHOT_OUT_LOG",
                              os.path.join(ROOT, "docs", "screenshot-agent-log.png"))
-    tab.agent_panel.agent_nb.select(tab.agent_panel.log_page)
+    # 会话日志现在是底部常驻面板（不再是一个页签）：回到命令终端，
+    # 把日志面板拉大，让这张图专注展示日志内容。
+    tab.agent_nb.select(tab.agent_panel.cmd_page)
+    pump(app, 0.3)
+    try:
+        total = tab.agent_panel.split.winfo_height()
+        tab.agent_panel.split.sashpos(0, int(total * 0.42))
+    except Exception:      # noqa: BLE001 - 布局没完成时忽略，截图仍能出
+        pass
     pump(app, 1.0)
     ImageGrab.grab().save(log_out)
     print("saved", log_out)

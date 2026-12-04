@@ -4435,6 +4435,30 @@ def test_agent_python_script_ops():
         assert agent.op("RM", deep) == "OK", "只读文件挡不住递归删除"
         assert not os.path.exists(deep)
 
+
+        # ⑦ 上一层的语义：客户端逐级上退，每一步都要能被 Python 版 LS 回答。
+        #    remote_parent 是共享层（PS/Python 两种模式同一份），这里验证的是
+        #    「它算出来的路径，Python 模板真的能用」——模板本身没有父目录逻辑。
+        sub = os.path.join(base, "sub1", "sub2")
+        assert agent.op("MKDIR", sub) == "OK"
+        names = [one["name"] for one in agent.ls(sub)]
+        assert names == [], names
+        # 逐级上退：sub2 -> sub1 -> data，每一级都能列出目录
+        up = sub
+        for _ in range(2):
+            up = os.path.dirname(up)
+            assert os.path.isdir(up), up
+            assert isinstance(agent.ls(up), list)
+        assert os.path.normcase(up) == os.path.normcase(base)
+        # 目录的 STAT 必须报 dir=True（客户端靠它判断「能不能进」）
+        assert agent.stat(base)["dir"] is True
+        # 不存在的目录：LS 必须报错，而不是回一个空列表（否则界面会显示"空目录"）
+        try:
+            agent.ls(os.path.join(base, "no_such_dir"))
+        except AgentError as exc:
+            assert "not a directory" in str(exc) or "not found" in str(exc), str(exc)
+        else:
+            raise AssertionError("LS 一个不存在的目录居然成功")
         # ⑥ 目录下载：只在 Windows 上跑。remote_join 用反斜杠拼远端路径（远端永远是
         #    Windows），在 Linux 上把本地路径当远端根传进去会得到 \tmp\... 这种畸形路径——
         #    那是测试写法的问题，不是产品问题，所以非 Windows 跳过；递归逻辑本身由
@@ -4721,6 +4745,44 @@ def test_remote_parent_boundary():
     # ⑤ 正斜杠写法等价（远端是 Windows，但用户可能粘 / 分隔的路径）
     assert remote_parent("C:/Windows/System32") == "C:" + bs + "Windows"
 
+
+
+def test_path_logic_is_shared():
+    """路径逻辑必须只有一份：两种模式（PS / Python）共用客户端那套。
+
+    为什么锁这条：Agent 有两份独立的目标端实现，历史上多次出现「改了 PS 忘了
+    Python」。路径拼接/上一级这类逻辑一旦被抄进模板，两种模式的行为就会重新分叉。
+    本测试断言 remote_parent 在全仓库只有 paths.py 一个定义，且两个模板都没有碰它。
+    """
+    import io as _io
+
+    pkg = os.path.join(ROOT, "oseasy_toolkit")
+    definitions = []
+    for base, _dirs, files in os.walk(pkg):
+        for name in files:
+            if not name.endswith(".py"):
+                continue
+            path = os.path.join(base, name)
+            try:
+                text = _io.open(path, encoding="utf-8").read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            if "def remote_parent(" in text:
+                definitions.append(os.path.relpath(path, ROOT).replace(os.sep, "/"))
+    assert definitions == ["oseasy_toolkit/features/agent/paths.py"], definitions
+
+    # 两个目标端模板都不许自己算父目录
+    for name in ("templates.py", "templates_py.py"):
+        path = os.path.join(pkg, "features", "agent", name)
+        text = _io.open(path, encoding="utf-8").read()
+        assert "remote_parent" not in text, "%s 不该碰父目录逻辑" % name
+
+    # GUI 是唯一调用方（两种模式都走它）
+    gui_path = os.path.join(pkg, "app", "gui", "pages", "mmpc9030", "agent",
+                            "files.py")
+    gui = _io.open(gui_path, encoding="utf-8").read()
+    assert "S.remote_parent(" in gui, "文件浏览页应调用共享的 remote_parent"
+
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -4830,6 +4892,7 @@ def main():
     check("挂载前置体检(Agent/WebClient/目标校验)", _mount_probe)
     check("目录图标取法(不给目录传空路径)", test_folder_icon_strategy)
     check("上一层边界(盘根/UNC 共享幂等)", test_remote_parent_boundary)
+    check("路径逻辑只有一份(两种模式共用)", test_path_logic_is_shared)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:

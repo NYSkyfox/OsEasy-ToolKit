@@ -10,9 +10,11 @@ from oseasy_toolkit.app.gui.common.widgets import LogPanel
 class LogPage(ttk.Frame):
     """会话日志子页：只追加的日志面板 + 清空按钮。"""
 
-    def __init__(self, parent):
-        ttk.Frame.__init__(self, parent, padding=4)
-        self.panel = LogPanel(self, height=14)
+    def __init__(self, parent, height=14):
+        # height 是「请求高度」，放在可拖动面板里时由调用方给一个小值，
+        # 否则默认 14 行会跟主工作区平分空间。
+        ttk.Frame.__init__(self, parent, padding=(0, 2))
+        self.panel = LogPanel(self, height=height)
         self.panel.pack(fill="both", expand=True)
         ttk.Button(self, text="清空",
                    command=self.panel.clear).pack(anchor="e", pady=(4, 0))

@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import os
 import threading
 import tkinter as tk
 from tkinter import ttk
@@ -86,52 +87,111 @@ class AgentPanel(ttk.Frame):
         self._xfer_busy = False
         self._closing = False      # R37：断开/退出进行中，阻止重入
         self._cancelled = False    # R37：投放途中被取消（由 _deploy_sent 回收会话）
+        self._xfer_hide_id = None  # 进度条自动收起的 after id
+        self._actual_ports = None  # 本次真正用到的端口（自动挑选时与摘要不同）
 
         self._build_deploy_bar()
 
-        # ---- 三个子页 ----
-        nb = ttk.Notebook(self)
-        nb.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        # ---- 主工作区：命令终端 / 文件浏览 ----
+        # 「会话日志」不再占一个页签：它是偶尔看一眼的内容，与终端/文件不同级。
+        # 改成底部可拖动面板后，日志始终可见，也省掉一次页签切换。
+        split = ttk.Panedwindow(self, orient="vertical")
+        split.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
+        self.split = split
+        nb = ttk.Notebook(split)
         self.agent_nb = nb
         self.cmd_page = CmdPage(nb, self)
         self.files_page = FilesPage(nb, self)
-        self.log_page = LogPage(nb)
         nb.add(self.cmd_page, text="命令终端")
         nb.add(self.files_page, text="文件浏览")
-        nb.add(self.log_page, text="会话日志")
+        logbox = ttk.Labelframe(split, text="会话日志", padding=(4, 2))
+        self.log_page = LogPage(logbox, height=6)
+        self.log_page.pack(fill="both", expand=True)
+        split.add(nb, weight=3)
+        split.add(logbox, weight=1)
+        # ttk 的 weight 只在「多余空间」分配时生效，初始位置取决于两个面板的请求高度。
+        # 这里显式把分隔条放到 70%，主工作区拿大头；只做一次，之后用户可以自己拖。
+        self._sash_done = False
+        self.after_idle(self._place_sash)
 
+        # 传输进度按需出现：空闲时整条收起，不占高度
         self.prog = ttk.Progressbar(self, mode="determinate", maximum=100)
-        self.prog.grid(row=2, column=0, sticky="we", pady=(4, 0))
+        self.prog.grid(row=4, column=0, sticky="we", pady=(4, 0))
         self.lbl_xfer = ttk.Label(self, text="", foreground="#666666")
-        self.lbl_xfer.grid(row=3, column=0, sticky="w")
-        self.rowconfigure(1, weight=1)
+        self.lbl_xfer.grid(row=5, column=0, sticky="w")
+        self.prog.grid_remove()
+        self.lbl_xfer.grid_remove()
+
+        self.rowconfigure(3, weight=1)
         self.columnconfigure(0, weight=1)
 
-    def _build_deploy_bar(self):
-        """投放与连接区：目标 / 端口 / 模式 / 解释器 / 授权。"""
-        top = ttk.LabelFrame(self, text="投放与连接", padding=6)
-        top.grid(row=0, column=0, sticky="we")
-        # 「目标/批量」可能是列表，Agent 页初值只取第一个（装配层已算好传入）
-        self.v_ahost = tk.StringVar(value=self._initial_host)
-        labeled_entry(top, "目标", self.v_ahost, width=16, row=0)
-        self.btn_deploy = ttk.Button(top, text="投放 Agent", command=self.deploy)
-        self.btn_deploy.grid(row=0, column=2, padx=(6, 2))
-        self.btn_cancel = ttk.Button(top, text="取消", width=6,
-                                     command=self.cancel_deploy, state="disabled")
-        self.btn_cancel.grid(row=0, column=3, padx=2)
-        self.btn_bye = ttk.Button(top, text="断开", width=6,
-                                  command=self.disconnect, state="disabled")
-        self.btn_bye.grid(row=0, column=4, padx=2)
-        self.lbl_state = ttk.Label(top, text="● 未连接", foreground="#666666")
-        self.lbl_state.grid(row=0, column=5, padx=(10, 4))
-        ttk.Checkbutton(top, text="已获授权", variable=self.v_auth).grid(
-            row=0, column=6, padx=(4, 0))
+    def _place_sash(self):
+        """首次布局后把「日志」压到下方约 30%（只做一次，不干扰用户拖动）。"""
+        if self._sash_done:
+            return
+        try:
+            total = self.split.winfo_height()
+            if total < 200:
+                self.app.after(80, self._place_sash)   # 还没布局完，稍后再试
+                return
+            self.split.sashpos(0, int(total * 0.82))
+            self._sash_done = True
+        except tk.TclError:
+            pass
 
-        adv = ttk.Frame(top)
-        adv.grid(row=1, column=0, columnspan=7, sticky="we", pady=(4, 0))
+    def _build_deploy_bar(self):
+        """顶部命令栏 + 可折叠的高级设置。
+
+        布局原则：
+          * 一行只放「每次都要用」的东西：目标、投放、断开、状态、授权；
+          * 端口/模式/解释器这类「配一次就不动」的收进折叠区，默认收起，
+            收起时用一行摘要交代现状，不让人猜现在是什么配置；
+          * 「取消」只在投放过程中出现，平时不占位；
+          * 长说明（IEX 兼容性、端口挑选规则）交给底部提示条，不在界面上常驻。
+        """
+        bar = ttk.Frame(self)
+        bar.grid(row=0, column=0, sticky="we")
+        self.bar = bar
+        ttk.Label(bar, text="目标").grid(row=0, column=0, sticky="w", padx=(0, 4))
+        self.v_ahost = tk.StringVar(value=self._initial_host)
+        self.e_ahost = ttk.Entry(bar, textvariable=self.v_ahost, width=16)
+        self.e_ahost.grid(row=0, column=1, sticky="w")
+        self.e_ahost.bind("<Return>", lambda _e: self.deploy())
+        self.btn_deploy = ttk.Button(bar, text="投放 Agent", command=self.deploy)
+        self.btn_deploy.grid(row=0, column=2, padx=(6, 0))
+        self.btn_cancel = ttk.Button(bar, text="取消", width=6,
+                                     command=self.cancel_deploy, state="disabled")
+        self.btn_cancel.grid(row=0, column=3, padx=(4, 0))
+        self.btn_bye = ttk.Button(bar, text="断开", width=6,
+                                  command=self.disconnect, state="disabled")
+        self.btn_bye.grid(row=0, column=4, padx=(4, 0))
+        self.btn_cancel.grid_remove()      # 平时不占位
+        self.lbl_state = ttk.Label(bar, text="● 未连接", foreground="#666666")
+        self.lbl_state.grid(row=0, column=5, padx=(12, 0), sticky="w")
+        ttk.Checkbutton(bar, text="已获授权", variable=self.v_auth).grid(
+            row=0, column=6, padx=(12, 0))
+        bar.columnconfigure(5, weight=1)
+
+        # ---- 折叠开关 + 摘要 ----
+        head = ttk.Frame(self)
+        head.grid(row=1, column=0, sticky="we", pady=(4, 0))
+        self.v_adv = tk.BooleanVar(value=False)
+        self.chk_adv = ttk.Checkbutton(head, text="高级设置", variable=self.v_adv,
+                                       command=self._toggle_adv)
+        self.chk_adv.pack(side="left")
+        self.lbl_summary = ttk.Label(head, text="", foreground="#666666")
+        self.lbl_summary.pack(side="left", padx=(10, 0))
+
+        # ---- 折叠区：端口 / 模式 / 解释器 ----
+        adv = ttk.Frame(self)
+        adv.grid(row=2, column=0, sticky="we", pady=(4, 0))
+        self.adv = adv
+
+        line1 = ttk.Frame(adv)
+        line1.pack(fill="x")
         self.v_auto_port = tk.BooleanVar(value=True)
-        ttk.Checkbutton(adv, text="自动端口", variable=self.v_auto_port,
-                        command=self._toggle_ports).grid(row=0, column=0, sticky="w")
+        ttk.Checkbutton(line1, text="自动端口", variable=self.v_auto_port,
+                        command=self._toggle_ports).pack(side="left")
         # 出厂默认值在 config/agent.py；用户改过的值存 prefs.json，prefs 优先
         self.v_http = tk.StringVar(
             value=str(prefs.get("http_port", "") or agent_cfg.HTTP_PORT_DEFAULT))
@@ -139,75 +199,104 @@ class AgentPanel(ttk.Frame):
             value=str(prefs.get("rev_port", "") or agent_cfg.REV_PORT_DEFAULT))
         self.v_wait = tk.StringVar(
             value=str(prefs.get("wait_s", "") or agent_cfg.WAIT_S_DEFAULT))
-        # R55：「回传端口」(exfil) 是幽灵功能——Agent 脚本与 AgentSession 都没用它，
-        # 输入框与端口展示一并删除，只留脚本端口/反连端口。
-        ttk.Label(adv, text="脚本HTTP").grid(row=0, column=1, padx=(8, 2))
-        self.e_http = ttk.Entry(adv, textvariable=self.v_http, width=6)
-        self.e_http.grid(row=0, column=2)
-        ttk.Label(adv, text="反连").grid(row=0, column=3, padx=(8, 2))
-        self.e_rev = ttk.Entry(adv, textvariable=self.v_rev, width=6)
-        self.e_rev.grid(row=0, column=4)
-        ttk.Label(adv, text="等待(秒)").grid(row=0, column=5, padx=(8, 2))
-        self.e_wait = ttk.Entry(adv, textvariable=self.v_wait, width=5)
-        self.e_wait.grid(row=0, column=6)
-        self.lbl_ports = ttk.Label(adv, text="端口: 自动挑选", foreground="#666666")
-        self.lbl_ports.grid(row=0, column=7, padx=(10, 0))
+        ttk.Label(line1, text="脚本HTTP").pack(side="left", padx=(12, 2))
+        self.e_http = ttk.Entry(line1, textvariable=self.v_http, width=6)
+        self.e_http.pack(side="left")
+        ttk.Label(line1, text="反连").pack(side="left", padx=(10, 2))
+        self.e_rev = ttk.Entry(line1, textvariable=self.v_rev, width=6)
+        self.e_rev.pack(side="left")
+        ttk.Label(line1, text="等待(秒)").pack(side="left", padx=(10, 2))
+        self.e_wait = ttk.Entry(line1, textvariable=self.v_wait, width=5)
+        self.e_wait.pack(side="left")
 
-        ttk.Label(adv, text="目标端模式").grid(row=2, column=0, sticky="w", pady=(4, 0))
+        line2 = ttk.Frame(adv)
+        line2.pack(fill="x", pady=(4, 0))
+        ttk.Label(line2, text="目标端模式").pack(side="left", padx=(0, 4))
         self.v_mode = tk.StringVar(
             value=str(prefs.get("mode", "") or agent_cfg.TARGET_MODE_DEFAULT))
-        self.cb_mode = ttk.Combobox(adv, textvariable=self.v_mode,
+        self.cb_mode = ttk.Combobox(line2, textvariable=self.v_mode,
                                     values=list(agent_cfg.MODE_CHOICES),
                                     state="readonly", width=11)
-        self.cb_mode.grid(row=2, column=1, columnspan=2, sticky="w", pady=(4, 0))
+        self.cb_mode.pack(side="left")
         self.cb_mode.bind("<<ComboboxSelected>>", self._mode_changed)
-        ttk.Label(adv, text="解释器").grid(row=2, column=3, padx=(8, 2), pady=(4, 0))
+        ttk.Label(line2, text="解释器").pack(side="left", padx=(10, 4))
         self.v_interp = tk.StringVar(
             value=str(prefs.get("interp", "") or agent_cfg.INTERP_DEFAULT))
-        self.cb_interp = ttk.Combobox(adv, textvariable=self.v_interp,
+        self.cb_interp = ttk.Combobox(line2, textvariable=self.v_interp,
                                       values=list(AP.PY_INTERPS), state="disabled",
                                       width=9)
-        self.cb_interp.grid(row=2, column=4, sticky="w", pady=(4, 0))
-        self.lbl_mode_hint = ttk.Label(
-            adv, text="PowerShell：IEX 内存执行，兼容性最好",
-            foreground="#666666")
-        self.lbl_mode_hint.grid(row=2, column=5, columnspan=5,
-                                sticky="w", padx=(8, 0), pady=(4, 0))
-
-        # 目标机 python 的绝对路径。PY 模式在 SYSTEM 里解析不到 PATH 上的
-        # python 时（机房里 python 常装在某个用户的 LocalAppData 下），
-        # 填一次绝对路径即可，所有配置相同的机器通用。
-        # 单开一行 Frame 而不是继续往 adv 的 grid 里塞：路径约 80 个字符，塞在 grid
-        # 的固定列宽里会被截断成「...\Python\Pyth」，看不出填的对不对。
+        self.cb_interp.pack(side="left")
+        ttk.Label(line2, text="解释器路径").pack(side="left", padx=(10, 4))
         # 默认给机房镜像里 Python 3.8 的绝对路径：SYSTEM 账户解析不到用户目录、
         # 也不一定继承 PATH，留空时 PY 模式几乎必然失败（见 config/agent.py）。
         self.v_py_exe = tk.StringVar(
             value=str(prefs.get("py_exe", "") or agent_cfg.PY_EXE_DEFAULT))
-        exe_row = ttk.Frame(adv)
-        exe_row.grid(row=3, column=0, columnspan=8, sticky="we", pady=(4, 0))
-        ttk.Label(exe_row, text="解释器路径").pack(side="left")
-        self.e_py_exe = ttk.Entry(exe_row, textvariable=self.v_py_exe)
-        self.e_py_exe.pack(side="left", fill="x", expand=True, padx=(6, 4))
-        self.btn_probe = ttk.Button(exe_row, text="探测", width=6,
+        self.e_py_exe = ttk.Entry(line2, textvariable=self.v_py_exe)
+        self.e_py_exe.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.btn_probe = ttk.Button(line2, text="探测", width=6,
                                     command=self.probe_python)
         self.btn_probe.pack(side="left")
-        self.lbl_exe_hint = ttk.Label(adv, text="", foreground="#666666")
-        self.lbl_exe_hint.grid(row=4, column=0, columnspan=8, sticky="w",
-                               pady=(2, 0))
-        # 没有提示时把这一行整个撤掉：留一个空 Label 会在「解释器路径」和下面的勾选框
-        # 之间撑出一条空白带（ttk.Label 即使 text="" 也占一行高度）。
-        self.lbl_exe_hint.grid_remove()
+
+        line3 = ttk.Frame(adv)
+        line3.pack(fill="x", pady=(4, 0))
         # 默认关：换 Python 模式就是为了绕开 powershell 报毒，兜底里带 powershell
         # 会把同样的拦截请回来。需要时再手动勾。
         self.v_ps_fallback = tk.BooleanVar(
             value=bool(prefs.get("ps_fallback", agent_cfg.PS_FALLBACK_DEFAULT)))
         self.chk_ps_fallback = ttk.Checkbutton(
-            adv, text="失败时回退 PowerShell（会重新引入 powershell 进程，可能被杀软拦截）",
+            line3, text="失败时回退 PowerShell（会重新引入 powershell 进程）",
             variable=self.v_ps_fallback)
-        self.chk_ps_fallback.grid(row=5, column=0, columnspan=8, sticky="w",
-                                  pady=(2, 0))
+        self.chk_ps_fallback.pack(side="left")
+        self.lbl_exe_hint = ttk.Label(line3, text="", foreground="#666666")
+        self.lbl_exe_hint.pack(side="left", padx=(10, 0))
+        self.lbl_exe_hint.pack_forget()
+
+        adv.grid_remove()                  # 默认收起
+        for var in (self.v_http, self.v_rev, self.v_wait, self.v_auto_port,
+                    self.v_interp, self.v_py_exe):
+            var.trace_add("write", lambda *_a: self._update_summary())
         self._toggle_ports()
         self._mode_changed()
+
+    # ---- 折叠与摘要 ----
+    def _toggle_adv(self):
+        if self.v_adv.get():
+            self.adv.grid()
+        else:
+            self.adv.grid_remove()
+
+    def _update_summary(self):
+        """折叠区收起时，用一行交代「现在是什么配置」。"""
+        if not hasattr(self, "lbl_summary"):
+            return
+        if self._actual_ports:
+            ports = "端口 脚本 %d / 反连 %d（本次）" % self._actual_ports
+        elif self.v_auto_port.get():
+            ports = "端口 自动"
+        else:
+            ports = "端口 脚本 %s / 反连 %s" % (self.v_http.get() or "?",
+                                              self.v_rev.get() or "?")
+        if self._mode() == "python":
+            exe = self._py_exe()
+            # 远端是 Windows，路径用反斜杠；os.path.basename 在 Linux 上只认 /，
+            # 会把整条路径原样返回，摘要就被撑成一行长路径。
+            name = (exe.replace(chr(92), "/").rsplit("/", 1)[-1] if exe
+                    else (self.v_interp.get() or "auto"))
+            detail = "Python · 解释器 %s" % name
+        else:
+            detail = "PowerShell"
+        self.lbl_summary.config(
+            text="%s · %s · 等待 %s 秒" % (ports, detail, self.v_wait.get() or "?"))
+
+    def _show_cancel(self, flag):
+        """取消按钮只在投放过程中出现（不占常驻宽度）。"""
+        try:
+            if flag:
+                self.btn_cancel.grid()
+            else:
+                self.btn_cancel.grid_remove()
+        except tk.TclError:
+            pass
 
     # ==================================================== 子页注入的 host 接口
     def alog(self, text, tag="info"):
@@ -252,8 +341,11 @@ class AgentPanel(ttk.Frame):
 
     def xfer_start(self, text):
         self._xfer_busy = True
+        self._cancel_xfer_hide()
         self.prog.configure(value=0)
         self.lbl_xfer.config(text=text + " …")
+        self.prog.grid()
+        self.lbl_xfer.grid()
 
     def progress(self, done, total):
         pct = 0 if not total else int(done * 100.0 / total)
@@ -267,6 +359,38 @@ class AgentPanel(ttk.Frame):
         self.prog.configure(value=100)
         self.lbl_xfer.config(text=text)
         self.alog(text, "done")
+        self._schedule_xfer_hide()
+
+    def _schedule_xfer_hide(self):
+        """完成后延迟收起进度条：立刻消失会让人看不见结果，久留又白占一行。"""
+        self._cancel_xfer_hide()
+        try:
+            from oseasy_toolkit.features.preferences import timing
+            delay = timing.get_int("patch.progress_hide_ms")
+        except Exception:            # noqa: BLE001 - 偏好读不到就用一个保守值
+            delay = 2500
+        try:
+            self._xfer_hide_id = self.app.after(delay, self._xfer_hide)
+        except tk.TclError:
+            self._xfer_hide_id = None
+
+    def _cancel_xfer_hide(self):
+        if self._xfer_hide_id is not None:
+            try:
+                self.app.after_cancel(self._xfer_hide_id)
+            except Exception:        # noqa: BLE001
+                pass
+            self._xfer_hide_id = None
+
+    def _xfer_hide(self):
+        self._xfer_hide_id = None
+        if self._xfer_busy:
+            return                   # 又开始了新的传输：别把新进度条收掉
+        try:
+            self.prog.grid_remove()
+            self.lbl_xfer.grid_remove()
+        except tk.TclError:
+            pass
 
     # ================================================================ 模式
     def _mode_changed(self, _evt=None):
@@ -279,17 +403,15 @@ class AgentPanel(ttk.Frame):
                     w.configure(state="normal" if py else "disabled")
                 except tk.TclError:
                     pass
+        # 长说明（IEX 兼容性、auto 的尝试顺序）已进 config/tooltips.py 的悬停说明，
+        # 界面上只留状态摘要，不再常驻两行文字。
         if py:
-            self.lbl_mode_hint.config(
-                text="Python：不依赖执行策略；auto 依次尝试 py -3 / python3 / python，"
-                     "全都不行时回退 PowerShell")
             tip = ("SYSTEM 找不到 python 时先点「探测」；仍不行就填 python.exe "
                    "的绝对路径") if not self.v_py_exe.get().strip() else ""
             self._exe_hint(tip)
         else:
-            self.lbl_mode_hint.config(
-                text="PowerShell：IEX 内存执行，兼容性最好")
             self._exe_hint("")
+        self._update_summary()
 
     def _exe_hint(self, tip, color="#b26a00"):
         """更新「解释器路径」下面的提示；空提示就整行撤掉。
@@ -299,9 +421,9 @@ class AgentPanel(ttk.Frame):
         """
         self.lbl_exe_hint.config(text=tip or "", foreground=color)
         if tip:
-            self.lbl_exe_hint.grid()
+            self.lbl_exe_hint.pack(side="left", padx=(10, 0))
         else:
-            self.lbl_exe_hint.grid_remove()
+            self.lbl_exe_hint.pack_forget()
 
     def _remember_fields(self, py_exe, interp):
         """把这一栏的输入记进 prefs，下次打开原样带回。
@@ -448,6 +570,9 @@ class AgentPanel(ttk.Frame):
         self._cancelled = False
         self.btn_deploy.config(state="disabled")
         self.btn_cancel.config(state="normal")
+        self._show_cancel(True)      # 只在投放过程中出现
+        self._actual_ports = None
+        self._update_summary()
         self._agent_state("● 投放中…", "#b26a00")
         self.alog("本机地址 %s；目标 %s" % (ip, host), "info")
 
@@ -498,10 +623,9 @@ class AgentPanel(ttk.Frame):
                 on_error=lambda e: self.alog("回收投放服务失败: %s" % e, "err"))
             return
         self.session = sess
-        # R55：只显示脚本端口 / 反连端口（回传端口已随幽灵功能删除）
-        self.lbl_ports.config(text="端口: 脚本 %d / 反连 %d · %s"
-                              % (ports["http"], ports["rev"],
-                                 "Python" if self._mode() == "python" else "PowerShell"))
+        # 自动挑端口时摘要里的数字与真实端口不同，这里记下本次实际值并刷新摘要
+        self._actual_ports = (ports["http"], ports["rev"])
+        self._update_summary()
         self.alog("killallproc → sent=%s err=%s"
                   % (res.get("sent"), res.get("error")),
                   "warn" if not res.get("sent") else "info")
@@ -515,6 +639,7 @@ class AgentPanel(ttk.Frame):
         self._deploying = False
         self.btn_deploy.config(state="normal")
         self.btn_cancel.config(state="disabled")
+        self._show_cancel(False)
         self._agent_state("● 投递失败", "#b00020")
         self.alog("投放失败: %s" % exc, "err")
         self.log.log("Agent 投放失败: %s" % exc, "err")
@@ -544,6 +669,7 @@ class AgentPanel(ttk.Frame):
         self._deploying = False
         self.btn_deploy.config(state="normal")
         self.btn_cancel.config(state="disabled")
+        self._show_cancel(False)
         self._agent_state("● 反连超时", "#b00020")
         self.alog("等待反连超时：检查目标是否能访问本机端口、PowerShell 是否被策略拦截；"
                   "可点「投放 Agent」重试", "err")
@@ -557,6 +683,7 @@ class AgentPanel(ttk.Frame):
         self._watch_stop.set()
         self.btn_deploy.config(state="normal")
         self.btn_cancel.config(state="disabled")
+        self._show_cancel(False)
         self.btn_bye.config(state="normal")
         greeting = (self.agent.greeting or "").replace("HELLO ", "")
         self._agent_state("● 已连接 %s" % greeting, "#1e7b34")
@@ -592,6 +719,7 @@ class AgentPanel(ttk.Frame):
         session, self.session = self.session, None
         self.btn_deploy.config(state="normal")
         self.btn_cancel.config(state="disabled")
+        self._show_cancel(False)
         self._agent_state("● 已取消", "#666666")
         self.alog("已取消投放并关闭本地服务", "warn")
         if session is not None:

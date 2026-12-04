@@ -86,7 +86,6 @@ class Mmpc9030Tab(ttk.Frame):
     cb_mode = property(lambda self: self.agent_panel.cb_mode)
     v_interp = property(lambda self: self.agent_panel.v_interp)
     cb_interp = property(lambda self: self.agent_panel.cb_interp)
-    lbl_mode_hint = property(lambda self: self.agent_panel.lbl_mode_hint)
     # 目标机 python 的绝对路径与探测（PY 模式在 SYSTEM 里常找不到 PATH 上的 python）
     v_py_exe = property(lambda self: self.agent_panel.v_py_exe)
     e_py_exe = property(lambda self: self.agent_panel.e_py_exe)
@@ -98,7 +97,13 @@ class Mmpc9030Tab(ttk.Frame):
     v_http = property(lambda self: self.agent_panel.v_http)
     v_rev = property(lambda self: self.agent_panel.v_rev)
     v_wait = property(lambda self: self.agent_panel.v_wait)
-    lbl_ports = property(lambda self: self.agent_panel.lbl_ports)
+    # 1.26.0：端口信息改成折叠区的摘要行（不再单独占一个 label）
+    lbl_summary = property(lambda self: self.agent_panel.lbl_summary)
+    chk_adv = property(lambda self: self.agent_panel.chk_adv)
+    adv = property(lambda self: self.agent_panel.adv)
+    v_adv = property(lambda self: self.agent_panel.v_adv)
+    split = property(lambda self: self.agent_panel.split)
+    e_ahost = property(lambda self: self.agent_panel.e_ahost)
     btn_deploy = property(lambda self: self.agent_panel.btn_deploy)
     btn_cancel = property(lambda self: self.agent_panel.btn_cancel)
     btn_bye = property(lambda self: self.agent_panel.btn_bye)
