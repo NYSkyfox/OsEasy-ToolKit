@@ -1,0 +1,406 @@
+# -*- coding: utf-8 -*-
+"""9003 教师/学生、补丁树、9030 预览、内存 patch：四个页签的主干交互：起服务、连学生端、看补丁树、预览报文、勾选内存站点。
+
+从 tests/gui_smoke.py 拆出（1.28.2）：原来 19 个场景挤在一个 1690 行的 main() 里，
+且共享一整套局部变量。按「连续的一段」拆开之后，单文件只装一个页面的断言；
+顺序由 tests/gui_smoke.py 的 SCENES 决定，与拆分前完全一致。
+"""
+from __future__ import annotations
+
+from __future__ import annotations
+import os
+import shutil
+import socket
+import sys
+import tempfile
+import threading
+import time
+from tkinter import filedialog
+from oseasy_toolkit.app.gui.app import ToolKitApp
+from oseasy_toolkit.features.proto9003 import student as S
+
+from gui._util import (ROOT, SAMPLE, _idx_of, _labels_of, _tkmenu,  # noqa: F401
+                       pump, pump_until)
+
+def run(app):
+    """见模块说明。"""
+    tab = app.teacher
+    tab.v_listen.set("127.0.0.1:19004")
+    tab.v_hs.set(True)
+    tab.v_pol.set("clear")
+    tab.v_hb.set("0")
+    tab.start()
+    assert tab.server and tab.server.running, "teacher did not start"
+
+    cli = S.StudentClient(S.StudentOptions(
+        server="127.0.0.1:19004", ip="127.0.0.1", user="gui", pc="LAB2",
+        mac="02:00:00:00:00:02", heartbeat=0), on_log=lambda *_a, **_k: None)
+    cli.start()
+    for _ in range(100):
+        pump(app, 0.05)
+        if tab.server.clients:
+            break
+    assert tab.server.clients, "student did not connect"
+    pump(app, 0.6)
+    assert 0x18 in cli.seen, cli.seen
+
+    before = cli.seen.get(0x18, 0)
+    tab.send_quick()          # 默认快捷命令：启用功能 0x18
+    pump(app, 0.5)
+    assert cli.seen.get(0x18, 0) > before, cli.seen
+
+    cli.stop()
+    tab.stop()
+    pump(app, 0.2)
+
+    # 补丁页：勾选/详情/筛选/内存表/备份页
+    app.patch.v_dir.set(SAMPLE)
+    from oseasy_toolkit.features.patch import tables as _pt2
+    expect_rows = len(_pt2.SOLUTIONS) + len(_pt2.EXTRA_TARGETS) + 1
+    app.patch.refresh()
+    # 等这次目录的体检真正落地（摘要文案带"可应用 N"），不能只看行数——
+    # 启动时默认目录的那次检测也会渲染出同样行数，但内容是不同的目录
+    assert pump_until(app, lambda: "可应用 %d" % expect_rows
+                      in app.patch.lbl_summary.cget("text")), \
+        app.patch.lbl_summary.cget("text")
+    rows = app.patch.tree.get_children()
+    assert len(rows) == expect_rows, (len(rows), expect_rows)
+    first = rows[0]
+    app.patch._toggle_key(first)
+    pump(app, 0.1)
+    assert first in app.patch.selected, app.patch.selected
+    assert "☑" in app.patch.tree.item(first, "values")[0]
+    assert "名称:" in app.patch.detail.get("1.0", "end")
+    # 筛选与搜索
+    app.patch._filter.set("已修改")
+    app.patch._render()
+    assert len(app.patch.tree.get_children()) == 0
+    app.patch._filter.set("全部")
+    app.patch._search.set("连接数")
+    app.patch._render()
+    assert len(app.patch.tree.get_children()) == 1, app.patch.tree.get_children()
+    app.patch._search.set("")
+    app.patch._render()
+    # 全选/反选：一个按钮，空 -> 全选，再点 -> 清空
+    app.patch._toggle_select_all()
+    assert len(app.patch.selected) == expect_rows, len(app.patch.selected)
+    app.patch._toggle_select_all()
+    assert not app.patch.selected, app.patch.selected
+    app.patch._select_applicable()
+    assert len(app.patch.selected) == expect_rows, len(app.patch.selected)
+    app.patch._select_all(False)
+    assert not app.patch.selected
+    # 文件表新增「进程」列（紧跟在状态列后）
+    cols = app.patch.tree["columns"]
+    cols = tuple(cols) if not isinstance(cols, str) else tuple(cols.split())
+    assert cols[2] == "pstate", cols
+    assert app.patch.tree.heading("pstate")["text"] == "进程状态"
+    # 内存 patch 表：编号列已移除，新增「进程状态」；自动 Patch 是全局勾选框不是列
+    mem_cols = app.patch.mem_tree["columns"]
+    mem_cols = tuple(mem_cols) if not isinstance(mem_cols, str) else tuple(mem_cols.split())
+    assert "num" not in mem_cols, mem_cols
+    assert "auto" not in mem_cols, mem_cols
+    assert "pstate" in mem_cols, mem_cols
+    assert app.patch.mem_tree.heading("pstate")["text"] == "进程状态"
+    assert len(app.patch.mem_tree.get_children()) == len(_pt2.MEM_PATCHES)
+    # 全局自动 Patch：勾选框在「刷新状态」右边，勾上 = 对所有内存补丁生效
+    chk = app.patch.memory.chk_auto
+    assert "自动 Patch" in chk.cget("text"), chk.cget("text")
+    app.patch.memory.v_auto.set(True)
+    app.patch.memory._on_auto()
+    assert len(app.patch.mem_auto) == len(_pt2.MEM_PATCHES), app.patch.mem_auto
+    app.patch.memory.v_auto.set(False)
+    app.patch.memory._on_auto()
+    assert not app.patch.mem_auto, app.patch.mem_auto
+    # 勾选即启用 / 取消即还原（Linux 打不上包，但意图与显示要正确）
+    num0 = _pt2.MEM_PATCHES[0]["num"]
+    app.patch.mem_tree.selection_set(num0)
+    app.patch.memory.toggle(num0)
+    pump(app, 0.1)
+    assert num0 in app.patch.mem_selected, app.patch.mem_selected
+    assert "☑" in app.patch.mem_tree.item(num0, "values")[0]
+    app.patch.memory.toggle(num0)
+    pump(app, 0.1)
+    assert num0 not in app.patch.mem_selected, app.patch.mem_selected
+
+    # 间隔就地可调：每个功能旁边一个输入框，改完立刻生效
+    from oseasy_toolkit.app.gui.common.interval import IntervalField
+    from oseasy_toolkit.features.preferences import timing as _timing
+
+    def count_fields(widget):
+        n = 1 if isinstance(widget, IntervalField) else 0
+        for child in widget.winfo_children():
+            n += count_fields(child)
+        return n
+
+    assert count_fields(app.patch.memory) >= 1, "补丁页缺刷新间隔输入框"
+    assert count_fields(app.other) >= 2, "广播直连缺轮询/结束判定输入框"
+    assert count_fields(app.student) >= 1, "学生端缺重连间隔输入框"
+    assert count_fields(app.unlock) >= 1, "解锁页缺步骤等待输入框"
+
+    # 学生端密码（原「退出密码」）在「OsEasy 配置」页；默认路径必须指向 <安装目录>/skin/core.conf
+    pw = app.oseasy_config.core.password
+    modal = os.path.basename(pw.v_conf.get())
+    assert modal == "core.conf", pw.v_conf.get()
+    assert "skin" in pw.v_conf.get().replace("\\", "/"), pw.v_conf.get()
+    # 补丁页的工具子页各有日志格（否则操作结果只能去别的页签找）
+    for name in ("backup", "fake_screen", "broadcast"):
+        assert hasattr(getattr(app.patch, name), "log_panel"), name
+    # OsEasy 配置页有自己的日志；学生端密码不再是补丁页子页签
+    assert app.oseasy_config.log is not None
+    assert app.patch.password is pw
+    # 两个子页：配置 / 服务；MMPC 控制必须在「服务」里（不在配置里）
+    assert [app.oseasy_config.nb.tab(i, "text") for i in (0, 1)] == ["配置", "服务"]
+    svc_path = str(app.oseasy_config.service.btn_svc)
+    assert svc_path.startswith(str(app.oseasy_config.service) + "."), svc_path
+
+    # OsEasy 配置：11 个键都渲染出控件，且已从样本读出当前值
+    from oseasy_toolkit.features.oseasy_config import CoreConf
+    app.oseasy_config.v_dir.set(SAMPLE)
+    pump(app, 0.6)                       # 等目录防抖 reload
+    off = {f.key for form in app.oseasy_config.core.forms for f in form.fields}
+    off |= set(app.oseasy_config.core.network.values())
+    assert len(off) == 11, off
+    assert app.oseasy_config.core.field_values()["channel"] == "2"
+
+    # 网络区：自动检测 / 手动设置 互斥，勾哪边另一边整行置灰
+    #（官方保存时只写被选中那一半，两边都可填会骗人）
+    net = app.oseasy_config.core.network
+    assert app.oseasy_config.core.field_values()["SearchType"] == "1", "样本是自动检测"
+    assert str(net.e_ip.cget("state")) == "disabled", net.e_ip.cget("state")
+    assert str(net.e_channel.cget("state")) != "disabled"
+    net.v_mode.set("0")
+    pump(app, 0.1)
+    assert str(net.e_channel.cget("state")) == "disabled"
+    assert str(net.e_ip.cget("state")) != "disabled"
+    assert app.oseasy_config.core.field_values()["SearchType"] == "0"
+    net.v_mode.set("1")
+    pump(app, 0.1)
+
+    # 频道框是 Spinbox（= 输入框 + 上下两个小控件，对应官方 up1/down1）；越界静默夹到 1–30
+    assert net.e_channel.winfo_class() == "TSpinbox", net.e_channel.winfo_class()
+    net.v_channel.set("99")
+    net._clamp_channel()
+    assert net.v_channel.get() == "30", net.v_channel.get()
+    net.v_channel.set("0")
+    net._clamp_channel()
+    assert net.v_channel.get() == "1", net.v_channel.get()
+    net.v_channel.set("2")
+
+    # 学生端密码：页面一加载就自动读取并显示在只读框；新密码空则「确认修改」置灰
+    pump(app, 0.2)
+    assert str(pw.e_cur.cget("state")) == "readonly", pw.e_cur.cget("state")
+    assert pw.v_cur.get() == "OSeasy", pw.v_cur.get()
+    assert str(pw.btn_apply.cget("state")) == "disabled"
+    pw.v_new.set("x")
+    pump(app, 0.1)
+    assert str(pw.btn_apply.cget("state")) != "disabled"
+    pw.v_new.set("")
+    pump(app, 0.1)
+
+    # 保存回环（临时拷贝，不动样本）：改 channel → 保存 → 回读 + 签名
+    import shutil as _shutil          # main() 里别处有局部 import shutil，换个名字
+    tmp_cfg = tempfile.mkdtemp()
+    try:
+        dst = os.path.join(tmp_cfg, "core.conf")
+        _shutil.copy2(os.path.join(SAMPLE, "skin", "core.conf"), dst)
+        app.oseasy_config.v_dir.set(tmp_cfg)
+        pump(app, 0.6)
+        # channel 只在自动检测模式下写盘（官方门控），所以先切回自动再改值
+        net.v_mode.set("1")
+        net.v_channel.set("9")
+        app.oseasy_config.save()
+        pump(app, 0.2)
+        saved = CoreConf.load(dst)
+        assert saved.get("channel") == "9", saved.get("channel")
+        assert os.path.exists(dst + ".bak")
+    finally:
+        _shutil.rmtree(tmp_cfg, ignore_errors=True)
+
+    old_cache = os.environ.get("OSEASY_CACHE_DIR")
+    tmp_cache = tempfile.mkdtemp()
+    os.environ["OSEASY_CACHE_DIR"] = tmp_cache
+    try:
+        fld = app.patch.memory.fld_watch
+        fld.var.set("900")
+        assert fld.commit() is True
+        pump(app, 0.1)
+        assert _timing.get("patch.watch_ms") == 900, _timing.get("patch.watch_ms")
+        assert app.patch._watch_ms() == 900, app.patch._watch_ms()
+        # 非法值：只标红，不改变生效值
+        fld.var.set("1")
+        assert fld.commit() is False
+        assert _timing.get("patch.watch_ms") == 900, _timing.get("patch.watch_ms")
+        assert str(fld.entry.cget("foreground")) not in ("", "black"), \
+            fld.entry.cget("foreground")
+        assert fld.apply_value(2000) is True
+        assert _timing.get("patch.watch_ms") == 2000
+        assert str(fld.entry.cget("foreground")) in ("", "black"), \
+            fld.entry.cget("foreground")
+    finally:
+        _timing.reset_all()
+        if old_cache is None:
+            os.environ.pop("OSEASY_CACHE_DIR", None)
+        else:
+            os.environ["OSEASY_CACHE_DIR"] = old_cache
+    assert num0 not in app.patch.mem_auto, app.patch.mem_auto
+    assert "☐" in app.patch.mem_tree.item(num0, "values")[0]
+    app.patch._mem_select_all(True)
+    assert len(app.patch.mem_selected) == len(_pt2.MEM_PATCHES)
+    app.patch._mem_select_all(False)
+    assert not app.patch.mem_selected
+    # 备份页
+    app.patch._backup_refresh()
+    assert "共 0 个备份文件" in app.patch.lbl_bak.cget("text")
+
+    # 补丁应用/回滚：在临时副本上跑，验证进度、备份与还原
+    import shutil
+    tmp_patch = tempfile.mkdtemp()
+    for name in ("MainLogic.dll", "Student.exe", "MMPC.exe", "Teacher.exe"):
+        src_file = os.path.join(SAMPLE, name)
+        if os.path.isfile(src_file):
+            shutil.copy2(src_file, os.path.join(tmp_patch, name))
+    app.confirm = lambda *a, **k: True
+    app.patch.v_dir.set(tmp_patch)
+    app.patch.refresh()
+    # 临时副本本来就缺 MultiClient.exe / StudentLogic.dll，不能等"文件缺失 0"；
+    # 只等"这次检测落地"（摘要不再是"正在检测状态…"且表格已有行）
+    assert pump_until(app, lambda: "正在检测" not in app.patch.lbl_summary.cget("text")
+                      and len(app.patch.tree.get_children()) > 0), \
+        app.patch.lbl_summary.cget("text")
+    app.patch.selected = {"max_connect"}
+    app.patch._run_batch(app.patch._apply_items({"max_connect"}), "测试应用")
+    for _ in range(80):
+        pump(app, 0.1)
+        if "完成" in app.patch.lbl_prog.cget("text"):
+            break
+    assert os.path.isfile(os.path.join(tmp_patch, "MainLogic.dll.bak")), "未生成 .bak"
+    assert "测试应用 完成" in app.patch.log.dump()
+    app.patch._backup_refresh()
+    assert "共 1 个备份文件" in app.patch.lbl_bak.cget("text"), app.patch.lbl_bak.cget("text")
+    # 回滚全部备份
+    app.patch.rollback_all()
+    for _ in range(80):
+        pump(app, 0.1)
+        if "备份回滚 完成" in app.patch.log.dump():
+            break
+    assert "备份回滚 完成" in app.patch.log.dump()
+    app.patch.v_dir.set(SAMPLE)
+    app.patch.refresh()
+    pump_until(app, lambda: "可应用 %d" % expect_rows in app.patch.lbl_summary.cget("text"))
+
+    # 9030 页：选择命令后预览可用
+    app.mmpc._select_cmd("desktop-type")
+    pump(app, 0.1)
+    assert "desktop-type" in app.mmpc.v_preview.get("1.0", "end")
+
+    # 单行输入框拖选越界：自动滚动必须是连续的
+    # （ttk 原生是拖出边界先僵 300ms、之后每 100ms 才滚 2 个字符）
+    app.nb.select(app.mmpc)          # 控件必须已映射，合成事件才会送达
+    pump(app, 0.2)
+    _e = app.mmpc.e_target
+    _e.delete(0, "end")
+    _e.insert(0, "abcdefghij" * 12)
+    pump(app, 0.1)
+    _e.focus_force()
+    pump(app, 0.05)
+    _e.event_generate("<Button-1>", x=4, y=4)
+    pump(app, 0.05)
+    _x_start = _e.xview()[0]
+    _e.event_generate("<B1-Motion>", x=_e.winfo_width() + 60, y=4)
+    _samples = []
+    for _ in range(6):
+        pump(app, 0.03)
+        _samples.append(round(_e.xview()[0], 4))
+    _steps = sum(1 for _i in range(1, len(_samples)) if _samples[_i] > _samples[_i - 1])
+    assert _samples[-1] > _x_start, "拖出边界后输入框没有自动滚动: %r" % (_samples,)
+    assert _steps >= 3, "自动滚动不连续（%d/5 档有推进）: %r" % (_steps, _samples)
+    _e.event_generate("<ButtonRelease-1>", x=_e.winfo_width() + 60, y=4)
+    pump(app, 0.12)
+    _settled = _e.xview()[0]
+    pump(app, 0.12)
+    assert abs(_e.xview()[0] - _settled) < 1e-9, "松开鼠标后输入框仍在滚动"
+
+    # 单行输入框右键菜单：剪切/复制/粘贴/删除选中/全选，并按状态置灰
+    _e.delete(0, "end")
+    _e.insert(0, "menu-probe")
+    pump(app, 0.1)
+    _m = app.ctx_menu
+
+    # 单行输入框：Windows 顺序 剪切/复制/粘贴/删除 → 全选
+    _m.post(_e, _e.winfo_rootx() + 8, _e.winfo_rooty() + 8)
+    pump(app, 0.15)
+    assert _tkmenu(_m).winfo_ismapped(), "右键菜单没有弹出"
+    assert _labels_of(_tkmenu(_m)) == ["剪切", "复制", "粘贴", "删除", "全选"], _labels_of(_tkmenu(_m))
+    assert _tkmenu(_m).entrycget(_idx_of(_tkmenu(_m), "剪切"), "state") == "disabled", "无选区时“剪切”应置灰"
+    assert _tkmenu(_m).entrycget(_idx_of(_tkmenu(_m), "粘贴"), "state") == "normal", "“粘贴”应可用"
+    _e.selection_range(0, "end")
+    pump(app, 0.05)
+    _m.post(_e, _e.winfo_rootx() + 8, _e.winfo_rooty() + 8)
+    pump(app, 0.1)
+    assert _tkmenu(_m).entrycget(_idx_of(_tkmenu(_m), "剪切"), "state") == "normal", "有选区时“剪切”应可用"
+    _m._fire("<<Copy>>")
+    pump(app, 0.1)
+    _tkmenu(_m).unpost()
+    pump(app, 0.05)
+    assert app.clipboard_get() == "menu-probe", app.clipboard_get()
+
+    # 多行文本区（可编辑：报文正文）
+    _txt = app.mmpc.v_preview
+    _m.post(_txt, _txt.winfo_rootx() + 8, _txt.winfo_rooty() + 8)
+    pump(app, 0.12)
+    assert _labels_of(_tkmenu(_m)) == ["剪切", "复制", "粘贴", "删除", "全选"], _labels_of(_tkmenu(_m))
+    _tkmenu(_m).unpost()
+    pump(app, 0.05)
+
+    # 多行文本区（只读：日志）→ 复制/全选/清空，且可真正清空
+    _logw = app.mmpc.log.text
+    app.mmpc.log.log("右键菜单测试行", "info")
+    pump(app, 0.1)
+    assert "右键菜单测试行" in app.mmpc.log.dump()
+    _logw.tag_add("sel", "1.0", "1.5")
+    _m.post(_logw, _logw.winfo_rootx() + 8, _logw.winfo_rooty() + 8)
+    pump(app, 0.12)
+    assert _labels_of(_tkmenu(_m)) == ["复制", "全选", "清空"], _labels_of(_tkmenu(_m))
+    _tkmenu(_m).unpost()
+    _tkmenu(_m).invoke(_idx_of(_tkmenu(_m), "清空"))
+    pump(app, 0.1)
+    assert app.mmpc.log.dump().strip() == "", repr(app.mmpc.log.dump()[:80])
+    app.mmpc.v_target.set("127.0.0.1")
+
+    # 9030 预设：按钮齐全，且“恢复守护”可执行并回日志
+    expected = {"probe", "exit-student", "restore", "verify-system", "stop-net-control"}
+    assert set(app.mmpc.preset_buttons) == expected, set(app.mmpc.preset_buttons)
+    # 布局回归：预设组合在顶部、参数/报文正文在其下方；目标与批量合并为同一变量；
+    # 发送按钮已移入「发送报文」区块（不再是 9030 页里的独立重复按钮）
+    assert app.mmpc.v_batch is app.mmpc.v_target, "目标/批量未合并"
+    _mid = app.mmpc.form_holder.master
+    assert app.mmpc.preset_buttons["probe"].master.grid_info()["row"] == 0, "预设组合未置顶"
+    assert int(app.mmpc.form_holder.grid_info()["row"]) > 0, "参数应在预设下方"
+    assert not hasattr(app.mmpc, "safe_probe"), "重复的安全探测入口未移除"
+    app.mmpc.v_batch.set("")
+    app.mmpc.v_target.set("127.0.0.1")
+    app.mmpc.run_preset("restore")
+    pump(app, 1.2)
+    assert "预设「恢复守护」完成" in app.mmpc.log.dump(), app.mmpc.log.dump()[-500:]
+
+    # 内存 patch 页：勾选后批量启用（非 Windows 给出明确提示，不抛异常）
+    mem_rows = app.patch.mem_tree.get_children()
+    from oseasy_toolkit.features.patch import tables as _pt
+    assert len(mem_rows) == len(_pt.MEM_PATCHES), (len(mem_rows), len(_pt.MEM_PATCHES))
+    # 多点补丁在表里应显示 "可定位 ×2"（补丁列在它之后，故取 [-2]）
+    for num in ("⑦", "⑨"):
+        vals = app.patch.mem_tree.item(num, "values")
+        assert "×2" in str(vals[-2]), (num, vals)
+    # 勾选即启用：Linux 上打不上包，但意图、日志与「补丁」列必须给出明确结论
+    app.patch._mem_select_all(True)
+    assert len(app.patch.mem_selected) == len(_pt.MEM_PATCHES)
+    pump(app, 0.2)
+    dump = app.patch.log.dump()
+    if sys.platform != "win32":
+        assert "仅支持 Windows" in dump, dump[-400:]
+        assert "仅支持 Windows" in str(app.patch.mem_tree.item("⑦", "values")[-1]), \
+            app.patch.mem_tree.item("⑦", "values")
+    assert "Traceback" not in dump and "has no attribute" not in dump, dump[-600:]
+    app.patch._mem_select_all(False)
+    assert not app.patch.mem_selected

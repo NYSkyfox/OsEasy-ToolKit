@@ -5055,3 +5055,84 @@ Xvfb 屏幕（1500x950），而窗口只有 1360x860，露出来的就是 Xvfb �
   （左侧列表 + 折叠区 + 工作区的相对宽度）只在 1500x950 的 xvfb、1360x860 的窗口上验证过。
 - 拆分没有触及 `targetview.py`（仍是 680 行）：它只管一个目标的完整生命周期，再拆会把
   「投放—等待—心跳—断开」这条时序链切成跨文件的状态机，收益不如风险大，故留下。
+
+## 75. 测试代码也该拆分：5027 行的 smoke.py（1.28.2）
+
+上一轮把 `tab.py` 从 764 行拆到 375 行之后，顺着往上一看：**测试文件比被测代码还大**。
+`tests/smoke.py` 有 5027 行、113 条 check 注册、109 个用例；`tests/gui_smoke.py` 有 1690 行，
+19 个场景全挤在一个 `main()` 里。定位一条断言要翻半屏，评审时也没法只看一块。
+
+### 1. 拆完的结果
+
+| 文件 | 1.28.1 | 1.28.2 |
+| --- | --- | --- |
+| `tests/smoke.py` | 5027 | **178**（常量 + check() + 113 条注册） |
+| `tests/gui_smoke.py` | 1690 | **58**（SCENES 元组 + 循环调用） |
+| `tests/cases/` | — | 10 个用例模块 + `_shared.py`（5388 行） |
+| `tests/gui/` | — | 12 个场景模块 + `_util.py`（1983 行） |
+
+用例按领域分（一行一个模块，每块只装一个领域的断言）：
+
+| 模块 | 行数 | 装什么 |
+| --- | --- | --- |
+| `protocol.py` | 240 | 9003/9030/8045 的帧、回环、回包时序、载荷上限 |
+| `channels.py` | 666 | Liss 载荷、崩溃引擎、教师机发现、直播协议与播放器 |
+| `catalog.py` | 227 | 命令目录、预设组合、批量目标、网段发现 |
+| `patch.py` | 479 | 补丁站点、RVA 锚点、重定位、备份还原、shellcode |
+| `osconfig.py` | 284 | core.conf 11 键、TeaSide.ini、MMPC 服务 |
+| `arp.py` | 385 | ARP 帧、邻居表、wpcap 后端、Npcap 安装 |
+| `unlock.py` | 376 | 解锁动作表、网络策略块、执行器、循环 |
+| `agent.py` | 589 | 反连通道、投放会话、Python 模式、多目标并存 |
+| `agent_files.py` | 561 | 文件传输、下载护栏、图标管线、远端路径 |
+| `scanning.py` | 522 | 扫描缓存/模式、抓包解码/过滤/上传 |
+| `gui.py` | 490 | 菜单、快捷键、DPI、悬停说明、CLI 表面 |
+| `meta.py` | 455 | 架构分层、单一来源、config 包、截图新鲜度、CI 资产 |
+
+GUI 冒烟按页签分 12 个场景：`basics`（406）、`agent_connect`（385）、`agent_files`（302）、
+`capture`、`advanced`、`dpi`、`menu`、`unlock`、`other`、`arp`、`tooltips`、`mount`。
+
+### 2. 怎么搬的：AST + 行切片，但顺序不能动
+
+109 个用例都是「模块级、无参、彼此独立」的函数，所以可以机械搬迁：用 `ast` 取到每个
+函数（连同紧邻上方的注释块）的原文，按名称映射写进目标模块；跨主题的 helper —— 假 UDP
+回显、网卡挑选、挂载用例包装 —— 提到 `cases/_shared.py`。真正需要人判断的只有一件事：
+**哪些块必须连在一起**。
+
+GUI 冒烟尤其如此：某些场景会替换 `app.confirm` / `app._ask` 这类全局替身，后面的场景
+就靠它们。所以只搬「连续的一段」，`SCENES` 里的先后与拆分前完全一致，一个都没有调换。
+
+### 3. 搬出来的六个坑（都是真踩到的）
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| 全部 `ModuleNotFoundError` | `sys.path.insert(...)` 是表达式不是 import，AST 迁移只搬 import | 在 `cases/__init__.py` 与 `gui/_util.py` 各铺一次 |
+| 「缺少 scripts/shots.py」 | 文件从 `tests/` 下沉到 `tests/cases/`，两层 `dirname` 少了一层 | 改三层；`ROOT` 从字面量改为动态计算 |
+| `NameError: _titles` | 原测试靠「同名局部变量」跨场景共享（高级页设的页签标题） | 在场景内重新取一次 |
+| `NameError: _labels_of / _tkmenu` | 三个菜单 helper 定义在 basics 场景里 | 提到 `gui/_util.py` |
+| `basics.py` 编译不过 | 首块边界取成了 `def main():`，把 `try:` 也搬进函数 | 起点改成 try 的第一个语句 |
+| 「GUI interaction OK」打印两次 | 原 `main()` 的收尾 `print` 被切进了 mount 场景 | 从场景里删掉，只留调度器一处 |
+
+### 4. 顺手发现一个真 bug：有条断言从写下来那天起就没跑过
+
+`other.py` 里 R70 那段原本是取 `net_tab.agent_tab` 的 `out_text`，而 `net_tab` 根本没定义、
+取到的永远是 `None`，于是 `if _out is not None` 永不成立 —— **「Agent 黑终端右键菜单必须有
+「清空」」这条断言是死代码**，1.27.0 修 R70 时也就没人验到。
+
+拆分时把它改成真正取 `app.mmpc.agent_panel.cmd_page.out_text`，立刻炸出 fake event 缺
+`x_root` 的问题；补上坐标之后，这条断言现在真的在跑。
+
+### 5. 守护：不让它再长回去
+
+`tests/cases/meta.py` 新增 `test_test_suite_layout`：
+
+- `smoke.py` ≤ 260 行、`gui_smoke.py` ≤ 140 行；
+- `tests/cases` 与 `tests/gui` 各至少 10 个模块；
+- **任何单个用例模块 ≤ 700 行** —— `agent.py`（1151 行）与 `protocol.py`（919 行）就是被这一条
+  逼着再拆成两个的，规则写下去当场就有了用处；
+- `gui_smoke.py` 必须保留 `SCENES` 注册表，且不许出现 `def run(` 实现（否则又会长回一个巨型 main）。
+
+### 6. 本版未能在本机验证的
+
+- 这次是纯结构改动：113 条 check 与 GUI 冒烟都重跑了、结果一致。但**测试总量没有变化**——
+  拆分不提高覆盖率，它只让「哪条断言在哪块」变清楚。
+- `tests/gui/*` 仍然需要真实 Xvfb 与 1360x860 的窗口；涉及窗口尺寸的断言没有在其它尺寸下验证。
