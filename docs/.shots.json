@@ -1,5 +1,5 @@
 {
- "fingerprint": "b41666033e1e2e4e5595c821d1029ad3684ad8680a0aefa0d145616f7c27917e",
+ "fingerprint": "cae0980b71c69fe7b88c2820dcb0185c0b7bf41be021440b399f871c6827938d",
  "images": [
   "screenshot-teacher.png",
   "screenshot-student.png",
@@ -7,6 +7,7 @@
   "screenshot-agent.png",
   "screenshot-agent-files.png",
   "screenshot-agent-log.png",
+  "screenshot-agent-multi.png",
   "screenshot-8045.png",
   "screenshot-arp.png",
   "screenshot-arp-both.png",

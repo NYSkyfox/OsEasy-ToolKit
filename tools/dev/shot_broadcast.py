@@ -32,7 +32,8 @@ try:
     app.patch.broadcast.dry()      # 让日志里出现一次真实的锚点校验结果
     pump(app, 1.0)
     from PIL import ImageGrab
-    ImageGrab.grab().save(OUT)
+    from shot_util import grab
+    grab(app, OUT)
     print("saved", OUT)
 finally:
     app.destroy()

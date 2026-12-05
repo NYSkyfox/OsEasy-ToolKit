@@ -123,6 +123,13 @@ class Mmpc9030Tab(ttk.Frame):
     e_http = property(lambda self: self.agent_panel.e_http)
     e_rev = property(lambda self: self.agent_panel.e_rev)
     e_wait = property(lambda self: self.agent_panel.e_wait)
+    # ---- 多目标（1.28.0）：左侧目标列表与当前目标的工作区 ----
+    tree_targets = property(lambda self: self.agent_panel.tree_targets)
+    btn_all_bye = property(lambda self: self.agent_panel.btn_all_bye)
+    btn_close_target = property(lambda self: self.agent_panel.btn_close_target)
+    outer = property(lambda self: self.agent_panel.outer)
+    log_page = property(lambda self: self.agent_panel.log_page)
+    targets = property(lambda self: self.agent_panel._targets)
     agent_files_tab = property(lambda self: self.agent_panel.files_page)
     _hist = property(lambda self: self.agent_panel.cmd_page._hist)
     _entries = property(lambda self: self.agent_panel.files_page._entries)
@@ -262,6 +269,28 @@ class Mmpc9030Tab(ttk.Frame):
     def _agent_ready(self, *args, **kwargs):
         """Agent 反连成功（投放线程回调，转主线程）。"""
         return self.agent_panel._agent_ready(*args, **kwargs)
+
+    # ---- 多目标（1.28.0）----
+    @property
+    def current_target(self):
+        """左侧选中的目标（TargetView）；没有目标时返回 None。"""
+        return self.agent_panel._view
+
+    def disconnect_all(self, *args, **kwargs):
+        """断开全部目标，但保留列表条目。"""
+        return self.agent_panel.disconnect_all(*args, **kwargs)
+
+    def close_current(self, *args, **kwargs):
+        """断开并移除当前目标（页签/日志/服务一并收掉）。"""
+        return self.agent_panel.close_current(*args, **kwargs)
+
+    def _new_target(self, *args, **kwargs):
+        """新建一个目标条目并切过去。"""
+        return self.agent_panel._new_target(*args, **kwargs)
+
+    def _select_target(self, *args, **kwargs):
+        """切换右侧显示的目标。"""
+        return self.agent_panel._select_target(*args, **kwargs)
 
     # ---- 文件浏览（实现在 AgentPanel.files_page）----
     # 拆分后文件操作搬到了 files_page，AgentPanel 上不再有这些方法。

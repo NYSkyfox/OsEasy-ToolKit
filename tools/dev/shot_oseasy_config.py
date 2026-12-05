@@ -28,7 +28,8 @@ try:
     app.oseasy_config.core.password.load(silent=False)   # 密码已改成自动读取，这里强制刷一次并让日志可见
     pump(app, 1.0)
     from PIL import ImageGrab
-    ImageGrab.grab().save(OUT)
+    from shot_util import grab
+    grab(app, OUT)
     print("saved", OUT)
 finally:
     app.destroy()

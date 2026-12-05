@@ -29,7 +29,8 @@ for _ in range(20):
 
 try:
     from PIL import ImageGrab
-    ImageGrab.grab().save(OUT)
+    from shot_util import grab
+    grab(app, OUT)
     print("saved", OUT)
 except Exception as exc:
     print("screenshot failed:", exc)

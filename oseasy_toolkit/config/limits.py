@@ -31,6 +31,11 @@ CMD_HISTORY_MAX = 200
 #: 诊断信息文本里每列的目标宽度（字符宽，CJK 记 2）
 DIAGNOSE_LABEL_WIDTH = 22
 
+#: SYSTEM Agent 同时保持的目标数上限。
+#: 为什么要有上限：每个目标各占一个反连监听 + 一个脚本 HTTP 服务 + 一条心跳
+#: 线程，端口与线程都不便宜；机房排障一次看三五台就够，再多是误操作。
+AGENT_MAX_TARGETS = 8
+
 __all__ = ["LOG_MAX_LINES", "LOG_TRIM_CHUNK", "LOG_PANEL_HEIGHT", "LOG_SUB_HEIGHT",
            "HINT_MAX_CHARS", "HINT_RESTORE_MS", "SHOT_DELAY_MS", "SHOT_EXIT_MS",
-           "CMD_HISTORY_MAX", "DIAGNOSE_LABEL_WIDTH"]
+           "CMD_HISTORY_MAX", "DIAGNOSE_LABEL_WIDTH", "AGENT_MAX_TARGETS"]

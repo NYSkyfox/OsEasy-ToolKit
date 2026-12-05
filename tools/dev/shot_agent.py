@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生成 Agent 页截图（需 DISPLAY / xvfb-run）：假 Agent 在线状态。"""
+"""生成 Agent 页截图（需 DISPLAY / xvfb-run）：假 Agent 在线 + 多目标并存。"""
 import os
 import sys
 import tempfile
@@ -13,6 +13,7 @@ from fixtures.fake_agent import FakeAgent  # noqa: E402
 from oseasy_toolkit.app.gui.app import ToolKitApp
 from oseasy_toolkit.features import agent as A
 
+BS = chr(92)
 OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-agent.png"))
 
 
@@ -33,26 +34,32 @@ os.makedirs(os.path.join(root, "Temp"))
 os.makedirs(os.path.join(root, "Update"))
 try:
     listener = A.AgentListener("127.0.0.1", 0, accept_timeout=5).start()
-    fake = FakeAgent(root, greeting="HELLO LAB\\student|1|LAB-PC007").connect(
+    fake = FakeAgent(root, greeting="HELLO LAB" + BS + "student|1|LAB-PC007").connect(
         "127.0.0.1", listener.port)
     listener.wait(5)
     tab = app.mmpc
-    app.nb.select(tab)          # 先切外层页：9030 命令/Agent
-    tab.nb.select(tab.agent_tab)  # 再切内层子页：SYSTEM Agent
+    app.nb.select(tab)             # 先切外层页：9030 命令/Agent
+    tab.nb.select(tab.agent_tab)   # 再切内层子页：SYSTEM Agent
     tab.v_auth.set(True)
     tab.v_ahost.set("10.13.0.57")
-    tab.v_mode.set("Python")        # 截图展示 Python 模式
+    tab.v_mode.set("Python")       # 截图展示 Python 模式
     tab._mode_changed()
+    # 目标名写进列表行（真实流程里由投放时填的目标 IP 决定）
+    _panel = tab.agent_panel
+    _panel._view.host = "10.13.0.57"
+    _panel._view._actual_ports = (8080, 4444)
+    _panel._sync_row(_panel._view)
     tab._agent_ready(listener.agent)
     pump(app, 1.5)
     tab.v_cmd.set("whoami")
-    def clean_log():
+
+    def clean_log(target=None):
         """把会话日志重写成几行有代表性的记录（截图不该混进夹具的调试痕迹）。"""
-        page = tab.agent_panel.log_page
+        page = (target or tab.agent_panel).log_page
         page.clear()
-        tab.alog("Agent 在线：LAB" + chr(92) + "student|1|LAB-PC007（Windows 10 x64 · SYSTEM）",
+        tab.alog("Agent 在线：LAB" + BS + "student|1|LAB-PC007（Windows 10 x64 · SYSTEM）",
                  "done")
-        tab.alog("执行 whoami → lab" + chr(92) + "student", "info")
+        tab.alog("执行 whoami → lab" + BS + "student", "info")
         tab.alog("文件浏览：4 项（双击进入；Ctrl/Shift 多选）", "info")
         pump(app, 0.2)
 
@@ -62,14 +69,15 @@ try:
     # 截图是给人看「日志长什么样」的，不该混进调试痕迹。
     clean_log()
     from PIL import ImageGrab
-    ImageGrab.grab().save(OUT)
+    from shot_util import grab
+    grab(app, OUT)
     print("saved", OUT)
 
     # 第二张：文件浏览子页
     files_out = os.environ.get("SHOT_OUT_FILES",
                                os.path.join(ROOT, "docs", "screenshot-agent-files.png"))
     tab.agent_nb.select(tab.agent_panel.files_page)
-    tab.v_remote_path.set("C:" + chr(92) + "Windows" + chr(92) + "Temp")
+    tab.v_remote_path.set("C:" + BS + "Windows" + BS + "Temp")
     tab.agent_panel.files_page.refresh()
     pump(app, 1.2)
     # 上线时会另有一次 refresh(initial=True)（走 pwd），它的回包可能晚到并把路径改回去；
@@ -81,13 +89,13 @@ try:
     tab.v_remote_path.set(tab.agent_panel.files_page._cur_path)
     pump(app, 0.3)
     clean_log()
-    ImageGrab.grab().save(files_out)
+    grab(app, files_out)
     print("saved", files_out)
 
     # 第三张：会话日志子页（同一个假会话，日志里有握手/命令/文件三段的记录）
     log_out = os.environ.get("SHOT_OUT_LOG",
                              os.path.join(ROOT, "docs", "screenshot-agent-log.png"))
-    # 会话日志现在是底部常驻面板（不再是一个页签）：回到命令终端，
+    # 会话日志是底部常驻面板（不再是一个页签）：回到命令终端，
     # 把日志面板拉大，让这张图专注展示日志内容。
     tab.agent_nb.select(tab.agent_panel.cmd_page)
     pump(app, 0.3)
@@ -97,9 +105,44 @@ try:
     except Exception:      # noqa: BLE001 - 布局没完成时忽略，截图仍能出
         pass
     pump(app, 1.0)
-    ImageGrab.grab().save(log_out)
+    grab(app, log_out)
     print("saved", log_out)
+
+    # 第四张：多目标并存（1.28.0）—— 左侧两台同时在线，右侧是第二台的终端
+    root2 = tempfile.mkdtemp()
+    with open(os.path.join(root2, "座位表.xlsx"), "wb") as fh:
+        fh.write(b"s" * 16384)
+    with open(os.path.join(root2, "student.ini"), "wb") as fh:
+        fh.write(b"i" * 512)
+    l2 = A.AgentListener("127.0.0.1", 0, accept_timeout=5).start()
+    fake2 = FakeAgent(root2, greeting="HELLO LAB" + BS + "student|2|LAB-PC021").connect(
+        "127.0.0.1", l2.port)
+    l2.wait(5)
+    _panel._new_target("10.13.0.58")
+    pump(app, 0.4)
+    second = _panel._view
+    second._actual_ports = (8081, 4445)
+    _panel._sync_row(second)
+    _panel._agent_ready(l2.agent)
+    pump(app, 1.5)
+    multi_out = os.environ.get(
+        "SHOT_OUT_MULTI",
+        os.path.join(ROOT, "docs", "screenshot-agent-multi.png"))
+    tab.v_ahost.set("10.13.0.58")      # 输入框对齐当前选中的目标
+    tab.v_cmd.set("whoami")
+    tab._exec()
+    pump(app, 1.0)
+    second.log_page.clear()
+    tab.alog("目标 10.13.0.58 已上线（HELLO LAB" + BS + "student|2|LAB-PC021）", "done")
+    tab.alog("服务就绪：脚本 HTTP 8081 / 反连 4445", "info")
+    tab.alog("执行 whoami → lab" + BS + "student", "info")
+    pump(app, 0.4)
+    grab(app, multi_out)
+    print("saved", multi_out)
+
     listener.stop()
     fake.stop()
+    l2.stop()
+    fake2.stop()
 finally:
     app.destroy()

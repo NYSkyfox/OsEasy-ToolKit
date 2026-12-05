@@ -1,70 +1,47 @@
 # -*- coding: utf-8 -*-
-"""SYSTEM Agent 页外壳：投放与连接 + 三个子页（命令终端 / 文件浏览 / 会话日志）。
+"""SYSTEM Agent 页外壳：投放栏 + 已连接目标列表 + 每个目标一套工作区。
 
 三层结构对应界面三层：
 
-    Mmpc9030Tab          9030 页（Notebook：命令页 + Agent 页）
-      AgentPanel         ← 本文件：投放栏 + 进度条 + 子页 Notebook
-        命令终端 | 文件浏览 | 会话日志   ← cmd.py / files.py / log.py
+    Mmpc9030Tab        9030 页（Notebook：命令页 + Agent 页）
+      AgentPanel       ← 本文件：全局投放栏 + 目标列表 + 工作区栈
+        TargetView     ← targetview.py：一个目标的页签 / 日志 / 进度 / 连接
+          命令终端 | 文件浏览                ← cmd.py / files.py
 
-本类只做三件事：建投放栏、把三个子页挂进 Notebook、向子页注入 host 接口
-（alog / need / run / ask / confirm / 传输进度）。子页不 import 本类，
-因此外壳改装配不会波及子页。
+为什么这样分：一个 AgentListener 只接第一个反连（见 listener._accept），所以
+「同时连多台」必须是每台一份「脚本 HTTP 服务 + 反连监听」，那是 TargetView 的
+事；本类只决定「投给谁、显示谁、断开谁」，并把全局配置（端口 / 模式 / 解释器）
+集中在一处，避免每个目标各填一遍。
+
+本类同时是子页与旧调用路径的门面：子页拿到的是 TargetView（host 接口一致），
+而 mmpc9030/tab.py、gui_smoke、tools/dev/shot_agent.py 仍按 AgentPanel 上的
+属性名取控件——那些属性在这里统一代理到「当前选中的目标」。
 """
 from __future__ import annotations
 
-import os
-import threading
 import tkinter as tk
 from tkinter import ttk
 
-from oseasy_toolkit.app.gui.common.widgets import labeled_entry
 from oseasy_toolkit.config import agent as agent_cfg
-from oseasy_toolkit.app.gui.pages.mmpc9030.agent.cmd import PRESETS, CmdPage
-from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import FilesPage
-from oseasy_toolkit.app.gui.pages.mmpc9030.agent.log import LogPage
+from oseasy_toolkit.config import limits
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.cmd import PRESETS
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetview import (
+    STATE_TEXT, TargetView)
 from oseasy_toolkit.features.agent import templates_py as AP
 from oseasy_toolkit.features.agent.probe import PyProbe, interpret
 from oseasy_toolkit.features.udp import mmpc9030 as S
 from oseasy_toolkit.features.preferences import settings as prefs
 
 
-def _stop_with_timeout(label, fn, log, timeout=2.0):
-    """在子线程里关服务并限时等待，结果回主线程写日志（R36）。
-
-    退出时既不能冻结界面，也要尽量把 listener / HTTP 服务端关干净；
-    session.stop() 内部按 0.5s 轮询，串行关多个服务可能超过 1 秒。
-    """
-    err = []
-
-    def run():
-        try:
-            fn()
-        except Exception as exc:
-            err.append(exc)
-
-    thread = threading.Thread(target=run, name="shutdown-" + label, daemon=True)
-    thread.start()
-    thread.join(timeout)
-    if thread.is_alive():
-        if log is not None:
-            log.log("%s 超过 %.1fs 未关闭，已放弃等待" % (label, timeout), "warn")
-        return False
-    if err:
-        if log is not None:
-            log.log("%s 关闭失败: %s" % (label, err[0]), "err")
-        return False
-    return True
-
-
 class AgentPanel(ttk.Frame):
-    """SYSTEM Agent 面板。
+    """SYSTEM Agent 面板：可以同时投多个目标，列表里点一行切换工作区。
 
     装配层（Mmpc9030Tab）注入三项共享依赖：
-      log          9030 命令页的日志面板（投放/连接失败要在主页可见处留痕）
+      log          9030 命令页的日志面板（关键事件在主页也留痕）
       auth_var     「已获授权」勾选变量（与命令页同一份授权状态，不复制）
       initial_host Agent 页「目标」初值（取命令页「目标/批量」的第一个）
-    其余状态（agent/session/文件列表/传输进度）全部由本面板自己持有。
+    全局配置（端口/模式/解释器/等待）留在这里；每目标的连接状态、页签、日志、
+    进度条都在各自的 TargetView 里。
     """
 
     #: 命令终端的预设命令（外部脚本可能直接读取，保留在类上）
@@ -76,201 +53,55 @@ class AgentPanel(ttk.Frame):
         self.log = log
         self.v_auth = auth_var
         self._initial_host = initial_host
+        self._targets = []          # [TargetView]，按创建顺序
+        self._seq = 0
+        self._view = None           # 当前显示的目标
         self._build()
 
     # ================================================================ 构建
     def _build(self):
-        self.agent = None
-        self.session = None
-        self._deploying = False
-        self._watch_stop = threading.Event()
-        self._xfer_busy = False
-        self._closing = False      # R37：断开/退出进行中，阻止重入
-        self._cancelled = False    # R37：投放途中被取消（由 _deploy_sent 回收会话）
-        self._xfer_hide_id = None  # 进度条自动收起的 after id
-        self._actual_ports = None  # 本次真正用到的端口（自动挑选时与摘要不同）
-
         self._build_deploy_bar()
-
-        # ---- 主工作区：命令终端 / 文件浏览 ----
-        # 「会话日志」不再占一个页签：它是偶尔看一眼的内容，与终端/文件不同级。
-        # 改成底部可拖动面板后，日志始终可见，也省掉一次页签切换。
-        # 页签工具条：可随时再开一个终端/文件浏览（多目标并行排障时很有用）
-        tools = ttk.Frame(self)
-        tools.grid(row=3, column=0, sticky="we")
-        self.tab_tools = tools
-        ttk.Button(tools, text="+ 终端", width=8,
-                   command=lambda: self._new_page("cmd")).pack(side="left")
-        ttk.Button(tools, text="+ 文件浏览", width=11,
-                   command=lambda: self._new_page("files")).pack(side="left",
-                                                            padx=(4, 0))
-        ttk.Button(tools, text="关闭当前", width=9,
-                   command=self._close_current).pack(side="right")
-        self.lbl_pages = ttk.Label(tools, text="", foreground="#666666")
-        self.lbl_pages.pack(side="left", padx=(10, 0))
-
-        split = ttk.Panedwindow(self, orient="vertical")
-        split.grid(row=4, column=0, sticky="nsew", pady=(6, 0))
-        self.split = split
-        nb = ttk.Notebook(split)
-        self.agent_nb = nb
-        self._pages = []
-        self._seq = {"cmd": 0, "files": 0}
-        self.cmd_page = None
-        self.files_page = None
-        self._new_page("cmd", select=False)
-        self._new_page("files", select=False)
-        nb.select(0)
-        nb.bind("<Button-2>", self._tab_middle_close)
-        nb.bind("<Button-3>", self._tab_menu)
-        logbox = ttk.Labelframe(split, text="会话日志", padding=(4, 2))
-        self.log_page = LogPage(logbox, height=6)
-        self.log_page.pack(fill="both", expand=True)
-        split.add(nb, weight=3)
-        split.add(logbox, weight=1)
-        # ttk 的 weight 只在「多余空间」分配时生效，初始位置取决于两个面板的请求高度。
-        # 这里显式把分隔条放到 70%，主工作区拿大头；只做一次，之后用户可以自己拖。
-        self._sash_done = False
-        self.after_idle(self._place_sash)
-
-        # 传输进度按需出现：空闲时整条收起，不占高度
-        self.prog = ttk.Progressbar(self, mode="determinate", maximum=100)
-        self.prog.grid(row=5, column=0, sticky="we", pady=(4, 0))
-        self.lbl_xfer = ttk.Label(self, text="", foreground="#666666")
-        self.lbl_xfer.grid(row=6, column=0, sticky="w")
-        self.prog.grid_remove()
-        self.lbl_xfer.grid_remove()
-
-        self.rowconfigure(4, weight=1)
+        self._build_workspace()
+        self.rowconfigure(3, weight=1)
         self.columnconfigure(0, weight=1)
 
-    def _place_sash(self):
-        """首次布局后把「日志」压到下方约 30%（只做一次，不干扰用户拖动）。"""
-        if self._sash_done:
-            return
-        self._sash_tries = getattr(self, "_sash_tries", 0) + 1
-        if self._sash_tries > 40:
-            # 面板一直没拿到高度（例如这个子页从未被选中）：放弃定位，
-            # 不能让 after 变成一个永不停止的重试循环
-            self._sash_done = True
-            return
-        try:
-            total = self.split.winfo_height()
-            if total < 200:
-                self.app.after(80, self._place_sash)   # 还没布局完，稍后再试
-                return
-            self.split.sashpos(0, int(total * 0.82))
-            self._sash_done = True
-        except tk.TclError:
-            pass
+    def _build_workspace(self):
+        """主区：左侧目标列表 + 右侧工作区栈（每目标一个 TargetView）。"""
+        outer = ttk.Panedwindow(self, orient="horizontal")
+        outer.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
+        self.outer = outer
 
-    # ---- 多标签页 ----
-    def _new_page(self, kind, select=True):
-        """新建一个「命令终端」或「文件浏览」页签。
+        left = ttk.Labelframe(outer, text="已连接目标", padding=(4, 2))
+        self.left_box = left
+        tree = ttk.Treeview(left, columns=("state", "ports"),
+                            show="tree headings", selectmode="browse", height=8)
+        tree.heading("#0", text="目标")
+        tree.heading("state", text="状态")
+        tree.heading("ports", text="端口 脚本/反连")
+        tree.column("#0", width=104, stretch=True)
+        tree.column("state", width=84, stretch=False, anchor="w")
+        tree.column("ports", width=116, stretch=False, anchor="w")
+        tree.pack(fill="both", expand=True)
+        tree.bind("<<TreeviewSelect>>", self._on_pick_target)
+        tree.bind("<Button-3>", self._target_menu)
+        self.tree_targets = tree
 
-        为什么要多开：排障时经常一边跑命令一边翻目录，或者同时看两台机器；
-        单例页签只能来回切换，位置和滚动条都会被重置。
-        """
-        nb = self.agent_nb
-        self._seq[kind] = self._seq.get(kind, 0) + 1
-        seq = self._seq[kind]
-        if kind == "cmd":
-            page = CmdPage(nb, self)
-            label = "命令终端" if seq == 1 else "终端 %d" % seq
-        else:
-            page = FilesPage(nb, self)
-            label = "文件浏览" if seq == 1 else "文件 %d" % seq
-        nb.add(page, text=label)
-        self._pages.append({"page": page, "kind": kind})
-        # 第一个同类页签保留旧属性名：外壳与测试都按它取控件
-        if kind == "cmd" and self.cmd_page is None:
-            self.cmd_page = page
-        if kind == "files" and self.files_page is None:
-            self.files_page = page
-        if select:
-            nb.select(page)
-            if kind == "files" and self.agent is not None:
-                page.refresh(initial=True)
-        self._update_pages_label()
-        return page
+        btns = ttk.Frame(left)
+        btns.pack(fill="x", pady=(4, 0))
+        self.btn_all_bye = ttk.Button(btns, text="全部断开", width=9,
+                                      command=self.disconnect_all)
+        self.btn_all_bye.pack(side="left")
+        self.btn_close_target = ttk.Button(btns, text="关闭目标", width=9,
+                                           command=self.close_current)
+        self.btn_close_target.pack(side="right")
 
-    def _current_page(self, kind=None):
-        """当前选中的页签；指定 kind 时只在该类型的页签里找。"""
-        nb = self.agent_nb
-        try:
-            page = nb.nametowidget(nb.tabs()[nb.index("current")])
-        except Exception:            # noqa: BLE001 - 还没有页签
-            page = None
-        for one in self._pages:
-            if one["page"] is page and (kind is None or one["kind"] == kind):
-                return page
-        if kind is not None:
-            for one in self._pages:
-                if one["kind"] == kind:
-                    return one["page"]
-        return None
-
-    def _close_current(self, index=None):
-        """关闭当前页签（至少保留一个）。中键点页签也走这里。"""
-        nb = self.agent_nb
-        if len(self._pages) <= 1:
-            self.alog("至少保留一个页签", "warn")
-            return
-        try:
-            i = nb.index("current") if index is None else int(index)
-            name = nb.tabs()[i]
-            page = nb.nametowidget(name)
-        except Exception:            # noqa: BLE001
-            return
-        entry = next((one for one in self._pages if one["page"] is page), None)
-        nb.forget(i)
-        try:
-            page.destroy()
-        except tk.TclError:
-            pass
-        if entry is not None:
-            self._pages.remove(entry)
-        if page is self.cmd_page:
-            self.cmd_page = next((one["page"] for one in self._pages
-                                  if one["kind"] == "cmd"), None)
-        if page is self.files_page:
-            self.files_page = next((one["page"] for one in self._pages
-                                    if one["kind"] == "files"), None)
-        self._update_pages_label()
-
-    def _update_pages_label(self):
-        if not hasattr(self, "lbl_pages"):
-            return
-        cmd = len([one for one in self._pages if one["kind"] == "cmd"])
-        files = len([one for one in self._pages if one["kind"] == "files"])
-        self.lbl_pages.config(text="终端 %d · 文件浏览 %d" % (cmd, files))
-
-    def _tab_middle_close(self, event):
-        try:
-            index = self.agent_nb.index("@%d,%d" % (event.x, event.y))
-        except Exception:            # noqa: BLE001 - 点在空白处
-            return
-        self._close_current(index)
-
-    def _tab_menu(self, event):
-        try:
-            index = self.agent_nb.index("@%d,%d" % (event.x, event.y))
-        except Exception:            # noqa: BLE001
-            return
-        menu = tk.Menu(self, tearoff=False)
-        menu.add_command(label="关闭此页",
-                         command=lambda: self._close_current(index))
-        menu.add_separator()
-        menu.add_command(label="新开终端", command=lambda: self._new_page("cmd"))
-        menu.add_command(label="新开文件浏览",
-                         command=lambda: self._new_page("files"))
-        try:
-            menu.tk_popup(event.x_root, event.y_root)
-        finally:
-            try:
-                menu.grab_release()
-            except tk.TclError:
-                pass
+        right = ttk.Frame(outer)
+        self.stack = right
+        right.rowconfigure(0, weight=1)
+        right.columnconfigure(0, weight=1)
+        outer.add(left, weight=0)
+        outer.add(right, weight=1)
+        self._new_target()
 
     def _build_deploy_bar(self):
         """顶部命令栏 + 可折叠的高级设置。
@@ -295,7 +126,7 @@ class AgentPanel(ttk.Frame):
         self.btn_cancel = ttk.Button(bar, text="取消", width=6,
                                      command=self.cancel_deploy, state="disabled")
         self.btn_cancel.grid(row=0, column=3, padx=(4, 0))
-        self.btn_bye = ttk.Button(bar, text="断开", width=6,
+        self.btn_bye = ttk.Button(bar, text="断开当前", width=9,
                                   command=self.disconnect, state="disabled")
         self.btn_bye.grid(row=0, column=4, padx=(4, 0))
         self.btn_cancel.grid_remove()      # 平时不占位
@@ -399,12 +230,14 @@ class AgentPanel(ttk.Frame):
             self.adv.grid_remove()
 
     def _update_summary(self):
-        """折叠区收起时，用一行交代「现在是什么配置」。"""
+        """折叠区收起时，用一行交代「下一台投放会用什么配置」。
+
+        实际端口属于每个目标（左侧列表的「端口」列），这里只讲配置本身，
+        免得把「本次」和「下次」混成一句话。
+        """
         if not hasattr(self, "lbl_summary"):
             return
-        if self._actual_ports:
-            ports = "端口 脚本 %d / 反连 %d（本次）" % self._actual_ports
-        elif self.v_auto_port.get():
+        if self.v_auto_port.get():
             ports = "端口 自动"
         else:
             ports = "端口 脚本 %s / 反连 %s" % (self.v_http.get() or "?",
@@ -431,102 +264,230 @@ class AgentPanel(ttk.Frame):
         except tk.TclError:
             pass
 
+    # ============================================================ 目标列表
+    def _new_target(self, host=""):
+        """新建一个目标条目并切过去（每次投放都可能有新目标）。"""
+        self._seq += 1
+        iid = "t%d" % self._seq
+        view = TargetView(self.stack, self, host=host)
+        view.iid = iid
+        view.grid(row=0, column=0, sticky="nsew")
+        self._targets.append(view)
+        self.tree_targets.insert("", "end", iid=iid, text=view.label(),
+                                 values=(STATE_TEXT[view.state], ""))
+        self._select_target(iid, force=True)
+        return view
+
+    def _find(self, iid):
+        return next((one for one in self._targets if one.iid == iid), None)
+
+    def _select_target(self, iid, force=False):
+        """切换右侧显示的目标（其余 TargetView 收起但不销毁，状态全部保留）。"""
+        view = self._find(iid)
+        if view is None:
+            return
+        if self._view is view and not force:
+            self._on_view_state(view)
+            return
+        self._view = view
+        for one in self._targets:
+            if one is view:
+                one.grid()
+            else:
+                one.grid_remove()
+        try:
+            if self.tree_targets.selection() != (iid,):
+                self.tree_targets.selection_set(iid)
+            self.tree_targets.focus(iid)
+        except tk.TclError:
+            pass
+        self._on_view_state(view)
+
+    def _on_pick_target(self, _event=None):
+        sel = self.tree_targets.selection()
+        if sel:
+            self._select_target(sel[0])
+
+    def _target_menu(self, event):
+        """目标列表右键：断开 / 关闭 / 全部断开。"""
+        try:
+            iid = self.tree_targets.identify_row(event.y)
+        except tk.TclError:
+            return
+        if not iid:
+            return
+        self._select_target(iid, force=True)
+        view = self._find(iid)
+        if view is None:
+            return
+        menu = tk.Menu(self, tearoff=False)
+        menu.add_command(label="断开此目标", command=self.disconnect)
+        menu.add_separator()
+        menu.add_command(label="关闭此目标", command=self.close_current)
+        menu.add_command(label="全部断开", command=self.disconnect_all)
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            try:
+                menu.grab_release()
+            except tk.TclError:
+                pass
+
+    def _sync_row(self, view):
+        """把某个目标的状态写回列表行（状态文字 + 实际端口）。"""
+        if not view.iid:
+            return
+        try:
+            self.tree_targets.item(view.iid, text=view.label(),
+                                   values=(STATE_TEXT.get(view.state, ""),
+                                           view.ports_text()))
+        except tk.TclError:
+            return
+        self._on_view_state(view)
+
+    def _on_view_state(self, view):
+        """目标状态变化：当前目标的文字同步到顶部栏，按钮按需启用。"""
+        if view is not self._view:
+            return
+        self._refresh_buttons()
+        try:
+            self.lbl_state.config(text=view.state_text,
+                                  foreground=view.state_colour)
+        except tk.TclError:
+            pass
+
+    def _refresh_buttons(self):
+        view = self._view
+        deploying = bool(view is not None and view._deploying)
+        connected = bool(view is not None
+                         and (view.online or view.session is not None))
+        self._show_cancel(deploying)
+        try:
+            self.btn_cancel.config(state="normal" if deploying else "disabled")
+            self.btn_bye.config(state="normal" if connected else "disabled")
+        except tk.TclError:
+            pass
+
+    # ============================================ 当前目标的门面（子页/测试用）
+    @property
+    def _pages(self):
+        return self._view._pages if self._view is not None else []
+
+    @property
+    def agent_nb(self):
+        return self._view.agent_nb if self._view is not None else None
+
+    @property
+    def cmd_page(self):
+        return self._view.cmd_page if self._view is not None else None
+
+    @property
+    def files_page(self):
+        return self._view.files_page if self._view is not None else None
+
+    @property
+    def log_page(self):
+        return self._view.log_page if self._view is not None else None
+
+    @property
+    def lbl_pages(self):
+        return self._view.lbl_pages if self._view is not None else None
+
+    @property
+    def split(self):
+        return self._view.split if self._view is not None else None
+
+    @property
+    def prog(self):
+        return self._view.prog if self._view is not None else None
+
+    @property
+    def lbl_xfer(self):
+        return self._view.lbl_xfer if self._view is not None else None
+
+    @property
+    def _xfer_hide_id(self):
+        return self._view._xfer_hide_id if self._view is not None else None
+
+    @property
+    def agent(self):
+        return self._view.agent if self._view is not None else None
+
+    @agent.setter
+    def agent(self, value):
+        if self._view is not None:
+            self._view.agent = value
+
+    @property
+    def session(self):
+        return self._view.session if self._view is not None else None
+
+    @session.setter
+    def session(self, value):
+        if self._view is not None:
+            self._view.session = value
+
+    # ---- 子页装配相关的方法：全部代理到当前目标 ----
+    def _new_page(self, kind, select=True):
+        if self._view is not None:
+            return self._view._new_page(kind, select=select)
+        return None
+
+    def _current_page(self, kind=None):
+        if self._view is not None:
+            return self._view._current_page(kind)
+        return None
+
+    def _close_current(self, index=None):
+        if self._view is not None:
+            self._view._close_current(index)
+
+    def xfer_start(self, text):
+        if self._view is not None:
+            self._view.xfer_start(text)
+
+    def xfer_done(self, text):
+        if self._view is not None:
+            self._view.xfer_done(text)
+
+    def progress(self, done, total):
+        if self._view is not None:
+            self._view.progress(done, total)
+
+    def _cancel_xfer_hide(self):
+        if self._view is not None:
+            self._view._cancel_xfer_hide()
+
+    def _xfer_hide(self):
+        if self._view is not None:
+            self._view._xfer_hide()
+
     # ==================================================== 子页注入的 host 接口
     def alog(self, text, tag="info"):
-        """写会话日志（子页也用它，保证所有记录落到同一处）。"""
-        self.app.bg.post(lambda: self.log_page.log(text, tag))
+        """面板级日志：落到当前目标的会话日志；没有目标时落到 9030 页日志。"""
+        if self._view is not None:
+            self._view.alog(text, tag)
+        else:
+            self.log.log(text, tag)
 
-    def echo(self, text, tag=None):
-        """往当前命令终端追加一行（文件操作的结果回显）。"""
-        page = self._current_page("cmd") or self.cmd_page
-        if page is None:
-            return
-        self.app.bg.post(lambda: page.append(text, tag))
-
-    def need(self):
-        """Agent 是否在线；不在线时自行报错并返回 False。"""
-        if self.agent is None or not getattr(self.agent, "alive", True):
-            self.log.log("Agent 未连接，请先投放", "err")
-            self._agent_state("● 未连接", "#666666")
-            return False
-        return True
-
-    def run(self, fn, on_done=None, on_error=None):
-        """后台执行 + 回主线程（子页所有阻塞调用都走这里）。
-
-        on_error 可选：文件浏览页要自己把失败原因显示在它那一行灰字上，只写会话
-        日志用户看不到（日志在另一个子页签里）；不传就退回默认的「写日志」。
-        """
-        def work():
-            return fn()
-
-        def failed(exc):
-            self.alog("失败: %s" % exc, "err")
-            if on_error is not None:
-                on_error(exc)
-
-        self.app.bg.submit(work, on_done=on_done, on_error=failed)
+    def note(self, text, tag="info"):
+        """关键事件也写进 9030 命令页日志（页面不在前台时仍能事后翻到）。"""
+        try:
+            self.log.log(text, tag)
+        except Exception:            # noqa: BLE001
+            pass
 
     def ask(self, title, prompt, initial=""):
-        """单行输入框。用自绘的 ttk 输入框，simpledialog 的老式方角控件与整页风格不搭。"""
+        """单行输入框。用自绘的 ttk 输入框，simpledialog 的老式方角控件与整页风格不搭。
+
+        外部脚本会整体替换本方法（mmpc9030/tab.py 的 _ask setter），子页通过
+        TargetView.ask 转发到这里，因此替换对所有目标同时生效。
+        """
         from oseasy_toolkit.app.gui.common.widgets import ask_text
         return ask_text(self.winfo_toplevel(), title, prompt, initial=initial)
 
     def confirm(self, text):
         return self.app.confirm(text)
-
-    def xfer_start(self, text):
-        self._xfer_busy = True
-        self._cancel_xfer_hide()
-        self.prog.configure(value=0)
-        self.lbl_xfer.config(text=text + " …")
-        self.prog.grid()
-        self.lbl_xfer.grid()
-
-    def progress(self, done, total):
-        pct = 0 if not total else int(done * 100.0 / total)
-        text = "%s / %s" % (S.natural_size(done), S.natural_size(total))
-        self.app.bg.post(lambda: (self.prog.configure(value=pct),
-                                  self.lbl_xfer.config(
-                                      text="传输中 %d%%  %s" % (pct, text))))
-
-    def xfer_done(self, text):
-        self._xfer_busy = False
-        self.prog.configure(value=100)
-        self.lbl_xfer.config(text=text)
-        self.alog(text, "done")
-        self._schedule_xfer_hide()
-
-    def _schedule_xfer_hide(self):
-        """完成后延迟收起进度条：立刻消失会让人看不见结果，久留又白占一行。"""
-        self._cancel_xfer_hide()
-        try:
-            from oseasy_toolkit.features.preferences import timing
-            delay = timing.get_int("patch.progress_hide_ms")
-        except Exception:            # noqa: BLE001 - 偏好读不到就用一个保守值
-            delay = 2500
-        try:
-            self._xfer_hide_id = self.app.after(delay, self._xfer_hide)
-        except tk.TclError:
-            self._xfer_hide_id = None
-
-    def _cancel_xfer_hide(self):
-        if self._xfer_hide_id is not None:
-            try:
-                self.app.after_cancel(self._xfer_hide_id)
-            except Exception:        # noqa: BLE001
-                pass
-            self._xfer_hide_id = None
-
-    def _xfer_hide(self):
-        self._xfer_hide_id = None
-        if self._xfer_busy:
-            return                   # 又开始了新的传输：别把新进度条收掉
-        try:
-            self.prog.grid_remove()
-            self.lbl_xfer.grid_remove()
-        except tk.TclError:
-            pass
 
     # ================================================================ 模式
     def _mode_changed(self, _evt=None):
@@ -598,6 +559,121 @@ class AgentPanel(ttk.Frame):
         for w in (self.e_http, self.e_rev):
             w.configure(state=state)
 
+    # ============================================================ 投放与连接
+    def _plan_ports(self):
+        """把端口输入框读成 (http, rev)；0 表示自动。非法输入已由调用方拦下。"""
+        if self.v_auto_port.get():
+            return {"http": 0, "rev": 0}
+        try:
+            return {"http": int(self.v_http.get() or 8080),
+                    "rev": int(self.v_rev.get() or 4444)}
+        except ValueError:
+            return {"http": 0, "rev": 0}
+
+    def _pick_deploy_target(self, host):
+        """决定这次投放落到哪个目标：复用空闲的当前目标，或新建一个。
+
+        规则：当前目标「未连接且目标地址相同」就复用它（保留它的页签与历史，
+        这就是「重连刚才那台」）；否则新建——多台并存靠这一步。
+        """
+        view = self._view
+        if view is None:
+            return self._new_target(host)
+        if not view.busy and (not view.host or view.host == host):
+            if view.host != host:
+                view.host = host
+                self._sync_row(view)
+            return view
+        return self._new_target(host)
+
+    def deploy(self):
+        if not self.v_auth.get():
+            self.log.log("投放 Agent 需勾选「已获授权」", "err")
+            return
+        host = self.v_ahost.get().strip()
+        if not host:
+            self.log.log("请先填写目标 IP", "err")
+            return
+        try:
+            wait = max(10, int(self.v_wait.get() or 120))
+        except ValueError:
+            wait = 120
+        if not self.v_auto_port.get():
+            try:
+                int(self.v_http.get() or 8080)
+                int(self.v_rev.get() or 4444)
+            except ValueError:
+                self.log.log("端口必须是整数", "err")
+                return
+        limit = limits.AGENT_MAX_TARGETS
+        if len([one for one in self._targets if one.busy]) >= limit:
+            self.log.log("同时在线的目标已达上限 %d 个，请先断开一个再投"
+                         % limit, "warn")
+            return
+        ip = self.app.local_ip()
+        mode = self._mode()
+        interp = self.v_interp.get() or "auto"
+        py_exe = self._py_exe()
+        self._remember_fields(py_exe, interp)
+
+        view = self._pick_deploy_target(host)
+        plan = {"host": host, "ip": ip, "wait": wait, "mode": mode,
+                "interp": interp, "py_exe": py_exe,
+                "ps_fallback": bool(self.v_ps_fallback.get())}
+        plan.update(self._plan_ports())
+        view.deploy(plan)
+        self._refresh_buttons()
+
+    def cancel_deploy(self):
+        if self._view is not None:
+            self._view.cancel_deploy()
+
+    def disconnect(self):
+        """断开当前选中的目标（其余目标的会话不受影响）。"""
+        if self._view is not None:
+            self._view.disconnect()
+
+    def disconnect_all(self):
+        """断开全部目标，但保留列表里的条目（方便再点投放重连）。"""
+        for view in list(self._targets):
+            if view.busy or view.agent is not None:
+                view.disconnect()
+        self._refresh_buttons()
+
+    def close_current(self):
+        """关闭当前目标：先断开，再把它的页签 / 日志 / 服务全部收掉。"""
+        view = self._view
+        if view is None:
+            return
+        if view.busy or view.agent is not None or view.session is not None:
+            view.disconnect()
+        self._remove_target(view)
+
+    def _remove_target(self, view):
+        idx = self._targets.index(view)
+        try:
+            self.tree_targets.delete(view.iid)
+        except tk.TclError:
+            pass
+        self._targets.remove(view)
+        view.shutdown()
+        try:
+            view.destroy()
+        except tk.TclError:
+            pass
+        if not self._targets:
+            self._new_target()      # 列表不能空：门面属性都挂在当前目标上
+            return
+        nxt = self._targets[min(idx, len(self._targets) - 1)]
+        self._view = None           # 强制走一次真正的切换
+        self._select_target(nxt.iid, force=True)
+
+    def _agent_ready(self, agent):
+        """外部（截图脚本 / 回归测试）把一条已建立的连接塞进当前目标。"""
+        if self._view is not None:
+            self._view._agent_ready(agent)
+
+    # ============================================================ 探测（全局）
     def probe_python(self):
         """诊断目标机的 python 环境，**结果自动回传**并给出判读。
 
@@ -668,274 +744,21 @@ class AgentPanel(ttk.Frame):
         try:
             from oseasy_toolkit.app.gui.dialog.probe import ProbeReportDialog
             ProbeReportDialog(self.winfo_toplevel(), report, findings, target=host)
-        except Exception as exc:
+        except Exception as exc:      # noqa: BLE001
             self.alog("打开诊断结果窗口失败：%s" % exc, "err")
 
     def _probe_failed(self, exc):
         self._probe_restore_button()
         self.alog("诊断异常：%s" % exc, "err")
 
-    # ============================================================ 投放与连接
-    def _agent_state(self, text, color="#666666"):
-        self.lbl_state.config(text=text, foreground=color)
-
-    def deploy(self):
-        if not self.v_auth.get():
-            self.log.log("投放 Agent 需勾选「已获授权」", "err")
-            return
-        if self._deploying:
-            self.log.log("正在投放中，请等待或点「取消」", "warn")
-            return
-        host = self.v_ahost.get().strip()
-        if not host:
-            self.log.log("请先填写目标 IP", "err")
-            return
-        try:
-            wait = max(10, int(self.v_wait.get() or 120))
-        except ValueError:
-            wait = 120
-        auto = self.v_auto_port.get()
-        try:
-            http = 0 if auto else int(self.v_http.get() or 8080)
-            rev = 0 if auto else int(self.v_rev.get() or 4444)
-        except ValueError:
-            self.log.log("端口必须是整数", "err")
-            return
-        ip = self.app.local_ip()
-        self._deploying = True
-        self._cancelled = False
-        self.btn_deploy.config(state="disabled")
-        self.btn_cancel.config(state="normal")
-        self._show_cancel(True)      # 只在投放过程中出现
-        self._actual_ports = None
-        self._update_summary()
-        self._agent_state("● 投放中…", "#b26a00")
-        self.alog("本机地址 %s；目标 %s" % (ip, host), "info")
-
-        mode = self._mode()
-        interp = self.v_interp.get() or "auto"
-        py_exe = self._py_exe()
-        if mode == "python":
-            self.alog("目标端模式：%s（解释器 %s%s）"
-                      % (mode, py_exe or interp,
-                         "，绝对路径" if py_exe else ""), "info")
-        else:
-            self.alog("目标端模式：%s" % mode, "info")
-        self._remember_fields(py_exe, interp)
-
-        # R37：旧会话在主线程取出后交给 worker 关，避免主线程阻塞、也避免
-        # 投放线程与「断开」交叉写 self.session
-        old_session, self.session = self.session, None
-
-        def work():
-            if old_session is not None:
-                try:
-                    old_session.stop()
-                except Exception as exc:
-                    self.alog("回收上一轮会话失败: %s" % exc, "warn")
-            # R55：exfil_port 参数随回传端口功能一起删除（服务端默认 0）
-            sess = S.AgentSession(bind="0.0.0.0", http_port=http, rev_port=rev,
-                                  accept_timeout=wait,
-                                  on_log=self.alog, on_agent=self._agent_ready,
-                                  mode=mode, interp=interp, py_exe=py_exe,
-                                  ps_fallback=bool(self.v_ps_fallback.get()))
-            ports = sess.start(ip)
-            cmd3 = sess.cmd3(ip)
-            # 把真正下发的命令行写进日志：解释器/路径/兜底是否成型一眼可见，
-            # 不必再去翻代码猜「为什么等不到反连」。
-            self.alog("下发命令：%s" % cmd3, "dim")
-            res = S.deploy_agent_cmd3(host, cmd3)
-            return sess, ports, res
-
-        self.app.bg.submit(work, on_done=self._deploy_sent,
-                           on_error=self._deploy_failed)
-
-    def _deploy_sent(self, payload):
-        sess, ports, res = payload
-        if self._cancelled:
-            # 取消发生在投放途中：刚建好的服务端立刻回收，不再改界面
-            self.app.bg.submit(
-                sess.stop, on_done=lambda _r: None,
-                on_error=lambda e: self.alog("回收投放服务失败: %s" % e, "err"))
-            return
-        self.session = sess
-        # 自动挑端口时摘要里的数字与真实端口不同，这里记下本次实际值并刷新摘要
-        self._actual_ports = (ports["http"], ports["rev"])
-        self._update_summary()
-        self.alog("killallproc → sent=%s err=%s"
-                  % (res.get("sent"), res.get("error")),
-                  "warn" if not res.get("sent") else "info")
-        if not res.get("sent"):
-            self._deploy_failed(IOError(res.get("error") or "UDP 发送失败"))
-            return
-        self._agent_state("● 等待反连…", "#b26a00")
-        self._start_countdown(ports["rev"])
-
-    def _deploy_failed(self, exc):
-        self._deploying = False
-        self.btn_deploy.config(state="normal")
-        self.btn_cancel.config(state="disabled")
-        self._show_cancel(False)
-        self._agent_state("● 投递失败", "#b00020")
-        self.alog("投放失败: %s" % exc, "err")
-        self.log.log("Agent 投放失败: %s" % exc, "err")
-
-    def _start_countdown(self, rev_port):
-        # Tk 变量必须在主线程读取（工作线程读 StringVar 会偶发假死）
-        try:
-            limit = max(10, int(self.v_wait.get() or 120))
-        except (AttributeError, ValueError):
-            limit = 120
-
-        def loop():
-            for left in range(limit, 0, -1):
-                if self.agent is not None or self.session is None:
-                    return
-                tag = "#b26a00"
-                self.app.bg.post(lambda l=left: self._agent_state(
-                    "● 等待反连 %ds（端口 %d）" % (l, rev_port), tag))
-                if self._watch_stop.wait(1.0):
-                    return
-            if self.agent is None:
-                self.app.bg.post(self._deploy_timeout)
-        self._watch_stop.clear()
-        threading.Thread(target=loop, name="agent-countdown", daemon=True).start()
-
-    def _deploy_timeout(self):
-        self._deploying = False
-        self.btn_deploy.config(state="normal")
-        self.btn_cancel.config(state="disabled")
-        self._show_cancel(False)
-        self._agent_state("● 反连超时", "#b00020")
-        self.alog("等待反连超时：检查目标是否能访问本机端口、PowerShell 是否被策略拦截；"
-                  "可点「投放 Agent」重试", "err")
-
-    def _agent_ready(self, agent):
-        self.agent = agent
-        self.app.bg.post(self._on_online)
-
-    def _on_online(self):
-        self._deploying = False
-        self._watch_stop.set()
-        self.btn_deploy.config(state="normal")
-        self.btn_cancel.config(state="disabled")
-        self._show_cancel(False)
-        self.btn_bye.config(state="normal")
-        greeting = (self.agent.greeting or "").replace("HELLO ", "")
-        self._agent_state("● 已连接 %s" % greeting, "#1e7b34")
-        self.alog("Agent 在线: %s" % greeting, "done")
-        self.cmd_page.append("[已连接] %s\n" % greeting)
-        self._start_watch()
-        files = self._current_page("files") or self.files_page
-        if files is not None:
-            files.refresh(initial=True)
-
-    def _start_watch(self):
-        self._watch_stop.clear()
-
-        def loop():
-            while not self._watch_stop.wait(5.0):
-                agent = self.agent
-                if agent is None:
-                    return
-                if not agent.ping(3.0):
-                    self.app.bg.post(self._on_lost)
-                    return
-        threading.Thread(target=loop, name="agent-watch", daemon=True).start()
-
-    def _on_lost(self):
-        self._agent_state("● 连接已断开", "#b00020")
-        self.alog("Agent 心跳失败，连接已断开（可重新投放）", "err")
-        self.btn_bye.config(state="disabled")
-        self.agent = None
-
-    def cancel_deploy(self):
-        self._watch_stop.set()
-        self._deploying = False
-        # 取消途中才建好的会话由 _deploy_sent 回收（R37 竞态）
-        self._cancelled = True
-        session, self.session = self.session, None
-        self.btn_deploy.config(state="normal")
-        self.btn_cancel.config(state="disabled")
-        self._show_cancel(False)
-        self._agent_state("● 已取消", "#666666")
-        self.alog("已取消投放并关闭本地服务", "warn")
-        if session is not None:
-            # session.stop() 是串行关多个服务（0.5s 轮询），不能放主线程
-            self.app.bg.submit(
-                session.stop, on_done=lambda _r: None,
-                on_error=lambda e: self.alog("关闭投放服务失败: %s" % e, "err"))
-
-    def disconnect(self):
-        """断开 Agent（R37）。
-
-        串行关 listener + 两个 HTTP 服务端（shutdown 轮询 0.5s）会冻结界面
-        0.5-1.5 秒：主线程只收引用并切 UI，真正的关闭丢到后台线程，_closing 防重入，
-        也不再和投放线程交叉写 self.session。
-        """
-        if self._closing:
-            return
-        self._closing = True
-        self._watch_stop.set()
-        agent, session = self.agent, self.session
-        self.agent = None
-        self.session = None
-        self.btn_bye.config(state="disabled")
-        self.btn_deploy.config(state="normal")
-        self._agent_state("● 未连接", "#666666")
-        self.alog("已断开 Agent 连接", "info")
-
-        def work():
-            if agent is not None:
-                try:
-                    agent.bye()
-                except Exception as exc:
-                    self.alog("发送退出指令失败: %s" % exc, "warn")
-                try:
-                    agent.close()
-                except Exception as exc:
-                    self.alog("关闭 Agent 连接失败: %s" % exc, "err")
-            if session is not None:
-                session.stop(close_agent=False)
-            return True
-
-        def done(_r):
-            self._closing = False
-
-        def failed(exc):
-            self._closing = False
-            self.alog("断开时回收服务失败: %s" % exc, "err")
-
-        self.app.bg.submit(work, on_done=done, on_error=failed)
-
     # ================================================================ 退出
     def shutdown(self):
-        """退出钩子（R36）：停掉 Agent 连接、会话服务（三个 listener）与心跳线程。"""
-        # 还原被换掉的窗口过程（Windows 拖入）；失败无所谓，进程马上就结束了
-        try:
-            from oseasy_toolkit.platform.win import dropfiles
-            for one in self._pages:
-                if one["kind"] == "files":
-                    dropfiles.disable(one["page"])
-        except Exception:            # noqa: BLE001
-            pass
-        self._closing = True
-        self._watch_stop.set()
-        self._deploying = False
-        agent, session = self.agent, self.session
-        self.agent = None
-        self.session = None
-
-        if agent is not None:
-            def close_agent():
-                try:
-                    agent.bye()
-                finally:
-                    agent.close()
-            _stop_with_timeout("Agent 连接", close_agent, self.log)
-        if session is not None:
-            _stop_with_timeout("Agent 会话",
-                               lambda: session.stop(close_agent=False), self.log)
+        """退出钩子（R36）：逐个停掉目标的连接、会话服务与心跳线程。"""
+        for one in list(self._targets):
+            try:
+                one.shutdown()
+            except Exception:          # noqa: BLE001 - 退出流程不因单点失败中断
+                pass
 
 
 __all__ = ["AgentPanel"]

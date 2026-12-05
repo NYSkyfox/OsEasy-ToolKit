@@ -1572,6 +1572,77 @@ def main():
         finally:
             files.host.agent = real_put
             shutil.rmtree(drop_dir, ignore_errors=True)
+
+        # ---- 多目标并存（1.28.0）：两个目标同时在线，互不顶替 ----
+        # 前面的步骤已经断开并停掉了第一条连接，这里先让当前目标重新上线，
+        # 才有「两台同时在线」可比。
+        l1 = A.AgentListener("127.0.0.1", 0, accept_timeout=5).start()
+        root1 = tempfile.mkdtemp()
+        with open(os.path.join(root1, "one.txt"), "wb") as fh:
+            fh.write(b"o" * 1024)
+        fake1 = FakeAgent(root1, greeting="HELLO LAB\\student|1|LAB-PC001").connect(
+            "127.0.0.1", l1.port)
+        assert l1.wait(5), "第一个假 Agent 未连入"
+        first = panel._view
+        first.host = "10.13.0.57"
+        panel._sync_row(first)
+        panel._agent_ready(l1.agent)
+        pump(app, 1.0)
+        assert first.online, "第一个目标没有上线"
+
+        l2 = A.AgentListener("127.0.0.1", 0, accept_timeout=5).start()
+        root2 = tempfile.mkdtemp()
+        with open(os.path.join(root2, "two.txt"), "wb") as fh:
+            fh.write(b"t" * 1024)
+        fake2 = FakeAgent(root2, greeting="HELLO LAB\\student|2|LAB-PC002").connect(
+            "127.0.0.1", l2.port)
+        assert l2.wait(5), "第二个假 Agent 未连入"
+        # 新建目标并把第二条连接塞进去（与真实投放走同一条回调链）
+        panel._new_target("10.13.0.99")
+        app.update()
+        assert len(panel._targets) == 2, panel._targets
+        second = panel._view
+        assert second is not first
+        panel._agent_ready(l2.agent)
+        pump(app, 1.2)
+        assert second.online, "第二个目标没有上线"
+        # 关键：新目标上线不能把旧目标的连接顶掉
+        assert first.online, "新目标上线把旧目标顶掉了"
+        rows = panel.tree_targets.get_children()
+        assert len(rows) == 2, rows
+        assert "已连接" in panel.tree_targets.item(rows[0], "values")[0], \
+            panel.tree_targets.item(rows[0], "values")
+        assert "已连接" in panel.tree_targets.item(rows[1], "values")[0], \
+            panel.tree_targets.item(rows[1], "values")
+        # 页签集合与终端内容各归各的：切回去不该看到另一台的输出
+        assert second.agent is not first.agent
+        panel._select_target(first.iid)
+        app.update()
+        assert panel._view is first
+        assert "已连接" in atab.lbl_state.cget("text"), atab.lbl_state.cget("text")
+        assert panel.cmd_page is first.cmd_page
+        panel._select_target(second.iid)
+        app.update()
+        assert panel.cmd_page is second.cmd_page
+        # 断开当前目标：只影响它，另一个仍然在线
+        atab.disconnect()
+        pump(app, 1.0)
+        assert "未连接" in atab.lbl_state.cget("text"), atab.lbl_state.cget("text")
+        assert first.online, "断开一个目标时把另一个也断了"
+        # 关闭当前目标：条目与页签一起消失，列表里只剩一个
+        panel.close_current()
+        pump(app, 0.6)
+        assert len(panel._targets) == 1, panel._targets
+        assert len(panel.tree_targets.get_children()) == 1
+        assert panel._view is first
+        # 收尾：把剩下的目标也断开，后面的挂载用例要靠「没有 Agent」判定缺前置
+        atab.disconnect()
+        pump(app, 0.8)
+        assert panel.agent is None, panel.agent
+        l1.stop()
+        l2.stop()
+        fake1.stop()
+        fake2.stop()
         # ---- 挂载页：三方案可选、盘符候选、按钮随方案启用/禁用 ----
         mount = app.mount
         from oseasy_toolkit.domain import netdrive as _nd

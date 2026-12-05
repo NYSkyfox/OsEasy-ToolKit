@@ -30,7 +30,8 @@ try:
     app.oseasy_config.service.refresh()
     pump(app, 0.8)
     from PIL import ImageGrab
-    ImageGrab.grab().save(OUT)
+    from shot_util import grab
+    grab(app, OUT)
     print("saved", OUT)
 finally:
     app.destroy()

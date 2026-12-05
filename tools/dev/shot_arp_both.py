@@ -26,7 +26,8 @@ def pump(app, seconds):
 
 def grab(path):
     from PIL import ImageGrab
-    ImageGrab.grab().save(path)
+    from shot_util import grab
+    grab(app, path)
     print("saved", path)
 
 

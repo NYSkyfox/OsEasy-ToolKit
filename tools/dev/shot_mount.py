@@ -29,8 +29,9 @@ def main():
             app.update()
         print("mount page ready")
         from PIL import ImageGrab
+        from shot_util import grab
         out = os.path.join(ROOT, "docs", "screenshot-mount.png")
-        ImageGrab.grab().save(out)
+        grab(app, out)
         print("saved", out)
     finally:
         app.destroy()

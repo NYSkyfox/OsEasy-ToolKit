@@ -38,6 +38,7 @@ SHOTS = (
     ("agent", "shot_agent.py", "screenshot-agent.png"),
     ("agent-files", "shot_agent.py", "screenshot-agent-files.png"),
     ("agent-log", "shot_agent.py", "screenshot-agent-log.png"),
+    ("agent-multi", "shot_agent.py", "screenshot-agent-multi.png"),
     # ---- 8045 LissHelper ----
     ("8045", "shot_pages.py", "screenshot-8045.png"),
     # ---- ARP 二层 ----

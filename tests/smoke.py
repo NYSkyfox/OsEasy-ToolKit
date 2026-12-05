@@ -711,6 +711,78 @@ def test_agent_session():
         sess.stop()
 
 
+def test_agent_multi_target():
+    """多目标并存：两套独立服务 / 两条独立连接 / 停一个不影响另一个。
+
+    1.28.0 的核心承诺。以前投放第二个目标必须先把第一个断掉，因为
+    AgentListener 只 accept 一次就退出线程、脚本 HTTP 服务与 agent 引用都挂在
+    同一个面板上。现在每个目标各有一套，本用例把这条约束钉住。
+    """
+    import socket
+    import tempfile
+    import urllib.request
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    from fixtures.fake_agent import FakeAgent
+    from oseasy_toolkit.features import agent as A
+
+    root1 = tempfile.mkdtemp()
+    root2 = tempfile.mkdtemp()
+    for root, name in ((root1, "one.txt"), (root2, "two.txt")):
+        with open(os.path.join(root, name), "wb") as fh:
+            fh.write(b"z" * 1024)
+
+    logs = {1: [], 2: []}
+    s1 = A.AgentSession(bind="127.0.0.1", accept_timeout=5,
+                        on_log=lambda t, tag="info": logs[1].append(t))
+    s2 = A.AgentSession(bind="127.0.0.1", accept_timeout=5,
+                        on_log=lambda t, tag="info": logs[2].append(t))
+    fake1 = fake2 = None
+    try:
+        p1 = s1.start("127.0.0.1")
+        p2 = s2.start("127.0.0.1")
+        # 两套服务必须落在完全不同的端口：一个端口只能有一个监听者
+        assert not ({p1["http"], p1["rev"]} & {p2["http"], p2["rev"]}), (p1, p2)
+        # 每个目标都有自己的脚本分发服务，两份都要能取到脚本
+        for sess in (s1, s2):
+            body = urllib.request.urlopen(
+                "http://127.0.0.1:%d/agent.ps1" % sess.http_port, timeout=5).read()
+            assert b"STAT" in body, body[:60]
+        # 两台「目标机」各自回连到自己的监听端口
+        fake1 = FakeAgent(root1).connect("127.0.0.1", s1.rev_port)
+        assert s1.wait(5), "第一台未连入"
+        fake2 = FakeAgent(root2).connect("127.0.0.1", s2.rev_port)
+        assert s2.wait(5), "第二台未连入"
+        # 两条连接彼此独立：不是同一个对象，各自看到自己的目录
+        assert s1.agent is not None and s2.agent is not None
+        assert s1.agent is not s2.agent
+        assert s1.agent.ping() and s2.agent.ping()
+        names1 = [e["name"] for e in s1.agent.ls("C:\\")]
+        names2 = [e["name"] for e in s2.agent.ls("C:\\")]
+        assert names1 == ["one.txt"], names1
+        assert names2 == ["two.txt"], names2
+        # 关掉第一个：第二个必须仍然在线、仍然能执行命令
+        s1.stop()
+        assert s2.agent.ping(3.0), "停掉一个目标后另一个掉了"
+        assert "student" in s2.agent.exec_cmd("whoami")
+        assert s2.state == A.SESSION_ONLINE, s2.state
+        # 端口回收只发生在被停的那个目标上
+        s = socket.socket()
+        s.settimeout(1.0)
+        try:
+            s.connect(("127.0.0.1", p1["rev"]))
+            raise AssertionError("第一个目标的反连端口 %d 仍在监听" % p1["rev"])
+        except (ConnectionRefusedError, socket.timeout, OSError):
+            pass
+        finally:
+            s.close()
+    finally:
+        s1.stop()
+        s2.stop()
+        for one in (fake1, fake2):
+            if one is not None:
+                one.stop()
+
+
 def test_agent_python_mode():
     """Python 版 Agent：脚本可执行、cmd3 塞得进 9030 单包、真跑一遍协议。"""
     import json as _json
@@ -4893,6 +4965,7 @@ def main():
     check("目录图标取法(不给目录传空路径)", test_folder_icon_strategy)
     check("上一层边界(盘根/UNC 共享幂等)", test_remote_parent_boundary)
     check("路径逻辑只有一份(两种模式共用)", test_path_logic_is_shared)
+    check("多目标并存(独立服务/独立连接/停一个不影响另一个)", test_agent_multi_target)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:

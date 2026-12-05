@@ -33,7 +33,8 @@ try:
         app.patch.mem_tree.focus(rows[1])
     pump(app, 0.8)
     from PIL import ImageGrab
-    ImageGrab.grab().save(OUT)
+    from shot_util import grab
+    grab(app, OUT)
     print("saved", OUT)
 finally:
     app.destroy()

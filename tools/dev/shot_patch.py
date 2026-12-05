@@ -35,7 +35,8 @@ try:
         app.patch.tree.selection_set(rows[0])
         pump(app, 0.6)
     from PIL import ImageGrab
-    ImageGrab.grab().save(OUT)
+    from shot_util import grab
+    grab(app, OUT)
     print("saved", OUT)
 finally:
     app.destroy()
