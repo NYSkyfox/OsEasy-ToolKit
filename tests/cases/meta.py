@@ -121,6 +121,21 @@ def test_test_suite_layout():
     assert "SCENES" in gui_src, "gui_smoke.py 应保留场景注册表"
     assert gui_src.count("def run(") == 0, "场景实现不该写回 gui_smoke.py"
 
+    # 每个用例都必须真的注册：没注册的用例等于不存在（1.28.3 就漏过一个）
+    import re as _re
+    cases_dir = os.path.join(ROOT, "tests", "cases")
+    defined = set()
+    for name in sorted(os.listdir(cases_dir)):
+        if not name.endswith(".py"):
+            continue
+        with open(os.path.join(cases_dir, name), "r", encoding="utf-8") as fh:
+            defined |= set(_re.findall(r"^def (test_\w+)\(", fh.read(), _re.M))
+    registered = set(_re.findall(r"\bcheck\(\s*\"[^\"]*\"\s*,\s*(\w+)\)",
+                                  open(os.path.join(tests_dir, "smoke.py"),
+                                       encoding="utf-8").read()))
+    missing = sorted(defined - registered)
+    assert not missing, "这些用例没有在 smoke.py 里注册：%s" % missing
+
 
 def test_architecture():
     """结构守卫：分层依赖、tkinter/print 越界、模块级循环依赖（tools/arch_check.py）。"""
