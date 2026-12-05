@@ -81,8 +81,10 @@ class FilesPage(ttk.Frame):
         box.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
         # show="tree headings"：图标只能挂在 #0（树列）上，所以名字放 #0、图标跟着它走；
         # size/mtime 仍是普通表头列。只写 show="headings" 的话 image 无处可放。
+        # selectmode="extended"：Ctrl/Shift 多选，批量下载/删除/复制都基于它
         self.tree = ttk.Treeview(box, columns=("size", "mtime"),
-                                 show="tree headings", height=10)
+                                 show="tree headings", height=10,
+                                 selectmode="extended")
         self.icons = IconSet(self.winfo_toplevel())
         # 表头用中文：整页其他文案都是中文，留 name/size/mtime 三个英文字段名很突兀
         self.tree.heading("#0", text="名称")
@@ -97,6 +99,11 @@ class FilesPage(ttk.Frame):
         fbar.grid(row=0, column=1, sticky="ns")
         self.tree.bind("<Double-1>", self._open_selected)
         self.tree.bind("<Return>", self._open_selected)
+        self.tree.bind("<<TreeviewSelect>>", self._selection_changed)
+        # 拖出到资源管理器：ttk 没有 OLE 拖出，用「拖离控件后松手」这个手势代替下载
+        self.tree.bind("<ButtonPress-1>", self._drag_press, add="+")
+        self.tree.bind("<B1-Motion>", self._drag_motion, add="+")
+        self.tree.bind("<ButtonRelease-1>", self._drag_release, add="+")
         box.rowconfigure(0, weight=1)
         box.columnconfigure(0, weight=1)
 
@@ -112,6 +119,9 @@ class FilesPage(ttk.Frame):
         self.lbl.grid(row=3, column=0, sticky="w", pady=(2, 0))
         self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1)
+        self._drag_out_ready = False
+        self._drag_from = None
+        self._register_drop()
 
     # ---- 列表 ----
     def show_error(self, text):
@@ -153,7 +163,7 @@ class FilesPage(ttk.Frame):
                              values=("目录" if entry["dir"]
                                      else S.natural_size(entry["size"]),
                                      S.ticks_to_str(entry["ticks"])))
-        self.lbl.config(text="%s · %d 项（双击目录进入 / 双击文件下载）"
+        self.lbl.config(text="%s · %d 项（双击进入；Ctrl/Shift 多选；可拖文件进来上传）"
                         % (path, len(entries)), foreground="#666666")
 
     def up_dir(self):
@@ -171,6 +181,28 @@ class FilesPage(ttk.Frame):
                 self.host.alog("请先在列表里选中一项", "warn")
             return None
         return self._entries.get(sel[0])
+
+    def _selected_entries(self):
+        """当前多选的所有条目（按列表顺序）。"""
+        rows = []
+        for iid in self.tree.selection():
+            entry = self._entries.get(iid)
+            if entry is not None:
+                rows.append(entry)
+        return rows
+
+    def _selection_changed(self, _evt=None):
+        """选中项变化时更新那行灰字：多选时明确告诉用户支持批量操作。"""
+        if not hasattr(self, 'lbl'):
+            return
+        picked = len(self._selected_entries())
+        if picked > 1:
+            self.lbl.config(text="%s · 已选 %d 项（可批量下载/删除/复制，或拖到资源管理器）"
+                            % (self._cur_path, picked), foreground="#1f4e79")
+        else:
+            self.lbl.config(text="%s · %d 项（双击进入；Ctrl/Shift 多选）"
+                            % (self._cur_path, len(self._entries)),
+                            foreground="#666666")
 
     def _synced_path(self):
         """当前列表真正对应的目录；与路径框不一致时先刷新并拒绝操作。
@@ -211,29 +243,77 @@ class FilesPage(ttk.Frame):
 
     # ---- 文件操作 ----
     def download(self):
+        """下载：单选文件走「另存为」，多选（或含目录）走「选目录批量下载」。"""
         if not self.host.need():
-            return
-        entry = self._selected_entry(quiet=False)
-        if entry is None:
             return
         base = self._synced_path()
         if base is None:
             return
-        remote = S.remote_join(base, entry["name"])
-        if entry["dir"]:
-            self._download_dir(entry, remote)
+        entries = self._selected_entries()
+        if not entries:
+            self.host.alog("请先在列表里选中要下载的项（可 Ctrl/Shift 多选）", "warn")
             return
-        local = filedialog.asksaveasfilename(initialfile=entry["name"])
-        if not local:
+        if len(entries) == 1 and not entries[0]["dir"]:
+            entry = entries[0]
+            local = filedialog.asksaveasfilename(initialfile=entry["name"])
+            if not local:
+                return
+            remote = S.remote_join(base, entry["name"])
+            agent = self.host.agent
+            size = entry["size"]
+            self.host.xfer_start("下载 %s (%s)" % (entry["name"],
+                                                   S.natural_size(size)))
+            self.host.run(
+                lambda: agent.download(remote, local, size=size,
+                                       progress=self.host.progress),
+                on_done=lambda n: self.host.xfer_done(
+                    "下载完成 %s，%s" % (local, S.natural_size(n))),
+                on_error=lambda exc: self._xfer_failed(
+                    "下载 %s" % entry["name"], exc))
             return
+        target = filedialog.askdirectory(title="选择保存到哪个目录（%d 项）"
+                                               % len(entries))
+        if not target:
+            return
+        self._download_many(base, entries, target)
+
+    def _download_many(self, base, entries, target):
+        """逐个下载到 target（目录会递归）。全部在一个后台任务里跑，进度按累计字节算。"""
         agent = self.host.agent
-        size = entry["size"]
-        self.host.xfer_start("下载 %s (%s)" % (entry["name"], S.natural_size(size)))
-        self.host.run(
-            lambda: agent.download(remote, local, size=size, progress=self.host.progress),
-            on_done=lambda n: self.host.xfer_done(
-                "下载完成 %s，%s" % (local, S.natural_size(n))),
-            on_error=lambda exc: self._xfer_failed("下载 %s" % entry["name"], exc))
+        self.host.xfer_start("下载 %d 项 → %s" % (len(entries), target))
+
+        def work():
+            done_bytes = 0
+            files = 0
+            failed = []
+            for entry in entries:
+                remote = S.remote_join(base, entry["name"])
+                local = os.path.join(target, entry["name"])
+                try:
+                    if entry["dir"]:
+                        count, size = agent.download_dir(remote, local)
+                        files += count
+                        done_bytes += size
+                    else:
+                        done_bytes += agent.download(remote, local,
+                                                     size=entry["size"])
+                        files += 1
+                    self.host.progress(done_bytes, done_bytes)
+                except Exception as exc:      # noqa: BLE001 - 单个失败不拖垮整批
+                    failed.append("%s（%s）" % (entry["name"], exc))
+            return files, done_bytes, failed
+
+        self.host.run(work, on_done=lambda res: self._many_done(target, res),
+                      on_error=lambda exc: self._xfer_failed(
+                          "批量下载 → %s" % target, exc))
+
+    def _many_done(self, target, res):
+        files, size, failed = res
+        self.host.xfer_done("下载完成 %s：%d 个文件，%s"
+                            % (target, files, S.natural_size(size)))
+        if failed:
+            self.show_error("有 %d 项没下下来：%s" % (len(failed),
+                                                    "；".join(failed[:5])))
 
     def _download_dir(self, entry, remote):
         """目录走递归下载。
@@ -276,22 +356,70 @@ class FilesPage(ttk.Frame):
         self.host.xfer_done("%s 失败" % what)
         self.show_error("%s 失败：%s" % (what, exc))
 
-    def upload(self):
+    def upload(self, local=None):
+        """上传本地文件到当前远端目录。
+
+        local 可以是单个路径、路径列表（拖入时用），或 None（弹多选对话框）。
+        """
         if not self.host.need():
             return
-        local = filedialog.askopenfilename()
-        if not local:
-            return
-        name = os.path.basename(local)
         base = self._synced_path()
         if base is None:
             return
-        remote = S.remote_join(base, name)
+        if local is None:
+            picked = filedialog.askopenfilenames(title="选择要上传的文件（可多选）")
+            if not picked:
+                return
+            paths = list(picked)
+        elif isinstance(local, (list, tuple)):
+            paths = [one for one in local if one]
+        else:
+            paths = [local] if local else []
+        if not paths:
+            return
+        self._upload_many(base, paths)
+
+    def _upload_many(self, base, paths):
         agent = self.host.agent
-        self.host.xfer_start("上传 %s → %s" % (name, remote))
-        self.host.run(
-            lambda: agent.put_file(local, remote, progress=self.host.progress),
-            on_done=lambda n: self._after_upload(n, remote))
+        total = 0
+        for one in paths:
+            try:
+                total += os.path.getsize(one)
+            except OSError:
+                pass
+        self.host.xfer_start("上传 %d 个文件 → %s" % (len(paths), base))
+
+        def work():
+            sent_total = 0
+            done = []
+            failed = []
+            for one in paths:
+                name = os.path.basename(one)
+                remote = S.remote_join(base, name)
+                base_sent = sent_total
+
+                def sub(got, _whole, _base=base_sent):
+                    self.host.progress(_base + got, total)
+
+                try:
+                    sent_total += agent.put_file(one, remote, progress=sub)
+                    done.append(name)
+                except Exception as exc:      # noqa: BLE001 - 单个失败继续
+                    failed.append("%s（%s）" % (name, exc))
+            return done, sent_total, failed
+
+        self.host.run(work, on_done=lambda res: self._upload_done(base, res),
+                      on_error=lambda exc: self._xfer_failed(
+                          "上传 → %s" % base, exc))
+
+    def _upload_done(self, base, res):
+        done, sent, failed = res
+        self.host.xfer_done("上传完成 %d 个文件，%s"
+                            % (len(done), S.natural_size(sent)))
+        if failed:
+            self.show_error("有 %d 个文件没传上去：%s"
+                            % (len(failed), "；".join(failed[:5])))
+        self.refresh()
 
     def _after_upload(self, sent, remote):
         self.host.xfer_done("上传完成 %s，%s" % (remote, S.natural_size(sent)))
@@ -315,9 +443,14 @@ class FilesPage(ttk.Frame):
     def rename(self):
         if not self.host.need():
             return
-        entry = self._selected_entry(quiet=False)
-        if entry is None:
+        entries = self._selected_entries()
+        if not entries:
+            self.host.alog("请先选中要重命名的一项", "warn")
             return
+        if len(entries) > 1:
+            self.host.alog("重命名一次只能处理一项（已选 %d 项）" % len(entries), "warn")
+            return
+        entry = entries[0]
         new = self.host.ask("重命名", "新名称", initial=entry["name"])
         if not new or new == entry["name"]:
             return
@@ -336,39 +469,83 @@ class FilesPage(ttk.Frame):
     def copy_to(self):
         if not self.host.need():
             return
-        remote = self._selected_remote()
-        if not remote:
+        base = self._synced_path()
+        if base is None:
             return
-        target_dir = self.host.ask("复制到", "目标目录",
+        entries = self._selected_entries()
+        if not entries:
+            self.host.alog("请先选中要复制的项（可多选）", "warn")
+            return
+        target_dir = self.host.ask("复制到", "目标目录（远端路径）",
                                    initial=self._cur_path or self.v_remote_path.get())
         if not target_dir:
             return
-        if not self.host.confirm("复制\n%s\n→ %s" % (remote, target_dir)):
+        srcs = [S.remote_join(base, entry["name"]) for entry in entries]
+        head = srcs[0] if len(srcs) == 1 else "%d 项（%s …）" % (len(srcs), srcs[0])
+        if not self.host.confirm("复制\n%s\n→ %s" % (head, target_dir)):
             return
         agent = self.host.agent
-        self.host.run(lambda: agent.op("CP", remote, target_dir),
-                      on_done=lambda _r: self._op_done("已复制到 %s" % target_dir),
-                      on_error=lambda exc: self._op_failed(
-                          "复制", remote + " → " + target_dir, exc))
+
+        def work():
+            failed = []
+            for src in srcs:
+                try:
+                    agent.op("CP", src, target_dir)
+                except Exception as exc:      # noqa: BLE001 - 单项失败继续
+                    failed.append("%s（%s）" % (src, exc))
+            return failed
+
+        def done(failed):
+            if failed:
+                self._op_failed("复制", target_dir, "；".join(failed[:5]))
+            else:
+                self._op_done("已复制 %d 项到 %s" % (len(srcs), target_dir))
+
+        self.host.run(work, on_done=done,
+                      on_error=lambda exc: self._op_failed("复制", target_dir, exc))
 
     def delete(self):
         if not self.host.need():
             return
-        entry = self._selected_entry(quiet=False)
-        if entry is None:
-            return
         base = self._synced_path()
         if base is None:
             return
-        remote = S.remote_join(base, entry["name"])
-        kind = "目录（含全部内容）" if entry["dir"] else "文件"
-        if not self.host.confirm("删除%s\n%s\n\n此操作不可恢复，确定继续？"
-                                 % (kind, remote)):
+        entries = self._selected_entries()
+        if not entries:
+            self.host.alog("请先选中要删除的项（可多选）", "warn")
+            return
+        remotes = [S.remote_join(base, entry["name"]) for entry in entries]
+        has_dir = any(entry["dir"] for entry in entries)
+        kind = "目录（含全部内容）" if has_dir else "文件"
+        if len(remotes) == 1:
+            question = "删除%s\n%s\n\n此操作不可恢复，确定继续？" % (kind, remotes[0])
+        else:
+            question = ("删除 %d 项%s\n%s\n…\n\n此操作不可恢复，确定继续？"
+                        % (len(remotes), "（含目录及其内容）" if has_dir else "",
+                           remotes[0]))
+        if not self.host.confirm(question):
             return
         agent = self.host.agent
-        self.host.run(lambda: agent.op("RM", remote),
-                      on_done=lambda _r: self._after_delete(remote),
-                      on_error=lambda exc: self._op_failed("删除", remote, exc))
+
+        def work():
+            failed = []
+            for remote in remotes:
+                try:
+                    agent.op("RM", remote)
+                except Exception as exc:      # noqa: BLE001 - 单项失败继续
+                    failed.append("%s（%s）" % (remote, exc))
+            return failed
+
+        def done(failed):
+            if failed:
+                self._op_failed("删除", "%d 项中的 %d 项" % (len(remotes), len(failed)),
+                                "；".join(failed[:5]))
+            else:
+                self._op_done("已删除 %d 项" % len(remotes))
+            self.refresh()
+
+        self.host.run(work, on_done=done,
+                      on_error=lambda exc: self._op_failed("删除", base, exc))
 
     def _after_delete(self, remote):
         self._op_done("已删除 %s" % remote)
@@ -399,12 +576,85 @@ class FilesPage(ttk.Frame):
                        % (path, S.natural_size(len(data))), "done")
 
     def copy_remote(self):
-        remote = self._selected_remote()
-        if not remote:
+        entries = self._selected_entries()
+        if not entries:
+            self.host.alog("请先选中一项", "warn")
             return
+        base = self._synced_path()
+        if base is None:
+            return
+        paths = [S.remote_join(base, entry["name"]) for entry in entries]
         self.clipboard_clear()
-        self.clipboard_append(remote)
-        self.host.alog("已复制路径 %s" % remote, "info")
+        self.clipboard_append("\n".join(paths))
+        self.host.alog("已复制 %d 条路径" % len(paths), "info")
+
+    # ---- 拖入上传 / 拖出下载 ----
+    def _register_drop(self):
+        """把手动拖入的文件接到本页：拖到窗口上松手即上传到当前目录。"""
+        from oseasy_toolkit.platform.win import dropfiles
+        self.drop_ready = False
+        try:
+            self.drop_ready = dropfiles.enable(self, self._on_files_dropped)
+        except Exception:            # noqa: BLE001 - 拖放是加分项，失败不影响主流程
+            self.drop_ready = False
+        if not self.drop_ready:
+            # 非 Windows / 挂钩失败：把提示写进那行灰字，用户点「上传」照样能用
+            self._drop_hint = "拖入不可用（需 Windows），用「上传」按钮"
+
+    def _on_files_dropped(self, paths):
+        """窗口收到拖放：全部上传到当前目录（可多选，一次拖多个也行）。"""
+        if not self.host.need():
+            return
+        base = self._synced_path()
+        if base is None:
+            return
+        files = [one for one in paths if os.path.isfile(one)]
+        dirs = [one for one in paths if os.path.isdir(one)]
+        if dirs:
+            self.host.alog("拖入的是目录，暂不支持整目录上传：%s"
+                           % "、".join(dirs[:3]), "warn")
+        if not files:
+            return
+        self.host.alog("拖入 %d 个文件 → %s" % (len(files), base), "info")
+        self._upload_many(base, files)
+
+    def _drag_press(self, event):
+        """记录按下位置，用于判断「拖出控件」这个手势。"""
+        self._drag_from = None
+        iid = self.tree.identify_row(event.y)
+        if iid:
+            self._drag_from = (event.x_root, event.y_root)
+
+    def _drag_motion(self, event):
+        # 默认拖选行为要保留：只有指针明显离开控件才认为是「拖出」
+        if not self._drag_from:
+            return
+        x, y = event.x_root, event.y_root
+        left, top = self.tree.winfo_rootx(), self.tree.winfo_rooty()
+        right = left + self.tree.winfo_width()
+        bottom = top + self.tree.winfo_height()
+        margin = 24
+        if (x < left - margin or x > right + margin
+                or y < top - margin or y > bottom + margin):
+            self._drag_out_ready = True
+
+    def _drag_release(self, event):
+        """拖出控件后松手 = 下载到指定目录（ttk 没有 OLE 拖出，见 README §72）。"""
+        if not getattr(self, "_drag_out_ready", False):
+            return
+        self._drag_out_ready = False
+        self._drag_from = None
+        base = self._synced_path()
+        if base is None or not self.host.need():
+            return
+        entries = self._selected_entries()
+        if not entries:
+            return
+        target = filedialog.askdirectory(
+            title="拖出：选择保存到哪个目录（%d 项）" % len(entries))
+        if not target:
+            return
+        self._download_many(base, entries, target)
 
     def _op_done(self, text):
         self.lbl.config(text=text, foreground="#1e7b34")

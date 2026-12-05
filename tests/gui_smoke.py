@@ -501,7 +501,9 @@ def main():
         src_up = os.path.join(tempfile.mkdtemp(), "payload.bin")
         with open(src_up, "wb") as fh:
             fh.write(b"p" * 300)
+        # 上传改为多选（askopenfilenames），替身也要跟着换，否则会弹真对话框把无头测试卡死
         TN.filedialog.askopenfilename = lambda **kw: src_up
+        TN.filedialog.askopenfilenames = lambda **kw: (src_up,)
         atab._upload()
         pump(app, 1.5)
         assert os.path.getsize(os.path.join(aroot, "payload.bin")) == 300, \
@@ -1477,6 +1479,99 @@ def main():
         assert files.tree.item("ic1", "values")[0] == "1 B"
 
 
+
+        # ---- 多标签页 / 多选 / 拖入（1.27.0）----
+        panel = atab.agent_panel
+        files = panel.files_page
+        # ① 多开：新建一个终端页签，页签数与计数都要跟着涨
+        n_pages, n_tabs = len(panel._pages), len(panel.agent_nb.tabs())
+        panel._new_page("cmd")
+        app.update()
+        assert len(panel._pages) == n_pages + 1, panel._pages
+        assert len(panel.agent_nb.tabs()) == n_tabs + 1
+        cur = panel.agent_nb.tab(panel.agent_nb.index("current"), "text")
+        assert cur.startswith("终端"), cur
+        assert "终端 2" in panel.lbl_pages.cget("text"), panel.lbl_pages.cget("text")
+        # 再新开一个文件浏览页，当前页应是它，且能单独刷新
+        panel._new_page("files", select=True)
+        app.update()
+        assert panel._current_page("files") is not None
+        assert "文件浏览 2" in panel.lbl_pages.cget("text")
+        # 关掉当前页回到原状
+        panel._close_current()
+        app.update()
+        panel._close_current()
+        app.update()
+        assert len(panel._pages) == n_pages, panel._pages
+        # ② 多选：塞两行固定的条目再选中（不依赖前面步骤把列表刷成了什么样），
+        #    _selected_entries 要全给出来，灰字提示支持批量操作
+        files._cur_path = "C:" + chr(92)
+        files.v_remote_path.set(files._cur_path)
+        files.tree.delete(*files.tree.get_children())
+        files._entries = {
+            "m1": {"name": "x1.txt", "size": 1, "ticks": 0, "dir": False},
+            "m2": {"name": "x2.txt", "size": 2, "ticks": 0, "dir": False},
+        }
+        for iid, one in files._entries.items():
+            files.tree.insert("", "end", iid=iid, text=" " + one["name"],
+                              values=("1 B", ""))
+        files.tree.selection_set(("m1", "m2"))
+        app.update()
+        assert len(files._selected_entries()) == 2, files._selected_entries()
+        assert "已选 2 项" in files.lbl.cget("text"), files.lbl.cget("text")
+        # ③ 批量删除：确认只弹一次，RM 调两次
+        rm_calls = []
+
+        class _RecAgent(object):
+            alive = True
+
+            def op(self, name, *paths):
+                rm_calls.append((name,) + paths)
+                return "OK"
+
+            def ls(self, path):
+                return []
+
+            def stat(self, path):
+                return {"path": path, "size": 0, "ticks": 0, "dir": False}
+
+        real_agent, real_confirm = files.host.agent, files.host.confirm
+        files.host.agent = _RecAgent()
+        files.host.confirm = lambda text: True
+        try:
+            files.delete()
+            assert pump_until(app, lambda: len(rm_calls) >= 2, timeout=6.0), rm_calls
+            assert [one[0] for one in rm_calls] == ["RM", "RM"], rm_calls
+        finally:
+            files.host.agent, files.host.confirm = real_agent, real_confirm
+        # ④ 拖入：接口必须在；非 Windows 时 drop_ready=False，但逻辑照样跑（= 批量上传）
+        assert hasattr(files, "drop_ready")
+        drop_dir = tempfile.mkdtemp(prefix="oseasy_drop_")
+        dropped = os.path.join(drop_dir, "dropped.txt")
+        with open(dropped, "wb") as fh:
+            fh.write(b"d" * 10)
+        put_calls = []
+
+        class _PutAgent(object):
+            alive = True
+
+            def put_file(self, local, remote, progress=None, cancel=None):
+                put_calls.append(remote)
+                return os.path.getsize(local)
+
+            def ls(self, path):
+                return []
+
+        real_put = files.host.agent
+        files.host.agent = _PutAgent()
+        files.v_remote_path.set(files._cur_path)
+        try:
+            files._on_files_dropped([dropped])
+            assert pump_until(app, lambda: bool(put_calls), timeout=6.0), put_calls
+            assert put_calls[0].endswith("dropped.txt"), put_calls
+        finally:
+            files.host.agent = real_put
+            shutil.rmtree(drop_dir, ignore_errors=True)
         # ---- 挂载页：三方案可选、盘符候选、按钮随方案启用/禁用 ----
         mount = app.mount
         from oseasy_toolkit.domain import netdrive as _nd

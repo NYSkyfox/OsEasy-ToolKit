@@ -95,15 +95,34 @@ class AgentPanel(ttk.Frame):
         # ---- 主工作区：命令终端 / 文件浏览 ----
         # 「会话日志」不再占一个页签：它是偶尔看一眼的内容，与终端/文件不同级。
         # 改成底部可拖动面板后，日志始终可见，也省掉一次页签切换。
+        # 页签工具条：可随时再开一个终端/文件浏览（多目标并行排障时很有用）
+        tools = ttk.Frame(self)
+        tools.grid(row=3, column=0, sticky="we")
+        self.tab_tools = tools
+        ttk.Button(tools, text="+ 终端", width=8,
+                   command=lambda: self._new_page("cmd")).pack(side="left")
+        ttk.Button(tools, text="+ 文件浏览", width=11,
+                   command=lambda: self._new_page("files")).pack(side="left",
+                                                            padx=(4, 0))
+        ttk.Button(tools, text="关闭当前", width=9,
+                   command=self._close_current).pack(side="right")
+        self.lbl_pages = ttk.Label(tools, text="", foreground="#666666")
+        self.lbl_pages.pack(side="left", padx=(10, 0))
+
         split = ttk.Panedwindow(self, orient="vertical")
-        split.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
+        split.grid(row=4, column=0, sticky="nsew", pady=(6, 0))
         self.split = split
         nb = ttk.Notebook(split)
         self.agent_nb = nb
-        self.cmd_page = CmdPage(nb, self)
-        self.files_page = FilesPage(nb, self)
-        nb.add(self.cmd_page, text="命令终端")
-        nb.add(self.files_page, text="文件浏览")
+        self._pages = []
+        self._seq = {"cmd": 0, "files": 0}
+        self.cmd_page = None
+        self.files_page = None
+        self._new_page("cmd", select=False)
+        self._new_page("files", select=False)
+        nb.select(0)
+        nb.bind("<Button-2>", self._tab_middle_close)
+        nb.bind("<Button-3>", self._tab_menu)
         logbox = ttk.Labelframe(split, text="会话日志", padding=(4, 2))
         self.log_page = LogPage(logbox, height=6)
         self.log_page.pack(fill="both", expand=True)
@@ -116,18 +135,24 @@ class AgentPanel(ttk.Frame):
 
         # 传输进度按需出现：空闲时整条收起，不占高度
         self.prog = ttk.Progressbar(self, mode="determinate", maximum=100)
-        self.prog.grid(row=4, column=0, sticky="we", pady=(4, 0))
+        self.prog.grid(row=5, column=0, sticky="we", pady=(4, 0))
         self.lbl_xfer = ttk.Label(self, text="", foreground="#666666")
-        self.lbl_xfer.grid(row=5, column=0, sticky="w")
+        self.lbl_xfer.grid(row=6, column=0, sticky="w")
         self.prog.grid_remove()
         self.lbl_xfer.grid_remove()
 
-        self.rowconfigure(3, weight=1)
+        self.rowconfigure(4, weight=1)
         self.columnconfigure(0, weight=1)
 
     def _place_sash(self):
         """首次布局后把「日志」压到下方约 30%（只做一次，不干扰用户拖动）。"""
         if self._sash_done:
+            return
+        self._sash_tries = getattr(self, "_sash_tries", 0) + 1
+        if self._sash_tries > 40:
+            # 面板一直没拿到高度（例如这个子页从未被选中）：放弃定位，
+            # 不能让 after 变成一个永不停止的重试循环
+            self._sash_done = True
             return
         try:
             total = self.split.winfo_height()
@@ -138,6 +163,114 @@ class AgentPanel(ttk.Frame):
             self._sash_done = True
         except tk.TclError:
             pass
+
+    # ---- 多标签页 ----
+    def _new_page(self, kind, select=True):
+        """新建一个「命令终端」或「文件浏览」页签。
+
+        为什么要多开：排障时经常一边跑命令一边翻目录，或者同时看两台机器；
+        单例页签只能来回切换，位置和滚动条都会被重置。
+        """
+        nb = self.agent_nb
+        self._seq[kind] = self._seq.get(kind, 0) + 1
+        seq = self._seq[kind]
+        if kind == "cmd":
+            page = CmdPage(nb, self)
+            label = "命令终端" if seq == 1 else "终端 %d" % seq
+        else:
+            page = FilesPage(nb, self)
+            label = "文件浏览" if seq == 1 else "文件 %d" % seq
+        nb.add(page, text=label)
+        self._pages.append({"page": page, "kind": kind})
+        # 第一个同类页签保留旧属性名：外壳与测试都按它取控件
+        if kind == "cmd" and self.cmd_page is None:
+            self.cmd_page = page
+        if kind == "files" and self.files_page is None:
+            self.files_page = page
+        if select:
+            nb.select(page)
+            if kind == "files" and self.agent is not None:
+                page.refresh(initial=True)
+        self._update_pages_label()
+        return page
+
+    def _current_page(self, kind=None):
+        """当前选中的页签；指定 kind 时只在该类型的页签里找。"""
+        nb = self.agent_nb
+        try:
+            page = nb.nametowidget(nb.tabs()[nb.index("current")])
+        except Exception:            # noqa: BLE001 - 还没有页签
+            page = None
+        for one in self._pages:
+            if one["page"] is page and (kind is None or one["kind"] == kind):
+                return page
+        if kind is not None:
+            for one in self._pages:
+                if one["kind"] == kind:
+                    return one["page"]
+        return None
+
+    def _close_current(self, index=None):
+        """关闭当前页签（至少保留一个）。中键点页签也走这里。"""
+        nb = self.agent_nb
+        if len(self._pages) <= 1:
+            self.alog("至少保留一个页签", "warn")
+            return
+        try:
+            i = nb.index("current") if index is None else int(index)
+            name = nb.tabs()[i]
+            page = nb.nametowidget(name)
+        except Exception:            # noqa: BLE001
+            return
+        entry = next((one for one in self._pages if one["page"] is page), None)
+        nb.forget(i)
+        try:
+            page.destroy()
+        except tk.TclError:
+            pass
+        if entry is not None:
+            self._pages.remove(entry)
+        if page is self.cmd_page:
+            self.cmd_page = next((one["page"] for one in self._pages
+                                  if one["kind"] == "cmd"), None)
+        if page is self.files_page:
+            self.files_page = next((one["page"] for one in self._pages
+                                    if one["kind"] == "files"), None)
+        self._update_pages_label()
+
+    def _update_pages_label(self):
+        if not hasattr(self, "lbl_pages"):
+            return
+        cmd = len([one for one in self._pages if one["kind"] == "cmd"])
+        files = len([one for one in self._pages if one["kind"] == "files"])
+        self.lbl_pages.config(text="终端 %d · 文件浏览 %d" % (cmd, files))
+
+    def _tab_middle_close(self, event):
+        try:
+            index = self.agent_nb.index("@%d,%d" % (event.x, event.y))
+        except Exception:            # noqa: BLE001 - 点在空白处
+            return
+        self._close_current(index)
+
+    def _tab_menu(self, event):
+        try:
+            index = self.agent_nb.index("@%d,%d" % (event.x, event.y))
+        except Exception:            # noqa: BLE001
+            return
+        menu = tk.Menu(self, tearoff=False)
+        menu.add_command(label="关闭此页",
+                         command=lambda: self._close_current(index))
+        menu.add_separator()
+        menu.add_command(label="新开终端", command=lambda: self._new_page("cmd"))
+        menu.add_command(label="新开文件浏览",
+                         command=lambda: self._new_page("files"))
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            try:
+                menu.grab_release()
+            except tk.TclError:
+                pass
 
     def _build_deploy_bar(self):
         """顶部命令栏 + 可折叠的高级设置。
@@ -304,8 +437,11 @@ class AgentPanel(ttk.Frame):
         self.app.bg.post(lambda: self.log_page.log(text, tag))
 
     def echo(self, text, tag=None):
-        """往命令终端追加一行（文件操作的结果回显）。"""
-        self.app.bg.post(lambda: self.cmd_page.append(text, tag))
+        """往当前命令终端追加一行（文件操作的结果回显）。"""
+        page = self._current_page("cmd") or self.cmd_page
+        if page is None:
+            return
+        self.app.bg.post(lambda: page.append(text, tag))
 
     def need(self):
         """Agent 是否在线；不在线时自行报错并返回 False。"""
@@ -690,7 +826,9 @@ class AgentPanel(ttk.Frame):
         self.alog("Agent 在线: %s" % greeting, "done")
         self.cmd_page.append("[已连接] %s\n" % greeting)
         self._start_watch()
-        self.files_page.refresh(initial=True)
+        files = self._current_page("files") or self.files_page
+        if files is not None:
+            files.refresh(initial=True)
 
     def _start_watch(self):
         self._watch_stop.clear()
@@ -773,6 +911,14 @@ class AgentPanel(ttk.Frame):
     # ================================================================ 退出
     def shutdown(self):
         """退出钩子（R36）：停掉 Agent 连接、会话服务（三个 listener）与心跳线程。"""
+        # 还原被换掉的窗口过程（Windows 拖入）；失败无所谓，进程马上就结束了
+        try:
+            from oseasy_toolkit.platform.win import dropfiles
+            for one in self._pages:
+                if one["kind"] == "files":
+                    dropfiles.disable(one["page"])
+        except Exception:            # noqa: BLE001
+            pass
         self._closing = True
         self._watch_stop.set()
         self._deploying = False

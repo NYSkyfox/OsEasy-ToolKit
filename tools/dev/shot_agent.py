@@ -46,16 +46,21 @@ try:
     tab._agent_ready(listener.agent)
     pump(app, 1.5)
     tab.v_cmd.set("whoami")
+    def clean_log():
+        """把会话日志重写成几行有代表性的记录（截图不该混进夹具的调试痕迹）。"""
+        page = tab.agent_panel.log_page
+        page.clear()
+        tab.alog("Agent 在线：LAB" + chr(92) + "student|1|LAB-PC007（Windows 10 x64 · SYSTEM）",
+                 "done")
+        tab.alog("执行 whoami → lab" + chr(92) + "student", "info")
+        tab.alog("文件浏览：4 项（双击进入；Ctrl/Shift 多选）", "info")
+        pump(app, 0.2)
+
     tab._exec()
     pump(app, 1.0)
     # 日志里清掉夹具自身的噪声（假 Agent 不支持 pwd 那条路径），换成几行有代表性的记录：
     # 截图是给人看「日志长什么样」的，不该混进调试痕迹。
-    panel = tab.agent_panel
-    panel.log_page.clear()
-    panel.alog("Agent 在线：LAB\\student|1|LAB-PC007（Windows 10 x64 · SYSTEM）", "done")
-    panel.alog("执行 whoami → lab\\student", "info")
-    panel.alog("文件浏览：C:\\Windows\\Temp（4 项）", "info")
-    pump(app, 0.4)
+    clean_log()
     from PIL import ImageGrab
     ImageGrab.grab().save(OUT)
     print("saved", OUT)
@@ -63,10 +68,19 @@ try:
     # 第二张：文件浏览子页
     files_out = os.environ.get("SHOT_OUT_FILES",
                                os.path.join(ROOT, "docs", "screenshot-agent-files.png"))
-    tab.agent_nb.select(tab.agent_files_tab)
-    tab.v_remote_path.set("C:\\Windows\\Temp")
-    tab._refresh()
+    tab.agent_nb.select(tab.agent_panel.files_page)
+    tab.v_remote_path.set("C:" + chr(92) + "Windows" + chr(92) + "Temp")
+    tab.agent_panel.files_page.refresh()
     pump(app, 1.2)
+    # 上线时会另有一次 refresh(initial=True)（走 pwd），它的回包可能晚到并把路径改回去；
+    # 截图前反复刷到「列表对应的就是路径框里的目录」为止，避免小字前缀对不上路径框。
+    tab.agent_panel.files_page.refresh()
+    pump(app, 1.2)
+    # 假 Agent 只服务它自己的根目录（列表来自 pwd），所以路径框要以实际列出的目录为准，
+    # 否则截图会出现「路径框写 C:\Windows\Temp、列表却是 C:\」的自相矛盾。
+    tab.v_remote_path.set(tab.agent_panel.files_page._cur_path)
+    pump(app, 0.3)
+    clean_log()
     ImageGrab.grab().save(files_out)
     print("saved", files_out)
 
