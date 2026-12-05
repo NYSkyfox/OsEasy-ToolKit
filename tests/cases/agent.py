@@ -233,6 +233,7 @@ def test_agent_panel_split():
     from oseasy_toolkit.app.gui.pages.mmpc9030.agent.tab import AgentPanel
     names = ("_pages", "agent_nb", "cmd_page", "files_page", "log_page",
              "lbl_pages", "split", "prog", "lbl_xfer", "_xfer_hide_id",
+             "page_tabs", "overview_page",
              "agent", "session", "tree_targets", "btn_all_bye",
              "btn_close_target", "adv", "chk_adv", "v_adv", "lbl_summary",
              "v_auto_port", "v_http", "v_rev", "v_wait", "e_http", "e_rev",
@@ -242,6 +243,7 @@ def test_agent_panel_split():
     for name in names:
         assert hasattr(AgentPanel, name), "AgentPanel 少了转发：%s" % name
     methods = ("_new_page", "_close_current", "_current_page", "xfer_start",
+               "ensure_page",
                "xfer_done", "progress", "_toggle_adv", "_mode_changed", "_mode",
                "_py_exe", "_toggle_ports", "probe_python", "deploy",
                "cancel_deploy", "disconnect", "disconnect_all", "close_current",
@@ -587,3 +589,49 @@ def test_agent_ready_after_wait():
             except OSError:
                 pass
         sess.stop()
+
+
+def test_agent_tabbar_ui():
+    """工作区页签：自绘页签条 + 固定概览页（1.28.3）。
+
+    两条界面要求：
+      1. 不再有独立的「新建终端 / 新建文件窗格」按钮，改成页签栏末尾的 ＋
+         下拉菜单；每个页签文字右边自带 ✕；
+      2. 默认不打开终端，第一页是「信息概览」，连上目标后显示设备信息，
+         并且它固定在最前、不可关闭。
+    这里钉住结构（运行行为在 tests/gui/agent_connect.py 与 agent_files.py 里跑）。
+    """
+    base = os.path.join(ROOT, "oseasy_toolkit", "app", "gui", "pages",
+                        "mmpc9030", "agent")
+
+    def text_of(name):
+        with open(os.path.join(base, name), "r", encoding="utf-8") as fh:
+            return fh.read()
+
+    view = text_of("targetview.py")
+    assert "ttk.Notebook(" not in view, "页签容器不该再用 ttk.Notebook"
+    assert "PageTabs(" in view and "OverviewPage(" in view
+    assert "tab_tools" not in view, "顶部不该再有一行新建/关闭按钮"
+    assert 'self._new_page("cmd")' not in view, "默认不该替用户打开终端"
+    assert "closable=False" in view, "概览页必须标成不可关闭"
+    assert len(view.splitlines()) <= 760, len(view.splitlines())
+
+    tabs = text_of("pagetabs.py")
+    assert "class PageTabs" in tabs
+    for token in ("CLOSE_TEXT", "PLUS_TEXT", "MENU_NEW", "menu_labels"):
+        assert token in tabs, "页签条缺少 %r" % token
+    assert len(tabs.splitlines()) <= 340, len(tabs.splitlines())
+
+    over = text_of("overview.py")
+    assert "class OverviewPage" in over
+    for token in ("INFO", "pwd", "set_online", "set_offline", "refresh"):
+        assert token in over, "概览页缺少 %r" % token
+    assert len(over.splitlines()) <= 260, len(over.splitlines())
+
+    # 菜单与接口：＋ 下必须是这两项；页签条要对得起 Notebook 那套叫法
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.pagetabs import (MENU_NEW,
+                                                                     PageTabs)
+    assert [label for _kind, label in MENU_NEW] == ["新建终端", "新建文件窗格"]
+    for name in ("add", "forget", "select", "tabs", "tab", "index", "page_of"):
+        assert callable(getattr(PageTabs, name)), "PageTabs 少了方法：%s" % name
+    assert callable(getattr(PageTabs, "menu_labels")), "页签条少了 menu_labels"

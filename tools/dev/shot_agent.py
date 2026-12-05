@@ -48,10 +48,10 @@ try:
     _panel = tab.agent_panel
     _panel._view.host = "10.13.0.57"
     _panel._view._actual_ports = (8080, 4444)
+    _panel._view._local_ip = "10.13.0.99"      # 概览页「本机地址」一栏
     _panel._sync_row(_panel._view)
     tab._agent_ready(listener.agent)
     pump(app, 1.5)
-    tab.v_cmd.set("whoami")
 
     def clean_log(target=None):
         """把会话日志重写成几行有代表性的记录（截图不该混进夹具的调试痕迹）。"""
@@ -63,19 +63,25 @@ try:
         tab.alog("文件浏览：4 项（双击进入；Ctrl/Shift 多选）", "info")
         pump(app, 0.2)
 
-    tab._exec()
-    pump(app, 1.0)
-    # 日志里清掉夹具自身的噪声（假 Agent 不支持 pwd 那条路径），换成几行有代表性的记录：
-    # 截图是给人看「日志长什么样」的，不该混进调试痕迹。
-    clean_log()
-    from PIL import ImageGrab
     from shot_util import grab
+    # 第一张：信息概览 —— 1.28.3 起的默认页。连上目标后自动读 INFO / PWD，
+    # 不必先开终端；这一张就是「刚投完还没敲命令」时用户看到的样子。
+    pump(app, 0.8)
+    _panel.page_tabs.select(_panel.overview_page)
+    pump(app, 0.4)
     grab(app, OUT)
     print("saved", OUT)
+
+    # 终端：截图要展示一条执行结果 + 右侧落下来的会话日志
+    tab.v_cmd.set("whoami")
+    tab._exec()
+    pump(app, 1.0)
+    clean_log()
 
     # 第二张：文件浏览子页
     files_out = os.environ.get("SHOT_OUT_FILES",
                                os.path.join(ROOT, "docs", "screenshot-agent-files.png"))
+    _panel.ensure_page("files")
     tab.agent_nb.select(tab.agent_panel.files_page)
     tab.v_remote_path.set("C:" + BS + "Windows" + BS + "Temp")
     tab.agent_panel.files_page.refresh()
@@ -97,6 +103,7 @@ try:
                              os.path.join(ROOT, "docs", "screenshot-agent-log.png"))
     # 会话日志是底部常驻面板（不再是一个页签）：回到命令终端，
     # 把日志面板拉大，让这张图专注展示日志内容。
+    _panel.ensure_page("cmd")
     tab.agent_nb.select(tab.agent_panel.cmd_page)
     pump(app, 0.3)
     try:
@@ -122,6 +129,7 @@ try:
     pump(app, 0.4)
     second = _panel._view
     second._actual_ports = (8081, 4445)
+    second._local_ip = "10.13.0.99"
     _panel._sync_row(second)
     _panel._agent_ready(l2.agent)
     pump(app, 1.5)

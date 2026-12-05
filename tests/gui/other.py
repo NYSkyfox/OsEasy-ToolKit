@@ -145,8 +145,10 @@ def run(app):
     # R70：Agent 黑色终端的右键菜单必须有「清空」（靠显式注入 _ctx_clear）
     net_tab = getattr(app, "mmpc", None)
     if net_tab is not None:
-        _out = getattr(getattr(getattr(net_tab, "agent_panel", None),
-                               "cmd_page", None), "out_text", None)
+        # 1.28.3：默认不开终端，取控件前先 ensure_page（否则这里恒为 None，
+        # 断言又变成死代码——上一版刚修过同一处毛病）
+        _panel = getattr(net_tab, "agent_panel", None)
+        _out = _panel.ensure_page("cmd").out_text if _panel is not None else None
         if _out is not None:
             _m2 = app.ctx_menu
             _m2._on_right_click(type("E", (), {

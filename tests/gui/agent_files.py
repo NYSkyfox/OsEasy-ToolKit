@@ -30,7 +30,8 @@ def run(app):
     atab = app.mmpc
     panel = atab.agent_panel
     # ---- 文件浏览：↑ 在路径左侧 + 目录下载走递归 + 失败要可见 ----
-    files = atab.agent_panel.files_page
+    # 1.28.3：默认只开「信息概览」，终端与文件窗格按需补（ensure_page 就是那个入口）
+    files = atab.agent_panel.ensure_page("files")
     assert files.btn_up.winfo_manager() == "grid"
     up_col = int(files.btn_up.grid_info()["column"])
     path_col = int(files.e_path.grid_info()["column"])
@@ -73,7 +74,7 @@ def run(app):
     assert "没有权限" in files.lbl.cget("text"), files.lbl.cget("text")
 
     # ---- 命令终端：失败要可见 + 历史有上限（1.23.4）----
-    cmd = atab.agent_panel.cmd_page
+    cmd = atab.agent_panel.ensure_page("cmd")
     cmd.clear()
     cmd.v_cmd.set("whoami")
     cmd.host.agent = _FakeDirAgent()   # 下面换成会抛错的替身
@@ -139,7 +140,7 @@ def run(app):
 
     # ---- 多标签页 / 多选 / 拖入（1.27.0）----
     panel = atab.agent_panel
-    files = panel.files_page
+    files = panel.ensure_page("files")
     # ① 多开：新建一个终端页签，页签数与计数都要跟着涨
     n_pages, n_tabs = len(panel._pages), len(panel.agent_nb.tabs())
     panel._new_page("cmd")
@@ -277,10 +278,13 @@ def run(app):
     app.update()
     assert panel._view is first
     assert "已连接" in atab.lbl_state.cget("text"), atab.lbl_state.cget("text")
-    assert panel.cmd_page is first.cmd_page
+    first_cmd = first.ensure_page("cmd")
+    assert panel.cmd_page is first_cmd
     panel._select_target(second.iid)
     app.update()
-    assert panel.cmd_page is second.cmd_page
+    # 切到哪台就看哪台的终端：面板上的 cmd_page 跟着当前目标走（每目标一套页签）
+    second_cmd = second.ensure_page("cmd")
+    assert panel.cmd_page is second_cmd and second_cmd is not first_cmd
     # 断开当前目标：只影响它，另一个仍然在线
     atab.disconnect()
     pump(app, 1.0)

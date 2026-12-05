@@ -19,12 +19,16 @@ _sync_row / _on_view_state / _refresh_buttons / note。
 from __future__ import annotations
 
 import threading
+import time
 import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.cmd import CmdPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import FilesPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.log import LogPage
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.overview import OverviewPage
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.pagetabs import BG_BAR, PageTabs
+from oseasy_toolkit.config import ui
 from oseasy_toolkit.features.udp import mmpc9030 as S
 
 
@@ -124,7 +128,10 @@ class TargetView(ttk.Frame):
         self._cancelled = False    # R37：投放途中被取消（由 _deploy_sent 回收会话）
         self._xfer_hide_id = None  # 进度条自动收起的 after id
         self._actual_ports = None  # 本次真正用到的端口（自动挑选时与配置不同）
+        self._local_ip = ""        # 本次投放用的本机地址（概览页展示）
+        self._online_at = ""       # 本次上线时刻（概览页展示）
         self._pages = []
+        self._loaded_files = set()  # 已经自动列过一次目录的文件浏览页
         self._seq = {"cmd": 0, "files": 0}
         self._sash_done = False
         self._sash_tries = 0
@@ -162,34 +169,28 @@ class TargetView(ttk.Frame):
 
     # ================================================================ 构建
     def _build(self):
-        # 页签工具条：可随时再开一个终端/文件浏览（同一目标下多窗口排障）
-        tools = ttk.Frame(self)
-        tools.grid(row=0, column=0, sticky="we")
-        self.tab_tools = tools
-        ttk.Button(tools, text="+ 终端", width=8,
-                   command=lambda: self._new_page("cmd")).pack(side="left")
-        ttk.Button(tools, text="+ 文件浏览", width=11,
-                   command=lambda: self._new_page("files")).pack(side="left",
-                                                                padx=(4, 0))
-        ttk.Button(tools, text="关闭当前", width=9,
-                   command=self._close_current).pack(side="right")
-        self.lbl_pages = ttk.Label(tools, text="", foreground=COLOUR_GREY)
-        self.lbl_pages.pack(side="left", padx=(10, 0))
-
         split = ttk.Panedwindow(self, orient="vertical")
-        split.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        split.grid(row=0, column=0, sticky="nsew")
         self.split = split
-        nb = ttk.Notebook(split)
-        self.agent_nb = nb
-        self._new_page("cmd", select=False)
-        self._new_page("files", select=False)
-        nb.select(0)
-        nb.bind("<Button-2>", self._tab_middle_close)
-        nb.bind("<Button-3>", self._tab_menu)
+        # 1.28.3：页签条自绘（每页一个 ✕、末尾一个 ＋），默认只开「信息概览」。
+        # 默认不再替用户开命令终端 / 文件浏览：黑底空终端对首次使用者没有信息量。
+        self.page_tabs = PageTabs(split, on_new=self._new_page,
+                                  on_close=self._close_page,
+                                  on_select=self._on_page_selected)
+        # 兼容名：9030 外壳、回归测试与截图脚本都按 agent_nb 取页签
+        self.agent_nb = self.page_tabs
+        self.overview_page = OverviewPage(self.page_tabs.stack, self)
+        self.page_tabs.add(self.overview_page, "信息概览", closable=False)
+        # 概览页也进 _pages：它是页签顺序的第 0 项，关别的页时靠它兜底（不能空）
+        self._pages.append({"page": self.overview_page, "kind": "overview",
+                            "title": "信息概览", "closable": False})
+        self.lbl_pages = tk.Label(self.page_tabs.trailing, text="",
+                                  bg=BG_BAR, fg=ui.COLOR_MUTED)
+        self.lbl_pages.pack(side="right", padx=(10, 0))
         logbox = ttk.Labelframe(split, text="会话日志", padding=(4, 2))
         self.log_page = LogPage(logbox, height=6)
         self.log_page.pack(fill="both", expand=True)
-        split.add(nb, weight=3)
+        split.add(self.page_tabs, weight=3)
         split.add(logbox, weight=1)
         # ttk 的 weight 只在「多余空间」分配时生效，初始位置取决于两个面板的请求
         # 高度。这里显式把分隔条放到 82%，主工作区拿大头；只做一次。
@@ -197,14 +198,16 @@ class TargetView(ttk.Frame):
 
         # 传输进度按需出现：空闲时整条收起，不占高度
         self.prog = ttk.Progressbar(self, mode="determinate", maximum=100)
-        self.prog.grid(row=2, column=0, sticky="we", pady=(4, 0))
+        self.prog.grid(row=1, column=0, sticky="we", pady=(4, 0))
         self.lbl_xfer = ttk.Label(self, text="", foreground=COLOUR_GREY)
-        self.lbl_xfer.grid(row=3, column=0, sticky="w")
+        self.lbl_xfer.grid(row=2, column=0, sticky="w")
         self.prog.grid_remove()
         self.lbl_xfer.grid_remove()
 
-        self.rowconfigure(1, weight=1)
+        self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
+        self._update_pages_label()
+        self.overview_page.set_link(target=self.host)
 
     def _place_sash(self):
         """首次布局后把「会话日志」压到下方约 18%（只做一次，不干扰用户拖动）。"""
@@ -228,107 +231,120 @@ class TargetView(ttk.Frame):
 
     # ---- 多标签页 ----
     def _new_page(self, kind, select=True):
-        """新建一个「命令终端」或「文件浏览」页签（同一目标内可开多个）。"""
-        nb = self.agent_nb
+        """新建一个「命令终端」或「文件浏览」页签（同一目标内可开多个）。
+
+        「信息概览」不在此列：它由 _build 直接挂上，固定第一个、不可关闭。
+        """
+        if kind not in ("cmd", "files"):
+            self.alog("不支持再开一个「%s」页签" % (kind,), "warn")
+            return None
         self._seq[kind] = self._seq.get(kind, 0) + 1
         seq = self._seq[kind]
         if kind == "cmd":
-            page = CmdPage(nb, self)
-            label = "命令终端" if seq == 1 else "终端 %d" % seq
+            page = CmdPage(self.page_tabs.stack, self)
+            title = "命令终端" if seq == 1 else "终端 %d" % seq
         else:
-            page = FilesPage(nb, self)
-            label = "文件浏览" if seq == 1 else "文件 %d" % seq
-        nb.add(page, text=label)
-        self._pages.append({"page": page, "kind": kind})
+            page = FilesPage(self.page_tabs.stack, self)
+            title = "文件浏览" if seq == 1 else "文件 %d" % seq
+        self.page_tabs.add(page, title, closable=True, select=False)
+        self._pages.append({"page": page, "kind": kind, "title": title,
+                            "closable": True})
         # 第一个同类页签保留旧属性名：外壳与测试都按它取控件
         if kind == "cmd" and self.cmd_page is None:
             self.cmd_page = page
         if kind == "files" and self.files_page is None:
             self.files_page = page
         if select:
-            nb.select(page)
-            if kind == "files" and self.agent is not None:
-                page.refresh(initial=True)
+            self.page_tabs.select(page)
         self._update_pages_label()
         return page
 
+    def ensure_page(self, kind):
+        """取该类页签的第一个；一个都没有就补一个。
+
+        外部脚本与回归测试按老名字取「命令终端 / 文件浏览」（9030 页那一层还会
+        转发 out_text / v_cmd / v_remote_path 之类），1.28.3 起这两页默认不开，
+        所以由这里补出来——取一次控件就多一个页签，比抛 AttributeError 好。
+        """
+        page = self.cmd_page if kind == "cmd" else self.files_page
+        if page is not None:
+            # 页在、但还没列过目录（例如上线前就开着或刚被清空）：补一次，
+            # 否则调用方取到的是一个空白列表。已列过的页由 _loaded_files 挡住。
+            if kind == "files":
+                self._on_page_selected(page)
+            return page
+        return self._new_page(kind)
+
+    def _on_page_selected(self, page):
+        """切到某个页签：文件浏览第一次露脸时自动列一次目录。"""
+        entry = next((one for one in self._pages if one["page"] is page), None)
+        if entry is None or entry["kind"] != "files":
+            return
+        if page in self._loaded_files or not self.online:
+            return
+        self._loaded_files.add(page)
+        page.refresh(initial=True)
+
     def _current_page(self, kind=None):
         """当前选中的页签；指定 kind 时只在该类型的页签里找。"""
-        nb = self.agent_nb
-        try:
-            page = nb.nametowidget(nb.tabs()[nb.index("current")])
-        except Exception:            # noqa: BLE001 - 还没有页签
-            page = None
-        for one in self._pages:
-            if one["page"] is page and (kind is None or one["kind"] == kind):
-                return page
+        page = self.page_tabs.current_page()
+        entry = next((one for one in self._pages if one["page"] is page), None)
+        if entry is not None and (kind is None or entry["kind"] == kind):
+            return page
         if kind is not None:
             for one in self._pages:
                 if one["kind"] == kind:
                     return one["page"]
-        return None
+            return None
+        return page
 
-    def _close_current(self, index=None):
-        """关闭当前页签（至少保留一个）。中键点页签也走这里。"""
-        nb = self.agent_nb
-        if len(self._pages) <= 1:
-            self.alog("至少保留一个页签", "warn")
-            return
-        try:
-            i = nb.index("current") if index is None else int(index)
-            name = nb.tabs()[i]
-            page = nb.nametowidget(name)
-        except Exception:            # noqa: BLE001
-            return
+    def _close_page(self, page):
+        """关掉一个页签；固定页（信息概览）拒绝关闭并说明原因。"""
         entry = next((one for one in self._pages if one["page"] is page), None)
-        nb.forget(i)
+        if entry is None:
+            if page is self.overview_page:
+                self.alog("「信息概览」是固定页签，不能关闭", "warn")
+            return False
+        if not entry["closable"]:
+            self.alog("「%s」是固定页签，不能关闭" % entry["title"], "warn")
+            return False
+        idx = self._pages.index(entry)
+        self.page_tabs.forget(page)
         try:
             page.destroy()
         except tk.TclError:
             pass
-        if entry is not None:
-            self._pages.remove(entry)
+        self._pages.remove(entry)
+        self._loaded_files.discard(page)
         if page is self.cmd_page:
             self.cmd_page = next((one["page"] for one in self._pages
                                   if one["kind"] == "cmd"), None)
         if page is self.files_page:
             self.files_page = next((one["page"] for one in self._pages
                                     if one["kind"] == "files"), None)
+        # 接替者：优先原位置右边那一页，否则左边，最后回到概览
+        nxt = self._pages[min(idx, len(self._pages) - 1)]
+        self.page_tabs.select(nxt["page"])
         self._update_pages_label()
+        return True
+
+    def _close_current(self, index=None):
+        """关闭当前页签（或指定序号的页签）；固定页会被拒绝并返回 False。"""
+        page = (self.page_tabs.current_page() if index is None
+                else self.page_tabs.page_of(index))
+        if page is None:
+            return False
+        return self._close_page(page)
 
     def _update_pages_label(self):
         if not hasattr(self, "lbl_pages"):
             return
         cmd = len([one for one in self._pages if one["kind"] == "cmd"])
         files = len([one for one in self._pages if one["kind"] == "files"])
-        self.lbl_pages.config(text="终端 %d · 文件浏览 %d" % (cmd, files))
-
-    def _tab_middle_close(self, event):
         try:
-            index = self.agent_nb.index("@%d,%d" % (event.x, event.y))
-        except Exception:            # noqa: BLE001 - 点在空白处
-            return
-        self._close_current(index)
-
-    def _tab_menu(self, event):
-        try:
-            index = self.agent_nb.index("@%d,%d" % (event.x, event.y))
-        except Exception:            # noqa: BLE001
-            return
-        menu = tk.Menu(self, tearoff=False)
-        menu.add_command(label="关闭此页",
-                         command=lambda: self._close_current(index))
-        menu.add_separator()
-        menu.add_command(label="新开终端", command=lambda: self._new_page("cmd"))
-        menu.add_command(label="新开文件浏览",
-                         command=lambda: self._new_page("files"))
-        try:
-            menu.tk_popup(event.x_root, event.y_root)
-        finally:
-            try:
-                menu.grab_release()
-            except tk.TclError:
-                pass
+            self.lbl_pages.config(text="终端 %d · 文件浏览 %d" % (cmd, files))
+        except tk.TclError:
+            pass
 
     # ================================================== 子页注入的 host 接口
     def alog(self, text, tag="info"):
@@ -346,6 +362,8 @@ class TargetView(ttk.Frame):
         """往当前命令终端追加一行（文件操作的结果回显）。"""
         page = self._current_page("cmd") or self.cmd_page
         if page is None:
+            # 1.28.3：默认不开终端。没人开终端时，回显不能悄悄丢掉，落到会话日志。
+            self.alog(text, tag or "info")
             return
         self.app.bg.post(lambda: self._echo_direct(page, text, tag))
 
@@ -447,10 +465,12 @@ class TargetView(ttk.Frame):
             self.alog("正在投放中，请等待或点「取消」", "warn")
             return False
         self.host = plan["host"]
+        self._local_ip = plan["ip"]
         self._deploying = True
         self._cancelled = False
         self._actual_ports = None
         self._set_state(STATE_DEPLOYING, "● 投放中…", COLOUR_WAIT)
+        self.overview_page.set_pending("投放中…")
         self.alog("本机地址 %s；目标 %s" % (plan["ip"], plan["host"]), "info")
         if plan["mode"] == "python":
             self.alog("目标端模式：python（解释器 %s%s）"
@@ -497,6 +517,9 @@ class TargetView(ttk.Frame):
         self._actual_ports = (ports["http"], ports["rev"])
         self._deploying = False
         self.panel._sync_row(self)
+        self.overview_page.set_pending("等待反连…")
+        self.overview_page.set_link(target=self.host, ports=self.ports_text(),
+                                    local=self._local_ip)
         self.alog("服务就绪：脚本 HTTP %d / 反连 %d；等待目标回连…"
                   % (ports["http"], ports["rev"]), "info")
         self.panel.note("目标 %s killallproc → sent=%s"
@@ -512,6 +535,7 @@ class TargetView(ttk.Frame):
     def _deploy_failed(self, exc):
         self._deploying = False
         self._set_state(STATE_FAILED, "● 投递失败", COLOUR_BAD)
+        self.overview_page.set_offline("投递失败")
         self.alog("投放失败: %s" % exc, "err")
         self.panel.note("目标 %s 投放失败: %s" % (self.label(), exc), "err")
         self.panel._refresh_buttons()
@@ -538,6 +562,7 @@ class TargetView(ttk.Frame):
     def _deploy_timeout(self):
         self._deploying = False
         self._set_state(STATE_TIMEOUT, "● 反连超时", COLOUR_BAD)
+        self.overview_page.set_offline("反连超时")
         self.alog("等待反连超时：检查目标是否能访问本机端口、PowerShell 是否被策略拦截；"
                   "可选中该目标再点「投放 Agent」重试", "err")
         self.panel.note("目标 %s 等待反连超时" % self.label(), "err")
@@ -555,11 +580,25 @@ class TargetView(ttk.Frame):
         self._set_state(STATE_ONLINE, "● 已连接 %s" % greeting, COLOUR_OK)
         self.alog("Agent 在线: %s" % greeting, "done")
         self.panel.note("目标 %s 已上线（%s）" % (self.label(), greeting), "done")
-        self.cmd_page.append("[已连接] %s\n" % greeting)
+        # 概览页：先落状态与本次连接的事实，再去目标机取 INFO / PWD（后台线程）
+        self._online_at = time.strftime("%H:%M:%S")
+        self.overview_page.set_online(greeting)
+        self.overview_page.set_link(target=self.host, ports=self.ports_text(),
+                                    local=self._local_ip,
+                                    online_at=self._online_at)
+        self.overview_page.refresh()
+        # 已经开着的终端/文件页也要跟着这次上线动：终端补一行握手记录，
+        # 文件页标记成「未列过」——重连后目录内容可能变了。
+        for one in self._pages:
+            if one["kind"] == "cmd":
+                try:
+                    one["page"].append("[已连接] %s\n" % greeting)
+                except tk.TclError:
+                    pass
+            elif one["kind"] == "files":
+                self._loaded_files.discard(one["page"])
+        self._on_page_selected(self.page_tabs.current_page())
         self._start_watch()
-        files = self._current_page("files") or self.files_page
-        if files is not None:
-            files.refresh(initial=True)
         self.panel._refresh_buttons()
 
     def _start_watch(self):
@@ -578,6 +617,7 @@ class TargetView(ttk.Frame):
 
     def _on_lost(self):
         self._set_state(STATE_LOST, "● 连接已断开", COLOUR_BAD)
+        self.overview_page.set_offline("连接已断开")
         self.alog("Agent 心跳失败，连接已断开（可重新投放）", "err")
         self.panel.note("目标 %s 心跳失败，连接已断开" % self.label(), "warn")
         self.agent = None
@@ -591,6 +631,7 @@ class TargetView(ttk.Frame):
         self._cancelled = True
         session, self.session = self.session, None
         self._set_state(STATE_CANCELLED, "● 已取消", COLOUR_GREY)
+        self.overview_page.set_offline("已取消")
         self.alog("已取消投放并关闭本地服务", "warn")
         self.panel._refresh_buttons()
         if session is not None:
@@ -616,6 +657,7 @@ class TargetView(ttk.Frame):
         self._deploying = False
         self._actual_ports = None
         self._set_state(STATE_IDLE, "● 未连接", COLOUR_GREY)
+        self.overview_page.set_offline("未连接")
         self.alog("已断开目标 %s" % self.label(), "info")
 
         def work():

@@ -29,6 +29,16 @@ class CurrentTargetFacade(object):
         return self._view.agent_nb if self._view is not None else None
 
     @property
+    def page_tabs(self):
+        """自绘页签条（1.28.3 起取代 ttk.Notebook；agent_nb 是它的兼容名）。"""
+        return self._view.page_tabs if self._view is not None else None
+
+    @property
+    def overview_page(self):
+        """信息概览页（固定第一个页签，不可关闭）。"""
+        return self._view.overview_page if self._view is not None else None
+
+    @property
     def cmd_page(self):
         return self._view.cmd_page if self._view is not None else None
 
@@ -93,7 +103,14 @@ class CurrentTargetFacade(object):
 
     def _close_current(self, index=None):
         if self._view is not None:
-            self._view._close_current(index)
+            return self._view._close_current(index)
+        return False
+
+    def ensure_page(self, kind):
+        """取该类页签的第一个，没有就补一个（外壳按老名字取终端/文件页）。"""
+        if self._view is not None:
+            return self._view.ensure_page(kind)
+        return None
 
     def xfer_start(self, text):
         if self._view is not None:

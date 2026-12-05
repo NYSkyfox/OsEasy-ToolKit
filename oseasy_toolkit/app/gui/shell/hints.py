@@ -21,6 +21,9 @@ from oseasy_toolkit.config import limits, paths, tooltips, ui
 
 #: 能直接读出「可见文字」的控件类
 TEXT_CLASSES = ("TButton", "TCheckbutton", "TRadiobutton", "TLabel", "TLabelframe")
+#: 1.28.3 起把纯 tk.Label 也纳入按文字查表：工作区页签条上的 ＋ / ✕ / 页签名都是
+#: tk.Label（ttk 的页签条画不出 ✕，只能自绘），不纳入的话它们只能退回整页说明。
+TEXT_CLASSES = TEXT_CLASSES + ("Label",)
 
 #: 需要按同行标签推断说明的控件类（输入框/下拉/数值框/进度条）
 FIELD_CLASSES = ("TEntry", "TCombobox", "TSpinbox", "TScale", "TProgressbar")

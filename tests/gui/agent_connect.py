@@ -44,10 +44,37 @@ def run(app):
     atab._agent_ready(listener.agent)
     pump(app, 1.2)
     assert "已连接" in atab.lbl_state.cget("text"), atab.lbl_state.cget("text")
+    panel = atab.agent_panel          # 私有方法在面板上（atab 只是转发外壳）
+    # 页签状态必须在「打开任何终端/文件页之前」检查：下面一旦取 tree_files
+    # 之类按需补出来的页签，页签数就不再是默认状态了。
+    # ③ 会话日志不再是页签，而是底部面板
+    tabs = [atab.agent_nb.tab(i, "text") for i in range(len(atab.agent_nb.tabs()))]
+    assert tabs == ["信息概览"], tabs        # 1.28.3：默认页换成信息概览
+    assert atab.split.winfo_class() == "TPanedwindow"
+    assert len(atab.split.panes()) == 2, atab.split.panes()
+    # ④ 概览页固定第一个、不可关闭；顶部不再有「+ 终端 / 关闭当前」那一行
+    assert atab.agent_nb.tab(0, "closable") is False
+    assert not hasattr(panel, "tab_tools"), "顶部新建/关闭按钮应已并入页签栏"
+    assert panel._close_current() is False, "固定页不该被关掉"
+    assert len(atab.agent_nb.tabs()) == 1
+    # ⑤ 末尾 ＋ 的下拉菜单：新建终端 / 新建文件窗格；新页签自带 ✕
+    assert panel.page_tabs.menu_labels() == ("新建终端", "新建文件窗格"), \
+        panel.page_tabs.menu_labels()
+    page = panel._new_page("cmd")
+    assert atab.agent_nb.tab(1, "text") == "命令终端"
+    assert atab.agent_nb.tab(1, "closable") is True
+    assert page is panel.cmd_page
+    assert panel._close_current() is True, "新开的终端应能关掉"
+    assert [atab.agent_nb.tab(i, "text")
+            for i in range(len(atab.agent_nb.tabs()))] == ["信息概览"]
+    assert panel.lbl_pages.cget("text") == "终端 0 · 文件浏览 0", \
+        panel.lbl_pages.cget("text")
 
-    # 文件列表：自动 pwd + ls
+    # 文件列表：1.28.3 起文件页按需打开，第一次取控件时才补一次 pwd + ls
+    assert pump_until(app, lambda: len(atab.tree_files.get_children()) == 3,
+                      timeout=8.0), [atab.tree_files.item(r, "values")
+                                     for r in atab.tree_files.get_children()]
     rows = atab.tree_files.get_children()
-    assert len(rows) == 3, [(atab.tree_files.item(r, "values")) for r in rows]
 
     # 双击目录进入，再返回上级
     dirs = [r for r in rows if atab._entries[r]["dir"]]
@@ -150,12 +177,7 @@ def run(app):
     assert atab.btn_cancel.winfo_manager() == "grid"
     panel._show_cancel(False)
     assert atab.btn_cancel.winfo_manager() == ""
-    # ③ 会话日志不再是页签，而是底部面板
-    tabs = [atab.agent_nb.tab(i, "text") for i in range(len(atab.agent_nb.tabs()))]
-    assert tabs == ["命令终端", "文件浏览"], tabs
-    assert atab.split.winfo_class() == "TPanedwindow"
-    assert len(atab.split.panes()) == 2, atab.split.panes()
-    # ④ 进度条空闲时不占高度
+    # ⑥ 进度条空闲时不占高度
     assert atab.prog.winfo_manager() == "", "空闲进度条仍在布局里"
     assert atab.lbl_xfer.winfo_manager() == ""
     panel.xfer_start("测试传输")

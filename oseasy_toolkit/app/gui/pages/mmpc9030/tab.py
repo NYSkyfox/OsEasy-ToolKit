@@ -81,6 +81,10 @@ class Mmpc9030Tab(ttk.Frame):
 
     # ================= Agent 面板属性（转发到 AgentPanel） =================
     agent_nb = property(lambda self: self.agent_panel.agent_nb)
+    # 1.28.3：工作区页签栏（自绘）。page_tabs 是本名，agent_nb 是兼容名
+    page_tabs = property(lambda self: self.agent_panel.page_tabs)
+    overview_page = property(lambda self: self.agent_panel.overview_page)
+    lbl_pages = property(lambda self: self.agent_panel.lbl_pages)
     v_ahost = property(lambda self: self.agent_panel.v_ahost)
     v_mode = property(lambda self: self.agent_panel.v_mode)
     cb_mode = property(lambda self: self.agent_panel.cb_mode)
@@ -108,18 +112,18 @@ class Mmpc9030Tab(ttk.Frame):
     btn_cancel = property(lambda self: self.agent_panel.btn_cancel)
     btn_bye = property(lambda self: self.agent_panel.btn_bye)
     lbl_state = property(lambda self: self.agent_panel.lbl_state)
-    out_text = property(lambda self: self.agent_panel.cmd_page.out_text)
-    tree_files = property(lambda self: self.agent_panel.files_page.tree)
-    e_path = property(lambda self: self.agent_panel.files_page.e_path)
-    v_remote_path = property(lambda self: self.agent_panel.files_page.v_remote_path)
-    lbl_files = property(lambda self: self.agent_panel.files_page.lbl)
+    out_text = property(lambda self: self.agent_panel.ensure_page("cmd").out_text)
+    tree_files = property(lambda self: self.agent_panel.ensure_page("files").tree)
+    e_path = property(lambda self: self.agent_panel.ensure_page("files").e_path)
+    v_remote_path = property(lambda self: self.agent_panel.ensure_page("files").v_remote_path)
+    lbl_files = property(lambda self: self.agent_panel.ensure_page("files").lbl)
     alog = property(lambda self: self.agent_panel.alog)
     prog = property(lambda self: self.agent_panel.prog)
     lbl_xfer = property(lambda self: self.agent_panel.lbl_xfer)
-    v_preset = property(lambda self: self.agent_panel.cmd_page.v_preset)
-    cb_preset = property(lambda self: self.agent_panel.cmd_page.cb_preset)
-    v_cmd = property(lambda self: self.agent_panel.cmd_page.v_cmd)
-    e_cmd = property(lambda self: self.agent_panel.cmd_page.e_cmd)
+    v_preset = property(lambda self: self.agent_panel.ensure_page("cmd").v_preset)
+    cb_preset = property(lambda self: self.agent_panel.ensure_page("cmd").cb_preset)
+    v_cmd = property(lambda self: self.agent_panel.ensure_page("cmd").v_cmd)
+    e_cmd = property(lambda self: self.agent_panel.ensure_page("cmd").e_cmd)
     e_http = property(lambda self: self.agent_panel.e_http)
     e_rev = property(lambda self: self.agent_panel.e_rev)
     e_wait = property(lambda self: self.agent_panel.e_wait)
@@ -131,9 +135,9 @@ class Mmpc9030Tab(ttk.Frame):
     log_page = property(lambda self: self.agent_panel.log_page)
     targets = property(lambda self: self.agent_panel._targets)
     agent_files_tab = property(lambda self: self.agent_panel.files_page)
-    _hist = property(lambda self: self.agent_panel.cmd_page._hist)
-    _entries = property(lambda self: self.agent_panel.files_page._entries)
-    _cur_path = property(lambda self: self.agent_panel.files_page._cur_path)
+    _hist = property(lambda self: self.agent_panel.ensure_page("cmd")._hist)
+    _entries = property(lambda self: self.agent_panel.ensure_page("files")._entries)
+    _cur_path = property(lambda self: self.agent_panel.ensure_page("files")._cur_path)
 
     @property
     def agent(self):
@@ -298,61 +302,61 @@ class Mmpc9030Tab(ttk.Frame):
     # 必须继续可用，所以逐条转发到真正持有实现的子页。
     def _refresh(self, *args, **kwargs):
         """刷新远端文件列表。"""
-        return self.agent_panel.files_page.refresh(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").refresh(*args, **kwargs)
 
     def _up_dir(self, *args, **kwargs):
         """返回上级目录。"""
-        return self.agent_panel.files_page.up_dir(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").up_dir(*args, **kwargs)
 
     def _open_selected(self, *args, **kwargs):
         """打开/下载选中的远端条目。"""
-        return self.agent_panel.files_page._open_selected(*args, **kwargs)
+        return self.agent_panel.ensure_page("files")._open_selected(*args, **kwargs)
 
     def _download(self, *args, **kwargs):
         """下载选中的远端条目。"""
-        return self.agent_panel.files_page.download(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").download(*args, **kwargs)
 
     def _upload(self, *args, **kwargs):
         """上传本地文件到当前远端目录。"""
-        return self.agent_panel.files_page.upload(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").upload(*args, **kwargs)
 
     def _mkdir(self, *args, **kwargs):
         """在远端新建目录。"""
-        return self.agent_panel.files_page.mkdir(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").mkdir(*args, **kwargs)
 
     def _rename(self, *args, **kwargs):
         """重命名选中的远端条目。"""
-        return self.agent_panel.files_page.rename(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").rename(*args, **kwargs)
 
     def _copy_to(self, *args, **kwargs):
         """复制选中的远端条目到目标目录。"""
-        return self.agent_panel.files_page.copy_to(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").copy_to(*args, **kwargs)
 
     def _delete(self, *args, **kwargs):
         """删除选中的远端条目。"""
-        return self.agent_panel.files_page.delete(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").delete(*args, **kwargs)
 
     def _shot(self, *args, **kwargs):
         """远端截图并保存。"""
-        return self.agent_panel.files_page.shot(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").shot(*args, **kwargs)
 
     def _copy_remote(self, *args, **kwargs):
         """复制选中条目的远端路径到剪贴板。"""
-        return self.agent_panel.files_page.copy_remote(*args, **kwargs)
+        return self.agent_panel.ensure_page("files").copy_remote(*args, **kwargs)
 
     # ---- 命令终端（实现在 AgentPanel.cmd_page）----
     def _exec(self, *args, **kwargs):
         """执行命令终端里的命令。"""
-        return self.agent_panel.cmd_page._exec(*args, **kwargs)
+        return self.agent_panel.ensure_page("cmd")._exec(*args, **kwargs)
 
     def _hist_up(self, *args, **kwargs):
         """命令历史：上一条。"""
-        return self.agent_panel.cmd_page._hist_up(*args, **kwargs)
+        return self.agent_panel.ensure_page("cmd")._hist_up(*args, **kwargs)
 
     def _hist_down(self, *args, **kwargs):
         """命令历史：下一条。"""
-        return self.agent_panel.cmd_page._hist_down(*args, **kwargs)
+        return self.agent_panel.ensure_page("cmd")._hist_down(*args, **kwargs)
 
     def _preset_pick(self, *args, **kwargs):
         """选中预设命令后填入输入框。"""
-        return self.agent_panel.cmd_page._preset_pick(*args, **kwargs)
+        return self.agent_panel.ensure_page("cmd")._preset_pick(*args, **kwargs)
