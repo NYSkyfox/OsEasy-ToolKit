@@ -177,7 +177,21 @@ def run(app):
     assert atab.btn_cancel.winfo_manager() == "grid"
     panel._show_cancel(False)
     assert atab.btn_cancel.winfo_manager() == ""
-    # ⑥ 进度条空闲时不占高度
+    # ⑥ ✕ 是真绑定：点页签上的叉号就能关（不是只有方法能关）
+    # 生成的鼠标事件只送给「已经显示出来」的控件：先把 Agent 页切到前台。
+    # （Tk 对未映射窗口的事件直接丢弃，这一点踩过一次。）
+    app.nb.select(atab)
+    atab.nb.select(atab.agent_tab)
+    app.update()
+    before = [atab.agent_nb.tab(i, "text")
+              for i in range(len(atab.agent_nb.tabs()))]
+    doomed = panel._new_page("files")
+    app.update()
+    panel.page_tabs.entry_of(doomed)["close"].event_generate("<Button-1>")
+    app.update()
+    left = [atab.agent_nb.tab(i, "text") for i in range(len(atab.agent_nb.tabs()))]
+    assert left == before, (before, left)      # 点 ✕ 之后回到点之前的那组页签
+    # ⑦ 进度条空闲时不占高度
     assert atab.prog.winfo_manager() == "", "空闲进度条仍在布局里"
     assert atab.lbl_xfer.winfo_manager() == ""
     panel.xfer_start("测试传输")

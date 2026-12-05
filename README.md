@@ -5224,7 +5224,7 @@ GUI 冒烟尤其如此：某些场景会替换 `app.confirm` / `app._ask` 这类
 3. **`echo()` 没有终端时不能静默**。文件操作的「下载完成/删除失败」原来只往终端追加，
    默认不开终端后这些回显会消失；现在回落到会话日志。
 
-### 6. 五个坑（都是跑出来才发现的）
+### 6. 六个坑（都是跑出来才发现的）
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
@@ -5233,6 +5233,7 @@ GUI 冒烟尤其如此：某些场景会替换 `app.confirm` / `app._ask` 这类
 | 关掉最后一个额外页签时 `IndexError` | 概览页没登记进 `_pages`，接替者数组取空 | 概览页也进 `_pages`（`kind="overview"`），它是第 0 项、天然兜底 |
 | smoke 报 `AgentPanel has no attribute '_close_page'` | 守护列表里混进了只有 `TargetView` 才有的方法 | 只留门面上真有的 `ensure_page` |
 | 连接后文件列表是空的 | 页按需创建，但「取控件」时才建，建完还没列 | `ensure_page` 对「已在但没列过」的页补一次 |
+| 测试里点 `✕` 没反应，页签纹丝不动 | 场景没有切到 Agent 页，页签栏未映射，Tk 对未映射窗口生成的鼠标事件直接丢弃 | 断言前先 `app.nb.select(atab)` + `atab.nb.select(atab.agent_tab)` 再点 |
 
 另外顺手补了一处：`CurrentTargetFacade._close_current` 原来没有 `return`，「固定页被拒绝」
 这个信号在面板层直接丢了——测试要断言返回值才发现。
