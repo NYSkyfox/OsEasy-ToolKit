@@ -564,7 +564,8 @@ def main():
         assert "端口" in summary and "等待" in summary, summary
         atab.v_adv.set(True)
         panel._toggle_adv()
-        assert atab.adv.winfo_manager() == "grid", "展开后应显示"
+        # 配置区在 DeployForm 内部用 pack 布局（1.28.1 拆分后），只看「是否显示」
+        assert atab.adv.winfo_manager() in ("grid", "pack"), "展开后应显示"
         atab.v_adv.set(False)
         panel._toggle_adv()
         assert atab.adv.winfo_manager() == "", "收起后应隐藏"

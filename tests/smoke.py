@@ -783,6 +783,52 @@ def test_agent_multi_target():
                 one.stop()
 
 
+def test_agent_panel_split():
+    """Agent 页按职责拆分：外壳只装配，配置/列表/门面/探测各归一处，转发不缺。
+
+    1.28.1 之前 tab.py 有 764 行、一个类扛六件事（建栏/存偏好/管列表/编排投放/
+    做 PY 探测/当门面）。这里把拆分结果钉住：外壳一旦再长回去就会红。
+    """
+    base = os.path.join(ROOT, "oseasy_toolkit", "app", "gui", "pages",
+                        "mmpc9030", "agent")
+
+    def text_of(name):
+        with open(os.path.join(base, name), "r", encoding="utf-8") as fh:
+            return fh.read()
+
+    tab = text_of("tab.py")
+    n = len(tab.splitlines())
+    assert n <= 420, "tab.py 又长回 %d 行：装配之外的东西请放回各自模块" % n
+    # 外壳不该再自己建列表、存偏好、实例化探测器
+    for token in ("Treeview(", "prefs.save", "PyProbe(bind"):
+        assert token not in tab, "tab.py 里不该出现 %r（职责已拆走）" % token
+    # 拆分后的宿主各自到位
+    assert "prefs.save" in text_of("deployform.py"), "偏好应由 DeployForm 负责"
+    assert "Treeview(" in text_of("targetlist.py"), "目标列表应自成组件"
+    assert "ProbeMixin" in tab and "CurrentTargetFacade" in tab, "两个 mixin 应被混入"
+    assert len(text_of("probeui.py").splitlines()) <= 140, "探测层不该再膨胀"
+
+    # 门面与配置的转发一个都不能少（外壳 / 回归测试 / 截图脚本按这些名字取控件）
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.tab import AgentPanel
+    names = ("_pages", "agent_nb", "cmd_page", "files_page", "log_page",
+             "lbl_pages", "split", "prog", "lbl_xfer", "_xfer_hide_id",
+             "agent", "session", "tree_targets", "btn_all_bye",
+             "btn_close_target", "adv", "chk_adv", "v_adv", "lbl_summary",
+             "v_auto_port", "v_http", "v_rev", "v_wait", "e_http", "e_rev",
+             "e_wait", "v_mode", "cb_mode", "v_interp", "cb_interp",
+             "v_py_exe", "e_py_exe", "btn_probe", "v_ps_fallback",
+             "chk_ps_fallback", "lbl_exe_hint")
+    for name in names:
+        assert hasattr(AgentPanel, name), "AgentPanel 少了转发：%s" % name
+    methods = ("_new_page", "_close_current", "_current_page", "xfer_start",
+               "xfer_done", "progress", "_toggle_adv", "_mode_changed", "_mode",
+               "_py_exe", "_toggle_ports", "probe_python", "deploy",
+               "cancel_deploy", "disconnect", "disconnect_all", "close_current",
+               "_new_target", "_select_target", "_agent_ready", "shutdown")
+    for name in methods:
+        assert callable(getattr(AgentPanel, name)), "AgentPanel 少了方法：%s" % name
+
+
 def test_agent_python_mode():
     """Python 版 Agent：脚本可执行、cmd3 塞得进 9030 单包、真跑一遍协议。"""
     import json as _json
@@ -4966,6 +5012,7 @@ def main():
     check("上一层边界(盘根/UNC 共享幂等)", test_remote_parent_boundary)
     check("路径逻辑只有一份(两种模式共用)", test_path_logic_is_shared)
     check("多目标并存(独立服务/独立连接/停一个不影响另一个)", test_agent_multi_target)
+    check("Agent 页拆分(外壳只装配/转发不缺/不反弹)", test_agent_panel_split)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     print()
     if failures:
