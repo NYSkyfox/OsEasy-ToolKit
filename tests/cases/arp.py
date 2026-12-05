@@ -271,6 +271,49 @@ def test_arp_plan_scenarios():
 
 
 
+def test_arp_self_poison_guard():
+    """本机地址绝不能被当成受害机（1.28.4 真机 bug：目标断网，本机也断网）。
+
+    现场：选「上下行都断」，目标确实断网，本机也断网。根因是受害机列表里混进了
+    本机地址 —— 投毒帧「网关在我这」被自己的网卡收下，本机 ARP 表就把网关改到
+    本机 MAC 上，于是本机再也发不出去。旧代码只比了一个 my_ip，且 my_ip 为空时
+    完全不排除。
+    """
+    from oseasy_toolkit.domain import arp_plan as PLAN
+
+    ctx = {"my_mac": "AA:BB:CC:DD:EE:01", "my_ip": "10.0.0.5", "prefix": 24,
+           "gateway_ip": "10.0.0.1", "gateway_mac": "AA:BB:CC:DD:EE:02",
+           "teacher_ip": "10.0.0.200", "teacher_mac": "AA:BB:CC:DD:EE:03",
+           "custom_ip": "10.0.0.66", "forward_ok": True,
+           "local_ips": ["10.0.0.5", "192.168.1.7"],       # 本机两块网卡
+           "victims": [{"ip": "10.0.0.9", "mac": "AA:BB:CC:DD:EE:09"},
+                       {"ip": "192.168.1.7", "mac": "AA:BB:CC:DD:EE:07"}]}
+
+    both = PLAN.build("both", ctx)
+    assert both["ok"], both
+    peers = {ip for one in both["dirs"]
+             for ip in (one["victim_ip"], one["spoof_ip"])}
+    # 本机的两块网卡都不能出现在任何一端的地址里（正向的 victim / 反向的 spoof）
+    assert peers == {"10.0.0.1", "10.0.0.9"}, peers
+    assert len(both["dirs"]) == 2, both["dirs"]      # 只剩一台 × 双向
+    assert any("本机地址" in one for one in both["warnings"]), both
+
+    # 只给 my_ip、没给 local_ips（老调用点）：my_ip 本身仍必须排除
+    legacy = PLAN.build("gateway", dict(ctx, local_ips=None))
+    assert "10.0.0.5" not in {one["victim_ip"] for one in legacy["dirs"]}, legacy
+
+    # 受害机全在本机：没有可投的目标，必须拦住而不是照发
+    only_self = dict(ctx, victims=[{"ip": "10.0.0.5",
+                                      "mac": "AA:BB:CC:DD:EE:01"}])
+    blocked = PLAN.build("both", only_self)
+    assert not blocked["ok"] and not blocked["dirs"], blocked
+    assert any("受害机" in one for one in blocked["problems"]), blocked
+
+    # 冒充本机另一块网卡的地址同样拒绝
+    spoof_self = PLAN.build("custom", dict(ctx, custom_ip="192.168.1.7"))
+    assert not spoof_self["ok"], spoof_self
+    assert any("本机" in one for one in spoof_self["problems"]), spoof_self
+
 def test_arp_frames_and_parsers():
     """二层帧与网段解析：构造出来的字节必须能被自己的解析器读回来。
 

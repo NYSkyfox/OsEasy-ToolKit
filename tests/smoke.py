@@ -135,6 +135,7 @@ def main():
     check("Npcap 解包出 x64 三件套(wpcap/Packet/NPCAP.sys)", test_npcap_extract_payloads)
     check("Npcap 装驱动命令(start=demand 免重启/可逆)", test_npcap_driver_commands)
     check("ARP 场景计划(五场景/双向/缺信息报明确)", test_arp_plan_scenarios)
+    check("ARP 本机地址不被当成受害机(自断网)", test_arp_self_poison_guard)
     check("解锁动作表(四组/顺序/未知键/默认勾选)", test_unlock_plan_registry)
     check("网络策略块(布局/整块清零判定)", test_unlock_netlimit_block)
     check("解锁执行器(假后端/单步失败不拖垮)", test_unlock_actions_with_fake_backend)

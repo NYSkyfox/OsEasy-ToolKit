@@ -188,6 +188,17 @@ def build(key, ctx):
     my_ip = (ctx.get("my_ip") or "").strip()
 
     victims = []
+    # 本机地址集合：my_ip 只是「选中那块网卡」的地址，多网卡/多 IP 的机器上其余的
+    # 地址同样属于本机。把它们也当成受害机投毒 = 给自己的网关写一条假 ARP 条目，
+    # 症状就是「目标断网了，我的机器也断网了」（1.28.4 真机 bug）。
+    local_ips = set()
+    for one in (ctx.get("local_ips") or []):
+        ip = (one or "").strip() if isinstance(one, str) else ""
+        if valid_ip(ip):
+            local_ips.add(ip)
+    if valid_ip(my_ip):
+        local_ips.add(my_ip)
+    local_ips.add("127.0.0.1")
     for row in ctx.get("victims") or []:
         ip = (row.get("ip") or "").strip() if isinstance(row, dict) else ""
         if not valid_ip(ip):
@@ -196,8 +207,8 @@ def build(key, ctx):
         if not mac:
             warnings.append("受害机 %s 的 MAC 未知，将自动解析（也可以先扫描网段）" % ip)
             continue
-        if my_ip and ip == my_ip:
-            warnings.append("跳过本机自己（%s）" % ip)
+        if ip in local_ips:
+            warnings.append("跳过本机地址 %s（对它投毒会把自己的网关也改掉）" % ip)
             continue
         victims.append({"ip": ip, "mac": mac})
     if not victims:
@@ -211,7 +222,7 @@ def build(key, ctx):
         problems.append("还没填「%s」" % label)
     elif not valid_ip(spoof_ip):
         problems.append("%s 不是合法 IP" % spoof_ip)
-    elif my_ip and spoof_ip == my_ip:
+    elif spoof_ip in local_ips:
         problems.append("不能冒充本机自己的 IP（%s）" % spoof_ip)
 
     prefix = ctx.get("prefix") or 24
@@ -221,6 +232,10 @@ def build(key, ctx):
             if v["ip"] == spoof_ip:
                 warnings.append("受害机 %s 与要冒充的 IP 相同，已跳过" % v["ip"])
                 continue
+            if v["ip"] in local_ips:
+                # 双保险：上面的过滤已经挡掉，这里再挡一次，避免以后改流程漏掉
+                warnings.append("受害机 %s 是本机地址，已跳过" % v["ip"])
+                continue
             dirs.append(_direction(v["ip"], v["mac"], spoof_ip,
                                   ROLE_FORWARD, ctx))
         if key in ("both", "mitm"):
@@ -228,6 +243,8 @@ def build(key, ctx):
             if not gw_mac:
                 problems.append("双向需要网关 MAC：正在自动解析（解析不到就展开高级参数手填）")
             for v in victims:
+                if v["ip"] in local_ips:
+                    continue
                 dirs.append(_direction(spoof_ip, gw_mac, v["ip"],
                                       ROLE_REVERSE, ctx, real_mac=v["mac"]))
 
@@ -241,6 +258,14 @@ def build(key, ctx):
     if blind:
         warnings.append("不知道 %s 的真实 MAC：恢复做不到，只能等对方缓存过期"
                         % "、".join(sorted(set(blind))))
+
+    # 最后一道闸：计划里出现本机地址就是自断网，宁可什么都不发
+    self_poison = sorted({ip for d in dirs for ip in (d["victim_ip"],)
+                          if ip in local_ips})
+    if self_poison:
+        problems.append("计划里出现了本机地址（%s）：投毒会把自己断网，已阻止"
+                        % "、".join(self_poison))
+        out["dirs"] = dirs = []
 
     for d in dirs:
         if not same_subnet(d["victim_ip"], my_ip or d["victim_ip"], prefix):

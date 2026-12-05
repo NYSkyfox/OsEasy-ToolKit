@@ -424,6 +424,8 @@ class TargetSection(ttk.LabelFrame):
     def context(self):
         row = self.iface() or {}
         return {"my_mac": row.get("mac", ""), "my_ip": row.get("ip", ""),
+                # 本机全部地址（多网卡/多 IP 的机器上，只比 my_ip 会漏掉其余本机地址）
+                "local_ips": [one.get("ip") for one in ARP.ifaces() if one.get("ip")],
                 "prefix": row.get("prefix") or 24,
                 "gateway_ip": self.v_gateway.get().strip(),
                 "gateway_mac": self.v_gmac.get().strip(),

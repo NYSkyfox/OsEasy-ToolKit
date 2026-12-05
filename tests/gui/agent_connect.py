@@ -71,6 +71,12 @@ def run(app):
         panel.lbl_pages.cget("text")
 
     # 文件列表：1.28.3 起文件页按需打开，第一次取控件时才补一次 pwd + ls
+    # ⑦ 远程桌面：连上后自动抓一张（假 Agent 回的是 1x1 PNG），控件里必须真的有位图
+    ov = panel.overview_page
+    assert ov.box_shot.winfo_manager() == "pack", ov.box_shot.winfo_manager()
+    assert pump_until(app, lambda: ov._shot_img is not None, timeout=8.0), \
+        "远程桌面没有抓到缩略图"
+    assert ov._shot_img.width() >= 1 and ov._shot_img.height() >= 1
     assert pump_until(app, lambda: len(atab.tree_files.get_children()) == 3,
                       timeout=8.0), [atab.tree_files.item(r, "values")
                                      for r in atab.tree_files.get_children()]

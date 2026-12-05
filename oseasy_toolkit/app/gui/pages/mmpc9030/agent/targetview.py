@@ -587,6 +587,8 @@ class TargetView(ttk.Frame):
                                     local=self._local_ip,
                                     online_at=self._online_at)
         self.overview_page.refresh()
+        # 连上就抓一张远程桌面：概览页的第一屏应该看得见对方，而不是只有文字
+        self.overview_page.grab_shot()
         # 已经开着的终端/文件页也要跟着这次上线动：终端补一行握手记录，
         # 文件页标记成「未列过」——重连后目录内容可能变了。
         for one in self._pages:

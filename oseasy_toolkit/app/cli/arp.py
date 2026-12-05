@@ -58,6 +58,9 @@ def _context(args, iface, victims):
     return {
         "my_mac": iface.get("mac", ""),
         "my_ip": iface.get("ip", ""),
+        # 本机全部地址：只比 my_ip 会漏掉其余网卡的地址，那些地址被当成受害机时
+        # 会把自己的网关条目改掉（1.28.4 真机 bug：目标断网，本机也断网）
+        "local_ips": [one.get("ip") for one in ARP.ifaces() if one.get("ip")],
         "prefix": iface.get("prefix") or 24,
         "gateway_ip": gateway_ip,
         # 手填优先；没填就主动解析（邻居表 → ARP 请求 → ping 兜底），不把这一步留给用户

@@ -626,7 +626,7 @@ def test_agent_tabbar_ui():
     assert "class OverviewPage" in over
     for token in ("INFO", "pwd", "set_online", "set_offline", "refresh"):
         assert token in over, "概览页缺少 %r" % token
-    assert len(over.splitlines()) <= 260, len(over.splitlines())
+    assert len(over.splitlines()) <= 340, len(over.splitlines())
 
     # 菜单与接口：＋ 下必须是这两项；页签条要对得起 Notebook 那套叫法
     from oseasy_toolkit.app.gui.pages.mmpc9030.agent.pagetabs import (MENU_NEW,

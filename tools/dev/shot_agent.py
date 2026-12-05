@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """生成 Agent 页截图（需 DISPLAY / xvfb-run）：假 Agent 在线 + 多目标并存。"""
+import io
 import os
 import sys
 import tempfile
@@ -13,6 +14,35 @@ from fixtures.fake_agent import FakeAgent  # noqa: E402
 from oseasy_toolkit.app.gui.app import ToolKitApp
 from oseasy_toolkit.features import agent as A
 
+def _desktop_png(width=1920, height=1080):
+    """合成一张「远程桌面」：深色壁纸 + 一个窗口 + 任务栏。
+
+    假 Agent 的 SHOT 只回 1x1 的 TINY_PNG，直接拍进概览页就是一个点；截图是给人看
+    「远程桌面长什么样」的，所以这里临时替掉它的应答（只影响截图脚本，不动夹具）。
+    """
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (width, height), "#16283c")
+    d = ImageDraw.Draw(img)
+    d.rectangle([80, 60, 1000, 720], fill="#242a31", outline="#4a5560")
+    d.rectangle([80, 60, 1000, 104], fill="#2f3a45")
+    for i, w in enumerate((260, 420, 330, 380)):
+        d.rectangle([120, 150 + i * 90, 120 + w, 200 + i * 90], fill="#39434d")
+    d.rectangle([0, height - 56, width, height], fill="#0b0f14")
+    d.rectangle([width - 260, 0, width, height - 56], fill="#1e2833")
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+_DESKTOP_PNG = _desktop_png()
+
+
+def _shot(self, _rest):
+    self._blob("SHOT", _DESKTOP_PNG)
+    return True
+
+
+FakeAgent._cmd_shot = _shot        # 只在本截图脚本里生效
 BS = chr(92)
 OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-agent.png"))
 
