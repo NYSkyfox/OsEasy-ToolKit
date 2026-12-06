@@ -12,6 +12,7 @@ OsEasy-ToolKit 的逐版本改动记录。README 保留「是什么、怎么用�
 
 | 版本 | 节 | 标题 |
 | --- | --- | --- |
+| 1.28.21 | §95 | 补丁页加「ffmpeg 补丁」：16 字节修掉花屏（1.28.21） |
 | 1.28.20 | §94 | 更正：缺的是「最后一刷」，以及一行补丁（1.28.20） |
 | 1.28.19 | §93 | 广播画面自己画：窗口随便拉，等比加黑边（1.28.19） |
 | 1.28.18 | §92 | 移除「经会话投递」实验路，方案转记 ROADMAP（1.28.18） |
@@ -4817,3 +4818,73 @@ ffplay 行为是对的，但学生端安装目录里**只有 ffmpeg.exe**。所�
 - 本机 ffmpeg 只编了 sdl2 设备，**无法复现 SDL 1.2 那条 `SDL_UpdateRect` 路径**；结论来自
   `libavdevice/sdl.c` 源码与那份 `ffmpeg.exe` 的字符串/选项判据，不是运行证据。
 - 那一行补丁也没有编译验证（本机没有 SDL 1.2 开发头文件），是按 SDL 1.2 的 API 语义写的。
+
+## 95. 补丁页加「ffmpeg 补丁」：16 字节修掉花屏（1.28.21）
+
+1.28.20 把「不改 ffmpeg」写成结论之后，反馈是：工具箱本来就有补丁页，那就顺手把 ffmpeg 也补了。
+于是本版把 §94 里那一行源码补丁，落成了补丁页里的一个子页签。
+
+### 定位（strip 过的 35 MB PE，没有符号）
+
+| 步骤 | 做法 | 结果 |
+| --- | --- | --- |
+| 1 | PE 头取节表与 `ImageBase = 0x400000` | `.text` va `0x1000` / raw `0x400` |
+| 2 | `.rdata` 找字符串 `SDL output device`（VA `0x1e1e8df`），在 `.data` 找指向它的指针 | 命中 `0x1dc5344` |
+| 3 | 该指针是 `AVOutputFormat.long_name`（+4）→ 结构体基址 `0x1dc5340`；`name` 指向 `"sdl"`、`video_codec = 0x0e`、`flags = 0x481` | 就是 `ff_sdl_muxer` |
+| 4 | 结构体 +48/+52/+56 | `write_header 0x42dc30` / `write_packet 0x42df10` / `write_trailer 0x42d5e0` |
+| 5 | 反汇编 `0x42df10` | 依次调 `SDL_LockMutex`→`SDL_MapRGB`→`SDL_FillRect`→`SDL_LockYUVOverlay`→`SDL_DisplayYUVOverlay`→`SDL_UpdateRect(0xf5ecb6)` |
+
+调用点的五个参数按 `(screen, x, y, w, h)` 排，且 x/y 用 `movswl`（`Sint16`）、w/h 用 `movzwl`
+（`Uint16`），与 `SDL_Rect` 的字段宽度一致 —— 可以确定它就是那句 `SDL_UpdateRect`。
+
+### 补丁
+
+SDL 1.2 里 w/h 传 0 表示「一直刷到窗口边缘」，所以把四个参数压成 0 就等于整窗刷：
+
+| 站点 | 文件偏移 | 原字节 | 新字节 |
+| --- | --- | --- | --- |
+| h 归零 | `0x2d416` | `0f b7 43 26` | `31 c0 90 90` |
+| w 归零 | `0x2d41e` | `0f b7 43 24` | `31 c0 90 90` |
+| y 归零 | `0x2d426` | `0f bf 43 22` | `31 c0 90 90` |
+| x 归零 | `0x2d42e` | `0f bf 43 20` | `31 c0 90 90` |
+
+`31 c0 90 90` = `xor eax,eax; nop; nop`，随后的 `mov %eax,xx(%esp)` 自然写入 0。
+文件长度不变、不移动任何地址、不动任何 call，**逐字节比对只有这 16 个字节变化**。
+
+### 验证：真的跑了那份 exe
+
+本机有 wine 8.0，所以这回不是纸上推算：
+
+| 版本 | 1400×420 窗口 | 520×900 窗口 |
+| --- | --- | --- |
+| 原版 | 左边残留旧 4:3 画面、中间才是新画面、右边黑边（花屏） | 上方残旧、下方新画面 |
+| 打好补丁 | 560×420 居中 + 干净黑边 | 520×390 居中 + 干净黑边 |
+
+证据图与复现命令见 [`analysis/ffmpeg-sdlrect-patch.md`](analysis/ffmpeg-sdlrect-patch.md)。
+
+### 落进工具箱
+
+| 文件 | 内容 |
+| --- | --- |
+| `features/patch/ffmpeg_sdl.py`（新） | 四个站点、`verify_points/apply_points/revert_report/patch_state/check_identity`，与 `broadcast.py` 同一套接口 |
+| `app/gui/pages/patch/tools/ffmpeg_sdl.py`（新） | 子页签「ffmpeg 补丁」：输入/输出分离（默认只写 `ffmpeg.patched.exe`）、应用/dry/回滚校验、自己的日志格 |
+| `app/gui/pages/patch/tab.py` | 接上子页 + `sync_paths` + `_ff_apply/_ff_dry/_ff_revert` 转发，公开 `v_ffbin/v_ffout` |
+| `tests/cases/patch.py` | 「ffmpeg 整窗刷补丁」：合成缓冲区跑站点校验/写入/幂等/回滚/坏字节拦截，样本在场时再用真 exe 复核身份与站点 |
+| `tools/dev/shot_patch_ffmpeg.py` + `scripts/shots.py` | 新子页的截图（补丁组 6 张一起重拍，因为多了一个页签） |
+
+### 风险（写在页面上，也写在这里）
+
+| 风险 | 说明 |
+| --- | --- |
+| 改的是厂商文件 | 替换回安装目录才生效；替换前留 `.bak` |
+| OsEasy 升级会覆盖 | 升级后重打；`dry` 能看出当前是「未打补丁」还是「已打补丁」 |
+| 学校机还原卡 | 重启即丢 |
+| 版本差异 | 站点按字节比对，换版本直接拒绝，不会乱改 |
+| 与自带窗口无关 | 「自带窗口」只用 ffmpeg 解码（`-f rawvideo`），不走 SDL 窗口 |
+
+### 未在本环境验证的部分
+
+- wine 里跑的是 lavfi 测试图案 + SDL 窗口，不是真的教师端组播流；补丁只动输出设备，与输入无关。
+- 没在真 Windows 上把补丁产物替换进安装目录、再走一遍「其他」页的 ffmpeg 档实播；
+  也没验还原卡环境下的持久性。
+- 不同 OsEasy 版本若换了 ffmpeg 构建，站点偏移会变；`dry` 会拒绝，但需要重新分析并加新站点。

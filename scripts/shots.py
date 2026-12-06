@@ -62,6 +62,7 @@ SHOTS = (
     ("oseasy_config", "shot_oseasy_config_service.py", "screenshot-oseasy-config-service.png"),
     ("patch-fakescreen", "shot_patch_fakescreen.py", "screenshot-patch-fakescreen.png"),
     ("patch-broadcast", "shot_broadcast.py", "screenshot-patch-broadcast.png"),
+    ("patch-ffmpeg", "shot_patch_ffmpeg.py", "screenshot-patch-ffmpeg.png"),
     # ---- 抓包 / 高级 / 解锁 / 其他 ----
     ("capture", "shot_capture.py", "screenshot-capture.png"),
     ("advanced", "shot_advanced.py", "screenshot-advanced.png"),
@@ -91,6 +92,7 @@ GROUP_PAGES = {
     "shot_patch_backup.py": ("patch",),
     "shot_patch_fakescreen.py": ("patch",),
     "shot_broadcast.py": ("patch",),
+    "shot_patch_ffmpeg.py": ("patch",),
     "shot_oseasy_config.py": ("oseasy_config",),
     "shot_oseasy_config_service.py": ("oseasy_config",),
     "shot_capture.py": ("capture.py",),

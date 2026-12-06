@@ -144,7 +144,7 @@ def run(app):
     assert modal == "core.conf", pw.v_conf.get()
     assert "skin" in pw.v_conf.get().replace("\\", "/"), pw.v_conf.get()
     # 补丁页的工具子页各有日志格（否则操作结果只能去别的页签找）
-    for name in ("backup", "fake_screen", "broadcast"):
+    for name in ("backup", "fake_screen", "broadcast", "ffmpeg_sdl"):
         assert hasattr(getattr(app.patch, name), "log_panel"), name
     # OsEasy 配置页有自己的日志；学生端密码不再是补丁页子页签
     assert app.oseasy_config.log is not None

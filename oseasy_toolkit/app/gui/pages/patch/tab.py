@@ -13,7 +13,7 @@ from oseasy_toolkit.app.gui.common.widgets import (LogFanout, LogPanel, labeled_
 from oseasy_toolkit.app.gui.pages.patch.files import FILTERS, FilesPage
 from oseasy_toolkit.app.gui.pages.patch.memory import MemoryPage
 from oseasy_toolkit.app.gui.pages.patch.tools import (BackupPage, BroadcastPage,
-                                                    FakeScreenPage)
+                                                    FakeScreenPage, FfmpegSdlPage)
 
 
 class PatchTab(ttk.Frame):
@@ -21,8 +21,8 @@ class PatchTab(ttk.Frame):
 
     本类是外壳：建顶部目录栏与体检表、右侧详情/日志、下方工具子页的 Notebook，并持有
     体检后台任务的生命周期（refresh / 过期结果丢弃重跑 / shutdown）。
-    行模型与勾选在 FilesPage，内存补丁在 MemoryPage，运行时工具在 tools/ 的四个子页
-    （backup / password / fake_screen / broadcast，一个页面对应一个文件）；
+    行模型与勾选在 FilesPage，内存补丁在 MemoryPage，运行时工具在 tools/ 的几个子页
+    （backup / fake_screen / broadcast / ffmpeg_sdl，一个页面对应一个文件）；
     本层只按旧路径转发它们的公开属性/方法（外部脚本按 app.patch.xxx 访问）。
     """
 
@@ -230,6 +230,7 @@ class PatchTab(ttk.Frame):
         self.fake_screen = FakeScreenPage(tools, self.app, self.log,
                                           self._log_cb, self.v_dir)
         self.broadcast = BroadcastPage(tools, self.app, self.log, self.v_dir)
+        self.ffmpeg_sdl = FfmpegSdlPage(tools, self.app, self.log, self.v_dir)
 
     def _guess_dir(self):
         found = OSPATHS.existing_install_dir()
@@ -276,6 +277,7 @@ class PatchTab(ttk.Frame):
         # 子页在 _build_tools 里建好；_build_dir 只登记 trace，不会在装配中途触发。
         # 退出密码已搬到「OsEasy 配置」页（它改的是配置，不是程序字节）。
         self.broadcast.sync_paths()
+        self.ffmpeg_sdl.sync_paths()
 
     # ================= 报告与渲染 =================
     def refresh(self, sync=False):
@@ -586,3 +588,19 @@ class PatchTab(ttk.Frame):
     def _bc_revert(self):
         """与原始样本对比，校验回滚。"""
         return self.broadcast.revert()
+
+    # ---- ffmpeg 整窗刷补丁：属性/方法照 broadcast 的样式转发 ----
+    v_ffbin = property(lambda self: self.ffmpeg_sdl.v_bin)
+    v_ffout = property(lambda self: self.ffmpeg_sdl.v_bout)
+
+    def _ff_apply(self):
+        """给 ffmpeg.exe 打 SDL_UpdateRect 整窗刷补丁。"""
+        return self.ffmpeg_sdl.apply()
+
+    def _ff_dry(self):
+        """只校验 ffmpeg 的补丁站点，不写文件。"""
+        return self.ffmpeg_sdl.dry()
+
+    def _ff_revert(self):
+        """与原始 ffmpeg.exe 对比，校验回滚。"""
+        return self.ffmpeg_sdl.revert()

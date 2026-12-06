@@ -170,7 +170,7 @@ Os-Easy 多媒体教学系统的协议研究与资产自检工具集：协议分
 - 8045：6 条命令、回包契约判定、探针（监听者/进程快照/副作用/结果导出）。
 - 补丁：3 个文件方案、9 条内存 patch、10 个扩展目标、MMPC 文件 patch、
   密码读取/写入（自动重签）、USB/网络解锁、假截图 shellcode（**默认禁用**，见 §12 已知限制）、
-  广播窗口化、离线校验。
+  广播窗口化、ffmpeg 整窗刷补丁、离线校验。
 - ARP：投毒/恢复、dry-run、netns 三段实验。
 - 发现：本机网段识别、ICMP/TCP/9030/8045 协议指纹、ARP 补 MAC、并发扫描、
   GUI 勾选后回填批量。
@@ -414,9 +414,9 @@ python3 main.py arp lab                                  # netns 链路复现实
 
 ### 4.6 补丁
 
-顶部是安装目录 + 体检摘要（共 N 项 · 可应用 · 已修改 · 文件缺失 · 异常）；下面 6 个子页签。
+顶部是安装目录 + 体检摘要（共 N 项 · 可应用 · 已修改 · 文件缺失 · 异常）；下面 7 个子页签。
 **文件 patch 与内存 patch 结构完全一致**：左表格 + 右「详情 / 日志」，日志由 `LogFanout`
-投给所有页，内容始终一样。工具子页（备份/密码/假截图/广播窗口化）现在也各有自己的日志格。
+投给所有页，内容始终一样。工具子页（备份/假截图/广播窗口化/ffmpeg 补丁）现在也各有自己的日志格。
 逐条补丁的说明见 §7。
 
 #### 子页签：内存 patch（默认）
@@ -457,6 +457,19 @@ python3 main.py arp lab                                  # netns 链路复现实
 `MultiClient.patched.exe`，**不改原文件**。与文件 patch 里那几条的关系见 CHANGELOG §32。
 
 ![补丁 · 广播窗口化](docs/screenshot-patch-broadcast.png)
+
+#### 子页签：ffmpeg 补丁
+
+给学生端自带的 `ffmpeg.exe` 打「整窗刷」补丁：把 `SDL_UpdateRect()` 的 x/y/w/h 压成 0，
+每帧刷整个窗口。**打完这个补丁，「其他」页的「ffmpeg 的 SDL 窗口」那一档也能自由拉伸了**
+（默认的「自带窗口」本来就不受影响，它只借 ffmpeg 解码）。
+
+只有 16 个字节变化，文件长度不变；输入输出分开，**默认只写 `ffmpeg.patched.exe`**。
+「仅校验(dry)」会报当前是未打/已打补丁并核对四处站点字节，版本不符直接拒绝。
+定位过程、字节与 wine 端到端验证见
+[`docs/analysis/ffmpeg-sdlrect-patch.md`](docs/analysis/ffmpeg-sdlrect-patch.md)。
+
+![补丁 · ffmpeg 补丁](docs/screenshot-patch-ffmpeg.png)
 
 ### 4.7 OsEasy 配置
 
@@ -755,7 +768,7 @@ CLI：
 ## 7. 补丁页（文件 / MMPC / 内存）
 
 补丁页由三部分组成：顶部体检表（文件方案、扩展目标、MMPC 文件 patch）、右侧详情与日志、
-底部工具页（内存 patch / 备份管理 / 密码 / 解锁 / 假截图 / 广播窗口化）。
+底部工具页（内存 patch / 备份管理 / 假截图 / 广播窗口化 / ffmpeg 补丁）。
 其中「假截图」当前**默认拒绝写入**（见 §12），点下去会在日志里说明原因，不会动目标文件。
 
 ### 体检表
@@ -1541,6 +1554,10 @@ ScreenRender.exe 完全不参与。
 复现命令、四份对照截图与源码行号见
 [`docs/analysis/cast-window-resize.md`](docs/analysis/cast-window-resize.md)。
 
+如果你更想继续用 ffmpeg 自己的窗口：补丁页的「ffmpeg 补丁」能给那份 `ffmpeg.exe` 打上「整窗刷」
+补丁（只改 16 个字节），打完那一档也能自由拉伸、等比加黑边。定位过程与 wine 端到端验证见
+[`docs/analysis/ffmpeg-sdlrect-patch.md`](docs/analysis/ffmpeg-sdlrect-patch.md)。
+
 ### 数据流
 
     UDP 组播 229.1.x.y:7778（真实地址由教师端下发，见下）
@@ -1632,6 +1649,7 @@ ScreenRender.exe 完全不参与。
 
 | 版本 | 位置 | 内容 |
 | --- | --- | --- |
+| 1.28.21 | CHANGELOG §95 | 补丁页加「ffmpeg 补丁」：16 字节修掉花屏 |
 | 1.28.20 | CHANGELOG §94 | 更正：缺的是「最后一刷」，一行补丁与取舍 |
 | 1.28.19 | CHANGELOG §93 | 广播画面自己画：窗口随便拉，等比加黑边 |
 | 1.28.18 | CHANGELOG §92 | 移除 D 路实验实现，计划转记 ROADMAP |

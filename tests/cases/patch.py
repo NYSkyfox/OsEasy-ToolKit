@@ -113,6 +113,63 @@ def test_broadcast_table():
 
 
 
+
+
+def test_ffmpeg_sdl_patch():
+    """ffmpeg 整窗刷补丁：站点校验/写入/幂等/回滚，以及坏字节必须被拦。"""
+    from oseasy_toolkit.features.patch import ffmpeg_sdl as F
+
+    assert len(F.POINTS) == 4, F.POINTS
+    for name, off, orig, new in F.POINTS:
+        assert len(orig) == len(new) == 4, (name, len(orig), len(new))
+        assert orig != new, name
+
+    # 合成一份只够放下站点的缓冲区（真样本 35 MB，测试不该依赖它）
+    buf = bytearray(0x30000)
+    for name, off, orig, new in F.POINTS:
+        buf[off:off + len(orig)] = orig
+    assert F.patch_state(buf) == "clean"
+    assert F.verify_points(buf) == []
+
+    # 写入：四处全改，再校验时既通过、又是幂等的
+    applied = F.apply_points(buf)
+    assert len(applied) == 4, applied
+    assert F.patch_state(buf) == "patched"
+    assert F.verify_points(buf) == []
+    assert F.apply_points(buf) == [], "重复应用不应再改动"
+    for name, off, orig, new in F.POINTS:
+        assert bytes(buf[off:off + 4]) == F.NEW_BYTES, name
+
+    # 回滚报告：打过 → PATCHED；原始 → ORIG
+    clean = bytearray(0x30000)
+    for name, off, orig, new in F.POINTS:
+        clean[off:off + len(orig)] = orig
+    rows = F.revert_report(F.POINTS, buf, clean)
+    assert [s for _n, s in rows] == ["PATCHED"] * 4, rows
+    rows = F.revert_report(F.POINTS, clean, clean)
+    assert [s for _n, s in rows] == ["ORIG"] * 4, rows
+
+    # 坏字节：既不打（verify 报错），也不静默算成已打
+    bad = bytearray(buf)
+    bad[F.POINTS[0][1]] = 0x99
+    errs = F.verify_points(bad)
+    assert errs and "字节不匹配" in errs[0], errs
+    assert F.patch_state(bad) in ("unknown", "mixed"), F.patch_state(bad)
+
+    # 越界：文件太短时必须给中文原因，而不是抛 IndexError
+    tiny = bytearray(16)
+    assert F.verify_points(tiny), "越界必须报错"
+
+    # 样本在场时用真 exe 复核一遍身份与站点（不在就跳过）
+    path = os.path.join(SAMPLE, "ffmpeg.exe")
+    if not os.path.isfile(path):
+        print("  (ffmpeg.exe 缺失，跳过真样本复核)")
+        return
+    data = bytearray(open(path, "rb").read())
+    assert len(data) == F.EXPECT_SIZE, len(data)
+    assert F.verify_points(data) == [], "真样本的站点字节对不上"
+    ok, digest, size = F.check_identity(path)
+    assert ok and digest == F.EXPECT_SHA256 and size == F.EXPECT_SIZE, (digest, size)
 def test_patch_report_cache():
     """verify 报告缓存：重复调用命中缓存，文件变化后自动重算。"""
     from oseasy_toolkit.features.patch import engine, tables, verify
