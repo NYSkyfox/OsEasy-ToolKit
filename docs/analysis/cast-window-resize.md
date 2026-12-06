@@ -1,52 +1,84 @@
-# 「广播画面直连」窗口一拉大就花屏：为什么，以及 1.28.19 怎么修
+# 「广播画面直连」窗口一拉大就花屏：为什么，以及怎么补
 
-先说结论：**不是流的问题，也不是解码的问题**，是 ffmpeg 的 SDL 输出设备（`-f sdl`）在
-窗口尺寸变化后不重建渲染视口 —— 它按新窗口算出了目标矩形，却只清掉老视口范围，
-于是画面偏出中心、新露出来的地方留着上一帧，看着就是花屏。
+> 1.28.20 更正：1.28.19 的这份文档把原因写成「ffmpeg 从没调用 `SDL_RenderSetViewport`」，
+> 那是照**新版** `sdl2.c` 推的；学生端那份 ffmpeg 压根不是 sdl2 设备。下面按重新核实的事实重写。
+> 症状与修法不变，缺的那一步换了名字。
 
-1.28.19 起工具箱把「呈现」从那份 ffmpeg 手里收回来：ffmpeg 只负责解码，画面由自己开的
-窗口（或 VLC / ffplay）显示，等比与黑边由呈现层保证。
+结论先说：**不是流的问题，也不是解码的问题**，而是 ffmpeg 的 SDL 输出设备算了黑边、却没把黑边那块
+画到屏幕上。具体到一个函数：`sdl_write_packet()` 末尾的 `SDL_UpdateRect()` 只推「画面矩形」，
+`SDL_FillRect()` 刷黑的四周从不被推上屏 —— 那块就留着窗口里原来的像素，看着就是花屏。
 
-## 1. 学生端自带的那份 ffmpeg 是什么版本
+## 1. 学生端那份 ffmpeg 走的是哪个 SDL 设备
 
-| 项 | 实测（`ghidra/samples/os-easy/ffmpeg.exe`） |
+| 事实 | 证据（`ghidra/samples/os-easy/ffmpeg.exe`） |
 | --- | --- |
-| 版本 | `FFmpeg version N-77953-gcc83177`（2016 年初的 git 快照，早于 3.1） |
-| libavformat | 57.21.101 |
-| 文件 | PE32 i386，35 506 688 字节，静态链接了 SDL2 |
-| `sdl` 输出设备的选项 | 只有 `window_title` / `window_size` / `window_fullscreen` |
+| 版本 `N-77953-gcc83177`，`libavformat 57.21.101`（2016 年初） | 二进制版本串 |
+| 注册名 **`sdl outdev`** | 二进制里有该字符串；`sdl outdev` 是 `libavdevice/sdl.c` 的 AVClass 名 |
+| 有 `icon_title` 选项 | `set SDL iconified window title` —— **只有** `sdl.c` 有这个选项，`sdl2.c` 没有 |
+| 没有任何 SDL2 渲染 API | 找不到 `sdl2 outdev` / `SDL_CreateTexture` / `SDL_RenderCopy` / `SDL_RenderPresent` |
+| `sdl2.c` 首次出现于 n3.2（2016-10） | 上游 git；这份构建早于它，因此只能用 `sdl.c` |
 
-只有三个选项，说明它是 `libavdevice/sdl2.c` 最早那一版：后来才补齐的
-`window_x` / `window_y` / `window_borderless` / `window_enable_quit` 都没有，
-「按窗口大小重算显示矩形」的逻辑更不会有。
+所以它是 **SDL 1.2 的输出设备**（`window_title` / `icon_title` / `window_size` / `window_fullscreen`
+四个选项正好对上），不是 1.28.19 文档里说的 sdl2 那条链路。
 
-## 2. ffmpeg 的 SDL 输出设备到底怎么画
+## 2. 黑边是算了、也搬了，只是没画出去
 
-以本机 ffmpeg 5.1.9 的 `libavdevice/sdl2.c` 对照（新版逻辑写得最全，**仍然能复现**）：
+`libavdevice/sdl.c`（n3.0 版，与这份构建同期）里三处，逐段看：
 
-| 行 | 事实 |
+| 位置 | 做了什么 |
 | --- | --- |
-| 200 | 窗口标志含 `SDL_WINDOW_RESIZABLE` —— 这个窗口天生可以被拖动缩放 |
-| 266–273 | 收到 `SDL_WINDOWEVENT_RESIZED` / `SIZE_CHANGED` 后只更新 `window_width/height` 并重算 `texture_rect` |
-| 110–134 | `compute_texture_rect()` 确实保持 DAR、居中 —— 所以「会加黑边」这段逻辑是有的 |
-| 331–333 | 每帧 `SDL_RenderClear` + `SDL_RenderCopy(..., &texture_rect)` + `SDL_RenderPresent` |
-| 288 / 324 | `av_image_fill_arrays(..., align=1)` 假定帧 stride 恰好等于 `width*bpp`，再据此塞进纹理 |
+| `compute_overlay_rect()` | 就是等比 + 居中：按 DAR 算出 `overlay_rect.w/h`，再 `x = (window_width - w) / 2` |
+| `event_thread()` 的 `SDL_VIDEORESIZE` | 更新 `window_width/height` → `SDL_SetVideoMode()` 按新尺寸重建 surface → 重新 `compute_overlay_rect()` |
+| `sdl_write_packet()` | `SDL_FillRect(surface, clip_rect, 黑)` → `SDL_DisplayYUVOverlay(overlay, &overlay_rect)` → `SDL_UpdateRect(surface, rect.x, rect.y, rect.w, rect.h)` |
 
-问题出在「清」和「画」用的坐标系不一致：它**从没调用过** `SDL_RenderSetViewport` 或
-`SDL_RenderSetLogicalSize`，渲染视口停在窗口创建时的尺寸，而 `texture_rect` 已经按新窗口
-算好了。结果是新矩形里的画面画得出来，老视口以外那片没人清（旧帧残留），起点也跟着视口走
-（画面偏出中心）。2016 年那份更早的版本连 `texture_rect` 都没有，直接
-`SDL_RenderCopy(..., NULL)` 把纹理铺满整窗 —— 连宽高比都不保。
+最后那句 `SDL_UpdateRect` 是 SDL 1.2 软件 surface **唯一把内容推到屏幕**的动作，而它只推
+`overlay_rect` 这一块。`SDL_FillRect` 刷黑的四周从来没被推上去，于是那块保留着窗口里原来的像素
+（上一帧、旧尺寸）—— 画面本身位置是对的，周围是残影，这就是「拉大就花屏」。
 
-## 3. 复现方法（Linux + Xvfb，十分钟）
+## 3. 一行补丁
 
-本机 ffmpeg 编了 `--enable-sdl2`，所以这条路能原地验证：
+SDL 1.2 的 `SDL_UpdateRect(screen, x, y, w, h)` 里 **w/h 传 0 表示「一直刷到窗口边缘」**，
+所以整窗刷就是四个 0：
+
+```c
+/* libavdevice/sdl.c, sdl_write_packet() 末尾 */
+-    SDL_UpdateRect(sdl->surface,
+-                   sdl->overlay_rect.x, sdl->overlay_rect.y,
+-                   sdl->overlay_rect.w, sdl->overlay_rect.h);
++    /* w/h 传 0：把 FillRect 刷黑的背景也推上屏，否则黑边区域永远留着上一帧 */
++    SDL_UpdateRect(sdl->surface, 0, 0, 0, 0);
+```
+
+## 4. 为什么会有这么个小 bug
+
+- `sdl.c` 是 2011 年写的「能把画面显示出来就行」的最小输出设备，作者按「surface 与屏幕同步」的
+  直觉只推画面矩形；对**不缩放、窗口不变**的用法，这个假设成立，所以一直没暴露。
+- SDL 1.2 的软件 surface 下，`SDL_UpdateRect` 是唯一上屏路径：只推矩形 = 只画了画面。
+- 上游 2016 年重写成 `sdl2.c`、改用 `SDL_RenderPresent()` 整帧呈现，这一类残影随之消失；
+  但新版另有自己的毛病：它只缓存 `window_width/height` 两个整数、从不回读渲染目标的真实尺寸
+  （没有 `SDL_GetRendererOutputSize`），窗口与渲染目标一旦不同步就错位。本机 5.1.9 上能复现。
+
+换句话说：两种实现各有各的缺陷，不值得押在 ffmpeg 的窗口上 —— 这正好是 1.28.19 换呈现层的理由。
+
+## 5. 三条补法，为什么不选前两条
+
+| 方案 | 做法 | 代价 | 结论 |
+| --- | --- | --- | --- |
+| 重编 ffmpeg | 打上面那一行（或直接用带 sdl2 设备的新版） | 35 MB 静态 exe；GPL 合规；学校机还原卡；OsEasy 升级后要重打 | 不推荐 |
+| 二进制补丁那份 `ffmpeg.exe` | 把 `SDL_UpdateRect` 调用前的 4 个参数改成 0（每条 3–4 字节） | 改的是厂商文件；升级即被覆盖；与工具箱「只在内存里改、随时可回滚」的取向冲突 | 不做 |
+| **不改 ffmpeg，让矩形等于整窗** | `-vf scale…,pad…` 预烘黑边 + `-window_size` 钉死窗口 | 窗口不能再拉伸 | **1.28.19 的 ffmpeg 兜底档正是这么做的**，于是这个 bug 不显形 |
+| **换呈现层** | 工具箱自己画 / VLC / ffplay | 多一个窗口或进程 | **1.28.19 默认档**，可自由拉伸、等比加黑边 |
+
+## 6. 能复现到哪一步（诚实说明）
+
+本机 ffmpeg 只编了 sdl2 设备（5.1.9），**没法复现 SDL 1.2 那条 `SDL_UpdateRect` 路径**；
+这里复现的是「同一症状、不同成因」：sdl2 设备在窗口尺寸与渲染目标不同步时同样错位、同样留残影。
 
 ```bash
 Xvfb :99 -screen 0 1600x1000x24 &
 export DISPLAY=:99
 
-# 一段 1024x768 的测试图案：红框 + 网格，变形/错位一眼能看出来
+# 1024x768 的测试图案：红框 + 网格，变形/错位一眼能看出来
 ffmpeg -re -f lavfi -i "color=c=navy:s=1024x768:r=10,drawgrid=w=128:h=96:t=2:c=white@0.8,\
   drawbox=x=0:y=0:w=1024:h=768:color=red:t=8" \
   -f sdl -window_title CASTA "CASTA" &
@@ -56,53 +88,23 @@ xdotool windowsize $WID 1400 420      # 拉成宽扁
 import -window $WID wide.png           # 截图看结果
 ```
 
-同样的窗口尺寸下换三种呈现方式：
-
 | 走法 | 结果 | 证据 |
 | --- | --- | --- |
-| `ffmpeg ... -f sdl` | 画面偏左、右下留着上一帧的阶梯状残影 | [`cast-resize-ffmpeg-sdl.png`](cast-resize-ffmpeg-sdl.png)、[`cast-resize-ffmpeg-sdl-tall.png`](cast-resize-ffmpeg-sdl-tall.png) |
-| `ffplay` | 560×420 居中、左右黑边，内容一点不变形 | [`cast-resize-ffplay.png`](cast-resize-ffplay.png) |
+| `ffmpeg ... -f sdl`（本机 sdl2 设备） | 画面偏左、右下留着上一帧的阶梯残影 | [`cast-resize-ffmpeg-sdl.png`](cast-resize-ffmpeg-sdl.png)、[`cast-resize-ffmpeg-sdl-tall.png`](cast-resize-ffmpeg-sdl-tall.png) |
+| `ffplay` | 560×420 居中、左右黑边 | [`cast-resize-ffplay.png`](cast-resize-ffplay.png) |
 | 工具箱自带窗口（1.28.19） | 560×420 居中、左右黑边；竖窗 520×390 上下黑边 | [`cast-resize-toolkit.png`](cast-resize-toolkit.png)、[`cast-resize-toolkit-tall.png`](cast-resize-toolkit-tall.png) |
 
-自带窗口那两张是在 1400×420 与 520×900 两种窗口下截的，状态日志同时给出
+自带窗口那两张分别在 1400×420 与 520×900 两种窗口下截取，状态日志同时给出
 `box=(1400,420) → target/pump=(560,420)`、`box=(520,900) → (520,390)`，
 证明「窗口尺寸 → 等比矩形 → 重新起解码」这条链真的跑通了。
 
-## 4. 为什么不能只靠改 ffmpeg 参数
-
-| 想法 | 为什么不成立 |
-| --- | --- |
-| 加 `-vf scale/pad` 把黑边烘进画面 | 黑边按「某一个」窗口尺寸烘，窗口一拉，烘好的黑边跟着被拉伸，又变形了 |
-| 用 `-window_size` 固定窗口 | 能止住花屏（1:1 显示时看不出问题），但用户就再也不能拉窗口 |
-| 换 `ffplay` | ffplay 行为是对的，但学生端安装目录里**只有 ffmpeg.exe，没有 ffplay.exe** |
-| 打补丁改 ffmpeg.exe | 学校机器上有还原卡，且这不是我们要解决的问题 |
-
-`window_size` 这一档仍然保留（播放方式选「ffmpeg 的 SDL 窗口」时会把黑边烘进画面并把窗口
-钉死），作为「三样都没有」时的兜底。
-
-## 5. 1.28.19 的做法
-
-把职责拆成三层：
+## 7. 1.28.19 的做法（结论不变）
 
 | 层 | 模块 | 干什么 |
 | --- | --- | --- |
 | 解码 | `features/screencast/view.py` | 按「目标像素尺寸」让 ffmpeg 解成 rgb24 裸帧（`scale` 滤镜负责缩放），`FramePump` 管进程与重开 |
-| 呈现 | `app/gui/cast_window.py` | 黑底画布，把裸帧当成 PPM 贴上去，按窗口大小算等比矩形并居中 |
-| 选择 | `features/screencast/player.py` | 四种播放方式：自带窗口 / VLC / ffplay / ffmpeg-SDL，各自拼命令行 |
+| 呈现 | `app/gui/cast_window.py` | 黑底画布，把裸帧当 PPM 贴上去，按窗口大小算等比矩形并居中 |
+| 选择 | `features/screencast/player.py` | 四种播放方式：自带窗口 / VLC / ffplay / ffmpeg-SDL（后者预烘黑边 + 钉死窗口） |
 
 窗口尺寸变化时（`<Configure>`，去抖 250 ms）只需重开一路解码：`target` 变了才重启，
-变化小于 4 像素就忽略，避免拖动时反复起进程。实测 960×540 贴图 91.8 fps、
-1400×420 窗口下稳定 22 fps（受源帧率与 tk 事件循环限制），够用。
-
-## 6. 复现这次修复
-
-```bash
-cd OsEasy-ToolKit
-# 用循环出流的本地 TS 冒充教师机（真实环境是 229.1.x.y:7778 组播）
-python3 -m http.server 18080 &        # 或任何能把 /live.ts 一直吐下去的服务
-python3 -c "from oseasy_toolkit.app.gui import cast_window as W; print(W.RESIZE_DEBOUNCE_MS)"
-```
-
-`tests/smoke.py` 里的「其他-自带窗口(等比/贴图/解码管道)」覆盖等比计算、PPM 头、
-解码命令与四种播放方式的命令行；`tests/gui_smoke.py` 里则直接断言 1400×420 窗口下
-画面坐标是 `(420, 0)`、520×900 下是 `(0, 255)` —— 也就是「居中」这件事本身。
+变化小于 4 像素就忽略。实测 960×540 贴图 91.8 fps；1400×420 窗口下稳定 22 fps。

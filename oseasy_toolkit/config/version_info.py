@@ -9,10 +9,10 @@
 它们会显示在状态栏与关于框里，必须继续参与指纹。
 """
 
-VERSION = "1.28.19"
+VERSION = "1.28.20"
 
 VERSION_DATE = "2026-12-07"
 
-VERSION_CODENAME = "等比播放"
+VERSION_CODENAME = "归因更正"
 
 __all__ = ["VERSION", "VERSION_DATE", "VERSION_CODENAME"]

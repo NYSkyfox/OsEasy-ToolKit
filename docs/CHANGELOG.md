@@ -12,6 +12,7 @@ OsEasy-ToolKit 的逐版本改动记录。README 保留「是什么、怎么用�
 
 | 版本 | 节 | 标题 |
 | --- | --- | --- |
+| 1.28.20 | §94 | 更正：缺的是「最后一刷」，以及一行补丁（1.28.20） |
 | 1.28.19 | §93 | 广播画面自己画：窗口随便拉，等比加黑边（1.28.19） |
 | 1.28.18 | §92 | 移除「经会话投递」实验路，方案转记 ROADMAP（1.28.18） |
 | 1.28.17 | §91 | 更正：现场该用换源地址，「经会话投递」有前提（1.28.17） |
@@ -4753,3 +4754,66 @@ ffplay 行为是对的，但学生端安装目录里**只有 ffmpeg.exe**。所�
   没有在装有该 VLC 的 Windows 上实播；`libvlc/libvlccore/plugins` 在安装目录里是齐的。
 - 学生端那份 2016 年的 `ffmpeg.exe` 没有在 Windows 上跑过：本机没有能跑它的环境，
   版本与选项是从二进制里读出来的。
+
+## 94. 更正：缺的是「最后一刷」，以及那一行怎么补（1.28.20）
+
+起因是追问：既然说 ffmpeg 本来会算等比加黑边，那「缺的那一步」为什么会缺、能不能补上。
+回头核对后发现 1.28.19 把原因写错了 —— 症状与修法不变，缺的那一步换了名字。
+
+### 上一版错在哪
+
+| 1.28.19 的说法 | 实际 |
+| --- | --- |
+| 学生端那份 ffmpeg 用的是 `sdl2` 输出设备 | 它是 **SDL 1.2 的 `sdl outdev`**：二进制里有 `sdl outdev`、有只有 `sdl.c` 才提供的 `icon_title` 选项，且没有任何 `SDL_Render*` / `SDL_CreateTexture`；`sdl2.c` 直到 n3.2（2016-10）才出现，这份构建早于它 |
+| 「清屏仍按创建时的旧视口」（`SDL_RenderSetViewport` 没调） | `SDL_RenderClear` 的文档明说它清的是**整个渲染目标、忽略 viewport 和裁剪矩形**；这句话本身不成立 |
+| 缺的是「重建视口」 | 缺的是**最后把整窗推上屏幕**那一步，且位置在 `sdl.c`，不在 `sdl2.c` |
+
+### 真正的缺口：一行
+
+`libavdevice/sdl.c`（n3.0 版，与这份构建同期）里，等比居中一直是有的：
+
+| 位置 | 做了什么 |
+| --- | --- |
+| `compute_overlay_rect()` | 按 DAR 算 `overlay_rect.w/h`，再 `x = (window_width - w) / 2` 居中 |
+| `event_thread()` 的 `SDL_VIDEORESIZE` | 更新窗口尺寸 → `SDL_SetVideoMode()` 按新尺寸重建 surface → 重新算矩形 |
+| `sdl_write_packet()` | `SDL_FillRect(…, 黑)` → `SDL_DisplayYUVOverlay(overlay, &rect)` → `SDL_UpdateRect(surface, rect.x, rect.y, rect.w, rect.h)` |
+
+最后那句是 SDL 1.2 软件 surface **唯一把内容推上屏幕**的动作，而它只推画面矩形；
+`SDL_FillRect` 刷黑的四周从来没被推上去，于是那块保留着窗口里原来的像素（上一帧、旧尺寸）。
+**画面位置是对的，周围是旧帧残影** —— 这就是「拉大就花屏」。
+
+补起来就一行（SDL 1.2 里 w/h 传 0 表示「一直刷到窗口边缘」）：
+
+```c
+-    SDL_UpdateRect(sdl->surface,
+-                   sdl->overlay_rect.x, sdl->overlay_rect.y,
+-                   sdl->overlay_rect.w, sdl->overlay_rect.h);
++    SDL_UpdateRect(sdl->surface, 0, 0, 0, 0);
+```
+
+### 为什么还是不改那份 ffmpeg
+
+| 方案 | 代价 | 结论 |
+| --- | --- | --- |
+| 重编 ffmpeg 打这一行 | 35 MB 静态 exe；GPL 合规；学校机还原卡；OsEasy 升级后要重打 | 不推荐 |
+| 二进制补丁 `ffmpeg.exe`（把 4 个参数改成 0） | 改厂商文件；升级即被覆盖；与工具箱「只在内存里改、随时可回滚」相冲 | 不做 |
+| 让「画面矩形 == 整个窗口」：`-vf scale…,pad…` + `-window_size` 钉死 | 窗口不能再拉伸 | 已作为 ffmpeg 兜底档：这个 bug 因此不显形 |
+| 换呈现层（自带窗口 / VLC / ffplay） | 多一个窗口或进程 | 1.28.19 起就是默认档 |
+
+顺带一提：上游 2016 年重写成 `sdl2.c`、改用 `SDL_RenderPresent()` 整帧呈现后，这类残影没了；
+但新版另有自己的毛病 —— 它只缓存 `window_width/height`、从不回读渲染目标的真实尺寸，
+窗口与渲染目标不同步时照样错位（本机 5.1.9 可复现）。结论不变：呈现别押在 ffmpeg 的窗口上。
+
+### 改动
+
+| 文件 | 改动 |
+| --- | --- |
+| `docs/analysis/cast-window-resize.md` | 按 SDL 1.2 的事实重写：设备判据、逐段源码、一行补丁、三条补法的取舍 |
+| `README.md` | 「窗口大小：为什么能随便拉」改写为「算了却没画出去」的说法 |
+| 代码 | **无改动**：1.28.19 的功能与行为不变，本版只更正归因 |
+
+### 未在本环境验证的部分
+
+- 本机 ffmpeg 只编了 sdl2 设备，**无法复现 SDL 1.2 那条 `SDL_UpdateRect` 路径**；结论来自
+  `libavdevice/sdl.c` 源码与那份 `ffmpeg.exe` 的字符串/选项判据，不是运行证据。
+- 那一行补丁也没有编译验证（本机没有 SDL 1.2 开发头文件），是按 SDL 1.2 的 API 语义写的。
