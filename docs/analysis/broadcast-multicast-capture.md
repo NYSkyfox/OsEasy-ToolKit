@@ -1,8 +1,8 @@
 # 屏幕广播组播地址与端口：抓包实证
 
 - 依据：工作区已有两份抓包（只读，未改动）
-  - ghidra/samples/packet_capture/学生机抓包.pcapng（200240 包 / 417.1 s）
-  - ghidra/samples/packet_capture/教师机抓包.pcapng（198259 包 / 409.6 s）
+  - samples/packet_capture/学生机抓包.pcapng（200240 包 / 417.1 s）
+  - samples/packet_capture/教师机抓包.pcapng（198259 包 / 409.6 s）
 - 方法：tshark 4.0.17 显示过滤器提取组播/指定端口，再用本仓 domain/castproto.py 重组校验。
   注：这两份 pcapng 是「Per packet」混合封装，**BPF（-f）不生效**，必须用 -Y 显示过滤器。
 
@@ -75,4 +75,4 @@ SPS 解析（profile_idc 66 = Baseline，level 4.0）：
    与主流的 354 KB/s 差异极大；疑似该源走的是另一类低速业务，未确认是否同属屏幕广播。
 2. 抓包环境是 192.168.0/1/2/3 四个网段的混合现场；229.x 前缀与「网络频道」的映射关系
    未在其他现场复现，本报告只对上述实到数据负责。
-3. 本机无 ffprobe（Linux 环境），解码改用 SPS 手工解析替代验证。
+3. 验证环境无 ffprobe（Linux），解码改用 SPS 手工解析替代验证。

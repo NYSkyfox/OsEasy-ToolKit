@@ -1,6 +1,6 @@
 # 教师端 9003「connect-then-close」行为逆向报告
 
-- 目标样本：/opt/dockers/ghidra/ghidra/samples/os-easy/{Teacher.exe, MainLogic.dll}
+- 目标样本：samples/os-easy/{Teacher.exe, MainLogic.dll}
 - 产物身份（SHA-256，只读复核）：
   - Teacher.exe  e55c79fd0f0470a6269d22d0fc1c56aee2d01c5bab68a5b697b1b32092b9e143（PE32 i386，ImageBase **0x400000**，.text = 0x401000-0x671E00）
   - MainLogic.dll  781bd0878cc5b16bd6084715f3295ebf3b14c825a851d6f0ca2554155e9e60cf（PE32 i386，ImageBase **0x10000000**，.text = 0x10001000-0x1014A2FF）

@@ -313,24 +313,24 @@
 # 1) 确认镜像基址与 RVA→VA
 python3 - <<'PY'
 import struct
-d=open('/opt/dockers/ghidra/ghidra/samples/os-easy/Student.exe','rb').read()
+d=open('samples/os-easy/Student.exe','rb').read()
 pe=struct.unpack_from('<I',d,0x3c)[0]; oh=pe+24
 print('ImageBase', hex(struct.unpack_from('<I',d,oh+28)[0]), '=> RVA 0xA9660 -> VA', hex(struct.unpack_from('<I',d,oh+28)[0]+0xA9660))
 PY
 
 # 2) 取两个函数入口原始字节
 objdump -d -M intel --start-address=0x4a9660 --stop-address=0x4a9760 \
-  /opt/dockers/ghidra/ghidra/samples/os-easy/Student.exe
+  samples/os-easy/Student.exe
 objdump -d -M intel --start-address=0x4a9750 --stop-address=0x4a9795 \
-  /opt/dockers/ghidra/ghidra/samples/os-easy/Student.exe
+  samples/os-easy/Student.exe
 
 # 3) 确认 ExitWindowsEx 的 IAT 槽（0x5746F4）与两个调用点
-objdump -d -M intel /opt/dockers/ghidra/ghidra/samples/os-easy/Student.exe | grep -n '0x5746f4'
+objdump -d -M intel samples/os-easy/Student.exe | grep -n '0x5746f4'
 
 # 4) 确认 shutdown -s -t 1 宽串与其引用
 python3 -c "
 import re
-d=open('/opt/dockers/ghidra/ghidra/samples/os-easy/Student.exe','rb').read()
+d=open('samples/os-easy/Student.exe','rb').read()
 i=d.find('s\x00h\x00u\x00t\x00d\x00o\x00w\x00n\x00 \x00-\x00s\x00')
 print('wide shutdown string at', hex(i))"
 ```

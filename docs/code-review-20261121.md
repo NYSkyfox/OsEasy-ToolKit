@@ -83,7 +83,7 @@
 ### 死代码（机械扫描 + 人工复核，确认零引用）
 
 - **R48** `core/net.py` 5 个公开符号里 4 个零调用：`udp_request`、`FrameReader`、`tcp_connect`、`format_hostport`（只剩 `parse_hostport`/`parse_targets` 被 GUI 用）。各 service 反而手写了 19 处 `socket.socket()`。**要么把这些通用实现真正用起来（能顺手消掉 R24/R38 那类各写一套的问题），要么删掉**，别留着误导。
-- **R49** 其余零引用：`core/protocol.py` 的 `student_info_payload`/`heartbeat_frame`/`broadcast_payload`/`file_offer_payload`/`file_data_header_record`/`file_data_record`/`file_end_record`/`file_response_payload`（8 个协议构造器，属「协议库预留」还是「删」需你定）；`catalog/mmpc9030.payload_length`；`services/mmpc9030.deploy_agent_udp`/`build_single_payload`；`services/lisshelper.proc_names`/`send_request`；`services/discovery.mac_for`；`services/agent_py.build_py_launcher`；`patch/pe.sec2off`；`patch/memory._read_image_base`；`capture/pcap.tshark_json`/`hexrows_to_bytes`；`patch/winapi.ULONG_PTR`/`kernel32`；`services/zero_file.CMD_REMOTE`；`verify.STATS`；`gui/app.py:26` 的 `self.style`；`gui/scan_dialog.py:79` 的 `self._demo`；`gui/tabs_tools.py:28` 的死变量 `cmd`；`gui/tabs_net.py:416` 的 `_xfer_busy`（只写不读）；`gui/tabs_patch.py:682`/`:197` 两处恒真的 `hasattr` 守卫。
+- **R49** 其余零引用：`core/protocol.py` 的 `student_info_payload`/`heartbeat_frame`/`broadcast_payload`/`file_offer_payload`/`file_data_header_record`/`file_data_record`/`file_end_record`/`file_response_payload`（8 个协议构造器，属「协议库预留」还是「删除」需决定）；`catalog/mmpc9030.payload_length`；`services/mmpc9030.deploy_agent_udp`/`build_single_payload`；`services/lisshelper.proc_names`/`send_request`；`services/discovery.mac_for`；`services/agent_py.build_py_launcher`；`patch/pe.sec2off`；`patch/memory._read_image_base`；`capture/pcap.tshark_json`/`hexrows_to_bytes`；`patch/winapi.ULONG_PTR`/`kernel32`；`services/zero_file.CMD_REMOTE`；`verify.STATS`；`gui/app.py:26` 的 `self.style`；`gui/scan_dialog.py:79` 的 `self._demo`；`gui/tabs_tools.py:28` 的死变量 `cmd`；`gui/tabs_net.py:416` 的 `_xfer_busy`（只写不读）；`gui/tabs_patch.py:682`/`:197` 两处恒真的 `hasattr` 守卫。
 - **R50** 未使用导入：`mmpc9030.py:5,8,12,16,17`（base64/os/http.server + `CHUNK`/`UP_CHUNK`）、`patch/memory.py`、`patch/shellcode.py`、`patch/runtime_unlock.py`、`patch/verify.py`、`core/protocol.py`（`binascii`）。`runtime_unlock` 还有函数内 `import time` 遮蔽模块级。
 
 ### 重复实现（一次重构，长期收益）
@@ -119,10 +119,10 @@
 3. **第三批（1-2 天，体验与可维护）**：R15 R16 R17 R22 R23 R31 R32 R35 R36 R37 + R51 R52 R54 三处重复实现收敛。
 4. **随时可做（纯整洁，不影响行为）**：其余 P3。
 
-## 需要你拍板的三个问题
+## 需要决策的三个问题
 
 1. **`core/protocol.py` 那 8 个零调用协议构造器**（R49）：是当作「协议库预留」保留，还是删掉？它们对应真实抓包验证过的帧格式，删了以后要重新推导。
-2. **`services/agent.py` 的 exfil 回传端口**（R55 相关）：`AGENT_PS`/`AGENT_PY` 全文没有任何代码往这个端口 POST，`AgentSession` 也从没传 `on_record`，但 GUI/CLI 都在展示「回传端口」。是留着等以后用，还是连同端口分配一起删掉？这个改动会跨 GUI/CLI，需要你确认。
+2. **`services/agent.py` 的 exfil 回传端口**（R55 相关）：`AGENT_PS`/`AGENT_PY` 全文没有任何代码往这个端口 POST，`AgentSession` 也从没传 `on_record`，但 GUI/CLI 都在展示「回传端口」。是留着等以后用，还是连同端口分配一起删掉？这个改动会跨 GUI/CLI，需先确认取舍。
 3. **假截图 patch（R1-R3）**：修好导入后 shellcode 才第一次真正跑起来，而 R2/R3 是栈与缓冲区错误——修完建议在**虚拟机**里先验证一次再上真机（现有「回读验证」只比字节，发现不了这类问题）。
 
 ---

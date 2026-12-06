@@ -224,6 +224,13 @@ def test_package_scope():
     # 精简包必须真的比完整包小（防止白名单被放宽成全部）
     assert len(core) < len(full), (len(core), len(full))
 
+    # BUILD-INFO.txt 只能由 build_info() 现生成：再把它当普通文件收录，zip 里就会出现
+    # 两个同名条目，解压/读取拿到的是仓库里那份旧版本（1.28.13 前的实际缺陷）。
+    assert "BUILD-INFO.txt" not in full, "BUILD-INFO.txt 不能从仓库复制进包"
+    assert "BUILD-INFO.txt" not in core, "BUILD-INFO.txt 不能进精简包文件列表"
+    info = mod.build_info("9.9.9", ["a"], False).decode("utf-8")
+    assert "版本: 9.9.9" in info and "文件数: 1" in info, info[:120]
+
 
 
 def test_ci_assets():

@@ -1,6 +1,6 @@
 # 教师端「解除连接数限制」内存 patch 无效 —— 根因分析
 
-- 目标样本：`/opt/dockers/ghidra/ghidra/samples/os-easy/`
+- 目标样本：`samples/os-easy/`
   - `MainLogic.dll`  md5 `022b8f1be58b9c02a0d4f0022d038f0f`  sha256 `781bd0878cc5b16bd6084715f3295ebf3b14c825a851d6f0ca2554155e9e60cf`（与 `tables.py` 中登记的 md5/size 一致，且为**未 patch 的原始态**：原始锚点在全文件出现 1 次，patch 后形态 0 次）
   - `Teacher.exe`   sha256 `e55c79fd0f0470a6269d22d0fc1c56aee2d01c5bab68a5b697b1b32092b9e143`
 - 分析工具：REA / Ghidra 12.1.4（`pe`,`x86`）+ 本地 PE 头解析与 `objdump -Mintel`（用于绕过 Ghidra 对 3.7MB MFC 程序的超长导入）
@@ -233,7 +233,7 @@ void FUN_1009e1e0(int *param_1) {
  'note': '教师端/系统重启后 patch 丢失；需持久请用「文件 Patch」第 ① 项'},
 ```
 
-字节推导（已在本机核对）：
+字节推导（已在验证环境核对）：
 
 | 站点 | RVA | 文件偏移 | 原始字节 | 补丁后 | 说明 |
 |---|---|---|---|---|---|
@@ -287,7 +287,7 @@ void FUN_1009e1e0(int *param_1) {
 ```bash
 # 1) 锚点唯一性 + 文件偏移（无需反汇编器）
 python3 - <<'PY'
-d=open("/opt/dockers/ghidra/ghidra/samples/os-easy/MainLogic.dll","rb").read()
+d=open("samples/os-easy/MainLogic.dll","rb").read()
 a1=bytes.fromhex("3b91b00000000f8da6000000")   # 站点①（已有）
 a2=bytes.fromhex("3b82b00000007560")           # 站点②（新增）
 print("①", d.count(a1), "off", hex(d.find(a1)), "rva", hex(0x1000+d.find(a1)-0x400))

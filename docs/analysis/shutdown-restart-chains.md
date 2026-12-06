@@ -235,7 +235,7 @@ VA 0x494E8D: 0F 85 D0 07 00 00        jne  0x495663      ← 唯一（count=1）
 
 ```text
 ① 基线：不打补丁触发一次「远程重启」，ProcMon 过滤 Process Start。
-   出现 shutdown.exe → 你的「远程重启」实际是 0x28/命令行路径 → 回到 §2；否则继续 ②
+   出现 shutdown.exe → 所谓「远程重启」实际走 0x28/命令行路径 → 回到 §2；否则继续 ②
 ② 记录全部 Student.exe 的 PID / SessionId / SessionName。
 ③ 打 R1，对 ②中每个 PID 读 base+0xA9660 三字节。
    有实例读不到或仍是 55 8B EC → H1（打漏实例）

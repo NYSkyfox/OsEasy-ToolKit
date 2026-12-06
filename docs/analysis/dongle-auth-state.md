@@ -1,7 +1,7 @@
 # 狗内授权数据、强制激活判定与「无狗可行性」
 
 > 目标样本：`samples/os-easy/{EncryptImpLib.dll, FT_ET99_API.dll, Teacher.exe, Student.exe, skin/res.config}`
-> 方法：复用 `ghidra/reports/others/01_ENCRYPTIMPLIB_REVERSE.md` 与 `04_FT_ET99_API_REVERSE.md` 的结论，
+> 方法：复用 `reports/others/01_ENCRYPTIMPLIB_REVERSE.md` 与 `04_FT_ET99_API_REVERSE.md` 的结论，
 > 本报告只补齐前人未覆盖的部分；所有地址均用**独立 PE 解析**（imagebase + RVA → 文件偏移）与
 > `objdump` 复核，不依赖 REA 会话自报的映像身份。
 > 标注约定：**[观测]** = 反汇编/字节直接可见；**[推断]** = 由多处观测收敛但未运行验证；**[未验证]** = 明确没做到。
@@ -380,7 +380,7 @@ __declspec(dllexport) void __cdecl UnLoadPnpWindow(void) { }
 ## 8. 复核清单（可逐条复现，无需 Ghidra）
 
 ```bash
-cd /opt/dockers/ghidra/ghidra
+cd <样本根目录>
 
 # 1) 锚点唯一性（各应为 1）
 python3 - <<'EOF'

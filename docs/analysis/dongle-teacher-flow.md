@@ -1,6 +1,6 @@
 # 教师端加密狗状态机与「5 台」上限来源
 
-> 样本：`/opt/dockers/ghidra/ghidra/samples/os-easy`
+> 样本：`samples/os-easy`
 > 工具：REA 6.x + Ghidra 12.1.4（共享 binary session）+ 独立 PE 解析（imagebase+RVA→文件偏移）复核
 > 复核方式：所有地址均用独立脚本重新解析 PE 节表后核对字节，不依赖会话内自报映像身份。
 > 证据等级：[观测] = 静态字节/反汇编/字符串直接可见；[推断] = 由观测组合推出；[未验证] = 需运行期确认。

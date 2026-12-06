@@ -1,6 +1,6 @@
 # 学生端「掉线 1–2 秒又自动恢复」静态逆向报告
 
-- 目标样本目录：`/opt/dockers/ghidra/ghidra/samples/os-easy/`（只读，未改动任何字节）
+- 目标样本目录：`samples/os-easy/`（只读，未改动任何字节）
 - 分析对象与产物身份（SHA-256 实测）：
 
 | 模块 | 字节数 | SHA-256（前 8 / 后 8） | ImageBase | .text (VA) |
