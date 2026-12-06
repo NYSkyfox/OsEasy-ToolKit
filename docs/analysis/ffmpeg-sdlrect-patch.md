@@ -92,3 +92,22 @@ xdotool windowsize $WID 1400 420;  sleep 3;  import -window $WID wide.png
 | OsEasy 升级会覆盖 | 升级后重打一次；`dry` 能看出当前是 `clean` 还是 `patched` |
 | 学校机还原卡 | 重启即丢，需在还原卡保护外或每次开机重打 |
 | 与「自带窗口」无关 | 自带窗口只用 ffmpeg 解码（`-f rawvideo`），不走 SDL 窗口，不受影响 |
+
+## 7. REA 复核与「原地改」的用法（1.28.22 补记）
+
+1.28.22 起逆向分析改走 REA。可复核的部分：
+
+| REA 调用 | 结果 |
+| --- | --- |
+| `inspect_pe_imports` | Evidence `ev_0e432b6596…`：PE32 / 32 位 / 35 506 688 字节 / sha256 `89716813…`，与 `ffmpeg_sdl.EXPECT_SHA256` 一致 |
+| `open_binary` | 同一 digest；会话已打开该二进制（`format: pe`, `architecture: x86`） |
+| Ghidra 指令级查询 | 这份 35 MB 静态链接构建在**默认自动分析完成前不返回任何结果**（`binary_session` 明示），需要更长的客户端截止时间；本版补丁定义沿用第 2 节的反汇编结论，未改动 |
+
+补丁落地的两种入口共用同一份实现 `features/patch/ffmpeg_sdl.patch_file()`：
+
+| 入口 | 行为 |
+| --- | --- |
+| 补丁页 → 「ffmpeg 补丁」 | 原地改 `ffmpeg.exe`，写前自动 `ffmpeg.exe.bak`；可「从 .bak 还原」 |
+| 其他页 → 选「ffmpeg 原生窗口」后点「开始收流」 | 先问要不要修补；答「是」当场原地打（同一份代码、同样留 `.bak`），答「否」照常启动 |
+
+`probe_state()` 只读四个站点，35 MB 也能瞬间判断「未打 / 已打 / 不认识」。

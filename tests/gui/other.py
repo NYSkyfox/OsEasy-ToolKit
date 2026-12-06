@@ -57,12 +57,17 @@ def run(app):
     assert hasattr(app.other, "v_cast_teacher"), "缺少广播画面直连区块"
     assert hasattr(app.other, "picker"), "缺少教师机 IP 选择控件"
     assert hasattr(app.other.picker, "btn_find"), "教师机控件缺少「自动获取」按钮"
-    assert app.other.v_cast_auto.get() is True, "自动监听默认应勾选"
+    # 1.28.22：自动监听改成「勾上即开始收流」，默认不勾（避免启动就占端口）
+    assert app.other.v_cast_auto.get() is False, "自动监听默认应不勾"
     assert hasattr(app.other, "v_cast_ffmpeg"), "缺少播放器路径输入"
-    assert hasattr(app.other, "v_cast_kind"), "缺少播放方式下拉"
-    assert hasattr(app.other.cb_cast_kind, "bind"), "播放方式应是下拉框"
+    assert hasattr(app.other, "v_cast_kind"), "缺少画面方案单选"
+    assert set(app.other.rb_cast_kind) == {PLAYER.KIND_FFMPEG, PLAYER.KIND_WINDOW,
+                                          PLAYER.KIND_VLC}, app.other.rb_cast_kind
+    for _rb in app.other.rb_cast_kind.values():
+        assert _rb.winfo_class() == "TRadiobutton", _rb.winfo_class()
     assert app.other._cast_kind() == PLAYER.KIND_WINDOW, app.other._cast_kind()
-    assert "自带窗口" in app.other.v_cast_kind.get(), app.other.v_cast_kind.get()
+    assert app.other.v_cast_kind.get() == PLAYER.KIND_WINDOW, app.other.v_cast_kind.get()
+    assert "自带窗口" in PLAYER.label_of(PLAYER.KIND_WINDOW)
     assert app.other.v_cast_udp.get() == "7778", app.other.v_cast_udp.get()
     assert app.other.v_cast_http.get() == "17778", app.other.v_cast_http.get()
     assert app.other.btn_cast_stop.instate(["disabled"]), "停止按钮初始应禁用"
@@ -112,7 +117,7 @@ def run(app):
         app.other.v_cast_http.set("17798")
         app.other.v_cast_auto.set(True)
         # 这条覆盖「外部播放器」分支：切成 ffmpeg 档，用 /bin/true 冒充播放器
-        app.other.v_cast_kind.set(PLAYER.label_of(PLAYER.KIND_FFMPEG))
+        app.other.v_cast_kind.set(PLAYER.KIND_FFMPEG)
         app.other.v_cast_ffmpeg.set(_true)
         # 收流端按「源 IP == 教师机 IP」过滤，所以这里把教师机设成回环地址
         app.other.picker.set_ip("127.0.0.1")
@@ -137,11 +142,51 @@ def run(app):
         assert "已拉起播放器" in _dump, _dump[-600:]
         assert "NameError" not in _dump, _dump[-600:]
         app.other._cast_stop()
-        app.other.v_cast_kind.set(PLAYER.label_of(PLAYER.KIND_WINDOW))
+        app.other.v_cast_kind.set(PLAYER.KIND_WINDOW)
         app.other.v_cast_ffmpeg.set("")
         app.other.v_cast_udp.set("7778")
         app.other.v_cast_http.set("17778")
         app.other.picker.set_ip("192.168.1.200")
+
+    # ---- ffmpeg 档启动前会问「要不要修补」：答是 → 原地打补丁并留 .bak ----
+    from oseasy_toolkit.features.patch import ffmpeg_sdl as _FF
+    _d = tempfile.mkdtemp()
+    _fake = os.path.join(_d, "ffmpeg.exe")
+    _buf = bytearray(0x30000)
+    for _n, _o, _orig, _new in _FF.POINTS:
+        _buf[_o:_o + len(_orig)] = _orig
+    open(_fake, "wb").write(bytes(_buf))
+    app.other.v_cast_kind.set(PLAYER.KIND_FFMPEG)
+    app.other.v_cast_ffmpeg.set(_fake)
+    _asked = []
+    _real_confirm = app.confirm
+    app.confirm = lambda text: (_asked.append(text), True)[1]
+    try:
+        app.other._maybe_patch_ffmpeg(lambda: _asked.append("next"))
+        assert pump_until(app, lambda: _FF.probe_state(_fake) == "patched",
+                          timeout=8.0), "答「是」之后没真的打上补丁"
+        assert pump_until(app, lambda: "next" in _asked,
+                          timeout=8.0), "修补完必须继续启动流程"
+    finally:
+        app.confirm = _real_confirm
+    assert _asked and "花屏" in _asked[0], _asked[:1]
+    assert os.path.exists(_fake + ".bak"), "原地打补丁必须先留 .bak"
+
+    # ---- 勾上「自动监听」必须立刻开始收流（旧版只改布尔值，什么都不发生）----
+    app.other.v_cast_kind.set(PLAYER.KIND_WINDOW)
+    app.other.v_cast_ffmpeg.set("")
+    app.other.v_cast_udp.set("17797")
+    app.other.v_cast_http.set("17796")
+    app.other.picker.set_ip("192.168.1.200")
+    app.other.v_cast_auto.set(True)
+    app.other._auto_toggled()
+    assert pump_until(app, lambda: app.other.cast is not None
+                      and app.other.cast.running, timeout=8.0), "勾上自动监听后没开始收流"
+    app.other.v_cast_auto.set(False)
+    app.other._auto_toggled()
+    app.other._cast_stop()
+    app.other.v_cast_udp.set("7778")
+    app.other.v_cast_http.set("17778")
 
     # ---- 自带播放窗口：黑底画布 + 等比居中（喂假像素，不开真解码器）----
     _exe = shutil.which("ffmpeg") or shutil.which("true")

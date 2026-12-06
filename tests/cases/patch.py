@@ -160,6 +160,27 @@ def test_ffmpeg_sdl_patch():
     tiny = bytearray(16)
     assert F.verify_points(tiny), "越界必须报错"
 
+    # 原地打补丁：先留 .bak、再原子写回；可还原；认不出的字节必须拒绝
+    import tempfile
+    _d = tempfile.mkdtemp()
+    _p = os.path.join(_d, "ffmpeg.exe")
+    open(_p, "wb").write(bytes(clean))
+    assert F.probe_state(_p) == "clean"
+    ok, msg = F.patch_file(_p)
+    assert ok and "4 处" in msg, msg
+    assert F.probe_state(_p) == "patched"
+    assert os.path.exists(_p + F.BAK_SUFFIX), "原地打补丁必须先留 .bak"
+    ok, msg = F.patch_file(_p)
+    assert ok and "无需改动" in msg, msg
+    ok, msg = F.restore_bak(_p)
+    assert ok, msg
+    assert F.probe_state(_p) == "clean", F.probe_state(_p)
+    _junk = bytearray(clean)
+    _junk[F.POINTS[0][1]] = 0x99
+    open(_p, "wb").write(bytes(_junk))
+    ok, msg = F.patch_file(_p)
+    assert not ok and "不认识" in msg, msg
+
     # 样本在场时用真 exe 复核一遍身份与站点（不在就跳过）
     path = os.path.join(SAMPLE, "ffmpeg.exe")
     if not os.path.isfile(path):

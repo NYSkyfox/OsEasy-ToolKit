@@ -40,13 +40,13 @@ KIND_WINDOW = "window"
 KIND_VLC = "vlc"
 KIND_FFPLAY = "ffplay"
 KIND_FFMPEG = "ffmpeg"
-KINDS = (KIND_WINDOW, KIND_VLC, KIND_FFPLAY, KIND_FFMPEG)
+KINDS = (KIND_FFMPEG, KIND_WINDOW, KIND_VLC, KIND_FFPLAY)
 
 KIND_LABELS = {
-    KIND_WINDOW: "自带窗口（等比加黑边，推荐）",
-    KIND_VLC: "VLC（学生端自带）",
+    KIND_FFMPEG: "ffmpeg 原生窗口",
+    KIND_WINDOW: "自带窗口（Tk 自绘，推荐）",
+    KIND_VLC: "VLC 窗口",
     KIND_FFPLAY: "ffplay（ffmpeg 套件）",
-    KIND_FFMPEG: "ffmpeg 的 SDL 窗口（旧，拉大会花）",
 }
 
 #: 每种方式要找的可执行文件（按顺序试）

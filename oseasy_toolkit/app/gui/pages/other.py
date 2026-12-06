@@ -23,10 +23,29 @@ from oseasy_toolkit.domain import netplan as NETPLAN
 from oseasy_toolkit.features.screencast import live as LIVECAST
 from oseasy_toolkit.features.screencast import player as PLAYER
 from oseasy_toolkit.features.screencast import view as CASTVIEW
+from oseasy_toolkit.features.patch import ffmpeg_sdl as FFPATCH
 from oseasy_toolkit.platform.win import netcfg as NETCFG
 
 # 画面停多久算「广播结束」（秒）——兜底值，实际取「间隔设置」里的 cast.stall_s
 STALL_SECONDS = 8.0
+
+#: 三个画面方案各自的一句取舍说明（界面里显示在单选下面）
+KIND_TIPS = {
+    PLAYER.KIND_FFMPEG: "ffmpeg 原生窗口：窗口是 ffmpeg 自己开的，拉大会花屏，"
+                        "启动时会问要不要顺手打「整窗刷」补丁（16 字节）",
+    PLAYER.KIND_WINDOW: "自带窗口：黑底画布自己贴图，窗口拉成什么形状都等比居中、四周加黑边",
+    PLAYER.KIND_VLC: "VLC 窗口：用学生端安装目录里那份 vlc.exe，真正的播放器，同样支持拉伸",
+}
+
+#: 选了「ffmpeg 原生窗口」但那份 ffmpeg 还没打补丁时，启动前的询问文案
+PATCH_ASK = (
+    "当前方案是「ffmpeg 原生窗口」，但学生端自带的那份 ffmpeg 还没打过「整窗刷」补丁。\n\n"
+    "为什么建议修补：它的 SDL 输出设备每帧只把「画面矩形」推到屏幕，刷黑的四周上不去 —— "
+    "一旦把播放窗口拉大，就会出现画面错位、旧帧残留（花屏）。\n\n"
+    "修补只改 16 个字节，写前自动备份成 ffmpeg.exe.bak，随时可还原；"
+    "补丁页里也能单独打/还原。\n\n"
+    "点「是」= 现在修补（推荐）；点「否」= 先不修补，照样启动，只是拉大窗口会花屏。"
+)
 
 
 def _exe_hint(kind):
@@ -76,6 +95,8 @@ class OtherTab(ttk.Frame):
         self._fps = 0.0
         self._fps_t = 0.0
         self._fps_frames = 0
+        self._auto_pending = False     # 等教师机 IP 到手后自动开始收流
+        self._suppress_auto = False    # 用户刚关掉播放窗口：广播还在也别立刻再开
         self._build()
 
     # ------------------------------------------------------------ 构建
@@ -104,14 +125,30 @@ class OtherTab(ttk.Frame):
         cast.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
         cast.columnconfigure(0, weight=1)
 
+        # 三个方案平铺在顶部，三选一（顺序按「原生窗口 → 自绘窗口 → VLC」）
+        plan = ttk.Frame(cast)
+        plan.grid(row=0, column=0, sticky="we")
+        ttk.Label(plan, text="画面方案").pack(side="left")
+        self.v_cast_kind = tk.StringVar(value=PLAYER.KIND_WINDOW)
+        self.rb_cast_kind = {}
+        for kind in (PLAYER.KIND_FFMPEG, PLAYER.KIND_WINDOW, PLAYER.KIND_VLC):
+            rb = ttk.Radiobutton(plan, text=PLAYER.label_of(kind), value=kind,
+                                 variable=self.v_cast_kind,
+                                 command=self._cast_kind_changed)
+            rb.pack(side="left", padx=(10, 0))
+            self.rb_cast_kind[kind] = rb
+        self.lbl_cast_tip = ttk.Label(cast, text=KIND_TIPS[PLAYER.KIND_WINDOW],
+                                      foreground="#666666", wraplength=660)
+        self.lbl_cast_tip.grid(row=1, column=0, sticky="w", pady=(4, 0))
+
         self.picker = TeacherIpPicker(cast, self.app, on_log=self._log,
                                       on_change=self._teacher_changed)
-        self.picker.grid(row=0, column=0, sticky="we")
+        self.picker.grid(row=2, column=0, sticky="we")
         # 对外以 v_cast_teacher 暴露，与 picker 共用同一个变量
         self.v_cast_teacher = self.picker.v_ip
 
         line = ttk.Frame(cast)
-        line.grid(row=1, column=0, sticky="we", pady=(6, 0))
+        line.grid(row=3, column=0, sticky="we", pady=(6, 0))
         ttk.Label(line, text="组播组").pack(side="left")
         self.v_cast_group = tk.StringVar(value="")
         ttk.Entry(line, textvariable=self.v_cast_group, width=16).pack(side="left", padx=(4, 0))
@@ -126,20 +163,23 @@ class OtherTab(ttk.Frame):
         ttk.Entry(line, textvariable=self.v_cast_http, width=7).pack(side="left", padx=(4, 0))
 
         ops = ttk.Frame(cast)
-        ops.grid(row=2, column=0, sticky="we", pady=(8, 0))
+        ops.grid(row=4, column=0, sticky="we", pady=(8, 0))
         self.btn_cast_start = ttk.Button(ops, text="开始收流", command=self._cast_start)
         self.btn_cast_start.pack(side="left")
         self.btn_cast_stop = ttk.Button(ops, text="停止", command=self._cast_stop,
                                         state="disabled")
         self.btn_cast_stop.pack(side="left", padx=4)
         ttk.Button(ops, text="复制地址", command=self._cast_copy).pack(side="left", padx=(0, 12))
-        self.v_cast_auto = tk.BooleanVar(value=True)
-        ttk.Checkbutton(ops, text="自动监听（出现画面就自动播放，停了自动关）",
+        # 默认不勾：勾上就等于「全自动」（立刻开始收流，有画面就开窗），
+        # 不勾则保持手动——不会在启动时悄悄占端口。
+        self.v_cast_auto = tk.BooleanVar(value=False)
+        ttk.Checkbutton(ops, text="自动监听（勾上即开始收流，有画面就自动开窗）",
+                        command=self._auto_toggled,
                         variable=self.v_cast_auto).pack(side="left")
 
         # 自动监听自己的两个间隔：单独一行，免得和上面那排按钮抢宽度被挤出可视区
         tune = ttk.Frame(cast)
-        tune.grid(row=3, column=0, sticky="we", pady=(4, 0))
+        tune.grid(row=5, column=0, sticky="we", pady=(4, 0))
         ttk.Label(tune, text="轮询间隔", foreground="#666666").pack(side="left")
         IntervalField(tune, "cast.watch_s", label="", width=5,
                       on_error=lambda m: self._log(m, "warn")).pack(side="left", padx=(4, 12))
@@ -148,15 +188,7 @@ class OtherTab(ttk.Frame):
                       on_error=lambda m: self._log(m, "warn")).pack(side="left", padx=(4, 0))
 
         prow = ttk.Frame(cast)
-        prow.grid(row=4, column=0, sticky="we", pady=(6, 0))
-        ttk.Label(prow, text="播放方式").pack(side="left")
-        self.v_cast_kind = tk.StringVar(value=PLAYER.label_of(PLAYER.KIND_WINDOW))
-        self.cb_cast_kind = ttk.Combobox(
-            prow, textvariable=self.v_cast_kind, state="readonly", width=22,
-            values=[PLAYER.label_of(kind) for kind in PLAYER.KINDS])
-        self.cb_cast_kind.pack(side="left", padx=(4, 10))
-        self.cb_cast_kind.bind("<<ComboboxSelected>>",
-                               lambda _e: self._cast_kind_changed())
+        prow.grid(row=6, column=0, sticky="we", pady=(6, 0))
         ttk.Label(prow, text="播放器").pack(side="left")
         self.v_cast_ffmpeg = tk.StringVar(value="")
         self.e_cast_ffmpeg = ttk.Entry(prow, textvariable=self.v_cast_ffmpeg)
@@ -167,23 +199,23 @@ class OtherTab(ttk.Frame):
 
         self.v_cast_status = tk.StringVar(value="状态：未启动")
         ttk.Label(cast, textvariable=self.v_cast_status, justify="left").grid(
-            row=5, column=0, sticky="w", pady=(8, 0))
+            row=7, column=0, sticky="w", pady=(8, 0))
 
         notes = (
             "自己做「加组播 → 重组分片 → 封 MPEG-TS」，在 http://127.0.0.1:HTTP端口/live.ts 出一路直播，",
             "不需要 ScreenRender.exe 参与（它坏了也能看）。视频组 229.1.x.y:7778，teacher 心跳 229.9.x.y:7771。",
-            "播放方式选「自带窗口」时窗口可自由拉伸：画面等比居中，多出来的地方补黑边。",
+            "画面方案选「自带窗口」时窗口可自由拉伸：画面等比居中，多出来的地方补黑边。",
             "只解决「画面」——键鼠被锁、桌面被切发生在 MultiClient 侧，与本功能无关。",
         )
         for offset, text in enumerate(notes):
             # wraplength 兜底：窗口变窄时说明换行，而不是被右边缘切掉
             ttk.Label(cast, text=text, justify="left", foreground="#666666",
                       wraplength=660).grid(
-                row=6 + offset, column=0, sticky="w",
+                row=8 + offset, column=0, sticky="w",
                 pady=(6, 0) if offset == 0 else (0, 0))
         # 剩余空间做成实时状态卡片（免得留一大片空白）
         live = ttk.LabelFrame(cast, text="运行状态", padding=8)
-        live.grid(row=6 + len(notes), column=0, sticky="nsew", pady=(8, 0))
+        live.grid(row=8 + len(notes), column=0, sticky="nsew", pady=(8, 0))
         self.v_m_res = tk.StringVar(value="分辨率：—")
         self.v_m_fps = tk.StringVar(value="帧率：—")
         self.v_m_count = tk.StringVar(value="累计：0 帧 / 0 包")
@@ -199,7 +231,7 @@ class OtherTab(ttk.Frame):
         live.rowconfigure(3, weight=1)
         live.columnconfigure(0, weight=1)
         live.columnconfigure(1, weight=1)
-        cast.rowconfigure(5 + len(notes), weight=1)
+        cast.rowconfigure(7 + len(notes), weight=1)
         return cast
 
     def _build_net(self, parent):
@@ -308,6 +340,10 @@ class OtherTab(ttk.Frame):
         self.lbl_cast_group.config(text="→ %s:%s" % (group, self.v_cast_udp.get().strip() or
                                                    LIVECAST.DEFAULT_UDP_PORT),
                                    foreground="#1e7b34")
+        # 「自动监听」在等 IP：拿到就自己开始收流，不用再点按钮
+        if self._auto_pending and self.cast is None and self.v_cast_auto.get():
+            self._auto_pending = False
+            self.after(200, self._cast_start)
 
     # ------------------------------------------------------------ 网卡 / 当前配置
     def _refresh_adapters(self):
@@ -477,8 +513,9 @@ class OtherTab(ttk.Frame):
         return teacher, group, udp, http
 
     def _cast_kind(self):
-        """当前选中的播放方式（界面存的是中文标签，这里换回代号）。"""
-        return PLAYER.kind_from_label(self.v_cast_kind.get())
+        """当前选中的画面方案（三个单选里存的就是代号）。"""
+        kind = self.v_cast_kind.get()
+        return kind if kind in PLAYER.KINDS else PLAYER.KIND_WINDOW
 
     def _resolve_player(self):
         """按播放方式找可执行文件。返回 (路径, 来源)。"""
@@ -496,13 +533,12 @@ class OtherTab(ttk.Frame):
     def _cast_kind_changed(self):
         kind = self._cast_kind()
         self._refresh_player_hint()
-        tips = {
-            PLAYER.KIND_WINDOW: "自带窗口：黑底画布自己贴图，窗口拉成什么形状都等比居中、四周加黑边",
-            PLAYER.KIND_VLC: "VLC：学生端安装目录里那份，真正的播放器，同样支持自由拉伸",
-            PLAYER.KIND_FFPLAY: "ffplay：只在装了 ffmpeg 套件、带 ffplay.exe 的机器上可用",
-            PLAYER.KIND_FFMPEG: "ffmpeg 的 SDL 窗口是老路子：那份 2016 年的 ffmpeg 拉大窗口会花屏",
-        }
-        self._log("播放方式 → %s。%s" % (PLAYER.label_of(kind), tips.get(kind, "")), "info")
+        tip = KIND_TIPS.get(kind, "")
+        try:
+            self.lbl_cast_tip.config(text=tip)
+        except (AttributeError, tk.TclError):
+            pass
+        self._log("画面方案 → %s。%s" % (PLAYER.label_of(kind), tip), "info")
 
     def _cast_window_size(self):
         """ffmpeg-SDL 档的窗口尺寸：按画面比例塞进屏幕 85%，窗口钉死。"""
@@ -519,6 +555,7 @@ class OtherTab(ttk.Frame):
     def _cast_window_closed(self):
         """自带窗口被用户关掉了。"""
         self.player = None
+        self._suppress_auto = True
         self._log("自带播放窗口已关闭", "info")
 
     def _cast_browse_ffmpeg(self):
@@ -532,6 +569,60 @@ class OtherTab(ttk.Frame):
 
     # ------------------------------------------------------------ 收流起停
     def _cast_start(self):
+        """开始收流。选「ffmpeg 原生窗口」时，先问要不要顺手修补那份 ffmpeg。"""
+        if self.cast is not None and self.cast.running:
+            return
+        if self._cast_kind() == PLAYER.KIND_FFMPEG:
+            self._maybe_patch_ffmpeg(self._cast_start_real)
+            return
+        self._cast_start_real()
+
+    def _maybe_patch_ffmpeg(self, next_fn):
+        """ffmpeg 档启动前的修补询问：已打过就直接走，没打过就问一句。"""
+        exe, _source = self._resolve_player()
+        if not exe:
+            self._log("没找到 ffmpeg：先指定播放器，或改用「自带窗口」方案", "err")
+            next_fn()
+            return
+        try:
+            state = FFPATCH.probe_state(exe)
+        except OSError as exc:
+            self._log("读 ffmpeg 失败：%s（按未修补继续）" % exc, "warn")
+            next_fn()
+            return
+        if state == "patched":
+            self._log("这份 ffmpeg 已打过「整窗刷」补丁：窗口可以自由拉伸", "info")
+            next_fn()
+            return
+        if state in ("unknown", "mixed"):
+            self._log("这份 ffmpeg 的站点字节不认识（%s），不自动修补：拉大窗口会花屏" % state,
+                      "warn")
+            next_fn()
+            return
+        if not self.app.confirm(PATCH_ASK):
+            self._log("按「不修补」继续：ffmpeg 原生窗口拉大后会花屏；"
+                      "需要时到补丁页的「ffmpeg 补丁」再打一次", "warn")
+            next_fn()
+            return
+
+        def work():
+            return FFPATCH.patch_file(
+                exe, log=lambda t, tag="info": self.app.bg.post(
+                    lambda: self._log(t, tag)))
+
+        def done(r):
+            ok, msg = r
+            self._log(("已修补：%s" % msg) if ok else ("修补失败：%s" % msg),
+                      "done" if ok else "err")
+            next_fn()
+
+        def failed(exc):
+            self._log("修补失败：%s（按未修补继续）" % exc, "err")
+            next_fn()
+
+        self.app.bg.submit(work, on_done=done, on_error=failed)
+
+    def _cast_start_real(self):
         if self.cast is not None and self.cast.running:
             return
         try:
@@ -549,6 +640,7 @@ class OtherTab(ttk.Frame):
         self.cast = cast
         self._last_frames = 0
         self._last_progress = 0.0
+        self._suppress_auto = False
         self._reset_metrics()
         self.btn_cast_start.configure(state="disabled")
         self.btn_cast_stop.configure(state="normal")
@@ -648,6 +740,23 @@ class OtherTab(ttk.Frame):
         return self.player is not None
 
     # ------------------------------------------------------------ 自动监听
+    def _auto_toggled(self):
+        """勾上「自动监听」立刻生效：开始收流（没 IP 就先去听广播）。"""
+        if not self.v_cast_auto.get():
+            self._auto_pending = False
+            self._log("自动监听已关闭：要手动点「开始收流」", "info")
+            return
+        self._log("自动监听已开启：有广播出现就自动开窗，不用再点「开始收流」", "info")
+        if self.cast is not None and self.cast.running:
+            self._start_watch()
+            return
+        if self.picker.get() or self.v_cast_teacher.get().strip():
+            self._cast_start()
+            return
+        self._auto_pending = True
+        self._log("还没有教师机 IP：先在 7777 上听一下，听到就自动开始收流", "info")
+        self.picker.find()
+
     def _start_watch(self):
         self._stop_watch()
         self._watch_stop = threading.Event()
@@ -674,14 +783,17 @@ class OtherTab(ttk.Frame):
             if frames != self._last_frames:
                 self._last_frames = frames
                 self._last_progress = now
-                if self.player is None:
+                if self.player is None and not self._suppress_auto:
                     self.app.bg.post(self._launch_player)
                 continue
             if not self._last_progress:
                 continue
             idle = now - self._last_progress
-            if idle > _cast_timing("cast.stall_s", STALL_SECONDS) and self.player is not None:
-                self.app.bg.post(lambda: self._stop_player("画面已停 %.0f 秒" % idle))
+            if idle > _cast_timing("cast.stall_s", STALL_SECONDS):
+                # 这一轮广播结束：解除「用户刚关窗」的抑制，下一节课还能自动开
+                self._suppress_auto = False
+                if self.player is not None:
+                    self.app.bg.post(lambda: self._stop_player("画面已停 %.0f 秒" % idle))
 
     # ------------------------------------------------------------ 事件回流
     def _cast_event(self, kind, data):

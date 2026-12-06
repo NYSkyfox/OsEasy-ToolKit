@@ -27,6 +27,7 @@ overlay_rect 在 +0x20）：
 from __future__ import annotations
 
 import hashlib
+import os
 
 #: 工作区那份样本的身份（不同 OsEasy 版本可能带别的 ffmpeg，故只作参考，不作硬门槛）
 EXPECT_SHA256 = "89716813bbc82878fac316aa94253ccc9c6abba90fcd2c0e6f196d323abb2f70"
@@ -136,3 +137,81 @@ def check_identity(path, allow_other=False):
         size = 0
     ok = (digest == EXPECT_SHA256 and size == EXPECT_SIZE)
     return ok or allow_other, digest, size
+
+
+# ---------------------------------------------------------------- 原地打补丁
+#: 备份后缀与补丁页其他条目一致（.bak），备份管理页能识别并回滚
+BAK_SUFFIX = ".bak"
+
+
+def _state_of(states):
+    if all(s == "new" for s in states):
+        return "patched"
+    if all(s == "old" for s in states):
+        return "clean"
+    if "other" in states:
+        return "unknown"
+    return "mixed"
+
+
+def probe_state(path):
+    """只看四个站点判断状态，不整份读文件（35 MB 也很快）。"""
+    states = []
+    with open(path, "rb") as f:
+        for name, off, orig, new in POINTS:
+            f.seek(off)
+            cur = f.read(len(new))
+            if cur == new:
+                states.append("new")
+            elif cur == orig:
+                states.append("old")
+            else:
+                states.append("other")
+    return _state_of(states)
+
+
+def patch_file(path, log=None):
+    """原地打补丁：先留 .bak（已存在则不覆盖），再原子写回。
+
+    返回 (ok, 说明)。站点字节对不上就拒绝，不动文件 —— 换版本时只会报错，不会乱改。
+    """
+    from oseasy_toolkit.features.patch.engine import _atomic_write
+
+    log = log or (lambda text, tag="info": None)
+    if not os.path.isfile(path):
+        return False, "输入不存在：%s" % path
+    state = probe_state(path)
+    if state == "patched":
+        return True, "四处站点已是补丁态，无需改动"
+    if state in ("unknown", "mixed"):
+        return False, "站点字节不认识（%s），可能不是同版本 ffmpeg，已拒绝" % state
+    with open(path, "rb") as fh:
+        data = bytearray(fh.read())
+    errs = verify_points(data)
+    if errs:
+        return False, "；".join(errs)
+    bak = path + BAK_SUFFIX
+    if not os.path.exists(bak):
+        import shutil
+        shutil.copy2(path, bak)
+        log("已备份 → %s" % os.path.basename(bak), "info")
+    applied = apply_points(data)
+    try:
+        _atomic_write(path, bytes(data))
+    except OSError as exc:
+        return False, "写入失败：%s（文件可能被占用，先关掉正在播放的窗口）" % exc
+    return True, "已原地打补丁（%d 处，备份 %s）" % (len(applied), os.path.basename(bak))
+
+
+def restore_bak(path):
+    """从 .bak 还原；返回 (ok, 说明)。"""
+    import shutil
+
+    bak = path + BAK_SUFFIX
+    if not os.path.isfile(bak):
+        return False, "没有备份：%s" % os.path.basename(bak)
+    try:
+        shutil.copy2(bak, path)
+    except OSError as exc:
+        return False, "还原失败：%s" % exc
+    return True, "已从 %s 还原" % os.path.basename(bak)
