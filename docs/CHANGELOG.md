@@ -12,6 +12,7 @@ OsEasy-ToolKit 的逐版本改动记录。README 保留「是什么、怎么用�
 
 | 版本 | 节 | 标题 |
 | --- | --- | --- |
+| 1.28.19 | §93 | 广播画面自己画：窗口随便拉，等比加黑边（1.28.19） |
 | 1.28.18 | §92 | 移除「经会话投递」实验路，方案转记 ROADMAP（1.28.18） |
 | 1.28.17 | §91 | 更正：现场该用换源地址，「经会话投递」有前提（1.28.17） |
 | 1.28.16 | §90 | 崩溃教师端：换源地址发送，别把自己踢下线（1.28.16） |
@@ -4704,3 +4705,51 @@ README 涨到 6000 行之后，新读者要翻过几十条版本记录才找到�
 ### 未在本环境验证的部分
 
 - 本版只有删除，没有新增行为；界面文案与截图均与 1.28.17 一致（未重拍）。
+
+## 93. 广播画面自己画：窗口随便拉，等比加黑边（1.28.19）
+
+现场反馈：广播直连用 `ffmpeg -f sdl` 播放时，**把窗口拉大，画面就花**；正常的播放器应该
+始终把内容摆在中间、比例不符的地方补黑边并自动缩放。
+
+查下来不是流的问题，也不是解码的问题 —— 是那份 ffmpeg 的 SDL 输出设备自己的毛病：
+
+| 事实 | 依据 |
+| --- | --- |
+| 学生端自带的是 `FFmpeg version N-77953-gcc83177`（2016 年初快照，早于 3.1） | `ghidra/samples/os-easy/ffmpeg.exe` 里的版本串；`libavformat 57.21.101` |
+| 那份的 `sdl` 输出设备只有 `window_title` / `window_size` / `window_fullscreen` 三个选项 | 二进制里的 AVOption 文案；说明是 `libavdevice/sdl2.c` 最早那版 |
+| 新版（本机 5.1.9）同样能复现 | Xvfb + xdotool 拉窗口截图，见 [`analysis/cast-window-resize.md`](analysis/cast-window-resize.md) |
+| 根因 | 窗口标志含 `SDL_WINDOW_RESIZABLE`，resize 时只重算 `texture_rect`，从没重设渲染视口 → `SDL_RenderClear` 清不到新区域，旧帧残留、画面偏出中心 |
+
+### 改法：把「呈现」从 ffmpeg 手里收回来
+
+| 新增/改动 | 内容 |
+| --- | --- |
+| `features/screencast/view.py`（新） | `fit_inner()` 算等比矩形、`ppm_header()`、`build_command()` 只要裸 rgb24；`FramePump` 管一路「URL → 按目标尺寸解码」的管道，尺寸变了就重开 |
+| `app/gui/cast_window.py`（新） | 黑底画布 + 等比居中贴图的自带播放窗口；`<Configure>` 去抖 250 ms 后按新尺寸重开解码，变化小于 4 像素不动 |
+| `features/screencast/player.py` | 新增「播放方式」四种：`window` 自带窗口 / `vlc` 学生端自带 / `ffplay` / `ffmpeg`；`ffmpeg` 档把黑边预烘进画面（`scale` + `pad`）并把窗口钉死成画面尺寸 |
+| `app/gui/pages/other.py` | 新增「播放方式」下拉，默认「自带窗口（等比加黑边，推荐）」；按方式解析可执行文件（自带窗口只借 ffmpeg 解码，别把 vlc 当 ffmpeg 用） |
+| 说明文案 | 广播区块补一行「播放方式选「自带窗口」时窗口可自由拉伸…」，说明行加 `wraplength` 免得被右边缘切掉 |
+
+为什么不是「给 ffmpeg 加个参数就好」：`-vf scale/pad` 只能按某一个窗口尺寸把黑边烘进画面，
+窗口一拉，烘好的黑边跟着被拉伸，又变形；只钉死窗口能止住花屏，但用户就再也不能拉窗口；
+ffplay 行为是对的，但学生端安装目录里**只有 ffmpeg.exe**。所以呈现必须自己做。
+
+### 验证
+
+| 项 | 结果 |
+| --- | --- |
+| `python3 tests/smoke.py` | ALL PASS（新增「其他-自带窗口(等比/贴图/解码管道)」） |
+| `xvfb-run -a -s '-screen 0 1500x950x24' python3 tests/gui_smoke.py` | `GUI interaction OK`；其中断言 1400×420 窗口下画面坐标 `(420, 0)`、520×900 下 `(0, 255)` |
+| 视觉验证 | 真 TS 流 + 自带窗口：1400×420 → 画面 560×420 居中左右黑边；520×900 → 520×390 居中上下黑边；拉回 1024×768 → 1:1 |
+| 贴图性能 | 960×540 一次 `PhotoImage(PPM)` 贴图 91.8 fps；1400×420 窗口实测 22 fps（受源帧率与 tk 事件循环限制） |
+| 架构门禁 | `arch_check --strict` 229 模块 0 违规；`check_undefined` 0 |
+| 截图 | 只重拍 `screenshot-other.png`（1 张） |
+
+### 未在本环境验证的部分
+
+- Windows 上拖动真实窗口的表现：Linux 侧用 `geometry()` 改尺寸走的同一条 `<Configure>` 路径，
+  没有 Windows WM 拖拽的真机证据。
+- `vlc.exe` 档只拼了命令行（`--demux=ts --no-video-title-show --network-caching=300`），
+  没有在装有该 VLC 的 Windows 上实播；`libvlc/libvlccore/plugins` 在安装目录里是齐的。
+- 学生端那份 2016 年的 `ffmpeg.exe` 没有在 Windows 上跑过：本机没有能跑它的环境，
+  版本与选项是从二进制里读出来的。

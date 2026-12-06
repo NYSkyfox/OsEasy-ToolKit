@@ -404,6 +404,60 @@ def test_player_module():
 
 
 
+
+
+def test_cast_view_pipeline():
+    """自带窗口的解码管道：等比矩形、PPM 头、解码命令、四种播放方式的命令行。"""
+    from oseasy_toolkit.features.screencast import player as PLAYER
+    from oseasy_toolkit.features.screencast import view as VIEW
+
+    # 等比：宽窗口按高度贴、竖窗口按宽度贴，一律偶数边长
+    assert VIEW.fit_inner(1024, 768, 1400, 420) == (560, 420)
+    assert VIEW.fit_inner(1024, 768, 520, 900) == (520, 390)
+    assert VIEW.fit_inner(1024, 768, 1024, 768) == (1024, 768)
+    # 窗口被拖成一条缝时不许出 0 或负数
+    assert VIEW.fit_inner(1024, 768, 0, 0) == (VIEW.MIN_SIDE, VIEW.MIN_SIDE)
+    assert VIEW.fit_inner(1024, 768, 5, 5) == (VIEW.MIN_SIDE, VIEW.MIN_SIDE)
+    # 分辨率未知（0）也不许炸：给个偶数且不超出 box 的结果就行
+    w, h = VIEW.fit_inner(0, 0, 640, 480)
+    assert w % 2 == 0 and h % 2 == 0 and 0 < w <= 640 and 0 < h <= 480, (w, h)
+
+    assert VIEW.ppm_header(3, 2) == b"P6\n3 2\n255\n", VIEW.ppm_header(3, 2)
+
+    cmd = VIEW.build_command("ffmpeg", "http://127.0.0.1:1/live.ts", 640, 480)
+    vf = cmd[cmd.index("-vf") + 1]
+    assert vf == "scale=640:480:flags=%s" % VIEW.SCALE_FLAGS, vf
+    assert cmd[-1] == "-" and "rawvideo" in cmd, cmd
+    assert cmd[cmd.index("-pix_fmt") + 1] == "rgb24", cmd
+    assert cmd.index("-fflags") < cmd.index("-i"), "低延迟参数必须放在 -i 之前"
+
+    # 播放方式：三个外部播放器各有各的参数，别串味
+    vlc = PLAYER.build_command("vlc.exe", "u", kind=PLAYER.KIND_VLC)
+    assert "--demux=ts" in vlc and vlc[-1] == "u", vlc
+    fl = PLAYER.build_command("ffplay", "u", kind=PLAYER.KIND_FFPLAY)
+    assert "-window_title" in fl and fl[-1] == "u", fl
+    sdl = PLAYER.build_command("ffmpeg", "u", kind=PLAYER.KIND_FFMPEG,
+                              window_size=(1280, 960))
+    assert any("pad=1280:960" in arg for arg in sdl), sdl
+    assert PLAYER.letterbox_filter(640, 480) == (
+        "scale=640:480:force_original_aspect_ratio=decrease,"
+        "pad=640:480:(ow-iw)/2:(oh-ih)/2:color=black")
+
+    # 标签 <-> 代号：界面存标签，逻辑要代号；认不出的给推荐档
+    assert PLAYER.kind_from_label(PLAYER.KIND_LABELS[PLAYER.KIND_VLC]) == PLAYER.KIND_VLC
+    assert PLAYER.kind_from_label("不认识的写法") == PLAYER.KIND_WINDOW
+    assert PLAYER.label_of(PLAYER.KIND_WINDOW) == PLAYER.KIND_LABELS[PLAYER.KIND_WINDOW]
+    for kind in PLAYER.KINDS:
+        assert PLAYER.label_of(kind) and kind in PLAYER.EXE_NAMES, kind
+
+    # FramePump：找不到解码器时必须安全失败（不抛异常、不启动线程）
+    pump = VIEW.FramePump("/definitely/not/here/ffmpeg", "u",
+                          on_frame=lambda *a: None)
+    ok, msg = pump.start(64, 48)
+    assert ok is False and "找不到" in msg, (ok, msg)
+    assert pump.alive() is False
+    assert pump.stop() is False, "没起来的管道 stop 应返回 False"
+    assert pump.retarget(32, 32)[0] is False, "找不到解码器时 retarget 也必须失败"
 def test_ping_rtt_parsing():
     """中文 Windows 的 ping 输出必须能取出 RTT。
 

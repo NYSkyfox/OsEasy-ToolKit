@@ -17,7 +17,9 @@ import threading
 import time
 from tkinter import filedialog
 from oseasy_toolkit.app.gui.app import ToolKitApp
+from oseasy_toolkit.app.gui import cast_window as CASTWIN
 from oseasy_toolkit.features.proto9003 import student as S
+from oseasy_toolkit.features.screencast import player as PLAYER
 
 from gui._util import (ROOT, SAMPLE, _labels_of, _tkmenu,  # noqa: F401
                        pump, pump_until)
@@ -57,6 +59,10 @@ def run(app):
     assert hasattr(app.other.picker, "btn_find"), "教师机控件缺少「自动获取」按钮"
     assert app.other.v_cast_auto.get() is True, "自动监听默认应勾选"
     assert hasattr(app.other, "v_cast_ffmpeg"), "缺少播放器路径输入"
+    assert hasattr(app.other, "v_cast_kind"), "缺少播放方式下拉"
+    assert hasattr(app.other.cb_cast_kind, "bind"), "播放方式应是下拉框"
+    assert app.other._cast_kind() == PLAYER.KIND_WINDOW, app.other._cast_kind()
+    assert "自带窗口" in app.other.v_cast_kind.get(), app.other.v_cast_kind.get()
     assert app.other.v_cast_udp.get() == "7778", app.other.v_cast_udp.get()
     assert app.other.v_cast_http.get() == "17778", app.other.v_cast_http.get()
     assert app.other.btn_cast_stop.instate(["disabled"]), "停止按钮初始应禁用"
@@ -105,6 +111,8 @@ def run(app):
         app.other.v_cast_udp.set("17799")
         app.other.v_cast_http.set("17798")
         app.other.v_cast_auto.set(True)
+        # 这条覆盖「外部播放器」分支：切成 ffmpeg 档，用 /bin/true 冒充播放器
+        app.other.v_cast_kind.set(PLAYER.label_of(PLAYER.KIND_FFMPEG))
         app.other.v_cast_ffmpeg.set(_true)
         # 收流端按「源 IP == 教师机 IP」过滤，所以这里把教师机设成回环地址
         app.other.picker.set_ip("127.0.0.1")
@@ -129,10 +137,29 @@ def run(app):
         assert "已拉起播放器" in _dump, _dump[-600:]
         assert "NameError" not in _dump, _dump[-600:]
         app.other._cast_stop()
+        app.other.v_cast_kind.set(PLAYER.label_of(PLAYER.KIND_WINDOW))
         app.other.v_cast_ffmpeg.set("")
         app.other.v_cast_udp.set("7778")
         app.other.v_cast_http.set("17778")
         app.other.picker.set_ip("192.168.1.200")
+
+    # ---- 自带播放窗口：黑底画布 + 等比居中（喂假像素，不开真解码器）----
+    _exe = shutil.which("ffmpeg") or shutil.which("true")
+    _win = CASTWIN.CastWindow(app, "http://127.0.0.1:1/live.ts", _exe,
+                              video_size=(1024, 768))
+    pump(app, 0.05)
+    assert _win.alive(), "窗口刚开就应该算活着"
+    assert _win.canvas.cget("bg") == CASTWIN.BG, _win.canvas.cget("bg")
+    _win._box = (1400, 420)
+    _win.pump.size = (560, 420)
+    _win._show(560, 420, b"\x40" * (560 * 420 * 3))
+    assert tuple(_win.canvas.coords(_win._item)) == (420.0, 0.0), _win.canvas.coords(_win._item)
+    _win._box = (520, 900)
+    _win.pump.size = (520, 390)
+    _win._show(520, 390, b"\x80" * (520 * 390 * 3))
+    assert tuple(_win.canvas.coords(_win._item)) == (0.0, 255.0), _win.canvas.coords(_win._item)
+    assert _win.stop() is True, "关窗应返回 True"
+    assert _win.alive() is False, "关掉之后不能再算活着"
 
     # ---- 本轮审查修复项的回归断言 ----
     # R36：每个页签都必须实现 shutdown()，退出流程按表调用而不是 hasattr 探测

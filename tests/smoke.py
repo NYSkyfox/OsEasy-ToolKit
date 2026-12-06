@@ -111,6 +111,7 @@ def main():
     check("解锁-键盘驱动与循环", test_unlock_driver_and_engine)
     check("其他-广播画面直连(收流/重组/TS)", test_livecast_protocol)
     check("其他-播放器命令与起停", test_player_module)
+    check("其他-自带窗口(等比/贴图/解码管道)", test_cast_view_pipeline)
     check("中文 ping 延迟解析", test_ping_rtt_parsing)
     check("脚本分发双路径(py/ps1)", test_agent_script_routes)
     check("界面偏好与 python 绝对路径", test_prefs_and_pysession)

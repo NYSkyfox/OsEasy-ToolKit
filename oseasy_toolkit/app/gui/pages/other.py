@@ -18,13 +18,21 @@ from tkinter import filedialog, ttk
 from oseasy_toolkit.app.gui.common.picker import TeacherIpPicker
 from oseasy_toolkit.app.gui.common.interval import IntervalField
 from oseasy_toolkit.app.gui.common.widgets import LogPanel, save_text_dialog
+from oseasy_toolkit.app.gui import cast_window as CASTWIN
 from oseasy_toolkit.domain import netplan as NETPLAN
 from oseasy_toolkit.features.screencast import live as LIVECAST
 from oseasy_toolkit.features.screencast import player as PLAYER
+from oseasy_toolkit.features.screencast import view as CASTVIEW
 from oseasy_toolkit.platform.win import netcfg as NETCFG
 
 # 画面停多久算「广播结束」（秒）——兜底值，实际取「间隔设置」里的 cast.stall_s
 STALL_SECONDS = 8.0
+
+
+def _exe_hint(kind):
+    """按播放方式给出「该填哪个可执行文件」的提示名。"""
+    names = PLAYER.EXE_NAMES.get(kind) or ("ffmpeg.exe",)
+    return names[0] if os.name == "nt" else names[-1]
 
 
 def _brief(text, lines=2, width=110):
@@ -141,6 +149,14 @@ class OtherTab(ttk.Frame):
 
         prow = ttk.Frame(cast)
         prow.grid(row=4, column=0, sticky="we", pady=(6, 0))
+        ttk.Label(prow, text="播放方式").pack(side="left")
+        self.v_cast_kind = tk.StringVar(value=PLAYER.label_of(PLAYER.KIND_WINDOW))
+        self.cb_cast_kind = ttk.Combobox(
+            prow, textvariable=self.v_cast_kind, state="readonly", width=22,
+            values=[PLAYER.label_of(kind) for kind in PLAYER.KINDS])
+        self.cb_cast_kind.pack(side="left", padx=(4, 10))
+        self.cb_cast_kind.bind("<<ComboboxSelected>>",
+                               lambda _e: self._cast_kind_changed())
         ttk.Label(prow, text="播放器").pack(side="left")
         self.v_cast_ffmpeg = tk.StringVar(value="")
         self.e_cast_ffmpeg = ttk.Entry(prow, textvariable=self.v_cast_ffmpeg)
@@ -155,12 +171,14 @@ class OtherTab(ttk.Frame):
 
         notes = (
             "自己做「加组播 → 重组分片 → 封 MPEG-TS」，在 http://127.0.0.1:HTTP端口/live.ts 出一路直播，",
-            "不需要 ScreenRender.exe 参与（它坏了也能看）。视频组是 229.1.x.y:7778；",
-            "229.9.x.y:7771 是 7 字节的 teacher 心跳，别填错。只解决「画面」——",
-            "键盘鼠标被锁、桌面被切发生在 MultiClient 侧，与本功能无关。",
+            "不需要 ScreenRender.exe 参与（它坏了也能看）。视频组 229.1.x.y:7778，teacher 心跳 229.9.x.y:7771。",
+            "播放方式选「自带窗口」时窗口可自由拉伸：画面等比居中，多出来的地方补黑边。",
+            "只解决「画面」——键鼠被锁、桌面被切发生在 MultiClient 侧，与本功能无关。",
         )
         for offset, text in enumerate(notes):
-            ttk.Label(cast, text=text, justify="left", foreground="#666666").grid(
+            # wraplength 兜底：窗口变窄时说明换行，而不是被右边缘切掉
+            ttk.Label(cast, text=text, justify="left", foreground="#666666",
+                      wraplength=660).grid(
                 row=6 + offset, column=0, sticky="w",
                 pady=(6, 0) if offset == 0 else (0, 0))
         # 剩余空间做成实时状态卡片（免得留一大片空白）
@@ -265,14 +283,16 @@ class OtherTab(ttk.Frame):
             self._log("已以管理员身份运行，可以直接应用 IP 设置", "info")
 
     def _refresh_player_hint(self):
-        exe, source = PLAYER.find_ffmpeg_with_source(explicit=self.v_cast_ffmpeg.get())
+        kind = self._cast_kind()
+        exe, source = self._resolve_player()
         if exe:
             label = {"bundled": "学生端自带", "path": "系统 PATH",
                      "explicit": "手工指定"}.get(source, "")
             self.lbl_cast_player.config(text="已找到：%s（%s）"
                                              % (os.path.basename(exe), label))
         else:
-            self.lbl_cast_player.config(text="没找到 ffmpeg，可手工指定")
+            self.lbl_cast_player.config(
+                text="没找到 %s，可手工指定" % _exe_hint(kind))
 
     # ------------------------------------------------------------ 教师机
     def _teacher_changed(self):
@@ -456,11 +476,53 @@ class OtherTab(ttk.Frame):
             raise ValueError("UDP 与 HTTP 端口不能相同")
         return teacher, group, udp, http
 
+    def _cast_kind(self):
+        """当前选中的播放方式（界面存的是中文标签，这里换回代号）。"""
+        return PLAYER.kind_from_label(self.v_cast_kind.get())
+
+    def _resolve_player(self):
+        """按播放方式找可执行文件。返回 (路径, 来源)。"""
+        kind = self._cast_kind()
+        explicit = self.v_cast_ffmpeg.get().strip()
+        if kind == PLAYER.KIND_WINDOW and explicit and "ffmpeg" not in os.path.basename(
+                explicit).lower():
+            # 自带窗口要的是「解码器」不是播放器：别把 vlc.exe 当 ffmpeg 用
+            return PLAYER.find_exe(kind)
+        return PLAYER.find_exe(kind, explicit=explicit)
+
     def _resolve_ffmpeg(self):
         return PLAYER.find_ffmpeg(explicit=self.v_cast_ffmpeg.get())
 
+    def _cast_kind_changed(self):
+        kind = self._cast_kind()
+        self._refresh_player_hint()
+        tips = {
+            PLAYER.KIND_WINDOW: "自带窗口：黑底画布自己贴图，窗口拉成什么形状都等比居中、四周加黑边",
+            PLAYER.KIND_VLC: "VLC：学生端安装目录里那份，真正的播放器，同样支持自由拉伸",
+            PLAYER.KIND_FFPLAY: "ffplay：只在装了 ffmpeg 套件、带 ffplay.exe 的机器上可用",
+            PLAYER.KIND_FFMPEG: "ffmpeg 的 SDL 窗口是老路子：那份 2016 年的 ffmpeg 拉大窗口会花屏",
+        }
+        self._log("播放方式 → %s。%s" % (PLAYER.label_of(kind), tips.get(kind, "")), "info")
+
+    def _cast_window_size(self):
+        """ffmpeg-SDL 档的窗口尺寸：按画面比例塞进屏幕 85%，窗口钉死。"""
+        size = tuple(getattr(self.cast, "first_size", None) or ()) if self.cast else ()
+        if len(size) != 2:
+            size = CASTVIEW.FALLBACK_SIZE
+        try:
+            box = (int(self.winfo_screenwidth() * 0.85),
+                   int(self.winfo_screenheight() * 0.85))
+        except tk.TclError:
+            box = (1280, 960)
+        return CASTVIEW.fit_inner(size[0], size[1], box[0], box[1])
+
+    def _cast_window_closed(self):
+        """自带窗口被用户关掉了。"""
+        self.player = None
+        self._log("自带播放窗口已关闭", "info")
+
     def _cast_browse_ffmpeg(self):
-        name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+        name = _exe_hint(self._cast_kind())
         path = filedialog.askopenfilename(parent=self, title="选择播放器",
                                          initialfile=name,
                                          filetypes=[("播放器", "*.exe"), ("全部", "*")])
@@ -536,19 +598,42 @@ class OtherTab(ttk.Frame):
         """有画面时拉起播放器。主线程调用。"""
         if self.cast is None or self.player is not None and self.player.alive():
             return
-        exe = self._resolve_ffmpeg()
+        kind = self._cast_kind()
+        exe, _source = self._resolve_player()
         if not exe:
-            self._log("没找到 ffmpeg：请把学生端自带的 ffmpeg.exe 填到「播放器」里，"
-                      "或用「复制地址」自己播", "err")
-            self.lbl_cast_player.config(text="没找到 ffmpeg，可手工指定")
+            self._log("没找到 %s：请在「播放器」里指定，或用「复制地址」自己播"
+                      % _exe_hint(kind), "err")
+            self.lbl_cast_player.config(text="没找到 %s，可手工指定" % _exe_hint(kind))
             return
-        self.player = PLAYER.Player(exe, self.cast.url)
+        if kind == PLAYER.KIND_WINDOW:
+            self._open_cast_window(exe)
+            return
+        self.player = PLAYER.Player(exe, self.cast.url, kind=kind,
+                                    window_size=self._cast_window_size())
         ok, msg = self.player.start()
         if ok:
-            self._log("检测到广播画面，已拉起播放器：%s" % exe, "done")
+            self._log("检测到广播画面，已拉起播放器：%s（%s）"
+                      % (os.path.basename(exe), PLAYER.label_of(kind)), "done")
         else:
             self._log(msg, "err")
             self.player = None
+
+    def _open_cast_window(self, exe):
+        """开自带窗口：画面自己画，等比居中，窗口随便拉。"""
+        size = tuple(getattr(self.cast, "first_size", None) or ())
+        if len(size) != 2:
+            self._log("还没定下分辨率，等第一帧出来再开窗口", "warn")
+            return
+        try:
+            self.player = CASTWIN.CastWindow(self, self.cast.url, exe,
+                                            video_size=size, on_log=self._log,
+                                            on_close=self._cast_window_closed)
+        except tk.TclError as exc:
+            self._log("打开自带窗口失败：%s" % exc, "err")
+            self.player = None
+            return
+        self._log("已打开自带播放窗口：画面 %dx%d，窗口可自由拉伸（自动等比 + 黑边）"
+                  % size, "done")
 
     def _stop_player(self, why):
         if self.player is None:
