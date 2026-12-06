@@ -97,3 +97,62 @@ def test_fastprox_poc_pipeline():
     assert callable(getattr(AgentPanel, "elev_check", None))
     assert callable(getattr(AgentPanel, "elev_run", None))
 
+
+
+def test_local_system_elevation():
+    """本工具自身提到 SYSTEM 的两阶段引导（1.28.8）。
+
+    阶段 1 建一次性 SYSTEM 任务跑 `main.py --elevate-stage2`；阶段 2 以 SYSTEM 把令牌
+    会话改到控制台会话，再用 CreateProcessAsUser 拉起 GUI —— 否则任务进程落在会话 0，
+    界面根本看不见。这条用例钉住「命令怎么拼」和「别把阶段 2 拉成阶段 1」。
+    """
+    import os
+    import subprocess
+    from oseasy_toolkit.platform.win import elevate as E
+
+    argv = E.task_create_argv(r"C:\py\pythonw.exe", r"C:\app\main.py")
+    assert argv[:2] == ["schtasks", "/create"], argv
+    text = subprocess.list2cmdline(argv)
+    assert "/ru SYSTEM" in text and "/rl HIGHEST" in text, text
+    assert "--elevate-stage2" in text, text
+    assert "/sc once" in text and "/f" in text, text
+    assert E.task_run_argv()[-1] == E.TASK_NAME
+    assert E.task_delete_argv()[-1] == "/f"
+
+    # 阶段 2 拉起的是 GUI，不能再带阶段 2 参数（否则会自己又跑一遍阶段 1）
+    assert E.stage2_argv("py.exe", "main.py") == ["py.exe", "main.py"]
+    assert "--elevate-stage2" not in " ".join(E.stage2_argv("py.exe", "main.py"))
+
+    assert E.is_system_identity("nt authority\\system")
+    assert E.is_system_identity("NT AUTHORITY\\SYSTEM\n")
+    assert not E.is_system_identity("lab\\student")
+    assert not E.is_system_identity("")
+
+    # 入口脚本兜底：从 python -c 进来时 argv[0] 是 "-c"，必须退回仓库根的 main.py
+    import sys as _sys
+    _saved = _sys.argv[:]
+    try:
+        _sys.argv[0] = "-c"
+        assert E._script_path().endswith("main.py"), E._script_path()
+        assert os.path.isfile(E._script_path())
+        import tempfile as _tf
+        _dir = _tf.mkdtemp(prefix="oe_entry_")
+        _entry = os.path.join(_dir, "fake_entry.py")
+        with open(_entry, "w", encoding="utf-8") as _fh:
+            _fh.write("# dummy\n")
+        _sys.argv[0] = _entry
+        assert E._script_path() == _entry, E._script_path()
+    finally:
+        _sys.argv[:] = _saved
+
+    # dry-run 只打印，不执行任何命令
+    seen = []
+    assert E.run_stage1(dry_run=True, log=seen.append) == 0
+    text = "\n".join(seen)
+    assert "阶段 1" in text and "阶段 2" in text and "dry-run" in text
+    assert "schtasks" in text
+
+    # 菜单入口存在（装配在 shell/menu.py）
+    from oseasy_toolkit.app.gui.shell.menu import restart_as_system
+    assert callable(restart_as_system)
+

@@ -5640,3 +5640,83 @@ Winmgmt 堆地址泄露与假对象回收 → 在 Winmgmt（SYSTEM）里执行�
 - 真实 `whoami` 输出匹配 SYSTEM 的正则（`(?i)system$`）：`nt authority\system` 与 `计算机\SYSTEM`
   都能命中，但本地化账户名（如 `NT AUTHORITY\SYSTEM` 的变体）没有穷举。
 - 用 `schtasks /ru SYSTEM` 真正换到 SYSTEM 的那一步：本版只给建议文字，没有按钮（见 ROADMAP 第 8 条）。
+
+## 82. 工具箱自身提权到 SYSTEM（1.28.8）
+
+> systemagent 不本来就是以 system 权限运行的吗？其实我的意思是让你给工具箱自身加一个功能叫提权至 System……
+
+上一版做错方向了：改的是**目标机**的 Agent（它由 MMPC 服务拉起，本来就是 SYSTEM），
+而你要的是**本机这个工具箱**换身份。这一版补上。
+
+### 1. 为什么不能直接 `schtasks /ru SYSTEM` 跑 GUI
+
+计划任务（和服务）的进程落在**会话 0**，那里没有交互桌面 —— 界面根本看不见，
+和第 80 节里抓屏卡在会话 0 是同一个原因。所以必须两阶段：
+
+```text
+阶段 1（管理员）  schtasks /create /tn OsEasyToolKit_System
+                     /tr "pythonw.exe main.py --elevate-stage2"
+                     /sc once /st 00:00 /ru SYSTEM /rl HIGHEST /f
+                  schtasks /run /tn OsEasyToolKit_System
+
+阶段 2（SYSTEM）  WTSGetActiveConsoleSessionId()        → 拿到控制台会话号（如 1）
+                  OpenProcessToken(GetCurrentProcess()) → 自己的 SYSTEM 令牌
+                  SetTokenInformation(TokenSessionId, 1) → 把令牌搬到那个会话
+                  CreateProcessAsUser(..., lpDesktop="winsta0\\default")
+                                                        → 新 GUI 出现在可见桌面上
+```
+
+阶段 2 需要 `SeTcbPrivilege`（改令牌会话）与 `SeAssignPrimaryToken` / `SeIncreaseQuota`
+（`CreateProcessAsUser`）。LocalSystem 令牌默认具备，代码里仍会逐条 `AdjustTokenPrivileges`，
+缺哪个报哪个，不静默失败。
+
+**特意没有走 `winlogon.exe` 的令牌**：它是 PPL（受保护进程），管理员也 `OpenProcess` 不到。
+自己的令牌改会话号这条路不需要任何第三方 exe，也不需要关 PPL。
+
+### 2. 两个入口
+
+| 入口 | 用法 |
+| --- | --- |
+| GUI | 菜单 **文件 → 以 SYSTEM 重启**：先弹确认框（列出两阶段将要执行的命令），确认后后台触发 |
+| CLI | `python main.py --elevate-system`，加 `--dry-run` 只打印命令、不执行 |
+
+`--elevate-stage2` 是内部入口，只由阶段 1 建的任务以 SYSTEM 调起，不面向用户。
+
+非 Windows 上 `--elevate-system --dry-run` 也能跑（只打印），所以 CI 里可以断言命令拼接。
+
+### 3. 前置条件与失败信息
+
+| 情况 | 行为 |
+| --- | --- |
+| 已经是 SYSTEM | 「当前已经是 SYSTEM，无需重启」，直接返回 |
+| 不是管理员 | 「需要管理员权限：请先用『以管理员身份运行』启动本工具」 |
+| 计划任务被组策略禁用 | `schtasks` 返回非 0 → 打印退出码与原文，并提示可能是策略 |
+| 无人登录（没有控制台会话） | 阶段 2 报「没有可用的控制台会话」，不硬拉窗口 |
+| 改令牌会话失败 | 报具体错误码 + 「缺 SeTcbPrivilege 或被策略拦」 |
+
+**可逆**：任务用 `/sc once`（不是常驻触发器）+ `/f` 覆盖同名，跑完就 `/delete /f`；
+日志里直接打印删除命令，随时可手工清。
+
+### 4. 落地清单
+
+| 文件 | 内容 |
+| --- | --- |
+| `platform/win/elevate.py` | 两阶段全部逻辑：`task_*_argv`（纯函数，可测）、`_script_path`（从 `python -c` 进来时兜底到仓库根的 `main.py`）、`run_stage1`、`run_stage2` |
+| `main.py` | `--elevate-system [--dry-run]` 与内部 `--elevate-stage2` |
+| `shell/menu.py` | 文件菜单「以 SYSTEM 重启」：确认框 → 检查 SYSTEM/管理员 → 后台触发 |
+
+### 5. 测试
+
+- `test_local_system_elevation`：任务命令必须是 `/ru SYSTEM` + `/rl HIGHEST` + `/sc once` +
+  带 `--elevate-stage2`；阶段 2 拉起的命令行**不能**再带阶段参数（否则自我循环）；
+  `is_system_identity` 的中英文输出；`_script_path` 的两种情况（argv[0] 是 `-c` → 退回
+  `main.py`；argv[0] 是真实 .py → 原样使用）；`--dry-run` 不执行任何命令。
+- GUI：文件菜单里必须存在「以 SYSTEM 重启」。
+
+### 6. 本版未能在本机验证的
+
+- **整条链路没在 Windows 上跑过**：本机是 Linux，验证到的是命令拼接、身份判定、dry-run、
+  菜单项与窗口装配。`SetTokenInformation` / `CreateProcessAsUser` 那两段只有代码路径，没有执行证据。
+- **`lpDesktop` 与窗口站权限**：`winsta0\\default` 通常可写，但某些加固策略会拒绝，未测。
+- **pythonw.exe 是否存在**：代码里做了「不存在就退回 python.exe」的兜底，但没在真实安装上验证。
+- 提权后的窗口与旧窗口会**同时存在**（旧窗口不会被自动关掉），是否要自动退出旧实例未定。

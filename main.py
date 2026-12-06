@@ -29,6 +29,16 @@ def main(argv=None):
         print("%s %s" % ("OsEasy-ToolKit", __version__))
         return 0
 
+    if argv and argv[0] == "--elevate-system":
+        # 本工具自己提到 SYSTEM：阶段 1 需要管理员，只建一次性任务并触发
+        from oseasy_toolkit.platform.win import elevate
+        return elevate.run_stage1(dry_run="--dry-run" in argv[1:])
+
+    if argv and argv[0] == "--elevate-stage2":
+        # 内部入口：由阶段 1 建的计划任务以 SYSTEM 调起，不面向用户
+        from oseasy_toolkit.platform.win import elevate
+        return elevate.run_stage2()
+
     if argv and argv[0] == "--selftest":
         try:
             from oseasy_toolkit.app.selftest import run_selftest

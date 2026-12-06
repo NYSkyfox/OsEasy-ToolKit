@@ -19,10 +19,45 @@ from oseasy_toolkit.config import app_info, ui as config_ui
 from oseasy_toolkit.version import __version__
 
 __all__ = ['build_menu', 'bind_shortcuts', 'save_current_log', 'open_log_dir',
-           'refresh_current', 'show_shortcuts', 'show_about']
+           'refresh_current', 'show_shortcuts', 'show_about',
+           'restart_as_system']
 
 #: 页面上可能挂着日志面板的属性名（各页历史写法不一）
 _LOG_ATTRS = ('log', 'panel', 'pane', 'agent_panel')
+
+
+def restart_as_system(app):
+    """「以 SYSTEM 重启」：本工具自己提到 SYSTEM，并在可见桌面上重新拉起。
+
+    两阶段（阶段 1 建一次性 SYSTEM 任务 → 阶段 2 改令牌会话后 CreateProcessAsUser），
+    细节见 platform/win/elevate.py。这里只做三件界面该做的事：确认、检查前提、触发。
+    """
+    from oseasy_toolkit.platform.win import elevate
+    if sys.platform != 'win32':
+        messagebox.showinfo('以 SYSTEM 重启', '该功能仅在 Windows 上可用。')
+        return False
+    if elevate.is_system_identity(elevate.current_identity()):
+        messagebox.showinfo('以 SYSTEM 重启', '当前已经是 SYSTEM，无需重启。')
+        return False
+    if not elevate.is_admin():
+        messagebox.showwarning(
+            '以 SYSTEM 重启',
+            '需要管理员权限：请先用「以管理员身份运行」启动本工具，再点这一项。')
+        return False
+    if not messagebox.askyesno('以 SYSTEM 重启',
+                               elevate.describe() + '\n\n继续？'):
+        return False
+    try:
+        proc = subprocess.Popen([sys.executable, elevate._script_path(),
+                                 '--elevate-system'])
+    except Exception as exc:            # noqa: BLE001 - 启动失败要让人看见
+        messagebox.showerror('以 SYSTEM 重启', '启动失败：%s' % exc)
+        return False
+    messagebox.showinfo(
+        '以 SYSTEM 重启',
+        '已触发（pid %d）。几秒后会弹出一个 SYSTEM 身份的新窗口，这个窗口可以关掉。'
+        % proc.pid)
+    return True
 
 
 def build_menu(app):
@@ -34,6 +69,7 @@ def build_menu(app):
     m_file.add_command(label='保存当前页日志', accelerator='Ctrl+S',
                        command=lambda: save_current_log(app))
     m_file.add_command(label='打开日志目录', command=lambda: open_log_dir(app))
+    m_file.add_command(label='以 SYSTEM 重启',                     command=lambda: restart_as_system(app))
     m_file.add_separator()
     m_file.add_command(label='退出', accelerator='Ctrl+Q', command=app.on_close)
     menubar.add_cascade(label='文件', menu=m_file)
