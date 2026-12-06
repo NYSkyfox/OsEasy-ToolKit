@@ -9,6 +9,7 @@ import os
 import socket
 import struct
 import sys
+import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -28,14 +29,20 @@ tab.v_mode.set("listen（免管理员，只收广播/组播）")
 tab.v_ports.set("7777,7778,8040")
 # 演示用：IP 过滤留空（填了会把回环来的演示包全挡掉）
 tab.v_hosts.set("")
-tab.v_out.set(os.path.join(ROOT, "captures", "demo.log"))
-# 截图时关掉上传，避免把演示数据写进线上接收端（界面上仍能看到默认地址）
-tab.v_upload.set(False)
+# 演示身份：用文档里的占位网段。抓包页在 listen 模式下会把「本机地址」显示在目的列，
+# 组播组也按本机网段推导——不换掉就会把构建机的真实地址印进公开截图。
+from oseasy_toolkit.features.capture import live as _live
+_orig_primary_ip = _live.primary_ip
+_live.primary_ip = lambda *a, **k: "10.13.0.66"
+tab.v_out.set(os.path.join(tempfile.gettempdir(), "oseasy-demo", "probe.log"))
+tab.v_upload.set(False)          # 截图时关掉上传（界面上本来也不再有默认地址）
 tab._start()
 
 for _ in range(10):
     app.update()
     time.sleep(0.05)
+
+tab.v_out.set("probe.log")       # 截图里不出现构建机的绝对路径
 
 tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 try:

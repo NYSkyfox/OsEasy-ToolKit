@@ -9,6 +9,24 @@ sys.path.insert(0, ROOT)
 
 from oseasy_toolkit.app.gui.app import ToolKitApp
 
+# 演示身份：整页的网卡 / 网关 / 邻居表都换成本文档使用的占位网段。
+# 否则截图会把构建机的真实 IP、掩码、网关与 MAC 一起印进公开仓库。
+from oseasy_toolkit.features.discovery import arp as _ARP
+
+IFACE = {"name": "以太网", "mac": "02:00:4C:4F:4F:50", "ip": "10.13.0.66", "prefix": 24,
+         "gateway": "10.13.0.1", "device": "eth0", "up": True, "virtual": False,
+         "system": "linux"}
+NEIGHBORS = [
+    {"ip": "10.13.0.57", "mac": "02:00:4C:4F:4F:51", "iface": "以太网"},
+    {"ip": "10.13.0.58", "mac": "02:00:4C:4F:4F:52", "iface": "以太网"},
+    {"ip": "10.13.0.59", "mac": "02:00:4C:4F:4F:53", "iface": "以太网"},
+]
+_ARP._linux_ifaces = lambda *a, **k: [dict(IFACE)]
+_ARP.default_iface = lambda *a, **k: IFACE["name"]
+_ARP.neighbors = lambda iface=None: [dict(row) for row in NEIGHBORS]
+_ARP.mac_of = lambda ip, iface=None: {"10.13.0.1": "02:00:4C:4F:4F:5F"}.get(
+    (ip or "").strip(), "")
+
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
 
 OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-arp.png"))

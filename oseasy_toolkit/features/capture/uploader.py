@@ -23,8 +23,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-#: 默认接收端（使用者自己的服务器；可在 CLI/GUI 里改成任意地址）
-DEFAULT_UPLOAD_URL = "http://45.207.220.121:8091/upload"
+#: 不内置任何接收端地址：上传目标只能由使用者显式给出（CLI --upload-url / 界面「地址」框）。
+#: 空串表示「未配置」——这种情况下不会创建上传器，抓到的内容只落本地。
+DEFAULT_UPLOAD_URL = ""
 
 #: 单条记录最多把多少字节载荷转成 hex（避免一条大包把整批发爆）
 HEX_CAP = 2048

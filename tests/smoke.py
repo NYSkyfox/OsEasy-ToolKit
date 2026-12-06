@@ -98,6 +98,7 @@ def main():
     check("抓包引擎 listen 模式", test_capture_engine_listen)
     check("抓包模式门禁", test_capture_mode_guards)
     check("抓包批量上传", test_capture_uploader)
+    check("上传不内置接收端地址", test_capture_no_default_endpoint)
     check("抓包 IP 过滤", test_ip_filter)
     check("抓包组播加入", test_capture_multicast_join)
     check("本机 IP 配置(netplan/netcfg)", test_netplan_and_netcfg)

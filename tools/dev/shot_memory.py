@@ -10,6 +10,7 @@ sys.path.insert(0, ROOT)
 from oseasy_toolkit.app.gui.app import ToolKitApp
 
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
+WIN_DIR = r"C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system"   # 截图里显示的安装目录（文档默认值），不暴露本机构建路径
 OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-patch-memory.png"))
 
 
@@ -32,6 +33,8 @@ try:
         app.patch.mem_tree.selection_set(rows[1])   # ⑦ 连接数：两个写入点，详情最有料
         app.patch.mem_tree.focus(rows[1])
     pump(app, 0.8)
+    app.patch.v_dir.set(WIN_DIR)   # 同上：不把构建机路径印进截图
+    pump(app, 0.3)
     from PIL import ImageGrab
     from shot_util import grab
     grab(app, OUT)

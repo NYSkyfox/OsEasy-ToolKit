@@ -33,6 +33,7 @@ try:
     app.student.v_user.set("student")
     app.student.v_pc.set("LAB-PC010")
     app.student.v_mac.set("02:00:00:00:00:10")
+    app.student.v_rxdir.set(r"C:\Users\student\Desktop\received")   # 别把构建机的绝对路径带进截图
     app.nb.select(app.student)
     pump(app, 1.0)
     grab(OUT)

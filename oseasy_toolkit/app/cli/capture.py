@@ -31,6 +31,8 @@ def cmd_capture(args):
     upload_url = None
     if not args.no_upload:
         upload_url = (args.upload_url or DEFAULT_UPLOAD_URL).strip() or None
+        if upload_url is None:
+            _log("未指定 --upload-url：本次只保存到本地，不对外发送", "warn")
 
     out = args.out or None
     if out and args.mode != "listen" and not out.lower().endswith((".pcap", ".pcapng")):

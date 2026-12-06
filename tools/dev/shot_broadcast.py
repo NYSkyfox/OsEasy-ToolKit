@@ -10,6 +10,7 @@ sys.path.insert(0, ROOT)
 from oseasy_toolkit.app.gui.app import ToolKitApp
 
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
+WIN_DIR = r"C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system"  # 截图显示的安装目录
 OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-patch-broadcast.png"))
 
 
@@ -31,6 +32,7 @@ try:
     pump(app, 0.5)
     app.patch.broadcast.dry()      # 让日志里出现一次真实的锚点校验结果
     pump(app, 1.0)
+    app.patch.v_dir.set(WIN_DIR)   # 不把构建机路径印进截图
     from PIL import ImageGrab
     from shot_util import grab
     grab(app, OUT)

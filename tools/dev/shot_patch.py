@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 from oseasy_toolkit.app.gui.app import ToolKitApp
 
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
+WIN_DIR = r"C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system"   # 截图里显示的安装目录（文档默认值），不暴露本机构建路径
 OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-patch.png"))
 
 
@@ -34,6 +35,8 @@ try:
         app.patch._toggle_key(rows[0])
         app.patch.tree.selection_set(rows[0])
         pump(app, 0.6)
+    app.patch.v_dir.set(WIN_DIR)   # 截图显示文档用的安装目录，不出现构建机的样本路径
+    pump(app, 0.3)
     from PIL import ImageGrab
     from shot_util import grab
     grab(app, OUT)

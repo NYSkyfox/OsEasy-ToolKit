@@ -73,7 +73,7 @@ class CaptureTab(ttk.Frame):
 
         up_box = ttk.LabelFrame(left, text="上传（可选）", padding=4)
         up_box.grid(row=9, column=0, columnspan=3, sticky="we", pady=(6, 2))
-        self.v_upload = tk.BooleanVar(value=True)
+        self.v_upload = tk.BooleanVar(value=False)
         ttk.Checkbutton(up_box, text="抓到的包批量上传到接收端",
                         variable=self.v_upload).grid(row=0, column=0, columnspan=2, sticky="w")
         self.v_upload_url = tk.StringVar(value=DEFAULT_UPLOAD_URL)
@@ -105,7 +105,7 @@ class CaptureTab(ttk.Frame):
                   text="raw：Windows 管理员，抓本机进出全部 IP 包并写标准 pcap；\n"
                        "listen：免管理员，只能收广播/组播/发给本机的 UDP。\n"
                        "任何单机方案都抓不到『教师发给别的学生机』的单播（需镜像口）。\n"
-                       "上传：默认发到自己的接收端（POST ?name=会话名，纯文本）。",
+                       "上传：填了接收端地址才外发（POST ?name=会话名，纯文本）；留空只存本地。",
                   foreground="#666666", justify="left").grid(
             row=13, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
@@ -197,8 +197,9 @@ class CaptureTab(ttk.Frame):
                 return
         upload_url = None
         if self.v_upload.get():
-            upload_url = self.v_upload_url.get().strip() or DEFAULT_UPLOAD_URL
-            self.v_upload_url.set(upload_url)
+            upload_url = self.v_upload_url.get().strip() or None
+            if upload_url is None:
+                self.log.log("未填写接收端地址：本次只保存到本地，不对外发送", "warn")
         try:
             interval = float(self.v_upload_interval.get() or 5)
             self._timing.set_value("capture.upload_s", interval)  # 记住这次用的间隔

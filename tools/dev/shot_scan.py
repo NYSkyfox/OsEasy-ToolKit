@@ -17,6 +17,8 @@ OUT = os.environ.get(
 app = ToolKitApp()
 app.update()
 dlg = ScanDialog(app, on_use=lambda hosts: None, title="扫描局域网 → 9030 批量")
+# 网段框默认取本机网段，替换成演示网段，避免把构建机的真实 /24 印进截图
+dlg.v_cidr.set("192.168.1.0/24")
 dlg.load_demo([
     {"ip": "192.168.1.1", "mac": "AA:BB:CC:00:00:01", "rtt_ms": 0.8, "kind": "online",
      "mmpc": None, "liss": None, "ports": {}, "detail": "网关"},

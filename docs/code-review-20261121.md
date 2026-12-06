@@ -243,7 +243,7 @@ v1.5.0 删除整条链路：`features/capture/{pcap,pcap_io,dissect9003,dissect_
 ## R81 历史脚本里的「自动上传」不采纳
 
 `oseasy_pure_capture.py` / `netctrl_capture.py` 里有一份**默认开启**的实时上传：每抓到一个包就
-POST 到硬编码公网地址 `http://45.207.220.121:8091/upload`，断网时先落盘 spool 再补传。
+POST 到硬编码的接收端地址（1.28.15 起改为必须显式配置），断网时先落盘 spool 再补传。
 这会把机房流量（含学生端/教师端通信内容）持续发到外部服务器，属于数据外发，
 **不进工具箱**：抓到的数据只写本机 pcap/日志，是否外发由使用者自己决定。
 
@@ -277,7 +277,7 @@ POST 到硬编码公网地址 `http://45.207.220.121:8091/upload`，断网时先
 
 | 项 | 取值 |
 |---|---|
-| 默认地址 | `http://45.207.220.121:8091/upload`（`DEFAULT_UPLOAD_URL`，唯一来源） |
+| 默认地址 | 无（`DEFAULT_UPLOAD_URL` 为空串，地址必须显式给出） |
 | 攒批 | 每 5s 或满 200 条；单批 ≤900 KiB（接收端单次上限 1 MiB） |
 | 失败处理 | 整批放回队头重试，队列上限 5000 条，超出丢最旧并计数；提示只在首次与每 10 次 |
 | 会话名 | `<本机IP>_<时间>_<随机4位>`，同轮抓包全批次写同一个日志文件 |
@@ -303,7 +303,7 @@ POST 到硬编码公网地址 `http://45.207.220.121:8091/upload`，断网时先
 
 - tests/smoke.py：46 → **47 项 ALL PASS**，新增「抓包批量上传」（本地 HTTP 服务收 POST：
   会话名进 query、hex 正确、首次 500 后整批重试成功、非法地址早失败、未给地址时引擎不建上传器）。
-- tests/gui_smoke.py：抓包用例里断言「上传默认开且指向 8091」，然后关掉再抓（避免测试写线上数据）。
+- tests/gui_smoke.py：抓包用例里断言「上传默认关、地址为空」，然后关掉再抓（避免测试写线上数据）。
 - 端到端实测：`capture --mode listen --upload-name toolkit_e2e_test` → 抓 2 包 → 攒成 1 批 →
   真实接收端落盘 `/opt/receivelog/data/toolkit_e2e_test.log`（含 HEX 与解析行），测试文件已清理。
 - tools/arch_check.py --strict：99 模块、0 违规。

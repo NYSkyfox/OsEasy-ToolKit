@@ -300,6 +300,25 @@ def test_capture_mode_guards():
 
 
 
+def test_capture_no_default_endpoint():
+    """抓包上传不许内置接收端地址：默认空串、源码无写死地址、空地址不得创建上传器（1.28.15）。"""
+    import io
+    import re as _re
+    from oseasy_toolkit.features.capture import uploader
+
+    assert uploader.DEFAULT_UPLOAD_URL == "", uploader.DEFAULT_UPLOAD_URL
+    src = io.open(os.path.join(ROOT, "oseasy_toolkit", "features", "capture", "uploader.py"),
+                  encoding="utf-8").read()
+    assert not _re.search(r"https?://\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}", src), \
+        "uploader.py 里不该出现写死的 http 地址"
+    try:
+        uploader.BatchUploader("", "s")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("空地址必须拒绝创建上传器")
+
+
 def test_capture_uploader():
     """批量上传：攒批、会话名进 query、含 hex、失败整批留队重试。"""
     import tempfile as _tf
