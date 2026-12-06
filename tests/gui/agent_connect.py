@@ -77,6 +77,25 @@ def run(app):
     assert pump_until(app, lambda: ov._shot_img is not None, timeout=8.0), \
         "远程桌面没有抓到缩略图"
     assert ov._shot_img.width() >= 1 and ov._shot_img.height() >= 1
+
+    # ⑧ 自动截图：默认开着、间隔可改并记住、保存写的是原图
+    sv = ov.shot
+    assert sv.v_live.get() is True, "实时截图应默认开启"
+    assert sv._live_id is not None, "连上后应已排定自动截图"
+    sv.v_interval.set("1.5")
+    assert abs(sv._on_interval_change() - 1.5) < 1e-6
+    from oseasy_toolkit.features.preferences import timing as _timing
+    assert abs(_timing.get("agent.shot_s") - 1.5) < 1e-6, _timing.get("agent.shot_s")
+    out_png = os.path.join(tempfile.mkdtemp(), "shot.png")
+    _orig_save = filedialog.asksaveasfilename
+    filedialog.asksaveasfilename = lambda **_kw: out_png
+    try:
+        assert sv.save() is True
+        assert os.path.getsize(out_png) > 0
+    finally:
+        filedialog.asksaveasfilename = _orig_save
+    sv.v_interval.set("3")            # 恢复默认，别把偏好留给后面的场景
+    sv._on_interval_change()
     assert pump_until(app, lambda: len(atab.tree_files.get_children()) == 3,
                       timeout=8.0), [atab.tree_files.item(r, "values")
                                      for r in atab.tree_files.get_children()]

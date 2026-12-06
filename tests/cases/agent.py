@@ -623,10 +623,17 @@ def test_agent_tabbar_ui():
     assert len(tabs.splitlines()) <= 340, len(tabs.splitlines())
 
     over = text_of("overview.py")
-    assert "class OverviewPage" in over
+    assert "class OverviewPage" in over and "ShotView(" in over
     for token in ("INFO", "pwd", "set_online", "set_offline", "refresh"):
         assert token in over, "概览页缺少 %r" % token
     assert len(over.splitlines()) <= 340, len(over.splitlines())
+
+    # 远程桌面自成组件：定时器、抓取、保存都在这一个文件里（1.28.5 拆分）
+    shot = text_of("shotview.py")
+    assert "class ShotView" in shot
+    for token in ("LIVE_KEY", "def grab", "def save", "_tick", "interval_seconds"):
+        assert token in shot, "远程桌面组件缺少 %r" % token
+    assert len(shot.splitlines()) <= 320, len(shot.splitlines())
 
     # 菜单与接口：＋ 下必须是这两项；页签条要对得起 Notebook 那套叫法
     from oseasy_toolkit.app.gui.pages.mmpc9030.agent.pagetabs import (MENU_NEW,
