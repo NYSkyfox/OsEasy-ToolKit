@@ -92,7 +92,7 @@ class CrashOptions(object):
                  connect_timeout=3.0, recv_timeout=2.0,
                  max_rounds=0, max_seconds=0.0, round_gap=0.0,
                  second_packet=True, probe=True, dry_run=False,
-                 stall_warn=5, stamp=None):
+                 stall_warn=5, stamp=None, src_ip=None):
         self.host = host
         self.port = int(port)
         self.connect_timeout = float(connect_timeout)
@@ -105,12 +105,20 @@ class CrashOptions(object):
         self.dry_run = bool(dry_run)
         self.stall_warn = max(1, int(stall_warn))
         self.stamp = stamp
+        #: 发送源地址：空 = 用本机默认地址；给了就 bind 到它（通常是临时第二 IP，
+        #: 见 features/crash/source.py：教师端按「对端 IP」踢旧连接，换源地址可避开）
+        self.src_ip = (src_ip or "").strip()
 
     def validated(self):
         host, port = validate_target(self.host, self.port)
         self.host, self.port = host, port
         if self.connect_timeout <= 0 or self.recv_timeout <= 0:
             raise ValueError("超时时间必须大于 0")
+        if self.src_ip:
+            try:
+                ipaddress.IPv4Address(self.src_ip)
+            except ValueError:
+                raise ValueError("源 IP 不合法：%r（留空表示用本机地址）" % (self.src_ip,))
         return self
 
 
@@ -222,12 +230,31 @@ class CrashEngine(object):
         return self._finish(VERDICT_STOPPED, started)
 
     # ---- 一轮交换 -------------------------------------------------------
+    def _connect(self):
+        """建连接：给了源 IP 就 bind 到它，否则用系统默认出口地址。
+
+        绑定这一步是「换源地址发送」的全部实现——教师端只看见一个新的对端 IP，
+        本机原本那条学生会话不会被它踢掉。
+        """
+        src = (self.opts.src_ip or "").strip()
+        if not src:
+            return socket.create_connection(
+                (self.opts.host, self.opts.port), timeout=self.opts.connect_timeout)
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sock.bind((src, 0))
+            sock.settimeout(self.opts.connect_timeout)
+            sock.connect((self.opts.host, self.opts.port))
+            return sock
+        except OSError:
+            self._close(sock)
+            raise
+
     def _exchange(self, round_data):
         """发两包各收一次；返回 (r1, r2, stop_reason)。"""
         sock = None
         try:
-            sock = socket.create_connection(
-                (self.opts.host, self.opts.port), timeout=self.opts.connect_timeout)
+            sock = self._connect()
         except OSError as exc:
             self._emit("log", ("连接 %s:%d 失败：%s"
                                % (self.opts.host, self.opts.port, exc), "err"))
@@ -271,8 +298,7 @@ class CrashEngine(object):
         """再连一次：连上=还活着，连不上=崩了。"""
         sock = None
         try:
-            sock = socket.create_connection(
-                (self.opts.host, self.opts.port), timeout=self.opts.connect_timeout)
+            sock = self._connect()
             return True
         except OSError:
             return False
@@ -290,6 +316,7 @@ class CrashEngine(object):
     # ---- 事件与收尾 -----------------------------------------------------
     def _round_event(self, index, r1, r2, round_data, cost):
         return {"index": index,
+                "src": self.opts.src_ip or "",
                 "r1": r1, "r2": r2,
                 "r1_text": self._recv_text(r1),
                 "r2_text": self._recv_text(r2),

@@ -15,6 +15,7 @@ from oseasy_toolkit.app.gui.common.picker import TeacherIpPicker
 from oseasy_toolkit.app.gui.common.widgets import LogPanel
 from oseasy_toolkit.domain import crashpayload as CP
 from oseasy_toolkit.features.crash import CrashEngine, CrashOptions
+from oseasy_toolkit.features.crash.source import SourceAddress
 
 
 def _ts():
@@ -28,6 +29,7 @@ class AdvancedTab(ttk.Frame):
         ttk.Frame.__init__(self, parent, padding=6)
         self.app = app
         self.engine = None
+        self._source = None          # 临时第二 IP 的生命周期（不用时为 None）
         self._running = False
         self._rounds = 0
         self._bytes = 0
@@ -48,6 +50,23 @@ class AdvancedTab(ttk.Frame):
         ttk.Entry(port_row, textvariable=self.v_port, width=8).pack(side="left", padx=(6, 0))
         ttk.Label(port_row, text="（默认 9003，可改）",
                   foreground="#666666").pack(side="left", padx=(6, 0))
+
+        # ---------------- 源 IP（决定教师端把谁当成"新上线的学生"）
+        src_row = ttk.Frame(target)
+        src_row.grid(row=2, column=0, sticky="we", pady=(6, 0))
+        ttk.Label(src_row, text="发送自").pack(side="left")
+        self.v_src_ip = tk.StringVar(value="")
+        ttk.Entry(src_row, textvariable=self.v_src_ip, width=16).pack(side="left", padx=6)
+        self.btn_pick_src = ttk.Button(src_row, text="挑空闲 IP", command=self.pick_source)
+        self.btn_pick_src.pack(side="left")
+        self.v_auto_ip = tk.BooleanVar(value=True)
+        ttk.Checkbutton(target, text="临时 IP：开始前加、结束后删（需管理员）",
+                        variable=self.v_auto_ip).grid(row=3, column=0, sticky="w", pady=(4, 0))
+        ttk.Label(target,
+                  text="留空 = 用本机地址发送。教师端按「对端 IP」登记会话：同 IP 再来一条连接，\n"
+                       "它会先向旧会话告别（0x56）再去处理新连接——崩溃后不再重连，于是你这一格掉线。\n"
+                       "换一个同网段的临时地址发送，被踢的是那个地址，本机会话不受影响。",
+                  foreground="#666666", justify="left").grid(row=4, column=0, sticky="w")
 
         # ---------------- 参数
         params = ttk.LabelFrame(left, text="参数", padding=6)
@@ -168,7 +187,8 @@ class AdvancedTab(ttk.Frame):
             max_rounds=self.v_rounds.get().strip() or 0,
             max_seconds=self.v_seconds.get().strip() or 0,
             round_gap=self.v_gap.get().strip() or 0,
-            second_packet=self.v_second.get())
+            second_packet=self.v_second.get(),
+            src_ip=self.v_src_ip.get().strip())
         return opts.validated()
 
     def start(self):
@@ -195,9 +215,51 @@ class AdvancedTab(ttk.Frame):
         self.v_st_verdict.set("判定：（进行中）")
         self._log("=" * 56, "head")
         self.engine = CrashEngine(opts, on_event=self._on_engine_event)
+        self._source = None
+        if self.v_auto_ip.get():
+            self._source = SourceAddress(ip=opts.src_ip, on_log=self._source_log)
         self._log("开始 → %s:%d" % (opts.host, opts.port), "head")
-        self.app.bg.submit(self.engine.run,
+        self.app.bg.submit(self._run_job,
                            on_done=self._finished, on_error=self._failed)
+
+    # ------------------------------------------------ 源地址（临时第二 IP）
+    def _source_log(self, text, tag="info"):
+        self.app.bg.post(lambda: self._log(text, tag))
+
+    def _run_job(self):
+        """后台线程：先把临时地址加上（可选），再跑引擎，最后无论如何都删掉。"""
+        src = self._source
+        if src is not None:
+            ok, ip, reason = src.ensure()
+            if ok:
+                self.engine.opts.src_ip = ip
+                self._source_log("临时地址就绪：%s（%s）" % (ip, reason[:120]), "done")
+            else:
+                self._source_log("临时地址不可用（%s），改用本机地址发送" % reason[:160],
+                                 "warn")
+        try:
+            return self.engine.run()
+        finally:
+            if src is not None:
+                ok, reason = src.release()
+                self._source_log("临时地址清理：%s" % reason[:160],
+                                 "info" if ok else "err")
+
+    def pick_source(self):
+        """后台挑一个空闲地址填进输入框（ARP 判活要一两秒，不能卡界面）。"""
+        def job():
+            src = SourceAddress()
+            ip = src.pick()
+            self.app.bg.post(lambda: self.v_src_ip.set(ip))
+            self._source_log("%s：候选 %s → %s"
+                             % (src.describe(),
+                                "/".join(src.candidates()) or "（网段未知）",
+                                ip or "没有空闲地址"), "info")
+
+        def failed(exc):
+            self._source_log("挑地址失败：%s" % exc, "err")
+
+        self.app.bg.submit(job, on_done=lambda _res: None, on_error=failed)
 
     def _on_engine_event(self, kind, data):
         """引擎在后台线程里回调，统一搬到主线程再碰 Tk。"""

@@ -23,7 +23,7 @@ class StudentOptions(object):
                  mac=None, seat=10, heartbeat=0.0, jpeg_path=None,
                  allow_exec=False, exec_timeout=30.0, send_identity=True,
                  forward_policy=False, policy_8454=("127.0.0.1", 8454),
-                 file_dir=None):
+                 file_dir=None, src_ip=None):
         self.server = server
         self.ip = ip or P.local_ip()
         self.user = user or P.local_user()
@@ -38,6 +38,9 @@ class StudentOptions(object):
         self.forward_policy = forward_policy
         self.policy_8454 = policy_8454
         self.file_dir = file_dir
+        #: 本连接绑定的源地址（空 = 系统默认出口）。给一个临时第二 IP 时，教师端会把
+        #: 这条会话记在那个 IP 上，本机原本的会话不会被「同 IP 再上线」踢掉
+        self.src_ip = (src_ip or "").strip()
 
 
 def run_remote_command(para, timeout=30.0):
@@ -84,7 +87,18 @@ class StudentClient(object):
     # ---- 连接 ------------------------------------------------------------
     def start(self):
         host, port = self.opts.server.rsplit(":", 1)
-        self.sock = socket.create_connection((host, int(port)), timeout=5.0)
+        if self.opts.src_ip:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            try:
+                sock.bind((self.opts.src_ip, 0))
+                sock.settimeout(5.0)
+                sock.connect((host, int(port)))
+            except OSError:
+                sock.close()
+                raise
+            self.sock = sock
+        else:
+            self.sock = socket.create_connection((host, int(port)), timeout=5.0)
         self.sock.settimeout(0.5)
         self.on_log("connected to %s:%s" % (host, port), "done")
         self.on_state(connected=True)
