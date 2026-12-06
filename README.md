@@ -5677,7 +5677,7 @@ Winmgmt 堆地址泄露与假对象回收 → 在 Winmgmt（SYSTEM）里执行�
 
 | 入口 | 用法 |
 | --- | --- |
-| GUI | 菜单 **文件 → 以 SYSTEM 重启**：先弹确认框（列出两阶段将要执行的命令），确认后后台触发 |
+| GUI | 菜单 **文件 → 尝试提权 → 以 SYSTEM 重启**：先弹确认框（列出两阶段将要执行的命令），确认后后台触发 |
 | CLI | `python main.py --elevate-system`，加 `--dry-run` 只打印命令、不执行 |
 
 `--elevate-stage2` 是内部入口，只由阶段 1 建的任务以 SYSTEM 调起，不面向用户。
@@ -5703,7 +5703,7 @@ Winmgmt 堆地址泄露与假对象回收 → 在 Winmgmt（SYSTEM）里执行�
 | --- | --- |
 | `platform/win/elevate.py` | 两阶段全部逻辑：`task_*_argv`（纯函数，可测）、`_script_path`（从 `python -c` 进来时兜底到仓库根的 `main.py`）、`run_stage1`、`run_stage2` |
 | `main.py` | `--elevate-system [--dry-run]` 与内部 `--elevate-stage2` |
-| `shell/menu.py` | 文件菜单「以 SYSTEM 重启」：确认框 → 检查 SYSTEM/管理员 → 后台触发 |
+| `shell/menu.py` | 文件菜单 → **尝试提权** 二级菜单 →「以 SYSTEM 重启」：确认框 → 检查 SYSTEM/管理员 → 后台触发 |
 
 ### 5. 测试
 
@@ -5711,7 +5711,7 @@ Winmgmt 堆地址泄露与假对象回收 → 在 Winmgmt（SYSTEM）里执行�
   带 `--elevate-stage2`；阶段 2 拉起的命令行**不能**再带阶段参数（否则自我循环）；
   `is_system_identity` 的中英文输出；`_script_path` 的两种情况（argv[0] 是 `-c` → 退回
   `main.py`；argv[0] 是真实 .py → 原样使用）；`--dry-run` 不执行任何命令。
-- GUI：文件菜单里必须存在「以 SYSTEM 重启」。
+- GUI：文件菜单第 3 项必须是 cascade「尝试提权」，其下第一项「以 SYSTEM 重启」。
 
 ### 6. 本版未能在本机验证的
 
@@ -5775,7 +5775,7 @@ CreateProcessAsUser(lpDesktop="winsta0\default")  ← 要 SeAssignPrimaryToken /
 
 | 入口 | 用法 | 需要 |
 | --- | --- | --- |
-| GUI | 菜单 **文件 → 以 TrustedInstaller 重启** | 管理员（确认框会列出两阶段计划） |
+| GUI | 菜单 **文件 → 尝试提权 → 以 TrustedInstaller 重启** | 管理员（确认框会列出两阶段计划） |
 | CLI | `python main.py --elevate-system --as ti` | 管理员 |
 | probe | `python main.py --elevate-system --as ti --probe` | 管理员；**只验令牌，不拉窗口** |
 
@@ -5824,7 +5824,7 @@ TI 服务起来后会自己退（CBS 空闲后约 10 分钟），这不影响已
 | `platform/win/trusted.py`（新） | TI 专属：`sc_*_argv`、`parse_pid`、`service_running`、`acquire`（拉起服务并复制令牌）、`relaunch`、`run_probe` |
 | `platform/win/elevate.py` | 变成「两个目标身份」的编排：`normalize_target` / `task_name_for` / `describe(target)` / `run_stage1(target)` / `run_stage2(target, probe)`；任务名分 `OsEasyToolKit_System` 与 `OsEasyToolKit_Trusted`，互不覆盖 |
 | `main.py` | `--elevate-system [--as system\|ti] [--dry-run\|--probe]`，内部 `--elevate-stage2 [--as ti]` |
-| `shell/menu.py` | 文件菜单两项：以 SYSTEM 重启 / 以 TrustedInstaller 重启（共用 `restart_as(app, target)`） |
+| `shell/menu.py` | 文件菜单 → **尝试提权** 二级菜单：两项（SYSTEM / TrustedInstaller），共用 `restart_as(app, target)` |
 
 新模块在**模块级不加载任何 DLL**（`ctypes.WinDLL` 都在函数里），所以 Linux 上照样能 import，
 纯逻辑（命令拼接、PID 解析、身份判定）也就能单测。
@@ -5845,7 +5845,7 @@ TI 服务起来后会自己退（CBS 空闲后约 10 分钟），这不影响已
 - 四个特权一个不缺：`SeDebug` / `SeTcb` / `SeAssignPrimaryToken` /
   `SeIncreaseQuota`；
 - `describe(target=ti)` 里两阶段都在，probe 模式不提 `winsta0`（不拉窗口）；
-- GUI：文件菜单里「以 SYSTEM 重启」必须排在「以 TrustedInstaller 重启」之前。
+- GUI：二级菜单里两项的顺序是「以 SYSTEM 重启」→「以 TrustedInstaller 重启」（从低到高）。
 
 ### 8. 本版未能在本机验证的
 
@@ -5865,3 +5865,43 @@ TI 服务起来后会自己退（CBS 空闲后约 10 分钟），这不影响已
 - **probe 的输出编码**：`whoami /all` 走重定向时按控制台代码页写盘，中文系统常是 936；代码里
   按 utf-8 → mbcs → utf-16 逐个试，真实机器的落盘编码没验。
 - **提权后的窗口与旧窗口并存**：和 1.28.8 一样，旧窗口不会自动关。
+
+## 84. 提权入口收进「文件 → 尝试提权」二级菜单（1.28.10）
+
+> 把提权功能放到左上角的文件菜单里——尝试提权（2级菜单选择两种权限）
+
+以前是文件菜单里平铺两条（以 SYSTEM 重启 / 以 TrustedInstaller 重启）：占位置，又容易点错。
+现在收成一级一条、二级两种权限：
+
+```text
+文件
+ ├ 保存当前页日志                    Ctrl+S
+ ├ 打开日志目录
+ ├ 尝试提权 ▸
+ │            ├ 以 SYSTEM 重启              NT AUTHORITY\SYSTEM
+ │            └ 以 TrustedInstaller 重启    NT SERVICE\TrustedInstaller
+ ├ ────────────────────
+ └ 退出                              Ctrl+Q
+```
+
+要点：
+
+- 一级菜单只有「尝试提权」一条；菜单名与条目都写成常量（`ELEV_MENU_LABEL`、`ELEV_ITEMS`），
+  顺序就是权限从低到高，测试直接读这两个常量，不再靠散落的字符串对齐；
+- 两条命令仍走同一个 `restart_as(app, target)`：检查前提（已是目标身份 / 不是管理员）→ 弹确认框
+  列出两阶段完整计划 → 后台 `--elevate-system [--as ti]`；
+- 二级菜单两条都是普通 command，没有 tearoff 虚线项，也不插分隔线（只有两项，插线反而更乱）；
+- 快捷键不变（Ctrl+S / Ctrl+Q / F5）。提权**故意不给快捷键**：它会开一个新窗口，误触的代价太大。
+
+### 测试
+
+- GUI 场景直接读菜单结构：文件菜单第 3 项类型必须是 `cascade`、标签等于
+  `ELEV_MENU_LABEL`，展开后恰好两条 command、顺序与 `ELEV_ITEMS` 一致；
+- `test_local_trusted_elevation` 里再钉一遍常量与 `elevate.TARGET_SYSTEM` /
+  `TARGET_TI` 的对应关系（菜单里的身份串必须是 elevate 认得的）。
+
+### 本版未能在本机验证的
+
+- 二级菜单在 Windows 上是**系统原生绘制**（Tk 的 tkMenu 走 uxtheme），本机截图（X11 + clam）
+  只能证明层级与文案，子菜单箭头、悬停高亮的实际观感没在 Windows 上看过。
+- 无人登录/已提权的分支只在代码里，仍未真机执行 —— 与 1.28.8 / 1.28.9 的未验项相同。

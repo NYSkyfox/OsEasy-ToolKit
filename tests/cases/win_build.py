@@ -242,6 +242,11 @@ def test_local_trusted_elevation():
     assert E.run_stage1(target=E.TARGET_TI, dry_run=True, log=seen.append) == 0
     assert any("DuplicateTokenEx" in line for line in seen), seen
 
-    # 界面入口存在（装配在 shell/menu.py）
-    from oseasy_toolkit.app.gui.shell.menu import restart_as, restart_as_trusted
-    assert callable(restart_as) and callable(restart_as_trusted)
+    # 界面入口：二级菜单「尝试提权」下挂两种身份（装配在 shell/menu.py）
+    from oseasy_toolkit.app.gui.shell import menu as M
+    assert M.ELEV_MENU_LABEL == "尝试提权"
+    assert [label for _target, label in M.ELEV_ITEMS] == ["以 SYSTEM 重启",
+                                                          "以 TrustedInstaller 重启"]
+    # 条目里的身份必须是 elevate 认得的两个常量，顺序从低到高
+    assert [target for target, _label in M.ELEV_ITEMS] == [E.TARGET_SYSTEM, E.TARGET_TI]
+    assert callable(M.restart_as) and callable(M.restart_as_trusted)

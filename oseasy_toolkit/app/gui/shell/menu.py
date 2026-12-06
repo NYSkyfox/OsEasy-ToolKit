@@ -20,7 +20,7 @@ from oseasy_toolkit.version import __version__
 
 __all__ = ['build_menu', 'bind_shortcuts', 'save_current_log', 'open_log_dir',
            'refresh_current', 'show_shortcuts', 'show_about',
-           'restart_as', 'restart_as_system', 'restart_as_trusted']
+           'restart_as', 'restart_as_system', 'restart_as_trusted', 'ELEV_MENU_LABEL']
 
 #: 页面上可能挂着日志面板的属性名（各页历史写法不一）
 _LOG_ATTRS = ('log', 'panel', 'pane', 'agent_panel')
@@ -28,6 +28,12 @@ _LOG_ATTRS = ('log', 'panel', 'pane', 'agent_panel')
 
 #: 目标身份 → 界面文案（确认框标题与提示里用）
 _TARGET_TEXT = {'system': 'SYSTEM', 'ti': 'TrustedInstaller'}
+
+#: 文件菜单里那个二级菜单的名字（1.28.10 起两级身份都收在它下面）
+ELEV_MENU_LABEL = '尝试提权'
+
+#: 二级菜单的条目，顺序即界面顺序：(身份, 标签)
+ELEV_ITEMS = (('system', '以 SYSTEM 重启'), ('ti', '以 TrustedInstaller 重启'))
 
 
 def restart_as(app, target='system'):
@@ -86,9 +92,12 @@ def build_menu(app):
     m_file.add_command(label='保存当前页日志', accelerator='Ctrl+S',
                        command=lambda: save_current_log(app))
     m_file.add_command(label='打开日志目录', command=lambda: open_log_dir(app))
-    m_file.add_command(label='以 SYSTEM 重启', command=lambda: restart_as_system(app))
-    m_file.add_command(label='以 TrustedInstaller 重启',
-                       command=lambda: restart_as_trusted(app))
+    # 提权收进二级菜单：一级菜单只留一个入口，避免同名的两条一直排在那儿
+    m_elev = tk.Menu(m_file, tearoff=False)
+    for target, label in ELEV_ITEMS:
+        m_elev.add_command(label=label,
+                           command=lambda t=target: restart_as(app, t))
+    m_file.add_cascade(label=ELEV_MENU_LABEL, menu=m_elev)
     m_file.add_separator()
     m_file.add_command(label='退出', accelerator='Ctrl+Q', command=app.on_close)
     menubar.add_cascade(label='文件', menu=m_file)

@@ -151,7 +151,7 @@ CVE-2026-69451 的受影响区间、以及该走哪条路。真正换身份没�
 
 ### A 本机 GUI 以 SYSTEM 运行（管理员起步，不需要漏洞）
 
-> **1.28.8 已实现**：`platform/win/elevate.py` 的两阶段引导 + 菜单「以 SYSTEM 重启」；下面的设计保留作为对照，**尚未在真机上验过**。
+> **1.28.8 已实现**：`platform/win/elevate.py` 的两阶段引导 + 菜单「文件 → 尝试提权 → 以 SYSTEM 重启」（1.28.10 收进二级菜单）；下面的设计保留作为对照，**尚未在真机上验过**。
 
 不能直接用 `schtasks /ru SYSTEM` 或建服务：那会落到**会话 0**，界面根本看不见
 （和抓屏卡住是同一个原因，见第 7 条）。可行做法：
@@ -165,7 +165,7 @@ CVE-2026-69451 的受影响区间、以及该走哪条路。真正换身份没�
 
 ### A2 本机 GUI 以 TrustedInstaller 运行（1.28.9 已实现，待真机验证）
 
-> `platform/win/trusted.py` + 菜单「以 TrustedInstaller 重启」+ `--as ti` / `--probe`。
+> `platform/win/trusted.py` + 菜单「文件 → 尝试提权 → 以 TrustedInstaller 重启」+ `--as ti` / `--probe`。
 > 上半段仍走 A 那条「管理员 → SYSTEM」的计划任务，只是阶段 2 换的令牌不同。
 
 比 SYSTEM 多出来的必要性：CBS / `Windows\servicing` / WinSxS 的 ACL 里写的是

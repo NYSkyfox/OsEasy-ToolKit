@@ -50,12 +50,17 @@ def run(app):
             _file_labels.append('---')
     assert _file_labels[:2] == ['保存当前页日志', '打开日志目录'], _file_labels
     assert _file_labels[-1] == '退出', _file_labels
-    # 1.28.8：本工具自身提权到 SYSTEM 的入口（阶段 1 + 阶段 2，见 platform/win/elevate.py）
-    assert '以 SYSTEM 重启' in _file_labels, _file_labels
-    # 1.28.9：再高一级——复制 TrustedInstaller 的令牌（见 platform/win/trusted.py）
-    assert '以 TrustedInstaller 重启' in _file_labels, _file_labels
-    assert _file_labels.index('以 SYSTEM 重启') < _file_labels.index('以 TrustedInstaller 重启'), \
-        _file_labels
+    # 1.28.10：提权收进二级菜单——一级菜单里只有一个「尝试提权」
+    from oseasy_toolkit.app.gui.shell import menu as _emenu
+    assert _file_labels[2] == _emenu.ELEV_MENU_LABEL == '尝试提权', _file_labels
+    assert _file_menu.type(2) == 'cascade', _file_menu.type(2)
+    _elev_menu = app.nametowidget(_file_menu.entrycget(2, 'menu'))
+    _elev_count = _elev_menu.index('end') + 1
+    _elev_labels = [_elev_menu.entrycget(_i, 'label') for _i in range(_elev_count)]
+    # 两种权限，顺序 = 从低到高（SYSTEM 在前，TrustedInstaller 在后）
+    assert _elev_labels == ['以 SYSTEM 重启', '以 TrustedInstaller 重启'], _elev_labels
+    assert [_elev_menu.type(_i) for _i in range(_elev_count)] == ['command', 'command'], \
+        '二级菜单不该有 tearoff 项或分隔线'
     _help_labels = []
     for _index in range(_help_menu.index('end') + 1):
         try:

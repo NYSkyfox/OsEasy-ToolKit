@@ -15,13 +15,13 @@ APP_NAME = "OsEasy-ToolKit"
 APP_NAME_CN = "OsEasy 教学系统工具箱"
 
 #: 版本号：本项目唯一的版本定义
-VERSION = "1.28.9"
+VERSION = "1.28.10"
 
 #: 版本日期（发版当天，格式 YYYY-MM-DD）
 VERSION_DATE = "2026-12-06"
 
 #: 版本代号（可选，一句话概括本次发版的重点）
-VERSION_CODENAME = "TrustedInstaller"
+VERSION_CODENAME = "提权子菜单"
 
 #: 作者 / 维护者
 AUTHOR = "NYskyfox"
