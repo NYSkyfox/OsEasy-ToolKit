@@ -294,7 +294,7 @@ def run_one(script):
     cmd = ["xvfb-run"] + XVFB_ARGS + [sys.executable,
                                       os.path.join(ROOT, "tools", "dev", script)]
     # 截图时不起悬停提示：xvfb 指针固定停在 (0,0)，底栏会显示那一个控件的说明，
-    # 每张图各不相同；统一显示「就绪 · 主题 · Python」更好读（功能见 README §61）。
+    # 每张图各不相同；统一显示「就绪 · 主题 · Python」更好读（功能见 docs/CHANGELOG.md §61）。
     env = dict(os.environ, OSEASY_SCREENSHOT="1")
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env)
     tail = (proc.stdout or "").strip().splitlines()[-1:] or [(

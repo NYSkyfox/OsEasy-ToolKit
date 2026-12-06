@@ -40,7 +40,7 @@ WAIT_S_DEFAULT = "120"
 #: 载荷目录（相对仓库根）：第三方 PoC / 工具放这里，不随包内置
 PAYLOAD_DIR = "tools/payloads"
 
-#: 借 CVE-2026-69451 提权用的 PoC 文件名（来源见 README §81）
+#: 借 CVE-2026-69451 提权用的 PoC 文件名（来源见 docs/CHANGELOG.md §81）
 FASTPROX_POC = "fastprox_eop.exe"
 
 #: 「SYSTEM 执行」对话框里的默认命令（先用它验证提权是否成功）

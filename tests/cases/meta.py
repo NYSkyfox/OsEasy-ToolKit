@@ -233,6 +233,38 @@ def test_package_scope():
 
 
 
+def test_doc_section_links():
+    """README 与 CHANGELOG 的 §编号引用必须落在存在的那一节（1.28.14 拆分后）。"""
+    import io
+    import re
+
+    readme = io.open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+    chan = io.open(os.path.join(ROOT, "docs", "CHANGELOG.md"), encoding="utf-8").read()
+
+    def nums(text):
+        return set(int(n) for n in re.findall(r"^## (\d+)\. ", text, re.M))
+
+    rn, cn = nums(readme), nums(chan)
+    assert rn == set(range(1, 18)), sorted(rn)
+    assert cn and min(cn) == 18, sorted(cn)[:3]
+    assert len(cn) == max(cn) - 17, (len(cn), max(cn))
+
+    broken = []
+    for n in re.findall(r"(?<!CHANGELOG )§(\d+)", readme):
+        if int(n) not in rn:
+            broken.append("README 裸 §" + n)
+    for n in re.findall(r"CHANGELOG §(\d+)", readme):
+        if int(n) not in cn:
+            broken.append("README→CHANGELOG §" + n)
+    for n in re.findall(r"README §(\d+)", chan):
+        if int(n) not in rn:
+            broken.append("CHANGELOG→README §" + n)
+    for n in re.findall(r"(?<!README )§(\d+)", chan):
+        if int(n) not in cn:
+            broken.append("CHANGELOG 裸 §" + n)
+    assert not broken, broken
+
+
 def test_ci_assets():
     """CI 资产自检：工作流能解析、只用 pwsh、脚本无 BOM 隐患。
 
