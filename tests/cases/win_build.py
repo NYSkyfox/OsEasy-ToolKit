@@ -156,3 +156,92 @@ def test_local_system_elevation():
     from oseasy_toolkit.app.gui.shell.menu import restart_as_system
     assert callable(restart_as_system)
 
+
+def test_local_trusted_elevation():
+    """本工具提到 TrustedInstaller 的编排（1.28.9）。
+
+    TI 比 SYSTEM 高一级：CBS / WinSxS / Windows\servicing 的 ACL 里写的是
+    NT SERVICE\TrustedInstaller。它是手动启动的服务、令牌在会话 0，所以链路是
+    「管理员 → SYSTEM → 复制 TI 令牌 → 改会话 → 拉起」，再配一条不依赖窗口的 probe。
+    这里钉住：任务名与 SYSTEM 分开、--as ti 只出现在阶段 2、sc/pid/身份解析、probe 形态。
+    """
+    import subprocess
+    from oseasy_toolkit.platform.win import elevate as E
+    from oseasy_toolkit.platform.win import trusted as T
+
+    # 两个目标身份：任务名必须分开，否则先跑的会被后跑的 /f 覆盖掉
+    assert E.TASK_NAME != E.TASK_NAME_TI
+    assert E.task_name_for(E.TARGET_TI) == E.TASK_NAME_TI
+    assert E.task_name_for(E.TARGET_SYSTEM) == E.TASK_NAME
+    for alias in ("ti", "TRUSTED", "TrustedInstaller", "trusted-installer"):
+        assert E.normalize_target(alias) == E.TARGET_TI, alias
+    for junk in (None, "", "system", "who knows"):
+        assert E.normalize_target(junk) == E.TARGET_SYSTEM, junk
+    assert E.target_label(E.TARGET_TI) == "TrustedInstaller"
+
+    # 阶段 1 永远以 SYSTEM 跑（TI 那一步在阶段 2 里做），但任务名与参数要带上目标
+    argv = E.task_create_argv(r"C:\py\pythonw.exe", r"C:\app\main.py",
+                              target=E.TARGET_TI)
+    text = subprocess.list2cmdline(argv)
+    assert "/ru SYSTEM" in text and "/rl HIGHEST" in text, text
+    assert "--as ti" in text, text
+    assert E.TASK_NAME_TI in text and E.TASK_NAME not in text, text
+    # SYSTEM 路线保持原样：命令行里不出现 --as
+    plain = subprocess.list2cmdline(E.task_create_argv("py.exe", "main.py"))
+    assert "--as" not in plain, plain
+
+    # 阶段 2 拉起的是 GUI：两种目标都不能再带阶段参数（否则自我循环）
+    gui = " ".join(E.stage2_argv("py.exe", "main.py"))
+    assert "--elevate-stage2" not in gui and "--as" not in gui, gui
+
+    # 身份判定：TI 与 SYSTEM 不能互相误判
+    assert T.is_ti_identity("nt service\\trustedinstaller")
+    assert T.is_ti_identity("NT SERVICE\\TrustedInstaller\n")
+    assert not T.is_ti_identity("nt authority\\system")
+    assert not E.is_system_identity("nt service\\trustedinstaller")
+    assert E.already_there(E.TARGET_TI, "nt service\\trustedinstaller")
+    assert not E.already_there(E.TARGET_TI, "nt authority\\system")
+    assert E.already_there(E.TARGET_SYSTEM, "nt authority\\system")
+    assert not E.already_there(E.TARGET_SYSTEM, "nt service\\trustedinstaller")
+
+    # sc queryex：在跑（有 PID）/ 没在跑（PID 0）/ 空输出
+    running = ("SERVICE_NAME: TrustedInstaller\n"
+               "        TYPE               : 10  WIN32_OWN_PROCESS\n"
+               "        STATE              : 4  RUNNING\n"
+               "        PID                : 4321\n")
+    stopped = "        STATE              : 1  STOPPED\n        PID                : 0\n"
+    assert T.parse_pid(running) == 4321
+    assert T.parse_pid(stopped) == 0
+    assert T.parse_pid("") == 0
+    assert T.service_running(running) and not T.service_running(stopped)
+    assert T.sc_query_argv()[-1] == T.TI_SERVICE
+    assert T.sc_start_argv()[:2] == ["sc.exe", "start"]
+    assert T.sc_stop_argv()[:2] == ["sc.exe", "stop"]
+
+    # probe：cmd.exe /c 且不加引号（cmd 对 /c 后面的引号有自己的剥离规则）
+    pargv = T.probe_argv()
+    assert pargv[0] == "cmd.exe" and pargv[1] == "/c", pargv
+    assert "whoami /all" in pargv[2] and T.PROBE_OUT in pargv[2], pargv
+    assert '"' not in pargv[2], pargv
+    assert T.probe_log_path("/tmp/x").startswith("/tmp/x"), T.probe_log_path("/tmp/x")
+    # 复制令牌/改会话要的特权一个都不能少
+    for name in ("SeDebugPrivilege", "SeTcbPrivilege", "SeAssignPrimaryTokenPrivilege",
+                 "SeIncreaseQuotaPrivilege"):
+        assert name in T.PRIVILEGES, name
+
+    # 给人看的计划：两阶段 + 复制令牌 + 两种模式各自的落点
+    plan = E.describe(E.TARGET_TI, dry_run=True)
+    assert "阶段 1" in plan and "阶段 2" in plan and "dry-run" in plan, plan
+    assert "DuplicateTokenEx" in plan and "TrustedInstaller" in plan, plan
+    assert E.TASK_NAME_TI in plan, plan
+    probe_plan = E.describe(E.TARGET_TI, dry_run=True, probe=True)
+    assert "whoami /all" in probe_plan and "winsta0" not in probe_plan, probe_plan
+
+    # dry-run 只打印，不执行；TI 路线的计划里必须有复制令牌那一步
+    seen = []
+    assert E.run_stage1(target=E.TARGET_TI, dry_run=True, log=seen.append) == 0
+    assert any("DuplicateTokenEx" in line for line in seen), seen
+
+    # 界面入口存在（装配在 shell/menu.py）
+    from oseasy_toolkit.app.gui.shell.menu import restart_as, restart_as_trusted
+    assert callable(restart_as) and callable(restart_as_trusted)

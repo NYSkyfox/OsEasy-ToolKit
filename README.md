@@ -5720,3 +5720,148 @@ Winmgmt 堆地址泄露与假对象回收 → 在 Winmgmt（SYSTEM）里执行�
 - **`lpDesktop` 与窗口站权限**：`winsta0\\default` 通常可写，但某些加固策略会拒绝，未测。
 - **pythonw.exe 是否存在**：代码里做了「不存在就退回 python.exe」的兜底，但没在真实安装上验证。
 - 提权后的窗口与旧窗口会**同时存在**（旧窗口不会被自动关掉），是否要自动退出旧实例未定。
+## 83. 再上一级：TrustedInstaller（1.28.9）
+
+> 能否再进阶一点？直接提到 trustadedinstaller？
+
+能。SYSTEM 之上还有两个层次：一个是 `NT SERVICE\TrustedInstaller`（Windows 模块安装器），
+另一个是 PPL 保护进程（`winlogon.exe`、`csrss.exe` 等）。后者靠复制令牌拿不到（管理员连
+`OpenProcess` 都会被拒），前者可以 —— 所以 TI 就是「不动内核、不关 PPL」能拿到的最高一级。
+
+### 1. 为什么 SYSTEM 还不够
+
+Windows 里有一批 ACL 写的既不是 Administrators 也不是 LocalSystem，而是 TI 的服务账户。
+拿 SYSTEM 去碰这些地方照样是「拒绝访问」：
+
+| 位置 | 典型现象 |
+| --- | --- |
+| `C:\Windows\WinSxS\...` | 组件存储里的目录读得到、改不了 |
+| `C:\Windows\servicing\Packages` | CBS 的包清单，SYSTEM 只读 |
+| `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing` | 写键值被拒 |
+| 部分 TI 拥有的服务项 | `sc config` 报 5 |
+
+这些正是「改系统组件 / 替换系统文件」类操作要碰的地方，所以工具箱到 SYSTEM 就停在那儿了。
+
+### 2. 怎么拿：复制令牌，不抢进程
+
+TI 是**手动启动**的服务（`StartType = DEMAND_START`），平时根本没在跑，没有现成进程可抢。
+流程是「先把它拉起来，再复制它的令牌」：
+
+```text
+sc start TrustedInstaller        →  服务起来后 sc queryex 里才有 PID
+sc queryex TrustedInstaller      →  解析 "PID : 4321"
+OpenProcess(4321)                →  PROCESS_QUERY_INFORMATION   ← 要 SeDebugPrivilege
+OpenProcessToken(..., TOKEN_ALL_ACCESS)
+DuplicateTokenEx(TokenPrimary)   →  得到一份 TI 的主令牌
+SetTokenInformation(TokenSessionId=控制台会话)   ← 要 SeTcbPrivilege
+CreateProcessAsUser(lpDesktop="winsta0\default")  ← 要 SeAssignPrimaryToken / SeIncreaseQuota
+```
+
+两个关键点：
+
+1. **令牌的会话号是 0**（服务都在会话 0），不改就会得到一个「看不见窗口」的进程，所以
+   `SetTokenInformation` 那一步省不掉；
+2. `SeTcbPrivilege` **不在管理员令牌里**，只有 SYSTEM 才有 —— 所以前半段仍然是 1.28.8 那条
+   「管理员 → 计划任务 → SYSTEM」，到阶段 2 才去复制 TI 令牌：
+
+```text
+管理员 →(计划任务)→ SYSTEM →(复制令牌)→ TrustedInstaller
+```
+
+这件事用 `schtasks /ru TrustedInstaller` 做不到：`/ru` 只接受真实账户，TI 是虚拟服务
+账户，建任务会被直接拒绝。
+
+### 3. 三个入口
+
+| 入口 | 用法 | 需要 |
+| --- | --- | --- |
+| GUI | 菜单 **文件 → 以 TrustedInstaller 重启** | 管理员（确认框会列出两阶段计划） |
+| CLI | `python main.py --elevate-system --as ti` | 管理员 |
+| probe | `python main.py --elevate-system --as ti --probe` | 管理员；**只验令牌，不拉窗口** |
+
+`--dry-run` 对两种目标都可用，只打印将要执行的命令：
+
+```text
+python main.py --elevate-system --as ti --dry-run
+```
+
+### 4. 为什么单独给一条 probe 路线
+
+「进程起来了」和「窗口出现了」是两件事。阶段 2 里 `CreateProcessAsUser` 成功只说明进程创建
+成功；窗口能不能落到可见桌面上，还取决于 `winsta0\default` 的 ACL 认不认 TI 这个 SID。
+这一条在本机 Linux 上无法验证，所以拆出一条只验身份的路线：
+
+```text
+以 TI 令牌执行：cmd.exe /c whoami /all > C:\Windows\Temp\oe_ti_probe.txt
+读回后：账户行是 nt service\trustedinstaller → 判定 是
+完整输出另存：logs/trusted_probe-20261206-113000.log
+```
+
+先跑 probe 成功、再点菜单，才能把「令牌对了」和「窗口没出来」两件事分开，不然只能猜。
+
+### 5. 失败码与对应动作
+
+| 阶段 2 返回 | 含义 | 先看什么 |
+| --- | --- | --- |
+| 3 | 不是以 SYSTEM 运行 | 是不是手工跑了 `--elevate-stage2`；应走阶段 1 |
+| 4 | 没有控制台会话 | 是不是没人在本机登录（远程桌面只连不登录也算没有） |
+| 5 | 拿不到 TI 令牌 | `sc start` 是否成功、`sc queryex` 里 PID 是否仍为 0、SeDebug 是否生效 |
+| 7 | 改令牌会话失败 | 缺 `SeTcbPrivilege`，或被组策略拦 |
+| 8 | `CreateProcessAsUser` 失败 | 令牌不是主令牌（`DuplicateTokenEx` 参数），或窗口站 ACL 不接受 |
+| 9 | probe 读不到输出文件 | `C:\Windows\Temp` 是否可写、杀软是否拦了重定向 |
+
+常见 `sc` 返回码：`1056`＝服务已在运行（无害，继续取 PID）；`1053`＝服务没能在限定
+时间内启动；`5`＝拒绝访问（没走管理员/SYSTEM）。
+
+TI 服务起来后会自己退（CBS 空闲后约 10 分钟），这不影响已拉起的进程 —— 令牌是复制品，不是借来的
+句柄。想立刻还原：`sc.exe stop TrustedInstaller`。
+
+### 6. 落地清单
+
+| 文件 | 内容 |
+| --- | --- |
+| `platform/win/token.py`（新） | 令牌原语：`open_process_token` / `duplicate_primary` / `set_session` / `launch` / `wait` / `enable_privileges`。两种身份共用，1.28.8 那 90 行内联 ctypes 也搬进来了 |
+| `platform/win/trusted.py`（新） | TI 专属：`sc_*_argv`、`parse_pid`、`service_running`、`acquire`（拉起服务并复制令牌）、`relaunch`、`run_probe` |
+| `platform/win/elevate.py` | 变成「两个目标身份」的编排：`normalize_target` / `task_name_for` / `describe(target)` / `run_stage1(target)` / `run_stage2(target, probe)`；任务名分 `OsEasyToolKit_System` 与 `OsEasyToolKit_Trusted`，互不覆盖 |
+| `main.py` | `--elevate-system [--as system\|ti] [--dry-run\|--probe]`，内部 `--elevate-stage2 [--as ti]` |
+| `shell/menu.py` | 文件菜单两项：以 SYSTEM 重启 / 以 TrustedInstaller 重启（共用 `restart_as(app, target)`） |
+
+新模块在**模块级不加载任何 DLL**（`ctypes.WinDLL` 都在函数里），所以 Linux 上照样能 import，
+纯逻辑（命令拼接、PID 解析、身份判定）也就能单测。
+
+### 7. 测试
+
+`test_local_trusted_elevation` 钉住这些点：
+
+- 两个任务名必须不同（否则 `/f` 会把另一个覆盖掉），以及 `task_name_for` 的映射；
+- 阶段 1 **永远**是 `/ru SYSTEM`，要 TI 时只多一个 `--as ti`；SYSTEM 路线的命令行里
+  不许出现 `--as`；
+- 阶段 2 拉起的 GUI 不能再带 `--elevate-stage2`（否则自我循环，1.28.8 的老坑）；
+- `is_ti_identity` 与 `is_system_identity` 不互相误判（`nt service\trustedinstaller`
+  不能被当成 SYSTEM）；
+- `sc queryex` 三种输入（在跑 4321 / 没在跑 0 / 空串）的 PID 解析与 `RUNNING` 判定；
+- `probe_argv` 的形态：`cmd.exe /c whoami /all > ...`，且**不加引号**（cmd 对 `/c`
+  后面的引号有自己的剥离规则，路径里没空格时加引号反而把转义弄坏）；
+- 四个特权一个不缺：`SeDebug` / `SeTcb` / `SeAssignPrimaryToken` /
+  `SeIncreaseQuota`；
+- `describe(target=ti)` 里两阶段都在，probe 模式不提 `winsta0`（不拉窗口）；
+- GUI：文件菜单里「以 SYSTEM 重启」必须排在「以 TrustedInstaller 重启」之前。
+
+### 8. 本版未能在本机验证的
+
+- **整条 TI 链路没在 Windows 上跑过**：本机是 Linux，验证到的是命令拼接、PID/身份解析、
+  `--dry-run`、菜单装配与测试断言。`sc start` → `OpenProcess` →
+  `DuplicateTokenEx` → `SetTokenInformation` → `CreateProcessAsUser` 全是代码路径，
+  没有执行证据。
+- **TI 服务的启动时序**：`sc start` 返回成功不代表 PID 立刻可见，代码里轮询 12 次 × 0.5 s；
+  真机上 CBS 忙的时候可能更慢。
+- **`winsta0\default` 的 ACL**：TI 令牌里有没有能让窗口站接受的组（我按「有 Administrators」
+  推断的），没验证。窗口不出来时先用 probe 路线确认令牌，再考虑给窗口站加 ACE —— 那一步要在会话 1
+  里做，阶段 2 在会话 0 够不到，**没有实现**。
+- **`SetTokenInformation` 对 TI 令牌**：TI 令牌的 Mandatory Label 比 SYSTEM 还高，改会话号
+  是否被额外校验，未测。
+- **杀软/EDR**：复制 TI 令牌是典型的高危动作，`DuplicateTokenEx` 那一跳被拦的可能性不小，
+  报错只会给错误码，不会告诉你「被拦了」。
+- **probe 的输出编码**：`whoami /all` 走重定向时按控制台代码页写盘，中文系统常是 936；代码里
+  按 utf-8 → mbcs → utf-16 逐个试，真实机器的落盘编码没验。
+- **提权后的窗口与旧窗口并存**：和 1.28.8 一样，旧窗口不会自动关。

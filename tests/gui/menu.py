@@ -52,6 +52,10 @@ def run(app):
     assert _file_labels[-1] == '退出', _file_labels
     # 1.28.8：本工具自身提权到 SYSTEM 的入口（阶段 1 + 阶段 2，见 platform/win/elevate.py）
     assert '以 SYSTEM 重启' in _file_labels, _file_labels
+    # 1.28.9：再高一级——复制 TrustedInstaller 的令牌（见 platform/win/trusted.py）
+    assert '以 TrustedInstaller 重启' in _file_labels, _file_labels
+    assert _file_labels.index('以 SYSTEM 重启') < _file_labels.index('以 TrustedInstaller 重启'), \
+        _file_labels
     _help_labels = []
     for _index in range(_help_menu.index('end') + 1):
         try:

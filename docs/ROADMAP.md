@@ -163,6 +163,29 @@ CVE-2026-69451 的受影响区间、以及该走哪条路。真正换身份没�
 **验收**：点「以 SYSTEM 重启」后，标题栏/日志显示 `nt authority\system`，界面仍在可见桌面；
 随后一个 SYSTEM-only 操作（例如读 `C:\Windows\System32\config\SAM` 的备份）能成功。
 
+### A2 本机 GUI 以 TrustedInstaller 运行（1.28.9 已实现，待真机验证）
+
+> `platform/win/trusted.py` + 菜单「以 TrustedInstaller 重启」+ `--as ti` / `--probe`。
+> 上半段仍走 A 那条「管理员 → SYSTEM」的计划任务，只是阶段 2 换的令牌不同。
+
+比 SYSTEM 多出来的必要性：CBS / `Windows\servicing` / WinSxS 的 ACL 里写的是
+`NT SERVICE\TrustedInstaller`，SYSTEM 也进不去。做法是「复制它的令牌」而不是「抢它的进程」：
+
+1. TI 是**手动启动**的服务，先 `sc start TrustedInstaller` 并轮询 `sc queryex` 拿 PID；
+2. `OpenProcess` + `OpenProcessToken` + `DuplicateTokenEx(TokenPrimary)`（要 SeDebug）；
+3. 令牌会话是 0，`SetTokenInformation(TokenSessionId=控制台会话)`（要 SeTcb）；
+4. `CreateProcessAsUser(lpDesktop="winsta0\\default")`（要 SeAssignPrimaryToken/SeIncreaseQuota）。
+
+**验收两条**（分开验，先验令牌再验窗口）：
+- `python main.py --elevate-system --as ti --probe` → `logs/trusted_probe-*.log` 里 `whoami /all`
+  的账户行是 `nt service\trustedinstaller`；
+- 菜单「以 TrustedInstaller 重启」→ 新窗口里 `whoami` 是 TI，且能打开 `C:\Windows\WinSxS\` 下
+  的目录（SYSTEM 打开会拒绝访问）。
+
+**已知风险**：TI 令牌的组里没有交互式用户的桌面权限，`winsta0\default` 的 ACL 若不接受这个
+SID，进程会起来但没有窗口 —— 所以先跑 probe 路线；失败时再考虑给窗口站加 ACE（需在会话 1
+里做，阶段 2 在会话 0 够不到，暂未实现）。
+
 **已知失败模式**：UAC 未提权（拿不到 winlogon 句柄）、杀软拦令牌复制、PPL 保护（1809+ 默认开启）。
 
 ### B 目标机：把 Agent 自己换成 SYSTEM 并保持同一条连接
