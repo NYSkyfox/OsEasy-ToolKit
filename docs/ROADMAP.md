@@ -139,3 +139,35 @@ arp -d 192.168.1.1
 
 **为什么 1.28.6 没直接做**：这段代码只能在 Windows 上验证；一旦写错，`SHOT` 会从
 「立刻报错」变成「卡住直到超时」，比现在更糟。先把检测与文案落地，桥接按上面的顺序来。
+
+---
+
+## 8. 真正切到 SYSTEM（本机 GUI 与目标会话）
+
+**现状**：1.28.7 只做「提权自检」——告诉你当前身份、是否管理员、构建号是否落在
+CVE-2026-69451 的受影响区间、以及该走哪条路。真正换身份没做。
+
+**两条互不相干的需求**：
+
+### A 本机 GUI 以 SYSTEM 运行（管理员起步，不需要漏洞）
+
+不能直接用 `schtasks /ru SYSTEM` 或建服务：那会落到**会话 0**，界面根本看不见
+（和抓屏卡住是同一个原因，见第 7 条）。可行做法：
+
+1. `OpenProcess(winlogon.exe 的 pid)` → `OpenProcessToken` → `DuplicateTokenEx(TokenPrimary)`；
+2. 用 `CreateProcessAsUser` 带 `STARTUPINFO.lpDesktop = "winsta0\\default"` 启动本工具；
+3. 前提：管理员 + `SeDebugPrivilege`（可自行启用）、目标进程不是 PPL。
+
+**验收**：点「以 SYSTEM 重启」后，标题栏/日志显示 `nt authority\system`，界面仍在可见桌面；
+随后一个 SYSTEM-only 操作（例如读 `C:\Windows\System32\config\SAM` 的备份）能成功。
+
+**已知失败模式**：UAC 未提权（拿不到 winlogon 句柄）、杀软拦令牌复制、PPL 保护（1809+ 默认开启）。
+
+### B 目标机：把 Agent 自己换成 SYSTEM 并保持同一条连接
+
+需要监听器支持「同一主机的第二条连接」（第 7 条路线 A），或者用第 7 条路线 B 的
+「SYSTEM 侧执行单条命令 + 文件回传」。后者已经可用：文件窗格上传 + 命令终端 `EXEC`，
+只是拿不到「整条会话都是 SYSTEM」。
+
+**验收**：目标机上 9030 投放的 Agent 若是普通用户身份，点一次按钮后，新会话的 `whoami` 是
+`nt authority\system`，且旧会话不断、不重投。

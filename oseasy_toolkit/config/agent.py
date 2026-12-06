@@ -37,6 +37,17 @@ REV_PORT_DEFAULT = "4444"
 #: 等待目标回连的秒数（prefs 键 wait_s）
 WAIT_S_DEFAULT = "120"
 
+#: 载荷目录（相对仓库根）：第三方 PoC / 工具放这里，不随包内置
+PAYLOAD_DIR = "tools/payloads"
+
+#: 借 CVE-2026-69451 提权用的 PoC 文件名（来源见 README §81）
+FASTPROX_POC = "fastprox_eop.exe"
+
+#: 「SYSTEM 执行」对话框里的默认命令（先用它验证提权是否成功）
+ELEV_DEFAULT_CMD = "whoami"
+
+
 __all__ = ["PY_EXE_DEFAULT", "TARGET_MODE_DEFAULT", "MODE_CHOICES", "INTERP_DEFAULT",
            "PS_FALLBACK_DEFAULT", "HTTP_PORT_DEFAULT", "REV_PORT_DEFAULT",
-           "WAIT_S_DEFAULT"]
+           "WAIT_S_DEFAULT",
+           "PAYLOAD_DIR", "FASTPROX_POC", "ELEV_DEFAULT_CMD"]

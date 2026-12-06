@@ -23,7 +23,8 @@ from cases.catalog import *  # noqa: F401,F403
 from cases.patch import *  # noqa: F401,F403
 from cases.osconfig import *  # noqa: F401,F403
 from cases.arp import *  # noqa: F401,F403
-from cases.unlock import *  # noqa: F401,F403
+from cases.unlock import *
+from cases.win_build import *  # noqa: F401,F403
 from cases.agent import *  # noqa: F401,F403
 from cases.agent_files import *  # noqa: F401,F403
 from cases.scanning import *  # noqa: F401,F403

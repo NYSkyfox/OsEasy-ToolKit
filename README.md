@@ -5541,3 +5541,102 @@ schtasks /delete /tn OE_SHOT /f
   不再每 3 秒报同一条错；两个模板的抓屏失败都带具体原因。
 - **没做**：真正的桥接。原因写在 ROADMAP 第 7 条末尾 —— 这段代码只能在 Windows 上验证，
   写错的后果是 `SHOT` 从「立刻报错」变成「卡到超时」，比现状更糟。
+
+## 81. 「提权至 SYSTEM」：把 CVE-2026-69451 核了一遍，先落地能验的那半（1.28.7）
+
+> 新功能，给工具箱添加提权至system功能，借助一下漏洞 CVE-2026-69451
+
+### 1. 先把事实摆清（NVD / MSRC，2026-09-08 发布）
+
+| 项 | 值 |
+| --- | --- |
+| 描述 | Use after free in **Windows Management Instrumentation**（fastprox） |
+| CWE | CWE-416 |
+| CVSS 3.1 | **7.1 HIGH**，`AV:N/AC:H/PR:L/UI:R/S:U/C:H/I:H/A:H` |
+| SSVC | `exploitation: none` / `automatable: no` |
+| 受影响 | Win10 1607 / 1809 / 21H2 / 22H2，Win11 23H2 / 24H2 / 25H2 / 26H1（各有修复基线） |
+| 公开参考 | 只有 MSRC update guide 一条 |
+
+**为什么没有自己写一遍利用**（后来你把 PoC 地址给了我，见第 4 节）：
+
+1. `PR:L + UI:R + AC:H` 说的是「低权触发、需要用户交互、路径不稳定」的 UAF；NVD 的 SSVC 明确写着
+   **exploitation = none** —— 公告发布时没有任何公开利用。
+2. 公开资料里没有触发条件（哪个 WMI 命名空间/对象、怎么排堆、怎么把 UAF 变成令牌替换），
+   凭一个 CVE 编号写不出可执行的东西；硬写出来的只会是「看起来像 exploit」的假代码。
+3. 这工具是拿到机房真机上用的：假的 UAF 触发最可能的后果是**目标机蓝屏**，比不做更糟。
+
+### 2. 更该说清的一点：从管理员到 SYSTEM 根本不需要漏洞
+
+| 现状 | 可用路径 | 需要什么 |
+| --- | --- | --- |
+| 已经是 SYSTEM | 无需动作 | — |
+| 管理员、不是 SYSTEM | `schtasks /create /ru SYSTEM` / 建服务 `obj= LocalSystem` / 复制 SYSTEM 令牌 | 管理员 |
+| 普通用户 | 这一档才需要漏洞 | 有触发条件的 exp |
+
+MMPC 服务拉起的 Agent **本来就是 SYSTEM**；只有手动跑的 Agent 才可能是普通/管理员。
+所以多数现场的「提权至 SYSTEM」是「把已有管理员权限换成 SYSTEM」，公开机制就够。
+
+### 3. 本版落地了什么
+
+| 改动 | 说明 |
+| --- | --- |
+| `domain/win_build.py` | 构建号 + UBR → CVE-2026-69451 受影响判定。纯逻辑，含每个 release 的修复基线；缺 UBR / 未登记 / NVD 那行被截断，一律明确写「无法判定」，不猜 |
+| Agent 新增 `ELEV` 命令（PS 与 Python 两版模板） | 只读回 `身份\|管理员\|SYSTEM\|构建.UBR`；UBR 从注册表 `CurrentVersion` 取（`platform.version()` 没有它，而 19045.7724 与 19045.7725 是两个世界） |
+| 客户端 `Agent.elev()` | 解析成 dict；老 Agent 回 `ERR unknown command` 时抛 `AgentError`，界面提示「Agent 版本较旧」 |
+| Agent 页「提权自检」按钮 | 一次点击把身份 / 管理员 / SYSTEM / 构建号 / CVE 判定 / 可用路线写进会话日志 |
+| `features/agent/elevate.py` | PoC 编排：找临时目录 → PUTB 上传 → EXEC 执行 → GETB 读回 → 判定；命令拼接与 SYSTEM 判定都是纯函数，单测覆盖 |
+| `agent/elevui.py` + 「SYSTEM 执行」按钮 | 界面那一半：自检与执行两个入口（mixin，与 probeui 同一种做法），tab.py 因此降到 384 行 |
+
+点一次按钮，日志大概是这样：
+
+```text
+提权自检：读取身份与构建号…
+身份 lab\student · 管理员 是 · SYSTEM 否 · 构建 10.0.19045.7724
+CVE-2026-69451：Windows 10 22H2 构建 19045.7724 受影响（修复基线 19045.7725）
+当前是管理员但不是 SYSTEM：直接用 schtasks→SYSTEM 或复制 SYSTEM 令牌，不需要漏洞（见 README §81）
+```
+
+三种结论对应三条建议：已是 SYSTEM → 无需动作；管理员非 SYSTEM → 走公开机制；普通用户 → 明确写出
+「本工具不内置 exp，需要管理员或已获授权的载荷」。
+
+### 4. PoC 接进工具箱（本版新增）
+
+你给的仓库（[fj016/CVE-2026-69451-PoC](https://github.com/fj016/CVE-2026-69451-PoC)）里是现成的
+`fastprox_eop.exe`，用法 `--cmd "whoami /all" --out out.txt`。技术细节见作者博客：
+`IWbemContext` 反序列化时对 VARIANT 数组不做递归类型校验 → 藏一个假的 `VT_RECORD` → 配合
+Winmgmt 堆地址泄露与假对象回收 → 在 Winmgmt（SYSTEM）里执行命令。**标准用户就能触发**。
+
+所以没有再自己写一遍利用，而是把「一条龙」接进工具箱 —— 复用已有的三条协议命令，不新增协议：
+
+| 步骤 | 用的命令 | 说明 |
+| --- | --- | --- |
+| 找临时目录 | `EXEC echo %TEMP%` | 目标机的临时目录由它自己给（SYSTEM 与普通用户不同） |
+| 上传 PoC | `PUTB` | 落到 `%TEMP%\fastprox_eop.exe` |
+| 执行 | `EXEC "<exe>" --cmd "<cmd>" --out "<out>"` | 引号与转义由 `features/agent/elevate.py` 拼，单测钉住 |
+| 读回 | `GETB` | 拉回 `%TEMP%\oe_elev_out.txt`，判定是否出现 SYSTEM |
+
+界面入口是 Agent 页动作栏的 **「SYSTEM 执行」** 按钮：
+
+1. 先把 `fastprox_eop.exe` 放到仓库的 `tools/payloads/`（或设环境变量 `OSEASY_POC_FASTPROX`）；
+2. 点按钮 → 输入要执行的命令（默认 `whoami`）；
+3. 日志会写：上传字节数、执行了什么、以及输出里是否真的拿到了 SYSTEM。
+
+**PoC 不内置**：二进制从哪来、是否可信由你决定；工具只负责用。找不到时只写一句
+「放到 tools/payloads/」，不弹对话框（自动化场景里阻塞的对话框比一句提示难查得多）。
+
+判定规则（`looks_like_system`）：`nt authority\system`、或以 `\system` 结尾的行、或整行
+`system`。只看输出，不看返回码 —— 这个 PoC 即使失败也可能返回 0。
+### 5. 怎么验
+
+1. 投一台目标（MMPC 拉起的就是 SYSTEM）→ 点「提权自检」，日志第一行应当是 `SYSTEM 是`；
+2. 手动以普通用户跑一次 Python 版 Agent → 点按钮，应当看到 `管理员 否`；
+3. 对照目标机 `winver` / `(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR`
+   看构建号与 UBR 是否与日志一致。
+
+### 6. 未验证
+
+- `ELEV` 在两版模板里的实际执行：本机没有 Windows，只验证了模板可编译、生成的 Python Agent 过
+  `ast.parse(3.8)`、PowerShell 模板花括号 86/86 配平、`ELEV` 分支关键字齐全。
+- 真实 `whoami` 输出匹配 SYSTEM 的正则（`(?i)system$`）：`nt authority\system` 与 `计算机\SYSTEM`
+  都能命中，但本地化账户名（如 `NT AUTHORITY\SYSTEM` 的变体）没有穷举。
+- 用 `schtasks /ru SYSTEM` 真正换到 SYSTEM 的那一步：本版只给建议文字，没有按钮（见 ROADMAP 第 8 条）。

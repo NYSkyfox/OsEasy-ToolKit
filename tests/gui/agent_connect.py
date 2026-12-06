@@ -96,6 +96,20 @@ def run(app):
         filedialog.asksaveasfilename = _orig_save
     sv.v_interval.set("3")            # 恢复默认，别把偏好留给后面的场景
     sv._on_interval_change()
+
+    # ⑨ 提权自检：只读地回身份/构建号，并按 CVE-2026-69451 给结论
+    panel.elev_check()
+    _log = lambda: panel.log_page.panel.text.get("1.0", "end")  # noqa: E731
+    assert pump_until(app, lambda: "CVE-2026-69451" in _log(), timeout=8.0), _log()[-300:]
+    _text = _log()
+    assert "管理员 是" in _text, _text[-300:]
+    assert "受影响" in _text, _text[-300:]
+    assert "schtasks" in _text, _text[-300:]   # 管理员但非 SYSTEM：给出无漏洞路线
+    # ⑩ SYSTEM 执行：没有 PoC 时只写提示，不弹对话框、不阻塞
+    assert panel.btn_elev_run.cget("text") == "SYSTEM 执行"
+    panel.elev_run()
+    assert pump_until(app, lambda: "没找到" in _log(), timeout=5.0), _log()[-200:]
+    assert "fastprox_eop.exe" in _log(), _log()[-200:]
     assert pump_until(app, lambda: len(atab.tree_files.get_children()) == 3,
                       timeout=8.0), [atab.tree_files.item(r, "values")
                                      for r in atab.tree_files.get_children()]

@@ -30,6 +30,7 @@ from tkinter import ttk
 from oseasy_toolkit.config import limits
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.cmd import PRESETS
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.deployform import DeployForm
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.elevui import ElevMixin
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.facade import CurrentTargetFacade
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.probeui import ProbeMixin
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetlist import TargetList
@@ -40,7 +41,7 @@ from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetview import (STATE_TEXT,
 from oseasy_toolkit.features.agent.probe import PyProbe  # noqa: F401
 
 
-class AgentPanel(CurrentTargetFacade, ProbeMixin, ttk.Frame):
+class AgentPanel(ElevMixin, CurrentTargetFacade, ProbeMixin, ttk.Frame):
     """SYSTEM Agent 面板：可以同时投多个目标，列表里点一行切换工作区。
 
     装配层（Mmpc9030Tab）注入三项共享依赖：
@@ -96,11 +97,19 @@ class AgentPanel(CurrentTargetFacade, ProbeMixin, ttk.Frame):
                                   command=self.disconnect, state="disabled")
         self.btn_bye.grid(row=0, column=4, padx=(4, 0))
         self.btn_cancel.grid_remove()      # 平时不占位
+        # 提权自检：只读地取身份/管理员/SYSTEM/构建号，并给出 CVE-2026-69451 判定
+        self.btn_elev = ttk.Button(bar, text="提权自检", width=10,
+                                   command=self.elev_check)
+        self.btn_elev.grid(row=0, column=5, padx=(4, 0))
+        # 借 CVE-2026-69451 的 PoC 把一条命令提到 SYSTEM（需要 tools/payloads/ 里有 PoC）
+        self.btn_elev_run = ttk.Button(bar, text="SYSTEM 执行", width=11,
+                                       command=self.elev_run)
+        self.btn_elev_run.grid(row=0, column=6, padx=(4, 0))
         self.lbl_state = ttk.Label(bar, text="● 未连接", foreground="#666666")
-        self.lbl_state.grid(row=0, column=5, padx=(12, 0), sticky="w")
+        self.lbl_state.grid(row=0, column=7, padx=(12, 0), sticky="w")
         ttk.Checkbutton(bar, text="已获授权", variable=self.v_auth).grid(
-            row=0, column=6, padx=(12, 0))
-        bar.columnconfigure(5, weight=1)
+            row=0, column=8, padx=(12, 0))
+        bar.columnconfigure(7, weight=1)
 
     def _build_workspace(self):
         """主区：左侧目标列表 + 右侧工作区栈（每目标一个 TargetView）。"""

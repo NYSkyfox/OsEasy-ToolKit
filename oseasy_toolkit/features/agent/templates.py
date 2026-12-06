@@ -118,6 +118,23 @@ while ($true) {
         } catch {
             Send 'ERR ' + (B64S ($_.Exception.Message))
         }
+    } elseif ($c -eq 'ELEV') {
+        # 身份与提权判定：只读，不改任何系统状态。
+        # 回 ELEV <b64>(身份|管理员|SYSTEM|构建.UBR)，构建号取注册表 CurrentBuildNumber+UBR
+        # （platform.version() 通常没有 UBR，缺它就无法和修复基线比较）。
+        try {
+            $id = (whoami)
+            $admin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+            $sys = '0'; if ($id -match '(?i)system$') { $sys = '1' }
+            $a = '0'; if ($admin) { $a = '1' }
+            $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+            $ver = "$($cv.CurrentBuildNumber).$($cv.UBR)"
+            Send ('ELEV ' + (B64S ($id + '|' + $a + '|' + $sys + '|' + $ver)))
+        } catch {
+            $m = $_.Exception.Message
+            if (-not $m) { $m = $_.Exception.GetType().FullName }
+            Send 'ERR ' + (B64S ('elev failed: ' + $m))
+        }
     } elseif ($c -eq 'SHOT') {
         # 三处会失败，而且必须说清是哪一处（老版本只有一句 "shot failed: <原文>"，
         # 现场分不清是缺依赖、会话 0，还是桌面被锁）：

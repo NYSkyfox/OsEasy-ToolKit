@@ -192,6 +192,11 @@ class FakeAgent(object):
         self._writeline("PUTOK %d" % got)
         return True
 
+    def _cmd_elev(self, _rest):
+        # 与 INFO 同一身份；构建号取一个「受影响」的版本，便于界面演示判定结果
+        self._writeline("ELEV " + self._b64("lab\\student|1|0|10.0.19045.7724"))
+        return True
+
     def _cmd_shot(self, _rest):
         self._blob("SHOT", TINY_PNG)
         return True

@@ -308,6 +308,23 @@ class Agent(object):
             self._send("SHOT")
             return self._blob("SHOT", self._line())
 
+    def elev(self):
+        """身份与提权判定：{ident, admin, system, version}。
+
+        老版本 Agent 没有这条命令，服务端会回 ERR unknown command → 抛 AgentError，
+        调用方据此提示「Agent 版本较旧」。
+        """
+        with self.lock:
+            self._send("ELEV")
+            line = self._err(self._line())
+        if not line.startswith("ELEV "):
+            raise AgentError("ELEV 失败: %r" % (line,))
+        parts = base64.b64decode(line[5:]).decode("utf-8", "replace").split("|")
+        return {"ident": parts[0] if parts else "",
+                "admin": (parts[1] == "1") if len(parts) > 1 else False,
+                "system": (parts[2] == "1") if len(parts) > 2 else False,
+                "version": parts[3] if len(parts) > 3 else ""}
+
     def exec_cmd(self, cmd):
         with self.lock:
             self._send("EXEC " + self._b64(cmd))
