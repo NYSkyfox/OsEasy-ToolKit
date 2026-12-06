@@ -169,6 +169,8 @@ def main():
     check("CVE-2026-69451 PoC 编排(命令拼接/输出判定/找不到提示)", test_fastprox_poc_pipeline)
     check("本工具提权到 SYSTEM(两阶段/命令拼接/dry-run)", test_local_system_elevation)
     check("本工具提权到 TrustedInstaller(令牌复制/会话/probe)", test_local_trusted_elevation)
+    check("全部日志打包(一页一文件/索引/空页)", test_log_bundle_zip)
+    check("日志面板探测(四种挂法/异常兜底)", test_log_panel_probe)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     check("测试代码结构(调度文件短/用例分模块/单文件上限)", test_test_suite_layout)
     print()

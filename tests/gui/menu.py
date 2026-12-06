@@ -48,7 +48,8 @@ def run(app):
             _file_labels.append(_file_menu.entrycget(_index, 'label'))
         except Exception:
             _file_labels.append('---')
-    assert _file_labels[:2] == ['保存当前页日志', '打开日志目录'], _file_labels
+    # 1.28.11：Ctrl+S 从「存当前页」改成「一次性打包全部页日志」
+    assert _file_labels[:2] == ['保存全部日志', '打开日志目录'], _file_labels
     assert _file_labels[-1] == '退出', _file_labels
     # 1.28.10：提权收进二级菜单——一级菜单里只有一个「尝试提权」
     from oseasy_toolkit.app.gui.shell import menu as _emenu
@@ -73,6 +74,36 @@ def run(app):
     # 快捷键真的绑在窗口上（绑不上这里会抛）
     assert app.bind('<Control-s>'), 'Ctrl+S 未绑定'
     assert app.bind('<Control-q>'), 'Ctrl+Q 未绑定'
+    # ---- 1.28.11：保存全部日志——zip 真写出来，再解回去核对
+    import tempfile as _tempfile
+    import zipfile as _zipfile
+    from oseasy_toolkit.app.gui.constants import TAB_SPECS
+    from oseasy_toolkit.app.gui.shell import logs as _logs
+    from oseasy_toolkit.reporting import logbundle as _lb
+
+    # 收集必须走完所有页签、顺序与 TAB_SPECS 一致（内容随运行状态变，只看条数与顺序）
+    _real = _logs.collect(app)
+    assert [t for t, _x in _real] == [spec[2] for spec in TAB_SPECS], _real
+    # 端到端：对话框换成固定路径，内容固定两份 + 一份空的
+    _fake = [(_real[0][0], 'page one marker' + chr(10)), (_real[1][0], ''),
+             ('抓包', 'x')]
+    _orig_collect, _orig_dialog = _logs.collect, filedialog.asksaveasfilename
+    _target = os.path.join(_tempfile.mkdtemp(prefix='oe_all_logs_'), 'all.zip')
+    _logs.collect = lambda _app=None: list(_fake)
+    filedialog.asksaveasfilename = lambda **kw: _target
+    try:
+        _saved = _logs.save_all_logs(app)
+    finally:
+        _logs.collect, filedialog.asksaveasfilename = _orig_collect, _orig_dialog
+    assert _saved == _target, _saved
+    assert '全部日志已保存' in app.status.get(), app.status.get()
+    with _zipfile.ZipFile(_target) as _bundle:
+        _names = _bundle.namelist()
+        assert _names == ['01_%s.log' % _lb.safe_title(_fake[0][0]), '02_抓包.log',
+                          _lb.INDEX_NAME], _names
+        assert 'marker' in _bundle.read(_names[0]).decode('utf-8')
+        _index = _bundle.read(_lb.INDEX_NAME).decode('utf-8')
+        assert '（空，未写入）' in _index and _fake[1][0] in _index, _index
     assert app.bind('<F5>'), 'F5 未绑定'
     # F5 在没有 refresh() 的页上要给提示而不是崩
     from oseasy_toolkit.app.gui.shell import menu as _menu

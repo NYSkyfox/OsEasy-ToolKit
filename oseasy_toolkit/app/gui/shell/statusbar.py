@@ -48,4 +48,17 @@ def build_status(app):
     return app.status
 
 
-__all__ = ["build_status"]
+def set_status(app, text):
+    """写底部事件消息；控件已销毁时静默（退出流程里会冒 TclError）。
+
+    抽出来是因为菜单、日志打包、各页都往同一条消息上写，别再各写一份 try/except。
+    """
+    var = getattr(app, "status", None)
+    try:
+        if var is not None:
+            var.set(text)
+    except tk.TclError:
+        pass
+
+
+__all__ = ["build_status", "set_status"]
