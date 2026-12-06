@@ -1,5 +1,26 @@
 {
- "fingerprint": "07c02b0d592000fc1a551a8f26aca8f93d057ff4e7acc583d722d7df64660292",
+ "version": 2,
+ "fingerprint": "a8f5fa36e64119ce482e0fd6af65ffe9f544b9f6e4b7f66f81a4b3fec035c823",
+ "groups": {
+  "shot_pages.py": "2a2711d5cdb5c30da0229f83dff3ba04142ea47c9543c2d1fa6c662ccc3c65d0",
+  "shot_student.py": "3f81e4705efc2eeae5a2d6810c5c49df8dd844a08189c4c554a99f2229749614",
+  "shot_agent.py": "c76ff5173ba9eee51f97d776080e81192acac7fd8eda205db6880dadb5c5c222",
+  "shot_arp.py": "93e5fffc77d924c5cf6def166823a71a8390c45932d40167bb63f1453b789ba0",
+  "shot_arp_both.py": "489747bd5c1fea9c114d4d2488699b22ee00c2526105e8bd70b35cf4bcadf9d0",
+  "shot_memory.py": "fb364b51a76ef7cf5b791a98029057680350b5616d826f8fdf7234ff9c2abb59",
+  "shot_patch.py": "03ea1bda3985f0f4eedb9d5c23cfe1980638fa8294413cef541b8728a5466a14",
+  "shot_patch_backup.py": "a50f3f73b4c5ee32a2f96c4c00c3c389cb2606bbc6f063e21a88c040ff2ce372",
+  "shot_oseasy_config.py": "22e88d4724863286e33e8a5a20cd34d74f0d297c63adc3cefd900353e2052ce6",
+  "shot_oseasy_config_service.py": "c7428cb73dbc5aafe5233e8fb85ab7a96fd3ba74dbca47d9dd223ca7384b0944",
+  "shot_patch_fakescreen.py": "4c61e8fcefcc69949b36403eeef136d4db4cf470b39513fa776697945d4ddcc0",
+  "shot_broadcast.py": "9e57afb53c353f2a404884696d806c3f4683046735fe037d9379a24b063938de",
+  "shot_capture.py": "3e50bdb01156c80d628af158339919655a42d939b9e5b7b659679bc5b6e27584",
+  "shot_advanced.py": "06cd40619d51890f79fc5118c0b35d5fec3656b7938977bb868ddd8d64af8efe",
+  "shot_unlock.py": "764f94ac4a45a8aae42de217a1513d41bca5a871b9769882634d230b85187e68",
+  "shot_mount.py": "ccca41c18d63717c2ea6ffa9915b26cc76f0fc87776f657611cb5a5ce4f8259d",
+  "shot_other.py": "0196a1c4fd30bfaf59974060fbb0e0e4979f8997609e5a90f45cfdccb91b8aa8",
+  "shot_scan.py": "142fc91afc4af15984e715ce2e722e9c6c4e8ffa4b89df5719d9a231526a1102"
+ },
  "images": [
   "screenshot-teacher.png",
   "screenshot-student.png",

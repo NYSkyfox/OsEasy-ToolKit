@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""README 截图生成 / 新鲜度检查（一条命令管全部）。
+"""README 截图生成 / 新鲜度检查（只重拍改动到的那几页）。
 
 用法::
 
-    python3 scripts/shots.py            # 重拍全部截图并写入清单
-    python3 scripts/shots.py --check    # 只检查：截图是否还跟当前界面一致
-    python3 scripts/shots.py -k patch   # 只重拍名字匹配的几张（调试用）
+    python3 scripts/shots.py            # 只重拍`过期`的（改了哪页就重拍哪页）
+    python3 scripts/shots.py --all      # 全部重拍（大改动 / 换主题后用）
+    python3 scripts/shots.py --check    # 只检查：哪些图过期了
+    python3 scripts/shots.py -k patch   # 名字匹配的几张（调试用）
+    python3 scripts/shots.py --adopt    # 不重拍，把当前截图认作最新（迁移/手工修图后）
 
-为什么需要它：界面上动了控件，`docs/*.png` 就会比程序旧，读者看到的是幻想图。
-这里把「界面源码 + 截图脚本」的指纹记进 `docs/.shots.json`，`--check` 与之比对；
-`tests/smoke.py` 会调它，所以忘了重拍会直接让门禁变红。
+为什么需要它：界面上动了控件，docs/*.png 就会比程序旧，读者看到的是幻想图。
+这里把「界面源码 + 截图脚本」的指纹记进 docs/.shots.json，--check 与之比对；
+tests/smoke.py 会调它，所以忘了重拍会直接让门禁变红。
+
+为什么按脚本分组（1.28.12）：以前整包一个指纹，改任意一页 23 张全过期、全量重拍要四分钟。
+现在每个截图脚本只对三样东西负责 —— 它自己、公共部分（界面壳层 + config）、它负责的页面目录；
+改了 pages/patch 只有补丁那几张过期。没有截图为它负责的页面文件算「公共」（改了全过期），
+宁可多拍几张，也不要让改动悄悄逃过门禁。
 """
 from __future__ import annotations
 
@@ -25,6 +32,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
 MANIFEST = os.path.join(DOCS, ".shots.json")
 XVFB_ARGS = ["-a", "-s", "-screen 0 1500x950x24"]
+#: 清单格式版本：2 = 按脚本分组记指纹（1 是全量单指纹，已不认）
+MANIFEST_VERSION = 2
 
 #: (名字, 脚本, 输出图片)。顺序即生成顺序。
 #: 顺序 = README「界面总览」的顺序（外层页签从左到右，页内子页签各占一条）。
@@ -63,73 +72,216 @@ SHOTS = (
     ("scan", "shot_scan.py", "screenshot-scan.png"),
 )
 
-#: 参与指纹的路径（相对仓库根）
-#: 9030/8045 页的「命令表 + 触发条件」直接渲染 domain/commands 里的文字，
-#: 只哈希 app/gui 会让「改了命令目录、截图没重拍」逃过门禁。
-#: config/ 也进指纹：标题、配色、状态栏与悬停文案都由它决定，改了它截图就过期了
-FINGERPRINT_DIRS = ("oseasy_toolkit/app/gui", "oseasy_toolkit/domain/commands",
-                    "oseasy_toolkit/config")
-FINGERPRINT_GLOBS = ("tools/dev",)
+#: 界面源码根、页面目录、截图脚本目录（拼字符串，避免各平台分隔符差异）
+UI_ROOT = "oseasy_toolkit/app/gui/"
+PAGE_ROOT = UI_ROOT + "pages/"
+DEV_PREFIX = "tools/dev/"
+#: 9030/8045 页直接渲染命令目录里的文字，改命令表这几张就必须重拍
+COMMANDS_PREFIX = "oseasy_toolkit/domain/commands"
+
+#: 脚本 → 它负责的页面（相对 pages/）：可以写目录名，也可以写单文件（xxx.py）
+GROUP_PAGES = {
+    "shot_pages.py": ("teacher.py", "mmpc9030", "liss8045.py"),
+    "shot_student.py": ("student.py",),
+    "shot_agent.py": ("mmpc9030",),
+    "shot_arp.py": ("arp",),
+    "shot_arp_both.py": ("arp",),
+    "shot_memory.py": ("patch",),
+    "shot_patch.py": ("patch",),
+    "shot_patch_backup.py": ("patch",),
+    "shot_patch_fakescreen.py": ("patch",),
+    "shot_broadcast.py": ("patch",),
+    "shot_oseasy_config.py": ("oseasy_config",),
+    "shot_oseasy_config_service.py": ("oseasy_config",),
+    "shot_capture.py": ("capture.py",),
+    "shot_advanced.py": ("advanced.py",),
+    "shot_unlock.py": ("unlock",),
+    "shot_mount.py": ("mount",),
+    "shot_other.py": ("other.py",),
+    "shot_scan.py": (),          # 扫描对话框由页面打开，靠公共部分兜住
+}
+
+#: 脚本 → 额外负责的非页面目录（命令表只在渲染它的那几张里算）
+GROUP_EXTRA = {
+    "shot_pages.py": (COMMANDS_PREFIX,),
+}
+
+#: 明确按「公共」处理、不算漏配的页面文件（多页共用 / 包初始化）
+PAGE_PUBLIC = ("__init__.py", "base_udp.py")
+
+#: 不参与指纹的文件（相对仓库根）：版本号在任何一张截图里都看不见
+#: （无 WM 的 xvfb 不画标题栏，「关于」框也不在截图清单里），改它不该触发重拍
+EXCLUDE_FILES = ("oseasy_toolkit/config/version_info.py",)
 
 
+# ---------------------------------------------------------------- 文件集合
 def _iter_fingerprint_files():
-    for rel in FINGERPRINT_DIRS:
+    """参与指纹的全部文件：界面源码、命令目录、config、截图脚本（去掉 EXCLUDE_FILES）。"""
+    paths = []
+    for rel in (UI_ROOT, COMMANDS_PREFIX, "oseasy_toolkit/config"):
         base = os.path.join(ROOT, rel)
         for dirpath, _dirs, files in os.walk(base):
             for name in sorted(files):
                 if name.endswith(".py"):
-                    yield os.path.join(dirpath, name)
+                    paths.append(os.path.join(dirpath, name))
     dev = os.path.join(ROOT, "tools", "dev")
     for name in sorted(os.listdir(dev)):
         if name.startswith("shot_") and name.endswith(".py"):
-            yield os.path.join(dev, name)
+            paths.append(os.path.join(dev, name))
+    for path in paths:
+        if _rel(path) in EXCLUDE_FILES:
+            continue
+        yield path
+
+
+def _rel(path):
+    return os.path.relpath(path, ROOT).replace(os.sep, "/")
+
+
+def _under(rest, spec):
+    """rest 是否落在 spec 里：spec 是目录名就按前缀，是 xxx.py 就按全等。"""
+    if spec.endswith(".py"):
+        return rest == spec
+    return rest == spec or rest.startswith(spec + "/")
+
+
+def _claimed_any(rest):
+    """有没有哪个脚本认领这段页面文件。"""
+    for specs in GROUP_PAGES.values():
+        if any(_under(rest, spec) for spec in specs):
+            return True
+    return False
+
+
+def unclaimed_pages():
+    """pages/ 下既没被脚本认领、又不在 PAGE_PUBLIC 的文件（新增页面时该来配一下）。"""
+    found = []
+    base = os.path.join(ROOT, PAGE_ROOT)
+    for dirpath, _dirs, files in os.walk(base):
+        for name in sorted(files):
+            if not name.endswith(".py"):
+                continue
+            rest = _rel(os.path.join(dirpath, name))[len(PAGE_ROOT):]
+            if rest in PAGE_PUBLIC or _claimed_any(rest):
+                continue
+            found.append(rest)
+    return found
+
+
+def _belongs(rel, script, pages, extra):
+    """这份文件算不算这个截图脚本的责任范围。"""
+    if rel.startswith(DEV_PREFIX):
+        return rel == DEV_PREFIX + script          # 别的脚本不动我们的指纹
+    if rel.startswith(COMMANDS_PREFIX):
+        return any(rel.startswith(item) for item in extra)
+    if rel.startswith(PAGE_ROOT):
+        rest = rel[len(PAGE_ROOT):]
+        if rest in PAGE_PUBLIC or not _claimed_any(rest):
+            return True                            # 没有截图为它负责：保守算公共
+        return any(_under(rest, spec) for spec in pages)
+    return True                                    # 壳层 + config：公共
+
+
+# ---------------------------------------------------------------- 指纹
+def groups():
+    """脚本 → 它产出的图片名（顺序按 SHOTS）。"""
+    out = {}
+    for _key, script, image in SHOTS:
+        out.setdefault(script, []).append(image)
+    return out
+
+
+def group_fingerprint(script):
+    """某个截图脚本的责任范围指纹：它自己 + 公共部分 + 它负责的页面。"""
+    pages = GROUP_PAGES.get(script, ())
+    extra = GROUP_EXTRA.get(script, ())
+    digest = hashlib.sha256()
+    for path in sorted(_iter_fingerprint_files()):
+        rel = _rel(path)
+        if not _belongs(rel, script, pages, extra):
+            continue
+        digest.update(rel.encode("utf-8"))
+        with open(path, "rb") as handle:
+            digest.update(hashlib.sha256(handle.read()).digest())
+    return digest.hexdigest()
 
 
 def fingerprint():
-    """界面源码 + 截图脚本的内容指纹（与 mtime 无关，git checkout 也不会误判）。"""
-    h = hashlib.sha256()
+    """整棵树一个指纹（人看的参考值；门禁按 group_fingerprint 判）。"""
+    digest = hashlib.sha256()
     for path in sorted(_iter_fingerprint_files()):
-        rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
-        h.update(rel.encode("utf-8"))
-        with open(path, "rb") as fh:
-            h.update(hashlib.sha256(fh.read()).digest())
-    return h.hexdigest()
+        digest.update(_rel(path).encode("utf-8"))
+        with open(path, "rb") as handle:
+            digest.update(hashlib.sha256(handle.read()).digest())
+    return digest.hexdigest()
 
 
 def load_manifest():
     try:
-        with open(MANIFEST, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
+        with open(MANIFEST, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
 
 
-def save_manifest(fp):
-    data = {
-        "fingerprint": fp,
-        "images": [name for _k, _s, name in SHOTS],
+def save_manifest(scripts=None):
+    """写清单：只更新给定脚本的指纹，其余保持原样（它们这次没重拍）。"""
+    data = load_manifest()
+    saved = dict(data.get("groups") or {})
+    for script in (scripts if scripts is not None else groups()):
+        saved[script] = group_fingerprint(script)
+    out = {
+        "version": MANIFEST_VERSION,
+        "fingerprint": fingerprint(),          # 参考值，不参与判定
+        "groups": dict((script, saved[script]) for script in groups()
+                       if script in saved),
+        "images": [image for _key, _script, image in SHOTS],
     }
-    with open(MANIFEST, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, ensure_ascii=False, indent=1)
-        fh.write("\n")
+    with open(MANIFEST, "w", encoding="utf-8") as handle:
+        json.dump(out, handle, ensure_ascii=False, indent=1)
+        handle.write("\n")
+
+
+def stale_groups():
+    """哪些截图脚本的输入变了（清单里没有的也算）。"""
+    saved = load_manifest().get("groups") or {}
+    return [script for script in groups()
+            if saved.get(script) != group_fingerprint(script)]
+
+
+def stale_images():
+    """过期的图片名（按 SHOTS 顺序）。"""
+    stale = set(stale_groups())
+    return [image for _key, script, image in SHOTS if script in stale]
 
 
 def missing_images():
-    return [n for _k, _s, n in SHOTS if not os.path.isfile(os.path.join(DOCS, n))]
+    return [image for _key, _script, image in SHOTS
+            if not os.path.isfile(os.path.join(DOCS, image))]
 
 
+# ---------------------------------------------------------------- 检查 / 生成
 def check(verbose=True):
     """返回问题列表；空列表表示截图与当前界面一致。"""
     problems = []
-    miss = missing_images()
-    if miss:
-        problems.append("缺图片: %s" % ", ".join(miss))
+    missing = missing_images()
+    if missing:
+        problems.append("缺图片: %s" % ", ".join(missing))
     data = load_manifest()
     if not data:
-        problems.append("没有 docs/.shots.json（先跑 python3 scripts/shots.py）")
-    elif data.get("fingerprint") != fingerprint():
-        problems.append("界面源码/截图脚本已改动，截图过期（重跑 python3 scripts/shots.py）")
+        problems.append("没有 docs/.shots.json（先跑 python3 scripts/shots.py --all）")
+    elif not data.get("groups"):
+        problems.append("清单是旧格式（没有分组指纹）：跑一次 "
+                        "python3 scripts/shots.py --adopt 认下当前截图")
+    else:
+        stale = stale_groups()
+        if stale:
+            names = []
+            for script in stale:
+                names.extend(groups()[script])
+            problems.append("截图过期（%d 张，来自 %s）：%s —— 跑 python3 scripts/shots.py "
+                            "只重拍这些" % (len(names), ", ".join(stale), ", ".join(names)))
     if verbose:
         for item in problems:
             print("  !! " + item)
@@ -139,40 +291,60 @@ def check(verbose=True):
 
 
 def run_one(script):
-    cmd = ["xvfb-run"] + XVFB_ARGS + [sys.executable, os.path.join(ROOT, "tools", "dev", script)]
+    cmd = ["xvfb-run"] + XVFB_ARGS + [sys.executable,
+                                      os.path.join(ROOT, "tools", "dev", script)]
     # 截图时不起悬停提示：xvfb 指针固定停在 (0,0)，底栏会显示那一个控件的说明，
     # 每张图各不相同；统一显示「就绪 · 主题 · Python」更好读（功能见 README §61）。
     env = dict(os.environ, OSEASY_SCREENSHOT="1")
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env)
-    tail = (proc.stdout or "").strip().splitlines()[-1:] or [(proc.stderr or "").strip()[-160:]]
+    tail = (proc.stdout or "").strip().splitlines()[-1:] or [(
+        proc.stderr or "").strip()[-160:]]
     return proc.returncode == 0, (tail[0] if tail else "")
 
 
-def build(only=None):
-    done, scripts = [], []
-    for key, script, image in SHOTS:
-        if only and only not in key and only not in image:
+def build(only=None, everything=False):
+    """重拍截图：默认只跑过期的；--all 全跑；-k 再按名字过滤。"""
+    stale = set() if everything else set(stale_groups())
+    redone, images = [], []
+    for script, script_images in groups().items():
+        if only:
+            if not any(only in key or only in image
+                       for key, one_script, image in SHOTS
+                       if one_script == script):
+                continue
+        elif not everything and script not in stale:
             continue
-        if script not in scripts:
-            ok, note = run_one(script)
-            scripts.append(script)
-            print("[%s] %s %s" % ("ok" if ok else "FAIL", script, note))
-            if not ok:
-                return 1
-        done.append(image)
-    save_manifest(fingerprint())
-    print("已生成 %d 张；清单写入 %s" % (len(done), os.path.relpath(MANIFEST, ROOT)))
+        ok, note = run_one(script)
+        print("[%s] %s %s" % ("ok" if ok else "FAIL", script, note))
+        if not ok:
+            return 1
+        redone.append(script)
+        images.extend(script_images)
+    save_manifest(redone)
+    if redone:
+        print("已重拍 %d 张（%d 个脚本）；清单写入 %s"
+              % (len(images), len(redone), os.path.relpath(MANIFEST, ROOT)))
+    else:
+        print("没有过期截图，无需重拍（要全量重拍加 --all）")
     return 0
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="README 截图生成 / 检查")
     ap.add_argument("--check", action="store_true", help="只检查新鲜度")
+    ap.add_argument("--all", action="store_true", help="全部重拍（默认只拍过期的）")
+    ap.add_argument("--adopt", action="store_true",
+                    help="不重拍，把当前截图认作最新（清单迁移 / 手工修图后用）")
     ap.add_argument("-k", "--only", default="", help="只处理名字匹配的截图")
     args = ap.parse_args(argv)
     if args.check:
         return 1 if check() else 0
-    return build(args.only)
+    if args.adopt:
+        save_manifest()
+        print("已把当前 %d 张截图认作最新；清单写入 %s"
+              % (len(SHOTS), os.path.relpath(MANIFEST, ROOT)))
+        return 0
+    return build(args.only, everything=args.all)
 
 
 if __name__ == "__main__":

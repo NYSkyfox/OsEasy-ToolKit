@@ -8,20 +8,15 @@
   * 面向用户的法律/免责文案也在这里，避免同一句话在关于框与 README 里各写一份。
 """
 
+# 版本三件套住在 version_info.py：改了它不该让 23 张截图全作废（理由见那个文件）
+from oseasy_toolkit.config.version_info import (VERSION, VERSION_CODENAME,
+                                               VERSION_DATE)
+
 #: 产品名（英文，程序识别名；不要带空格）
 APP_NAME = "OsEasy-ToolKit"
 
 #: 中文名（界面/文档里给人看）
 APP_NAME_CN = "OsEasy 教学系统工具箱"
-
-#: 版本号：本项目唯一的版本定义
-VERSION = "1.28.11"
-
-#: 版本日期（发版当天，格式 YYYY-MM-DD）
-VERSION_DATE = "2026-12-06"
-
-#: 版本代号（可选，一句话概括本次发版的重点）
-VERSION_CODENAME = "日志打包"
 
 #: 作者 / 维护者
 AUTHOR = "NYskyfox"

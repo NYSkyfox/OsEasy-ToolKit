@@ -5981,3 +5981,87 @@ OsEasy-ToolKit 全部页日志
   标志位），Win10 之后的资源管理器认；更老的工具可能显示成乱码。
 - 各页 `dump()` 的真实体积：日志面板有行数上限（`config/limits.py`），大日志打 zip 的
   耗时与体积没实测。
+
+## 86. 截图按页重拍：改哪页只拍哪页（1.28.12）
+
+> 提一嘴，不用每次都重新截所有页面的截图，改动哪个页面，就重截哪个页面的截图，全部截一遍图费时间
+
+以前 `docs/.shots.json` 里只有一个整包指纹（界面源码 + config + 截图脚本），改任意一页
+23 张全判过期、全量重拍约四分钟 —— 而多数改动只影响其中一两张。现在改成**按截图脚本分组**。
+
+### 1. 谁对什么负责
+
+每个截图脚本只对三样东西负责：**它自己** + **公共部分**（界面壳层 + `config/`）+
+**它负责的页面目录**。
+
+| 改了这里 | 谁过期 |
+| --- | --- |
+| `pages/patch/**` | 只有补丁那 5 张（`shot_memory` / `shot_patch` / `shot_patch_backup` / `shot_patch_fakescreen` / `shot_broadcast`） |
+| `pages/arp/**` | 只有 ARP 那 2 张 |
+| `shell/`（菜单、状态栏、页签装配） | 全部 23 张 —— 每张图里都有菜单与状态栏 |
+| `config/ui.py`、`tooltips.py`、`app_info.py` 的**文案** | 全部 23 张（标题/配色/悬停文字到处都在） |
+| `domain/commands/**` | 只有渲染命令表的 `shot_pages.py`（9030 / 8045 / 教师） |
+| `config/version_info.py`（版本号） | **一张都不**（见下） |
+| 别的截图脚本（如 `shot_agent.py` 之于补丁组） | 不影响 |
+
+没被任何脚本认领的页面文件按「公共」处理（改了全过期）—— 宁可多拍几张，也不让改动
+悄悄逃过门禁；新增页面时 `unclaimed_pages()` 会报出来，逼你把它配进
+`GROUP_PAGES` 或显式列进 `PAGE_PUBLIC`。
+
+实测（就是这一版做过的验证）：给 `pages/patch/tab.py` 追加一行注释，
+
+```text
+stale groups : ['shot_memory.py', 'shot_patch.py', 'shot_patch_backup.py',
+                'shot_patch_fakescreen.py', 'shot_broadcast.py']
+stale images : ['screenshot-patch-memory.png', 'screenshot-patch.png',
+                'screenshot-patch-backup.png', 'screenshot-patch-fakescreen.png',
+                'screenshot-patch-broadcast.png']
+```
+
+其余 18 张不动。
+
+### 2. 版本号为什么单独拆出去
+
+改版本号是每次发版都要做的事，而它**在任何一张截图里都看不见**：无窗口管理器的 xvfb 不画
+标题栏，「关于」框也不在截图清单里。可它原先住在 `config/app_info.py`（公共部分），
+一改就 23 张全过期。所以把版本三件套挪进 `config/version_info.py`，并把它写进
+`scripts/shots.py` 的 `EXCLUDE_FILES`：
+
+```python
+EXCLUDE_FILES = ("oseasy_toolkit/config/version_info.py",)
+```
+
+`app_info.py` 里剩下的文案（`APP_NAME` / `USAGE_NOTICE` / `DISCLAIMER` /
+标题模板）仍然参与指纹 —— 它们是真的会显示在状态栏和关于框里的。
+
+### 3. 命令怎么用
+
+| 命令 | 作用 |
+| --- | --- |
+| `python3 scripts/shots.py` | **只重拍过期的**（日常就用这一条） |
+| `python3 scripts/shots.py --all` | 全部重拍（换主题、大改壳层、或怀疑图不对时） |
+| `python3 scripts/shots.py --check` | 只检查，并列出过期的是哪几张、来自哪个脚本 |
+| `python3 scripts/shots.py -k patch` | 名字匹配的那几张（调试用） |
+| `python3 scripts/shots.py --adopt` | 不重拍，把当前截图认作最新（清单迁移 / 手工修图后） |
+
+`--check` 的报错会写清「跑 python3 scripts/shots.py 只重拍这些」，不再让人去猜。
+
+### 4. 这一版怎么验收的
+
+- 新增 `test_shots_grouping`：分组表与 `SHOTS` 一一对应、每张图都有归属、
+  `unclaimed_pages()` 为空、责任范围算得对（补丁页不影响 ARP 组、壳层影响所有人、
+  命令表只算给 `shot_pages`、别人的脚本不算）、版本文件确实不在指纹里、
+  不同组指纹互不相同、当前清单必须新鲜；
+- `test_screenshots_fresh`（原有用例）改成模拟「某个分组指纹变样」，仍要求 `check()` 报错；
+- `test_config_package` 追加了新配置模块的登记要求（`config.__all__` 必须包含
+  `version_info`，否则「新加的配置没人知道」）；
+- 真实抽查：改 `config/` 后只重拍 teacher 那张，`md5sum` 与旧图**完全一致**
+  （证明版本号迁移没动像素），其余用 `--adopt` 认下，省掉一次四分钟的全量重拍。
+
+### 5. 仍然要注意的
+
+- 「公共部分」故意做得保守：`shell/` 和 `config/` 里任何一行改动都会让 23 张全过期。
+  这是正确的 —— 菜单文字、状态栏、配色确实出现在每一张图里。
+- `--adopt` 是「我相信现在的图就是对的」。它不校验像素，别拿它糊过真实改动；
+  拿不准就 `--all`。
+- 本机只有 xvfb + clam 主题，Windows 上的原生观感差异仍然只能靠你在真机上看（与 §76 的未验项相同）。

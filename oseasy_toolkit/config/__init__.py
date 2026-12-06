@@ -9,7 +9,8 @@ common/widgets.py —— 想改一句文案得翻四五个文件，而这些文�
 
 包结构（每类配置一个文件，新增配置就往对应文件里加）：
 
-    app_info.py   程序基本信息：名称 / 标题 / 版本 / 版本日期 / 作者 / 声明文案
+    app_info.py   程序基本信息：名称 / 标题 / 作者 / 声明文案（版本号转出到 version_info）
+    version_info.py  版本三件套：号 / 日期 / 代号（单独成文件，好让截图指纹忽略它）
     oseasy.py     Os-Easy 教学系统的固有事实：安装目录候选、文件名、服务名、设备路径
     ui.py         界面外观：窗口尺寸、日志配色、字体、主题优先级、状态栏与快捷键文案
     tooltips.py   全部控件的悬停说明（底部提示条显示的就是这里的文字）
@@ -30,5 +31,5 @@ common/widgets.py —— 想改一句文案得翻四五个文件，而这些文�
 与自身的子模块；任何「配置要读环境 / 读注册表」的需求都属于消费方，不属于这里。
 """
 
-__all__ = ["app_info", "oseasy", "ui", "tooltips", "timings", "limits", "paths",
-           "agent"]
+__all__ = ["app_info", "version_info", "oseasy", "ui", "tooltips", "timings",
+           "limits", "paths", "agent"]

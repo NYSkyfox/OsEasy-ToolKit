@@ -171,6 +171,7 @@ def main():
     check("本工具提权到 TrustedInstaller(令牌复制/会话/probe)", test_local_trusted_elevation)
     check("全部日志打包(一页一文件/索引/空页)", test_log_bundle_zip)
     check("日志面板探测(四种挂法/异常兜底)", test_log_panel_probe)
+    check("README 截图按页分组(只重拍改动页/版本号不算)", test_shots_grouping)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     check("测试代码结构(调度文件短/用例分模块/单文件上限)", test_test_suite_layout)
     print()

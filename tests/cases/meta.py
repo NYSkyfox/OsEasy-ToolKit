@@ -68,15 +68,19 @@ def test_screenshots_fresh():
     assert not mod.check(verbose=False), (
         "截图与界面不一致（先跑 python3 scripts/shots.py）：%s" % mod.check(verbose=False))
 
-    # 2) 换一个指纹模拟「界面改过但没重拍」，check() 必须报错
-    real = mod.fingerprint
+    # 2) 让分组指纹变样，模拟「界面改过但没重拍」，check() 必须报错
+    #    1.28.12 起判定按脚本分组（只重拍改动到的页），不再用全量单指纹
+    assert mod.load_manifest().get("groups"), "清单里没有分组指纹（旧格式）"
+    real_group = mod.group_fingerprint
     try:
-        mod.fingerprint = lambda: "0" * 64
+        mod.group_fingerprint = lambda script: "0" * 64
         problems = mod.check(verbose=False)
-        assert problems, "指纹不匹配时 check() 竟然通过了"
+        assert problems, "分组指纹不匹配时 check() 竟然通过了"
         assert any("过期" in p for p in problems), problems
+        assert mod.stale_groups(), "过期的截图脚本不该是空的"
+        assert mod.stale_images(), "过期的图片名不该是空的"
     finally:
-        mod.fingerprint = real
+        mod.group_fingerprint = real_group
 
 
 
