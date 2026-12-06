@@ -63,6 +63,7 @@ class OverviewPage(ttk.Frame):
         self._labels = {}
         self._values = {}
         self._busy = False
+        self._session_warned = False
         self._build()
         self._render()
 
@@ -233,6 +234,15 @@ class OverviewPage(ttk.Frame):
             self._values.update({k: v for k, v in data.items() if v})
         self._render()
         self._msg("上次读取 " + time.strftime("%H:%M:%S"))
+        # 会话 0 = MMPC 服务会话：那里没有交互桌面，截屏只会得到黑图。
+        # 说一次就够（每次 INFO 都写会刷满日志），并且关掉实时截图。
+        sid = str(self._values.get("sid") or "").strip()
+        if sid == "0" and not self._session_warned:
+            self._session_warned = True
+            self.shot.note_session_zero()
+            self.host.alog("目标机的 Agent 在会话 0（MMPC 服务会话）：那里没有交互桌面，"
+                           "截屏只会得到黑图；要以登录用户身份运行 Agent 才能截图",
+                           "warn")
 
     def _failed(self, exc):
         self._busy = False

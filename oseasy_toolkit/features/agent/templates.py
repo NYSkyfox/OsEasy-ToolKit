@@ -119,17 +119,36 @@ while ($true) {
             Send 'ERR ' + (B64S ($_.Exception.Message))
         }
     } elseif ($c -eq 'SHOT') {
+        # 三处会失败，而且必须说清是哪一处（老版本只有一句 "shot failed: <原文>"，
+        # 现场分不清是缺依赖、会话 0，还是桌面被锁）：
+        #   ① Agent 被 MMPC 服务拉起 → 会话 0：那里没有交互桌面，CopyFromScreen 抛
+        #      "The handle is invalid"，一个像素都拿不到；
+        #   ② PowerShell 7 默认没有 System.Windows.Forms（要 Windows Desktop Runtime）；
+        #   ③ 目标机锁屏：能截到，但只有一张黑图。
         try {
-            Add-Type -AssemblyName System.Windows.Forms
-            Add-Type -AssemblyName System.Drawing
+            if ("$sid" -eq '0') {
+                throw 'Agent 运行在会话 0（服务会话），该会话没有交互桌面，截不到图'
+            }
+            try {
+                Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+                Add-Type -AssemblyName System.Drawing -ErrorAction Stop
+            } catch {
+                throw '目标机缺 System.Windows.Forms / System.Drawing（PowerShell 7 常见）：改用 powershell.exe，或安装 Windows Desktop Runtime'
+            }
             $r = [Windows.Forms.SystemInformation]::VirtualScreen
             $bmp = New-Object System.Drawing.Bitmap $r.Width, $r.Height
             $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
-            $ms = New-Object IO.MemoryStream
-            $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
-            SendBlob 'SHOT' $ms.ToArray()
-            $g.Dispose(); $bmp.Dispose(); $ms.Dispose()
+            $ms = $null
+            try {
+                $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+                $ms = New-Object IO.MemoryStream
+                $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+                SendBlob 'SHOT' $ms.ToArray()
+            } finally {
+                if ($ms) { $ms.Dispose() }
+                if ($g) { $g.Dispose() }
+                if ($bmp) { $bmp.Dispose() }
+            }
         } catch {
             $m = $_.Exception.Message
             if (-not $m) { $m = $_.Exception.GetType().FullName }

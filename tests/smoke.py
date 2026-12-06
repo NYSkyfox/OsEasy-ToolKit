@@ -164,6 +164,7 @@ def main():
     check("多目标并存(独立服务/独立连接/停一个不影响另一个)", test_agent_multi_target)
     check("Agent 页拆分(外壳只装配/转发不缺/不反弹)", test_agent_panel_split)
     check("工作区页签(自绘 ✕/＋, 概览页固定不可关)", test_agent_tabbar_ui)
+    check("抓屏三处失败的提示(会话0/缺依赖/多屏)", test_agent_shot_hardening)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)
     check("测试代码结构(调度文件短/用例分模块/单文件上限)", test_test_suite_layout)
     print()

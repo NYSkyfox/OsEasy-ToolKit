@@ -28,6 +28,13 @@ MIN_INTERVAL_S = 0.5
 MAX_INTERVAL_S = 120.0
 
 
+def scale_factor(width, height):
+    """缩略图的整数缩小倍数：两个方向都不超过上限，至少 1（0 尺寸按 1 处理）。"""
+    if width <= 0 or height <= 0:
+        return 1
+    return max(1, -(-width // SHOT_MAX_W), -(-height // SHOT_MAX_H))
+
+
 class ShotView(ttk.Labelframe):
     """远程桌面：一张缩略图 + 「实时 / 间隔 / 抓屏 / 保存」四件控件。
 
@@ -107,6 +114,18 @@ class ShotView(ttk.Labelframe):
             self.lbl_info.config(text="")
         except tk.TclError:
             pass
+
+    def note_session_zero(self):
+        """Agent 在服务会话（会话 0）：那里没有桌面，实时抓只会反复拿黑图。
+
+        所以直接关掉「实时」并把原因写在信息行上，而不是每 3 秒报一次错。
+        """
+        try:
+            self.v_live.set(False)
+        except tk.TclError:
+            pass
+        self.stop()
+        self._msg("会话 0（无桌面）")
 
     def _set_buttons(self, able):
         """抓屏按钮跟着「是否在抓」走；保存按钮跟着「有没有帧」走。"""
@@ -214,7 +233,7 @@ class ShotView(ttk.Labelframe):
             self._failed(exc)
             return
         raw_w, raw_h = img.width(), img.height()
-        factor = max(1, -(-raw_w // SHOT_MAX_W), -(-raw_h // SHOT_MAX_H))
+        factor = scale_factor(raw_w, raw_h)
         if factor > 1:
             img = img.subsample(factor, factor)
         self._img = img

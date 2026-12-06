@@ -91,55 +91,119 @@ def _force_remove_tree(path):
 
 
 def _shot_png():
-    """Windows 下用 GDI 抓全屏并存成 PNG（标准库 zlib + ctypes）。"""
+    """Windows 下用 GDI 抓**整个虚拟桌面**并存成 PNG（标准库 zlib + ctypes）。
+
+    三件事是踩过坑才写上的：
+      * 会话 0 没有交互桌面：在那里 GetDC/BitBlt 不报错，只会给一张全黑图，
+        所以先查会话号，直接抛人话；
+      * 不声明 argtypes/restype 时 ctypes 把句柄当 32 位 c_int，x64 上全靠
+        句柄值恰好很小才没出错；这里逐条声明；
+      * 多显示器要用 SM_*VIRTUALSCREEN（76~79），只按主屏抓会切掉负坐标那一块。
+    """
     if os.name != "nt":
         raise RuntimeError("shot unsupported on this platform")
     import ctypes
     import struct
     import zlib
-    user32 = ctypes.windll.user32
-    gdi32 = ctypes.windll.gdi32
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    sid = wintypes.DWORD(0)
+    kernel32.GetCurrentProcessId.restype = wintypes.DWORD
+    kernel32.ProcessIdToSessionId.restype = wintypes.BOOL
+    kernel32.ProcessIdToSessionId.argtypes = [wintypes.DWORD,
+                                             ctypes.POINTER(wintypes.DWORD)]
+    if (kernel32.ProcessIdToSessionId(kernel32.GetCurrentProcessId(),
+                                     ctypes.byref(sid)) and sid.value == 0):
+        raise RuntimeError("Agent 运行在会话 0（服务会话），该会话没有交互桌面，"
+                           "截不到图")
+
     user32.SetProcessDPIAware()
-    w = user32.GetSystemMetrics(0)
-    h = user32.GetSystemMetrics(1)
-    hdesk = user32.GetDC(0)
-    memdc = gdi32.CreateCompatibleDC(ctypes.c_void_p(hdesk))
-    bmp = gdi32.CreateCompatibleBitmap(ctypes.c_void_p(hdesk), w, h)
-    old = gdi32.SelectObject(ctypes.c_void_p(memdc), ctypes.c_void_p(bmp))
-    gdi32.BitBlt(ctypes.c_void_p(memdc), 0, 0, w, h,
-                 ctypes.c_void_p(hdesk), 0, 0, 0x00CC0020)
+    user32.GetSystemMetrics.restype = ctypes.c_int
+    user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    vx = user32.GetSystemMetrics(76)      # SM_XVIRTUALSCREEN
+    vy = user32.GetSystemMetrics(77)      # SM_YVIRTUALSCREEN
+    w = user32.GetSystemMetrics(78)       # SM_CXVIRTUALSCREEN
+    h = user32.GetSystemMetrics(79)       # SM_CYVIRTUALSCREEN
+    if w <= 0 or h <= 0:
+        raise RuntimeError("取不到虚拟桌面尺寸（当前会话没有可见桌面）")
+
+    user32.GetDC.restype = wintypes.HDC
+    user32.GetDC.argtypes = [wintypes.HWND]
+    user32.ReleaseDC.restype = ctypes.c_int
+    user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+    gdi32.CreateCompatibleDC.restype = wintypes.HDC
+    gdi32.CreateCompatibleDC.argtypes = [wintypes.HDC]
+    gdi32.CreateCompatibleBitmap.restype = wintypes.HBITMAP
+    gdi32.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int,
+                                             ctypes.c_int]
+    gdi32.SelectObject.restype = wintypes.HGDIOBJ
+    gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
+    gdi32.BitBlt.restype = wintypes.BOOL
+    gdi32.BitBlt.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int,
+                             ctypes.c_int, ctypes.c_int, wintypes.HDC,
+                             ctypes.c_int, ctypes.c_int, wintypes.DWORD]
+    gdi32.GetDIBits.restype = ctypes.c_int
+    gdi32.GetDIBits.argtypes = [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT,
+                                wintypes.UINT, ctypes.c_void_p,
+                                ctypes.c_void_p, wintypes.UINT]
+    gdi32.DeleteObject.restype = wintypes.BOOL
+    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+    gdi32.DeleteDC.restype = wintypes.BOOL
+    gdi32.DeleteDC.argtypes = [wintypes.HDC]
+
+    hdesk = user32.GetDC(None)
+    if not hdesk:
+        raise RuntimeError("GetDC 失败：拿不到屏幕设备上下文")
+    memdc = gdi32.CreateCompatibleDC(hdesk)
+    bmp = gdi32.CreateCompatibleBitmap(hdesk, w, h) if memdc else None
+    if not memdc or not bmp:
+        if memdc:
+            gdi32.DeleteDC(memdc)
+        user32.ReleaseDC(None, hdesk)
+        raise RuntimeError("建不了离屏位图（%dx%d）" % (w, h))
 
     class BMIH(ctypes.Structure):
         _fields_ = [("biSize", ctypes.c_uint32), ("biWidth", ctypes.c_int32),
                     ("biHeight", ctypes.c_int32), ("biPlanes", ctypes.c_uint16),
-                    ("biBitCount", ctypes.c_uint16), ("biCompression", ctypes.c_uint32),
-                    ("biSizeImage", ctypes.c_uint32), ("biXPelsPerMeter", ctypes.c_int32),
-                    ("biYPelsPerMeter", ctypes.c_int32), ("biClrUsed", ctypes.c_uint32),
+                    ("biBitCount", ctypes.c_uint16),
+                    ("biCompression", ctypes.c_uint32),
+                    ("biSizeImage", ctypes.c_uint32),
+                    ("biXPelsPerMeter", ctypes.c_int32),
+                    ("biYPelsPerMeter", ctypes.c_int32),
+                    ("biClrUsed", ctypes.c_uint32),
                     ("biClrImportant", ctypes.c_uint32)]
 
-    bi = BMIH()
-    bi.biSize = ctypes.sizeof(BMIH)
-    bi.biWidth = w
-    bi.biHeight = -h
-    bi.biPlanes = 1
-    bi.biBitCount = 32
-    bi.biCompression = 0
-    buf = ctypes.create_string_buffer(w * h * 4)
-    gdi32.GetDIBits(ctypes.c_void_p(memdc), ctypes.c_void_p(bmp), 0, h, buf,
-                    ctypes.byref(bi), 0)
-    gdi32.SelectObject(ctypes.c_void_p(memdc), ctypes.c_void_p(old))
-    gdi32.DeleteObject(ctypes.c_void_p(bmp))
-    gdi32.DeleteDC(ctypes.c_void_p(memdc))
-    user32.ReleaseDC(0, ctypes.c_void_p(hdesk))
+    old = gdi32.SelectObject(memdc, bmp)
+    try:
+        if not gdi32.BitBlt(memdc, 0, 0, w, h, hdesk, vx, vy, 0x00CC0020):
+            raise RuntimeError("BitBlt 失败（错误码 %d）——桌面可能被锁或不可见"
+                               % ctypes.get_last_error())
+        bi = BMIH()
+        bi.biSize = ctypes.sizeof(BMIH)
+        bi.biWidth = w
+        bi.biHeight = -h            # 负数 = 自顶向下，省一次翻转
+        bi.biPlanes = 1
+        bi.biBitCount = 32
+        bi.biCompression = 0
+        buf = ctypes.create_string_buffer(w * h * 4)
+        if not gdi32.GetDIBits(memdc, bmp, 0, h, buf, ctypes.byref(bi), 0):
+            raise RuntimeError("GetDIBits 失败（错误码 %d）" % ctypes.get_last_error())
+    finally:
+        gdi32.SelectObject(memdc, old)
+        gdi32.DeleteObject(bmp)
+        gdi32.DeleteDC(memdc)
+        user32.ReleaseDC(None, hdesk)
 
     raw = bytearray(buf.raw[:w * h * 4])
     raw[0::4], raw[2::4] = raw[2::4], raw[0::4]      # BGRA -> RGBA
     raw[3::4] = b"\xff" * (w * h)                   # GDI 的 alpha 恒 0，补成不透明
-    rows = []
     stride = w * 4
-    for y in range(h):
-        rows.append(b"\x00" + bytes(raw[y * stride:(y + 1) * stride]))
-    payload = b"".join(rows)
+    payload = b"".join(b"\x00" + bytes(raw[y * stride:(y + 1) * stride])
+                        for y in range(h))
 
     def chunk(tag, data):
         return (struct.pack(">I", len(data)) + tag + data
@@ -148,8 +212,6 @@ def _shot_png():
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
             + chunk(b"IDAT", zlib.compress(payload, 6)) + chunk(b"IEND", b""))
-
-
 def _exec(cmd):
     """执行命令并把输出统一成 UTF-8。
 

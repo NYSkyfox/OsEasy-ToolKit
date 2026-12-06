@@ -100,3 +100,42 @@ arp -d 192.168.1.1
 
 **真要做**：用 8 个假 Agent 起满，记录 `RSS`、线程数、5 分钟内的 `PING` 成功率；
 再确认关闭第 3 台时它的线程确实退出（`threading.enumerate()` 里不残留）。
+
+---
+
+## 7. 把抓屏桥到登录会话（会话 0 的 Agent 怎么拿到用户桌面）
+
+**现状**：Agent 由 MMPC 服务拉起 → 运行在 **会话 0**（SYSTEM）。会话 0 没有交互桌面，
+`GetDC(0)`/`BitBlt`/`CopyFromScreen` 要么失败、要么只给一张全黑图。1.28.6 只做到
+「检测出来并说清楚」，没有解决。
+
+**为什么不能直接跨会话抓**：Windows 按会话隔离 window station 与 desktop，
+`WinSta0` 属于登录会话，会话 0 只有 `Service-0x0-3e7$`。Desktop Duplication（DXGI）只能抓
+**本会话**同一输出；`PrintWindow`/`BitBlt` 也只能作用于自己 window station 的窗口。
+所以没有「读别人帧缓冲」的 API —— 必须让代码**在目标会话里执行**。
+
+**三条路线**：
+
+| 路线 | 做法 | 前提 | 代价 |
+| --- | --- | --- | --- |
+| A 会话内再起一份 Agent | `WTSGetActiveConsoleSessionId` → `WTSQueryUserToken` → `DuplicateTokenEx` → `CreateProcessAsUser(..., lpDesktop="winsta0\\default")` 拉起同一份脚本，形成第二条反连 | SYSTEM + `SE_TCB_NAME` / `SE_ASSIGNPRIMARYTOKEN` / `SE_INCREASE_QUOTA`（LocalSystem 默认具备）；有登录用户 | 工具要支持「同一主机的第二条连接」：现在 `AgentListener._accept` 只接第一个就退出，得改成多连接 + 会话列表 |
+| B 一次性助手 + 文件中转 | 同样用 WTS + `CreateProcessAsUser` 拉起一个 15 行的 PS 抓屏脚本 → 写 `C:\Windows\Temp\oe_shot_<rnd>.png` → 会话 0 的 Agent 等文件出现后读出来回传 | 同 A | Agent 端约 +80 行；要处理超时、清理、目标机 Temp 的 ACL |
+| C 计划任务 `/it` | `schtasks /create /tn ... /tr "..." /sc once /st 00:00 /it /ru <控制台用户> /f` → `/run` → 轮询文件 → `/delete /f` | 组策略没禁 `Task Scheduler`；目标有登录用户；`/it` 任务的密码要求随版本/策略而变 | 代码最少，但失败模式最多（任务残留、`/ru` 密码、策略拦截） |
+
+**开工顺序**（每一档都要真机验，串行做）：
+
+1. 在目标机手工跑一遍路线 C 的命令（README §80 里那条 `for /f` + `schtasks`），确认能不能拿到非黑图；
+2. 若 C 通：把 C 写进 Agent 的 `SHOT` 分支（会话 0 时走桥，否则走直抓），并给 `SHOT` 加**硬超时**（建议 12 秒），
+   失败仍回原来那句人话，绝不把主循环卡住；
+3. 若 C 不通（策略/密码）：实现 B（`CreateProcessAsUser`），做法与 C 相同，只是换启动方式；
+4. 只有当「每台机器要同时看两个会话」变成真需求时，才值得做 A（监听器改成多连接）。
+
+**验收**：
+
+- 目标机有登录用户且 Agent 在会话 0：`SHOT` 返回**非黑**的 PNG，尺寸等于 `[Windows.Forms.SystemInformation]::VirtualScreen`；
+- 没有登录用户（登录界面）：必须回一句「当前没有登录用户，截不到桌面」，而不是黑图或超时；
+- 连续实时抓 30 秒（间隔 1 秒）：不残留计划任务、不残留临时文件、Agent 主循环不阻塞；
+- 全部失败路径都在 12 秒内返回。
+
+**为什么 1.28.6 没直接做**：这段代码只能在 Windows 上验证；一旦写错，`SHOT` 会从
+「立刻报错」变成「卡住直到超时」，比现在更糟。先把检测与文案落地，桥接按上面的顺序来。

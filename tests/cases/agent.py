@@ -591,6 +591,38 @@ def test_agent_ready_after_wait():
         sess.stop()
 
 
+def test_agent_shot_hardening():
+    """抓屏在三种现场都要给人话（1.28.6）。
+
+    老版本只有一句 `shot failed: <原文>`，现场分不清是缺依赖、会话 0，还是桌面被锁。
+    Python 版更糟：会话 0 里 `BitBlt` 不报错，只回一张全黑图，看起来像「截到了」。
+    """
+    import ast
+    from oseasy_toolkit.features.agent import templates as PS
+    from oseasy_toolkit.features.agent import templates_py as AP
+
+    ps = PS.AGENT_PS
+    assert "会话 0" in ps and "交互桌面" in ps, "PowerShell 版缺会话 0 的判定"
+    assert "Windows Desktop Runtime" in ps, "PowerShell 版缺「缺依赖」的提示"
+    assert ps.count("{") == ps.count("}"), "PowerShell 模板花括号不配对"
+    assert "CopyFromScreen" in ps and "VirtualScreen" in ps
+
+    py = AP.build_py_script("127.0.0.1", 4444).decode("utf-8")
+    ast.parse(py, feature_version=(3, 8))
+    for token in ("ProcessIdToSessionId", "会话 0", "SM_XVIRTUALSCREEN",
+                  "BitBlt 失败", "GetDIBits 失败"):
+        assert token in py, "Python 版抓屏缺少 %r" % token
+    # 多显示器要用虚拟桌面尺寸（76~79），只取主屏会切掉负坐标那一块
+    assert "GetSystemMetrics(78)" in py and "GetSystemMetrics(79)" in py
+    # 句柄不能按 c_int 收：GetDC/SelectObject 必须声明原型
+    assert "user32.GetDC.restype" in py and "gdi32.SelectObject.argtypes" in py
+
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.shotview import scale_factor
+    assert scale_factor(1920, 1080) == 7
+    assert scale_factor(300, 200) == 1
+    assert scale_factor(301, 200) == 2
+    assert scale_factor(0, 0) == 1
+
 def test_agent_tabbar_ui():
     """工作区页签：自绘页签条 + 固定概览页（1.28.3）。
 

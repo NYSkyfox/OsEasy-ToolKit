@@ -5400,3 +5400,144 @@ netsh interface ip delete neighbors "以太网" 192.168.1.1
   间隔填 0.5 秒时是否会出现「上一张还没回来就跳过」（有 `_shot_busy` 挡，但没实测过连抓一分钟）。
 - **多显示器 / 高 DPI**：缩略图缩放按单屏算过，多屏拼出的超宽截图没有样本。
 - **保存路径的权限问题**：只走了一遍 OSError 分支的代码路径，没有在只读目录上真试。
+
+## 79. 抓屏到底卡在哪：会话 0、缺依赖、多屏（1.28.6）
+
+两条输入：
+
+> 请你再验证一下这个截图功能是否可用？
+> 在最以前的时候…只有 pwsh 模式，貌似没法截图（难道是缺依赖，还是什么玩意儿，反正就是压根获取不到对方机器的截图）
+
+### 1. 四个原因，按现场可能性排序
+
+| 原因 | 现象 | 怎么判定 | 工具能修吗 |
+| --- | --- | --- | --- |
+| **Agent 跑在会话 0**（被 MMPC 服务拉起） | PowerShell：`CopyFromScreen` 抛 `The handle is invalid`；**Python 版更糟**：`BitBlt` 不报错，只回一张全黑图 | 概览页「会话 ID」是不是 `0`；目标机上 `query session` 看 Agent 的 pid 落在哪个会话 | 修不了（那个会话没有交互桌面）；只能**检测出来并说清楚**，再改用登录用户运行 |
+| **PowerShell 7 缺 Windows Desktop Runtime** | `Add-Type -AssemblyName System.Windows.Forms` 报 `assembly could not be found` | 目标机 `$PSVersionTable.PSEdition`，`pwsh` 就是 7 | 修不了依赖；**说清楚**并提示改用 `powershell.exe` |
+| **目标机锁屏 / 安全桌面** | 能截到，但只有一张黑图 | 手工一行 PS 验证（见下） | 修不了；属于 Windows 的安全边界 |
+| **多显示器只抓主屏**（Python 版旧实现） | 左/上带负坐标的显示器区域丢失 | 对比截图分辨率与「显示设置」里的总尺寸 | **已修**：改用 `SM_*VIRTUALSCREEN` |
+
+老版本只有一句 `shot failed: <原文>`，四种情况在界面上长得一模一样 —— 这就是当时「压根获取不到，也不知道为什么」的直接原因。
+
+### 2. 本版改了三处
+
+**PowerShell 模板**（`features/agent/templates.py`）：
+
+| 改动 | 作用 |
+| --- | --- |
+| `if ("$sid" -eq '0') { throw '…会话 0…' }` | 会话 0 直接给人话，不再去调必然失败的 `CopyFromScreen` |
+| `Add-Type` 单独包一层 try/catch | 缺 WinForms 时提示「改用 powershell.exe，或安装 Windows Desktop Runtime」 |
+| `finally` 里释放 `Graphics`/`Bitmap`/`MemoryStream` | 连续抓屏不再漏 GDI 句柄（实时模式下这点很要紧） |
+
+**Python 模板**（`features/agent/templates_py.py` 的 `_shot_png`）：
+
+| 改动 | 为什么 |
+| --- | --- |
+| 逐条声明 `restype/argtypes` | 不声明时 ctypes 把句柄当 32 位 `c_int`，x64 上全靠句柄值恰好小才没炸 |
+| `ProcessIdToSessionId` 判会话 0 | 会话 0 里 BitBlt 不报错，只回黑图 —— 不检测就永远「看起来成功」 |
+| `SM_XVIRTUALSCREEN`/`SM_YVIRTUALSCREEN`/`SM_CX*`/`SM_CY*`（76~79） | 覆盖整个虚拟桌面，多屏不再切边 |
+| `BitBlt`/`GetDIBits` 返回 0 就抛（带 `GetLastError`） | 失败必须变成异常，而不是一张全黑 PNG |
+
+**概览页**（`overview.py` + `shotview.py`）：INFO 回来的会话 ID 是 `0` 时，**关掉「实时」**并在信息行写「会话 0（无桌面）」，同时往会话日志写一句原因 —— 否则实时模式会每 3 秒报一次同样的错。
+
+### 3. 在你的机器上怎么验（三步）
+
+**① 先排除依赖与桌面**：在**目标机**上直接跑这一段（不需要本工具）：
+
+```powershell
+Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+$r = [Windows.Forms.SystemInformation]::VirtualScreen
+$b = New-Object Drawing.Bitmap $r.Width, $r.Height
+$g = [Drawing.Graphics]::FromImage($b)
+$g.CopyFromScreen($r.Left, $r.Top, 0, 0, $b.Size)
+$p = "$env:TEMP\shot-test.png"; $b.Save($p)
+"saved $p $($r.Width)x$($r.Height)"
+$g.Dispose(); $b.Dispose()
+```
+
+- 报 `assembly could not be found` → 原因 2；
+- 报 `The handle is invalid` → 原因 1 或 3；
+- 成功 → 打开 `%TEMP%\shot-test.png` 看是不是黑的（黑 = 原因 3）。
+
+**② 看 Agent 在哪个会话**：概览页「会话 ID」这一栏现在就是 Agent 自报的 `SessionId`（PowerShell 版与 Python 版都有）。`1` 是登录会话，`0` 是服务会话。
+
+**③ 会话 0 的解法**：让 Agent 以**登录用户**身份运行 ——
+
+```bat
+schtasks /create /tn OeAgent /tr "powershell -NoProfile -File C:\temp\agent.ps1" /sc once /st 00:00 /it
+schtasks /run /tn OeAgent
+```
+
+`/it`（interactive only）是关键：没有它，任务仍在会话 0 里跑，照样截不到。
+
+### 4. 我这边验证到哪一步
+
+- **已在本机验证**：两个模板都能编译；生成的 Python Agent 过 `ast.parse(feature_version=(3,8))`；
+  PowerShell 模板花括号 80/80 配平；会话 0 / 缺依赖 / 多屏三处的关键串都在生成物里；
+  `scale_factor` 单测（1920×1080→7、300×200→1、301×200→2、0→1）；GUI 端用真实 PNG 走完整管线
+  （1×1 与 1920×1080 两种缩略图）。
+- **没能在本机验证**：见下。本机是 Linux，没有 GDI、没有 Windows Forms、没有会话 0。
+
+### 5. 本版未能在本机验证的
+
+- **真实 GDI / Forms 抓屏**：一行都没在 Windows 上跑过，改的是「失败时的行为」，不是「抓屏本身」。
+- **会话 0 的真实现场**：`ProcessIdToSessionId` 返回 0 的分支只做了代码路径与字符串检查。
+- **锁屏 / 安全桌面**：只知道会得到黑图，没有样本可对比。
+- **多显示器**：`SM_*VIRTUALSCREEN` 的取值只用文档核对过，没有双屏机器出图。
+
+## 80. 会话 0 为什么截不到桌面，以及怎么接到用户桌面（文档补记，随 1.28.6 之后）
+
+> 因为是由 MMPC 服务拉起的，那么它必然运行在 system session0 下面，那这要怎么接到用户的截图？
+
+### 1. 跨会话抓不了，这是设计约束
+
+Windows 按**会话**隔离 window station 与 desktop：登录用户用 `WinSta0`，服务会话用
+`Service-0x0-3e7$`。会话 0 没有显示设备，所以 `GetDC(0)` / `BitBlt` / `CopyFromScreen`
+在那里要么失败，要么只给一张全黑图。
+
+也没有「读别人帧缓冲」的 API：Desktop Duplication（DXGI）只能抓**本会话**的同一输出；
+`PrintWindow`/`BitBlt` 只能作用于自己 window station 里的窗口。所以结论很硬：
+**必须让代码在目标会话里执行**。
+
+### 2. 三条路，按实现顺序排
+
+| 路线 | 关键 API / 命令 | 代价 |
+| --- | --- | --- |
+| A 会话内再起一份 Agent | `WTSGetActiveConsoleSessionId` → `WTSQueryUserToken` → `DuplicateTokenEx` → `CreateProcessAsUser(lpDesktop="winsta0\\default")` | 需要监听器支持「同一主机两条连接」，改动最大 |
+| B 一次性助手 + 文件中转 | 同上拉起一个 15 行 PS 脚本 → 写 `C:\Windows\Temp\oe_shot_<rnd>.png` → 会话 0 读文件回传 | Agent +80 行，线上连接不变 |
+| C 计划任务 `/it` | `schtasks /create ... /it /ru <控制台用户>` + `/run` + 轮询 + `/delete` | 代码最少，失败模式最多 |
+
+完整设计、前置权限（`SE_TCB_NAME` / `SE_ASSIGNPRIMARYTOKEN` / `SE_INCREASE_QUOTA`）、
+验收标准写在 [`docs/ROADMAP.md`](docs/ROADMAP.md) 第 7 条。
+
+### 3. 现在就能在目标机上验的一条路（路线 C）
+
+以 SYSTEM/管理员身份在目标机上执行（或用本工具的「命令终端」直接跑）：
+
+```bat
+for /f "tokens=1" %u in ('query user ^| findstr /r "^>"') do set OEUSER=%u
+echo 控制台用户：%OEUSER%
+schtasks /create /tn OE_SHOT /tr "powershell -NoProfile -ExecutionPolicy Bypass -File C:\Windows\Temp\oe_shot.ps1 C:\Windows\Temp\oe_shot.png" /sc once /st 00:00 /it /ru %OEUSER% /f
+schtasks /run /tn OE_SHOT
+timeout /t 3 >nul
+dir C:\Windows\Temp\oe_shot.png
+schtasks /delete /tn OE_SHOT /f
+```
+
+`C:\Windows\Temp\oe_shot.ps1` 先手工放好（内容就是 §79 里那段 `Add-Type` + `CopyFromScreen` + `$b.Save($args[0])`）。
+`query user` 输出里带 `>` 的那一行就是当前控制台会话的用户。
+
+判读：
+
+- `dir` 看得到文件、且打开**不是全黑** → 路线 C 在你机器上可用，下一版就按它实现；
+- `schtasks` 报「用户名或密码不正确」→ 该版本的 `/it` 需要密码，改走路线 B；
+- 报「拒绝访问 / 已被策略禁用」→ 组策略拦了计划任务，也改走 B；
+- `%OEUSER%` 为空 → 目标机当前**没有登录用户**（停在登录界面），任何路都截不到，
+  这种情况必须回一句「当前没有登录用户」，而不是黑图。
+
+### 4. 这一版做了什么、没做什么
+
+- **做了**：会话 0 能被识别（概览页「会话 ID」+ 明确的错误文案），实时截图在检测到会话 0 时自动关掉，
+  不再每 3 秒报同一条错；两个模板的抓屏失败都带具体原因。
+- **没做**：真正的桥接。原因写在 ROADMAP 第 7 条末尾 —— 这段代码只能在 Windows 上验证，
+  写错的后果是 `SHOT` 从「立刻报错」变成「卡到超时」，比现状更糟。
