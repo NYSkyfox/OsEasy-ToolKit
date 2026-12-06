@@ -63,9 +63,10 @@ class AdvancedTab(ttk.Frame):
         ttk.Checkbutton(target, text="临时 IP：开始前加、结束后删（需管理员）",
                         variable=self.v_auto_ip).grid(row=3, column=0, sticky="w", pady=(4, 0))
         ttk.Label(target,
-                  text="留空 = 用本机地址发送。教师端按「对端 IP」登记会话：同 IP 再来一条连接，\n"
-                       "它会先向旧会话告别（0x56）再去处理新连接——崩溃后不再重连，于是你这一格掉线。\n"
-                       "换一个同网段的临时地址发送，被踢的是那个地址，本机会话不受影响。",
+                  text="教师端按「对端 IP」登记会话：同 IP 再来一条连接，它会先向旧会话告别（0x56）\n"
+                       "再处理新连接——崩溃后不再重连，于是那台真学生会显示掉线。\n"
+                       "所以默认勾着「临时 IP」：开始前自动挑一个空闲地址加上，发完删掉，\n"
+                       "教师端看到的是另一台「学生」。只有取消勾选且「发送自」留空时才用本机地址。",
                   foreground="#666666", justify="left").grid(row=4, column=0, sticky="w")
 
         # ---------------- 参数

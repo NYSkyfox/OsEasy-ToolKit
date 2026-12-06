@@ -1,6 +1,6 @@
 {
  "version": 2,
- "fingerprint": "cc975f3e99fce3ddcdfdc822d618e7a3fbff04ddd5c4d10676ad9fe62953b011",
+ "fingerprint": "272c77cc174c59f393b1ce5af02e500a54d3761e27338153fc67b7fbe706853a",
  "groups": {
   "shot_pages.py": "02c4bce1de3fece44b8168478ee796c89619b3d217c295cf104b4a9c6ab84da7",
   "shot_student.py": "33838a83eac14138569ffa2c9a9ccdc972f7347d2c1d6b1e2ece27987c21660d",
@@ -15,7 +15,7 @@
   "shot_patch_fakescreen.py": "b109a4189a0c122b273c01a0a276de36f2bfd18feb1e8223790e8b67f1dd75ba",
   "shot_broadcast.py": "a36b2e686cb2ec9347da1038a6c4abcd20ab85f8389d2b8355c2d2861881f17d",
   "shot_capture.py": "ed43dda64f8c085ec881b642c4e77c0889917318752657c9e7e3d71910949f25",
-  "shot_advanced.py": "ddac2449c9a15a1ab0f1459f659caa386a6ee85ca8ca99d3d217e8fbd3e2e8fb",
+  "shot_advanced.py": "16534f638c482fb74b93a26be649647b459d1929ee9428e47b7577841fe9ec32",
   "shot_unlock.py": "92d1a6667072e803091f4480439cbef482f377f61cb4230fa7fa54dc88935898",
   "shot_mount.py": "f0df745f5d65eaae128ef34eaddede2b1f22de673372ebb685cd9709e064f042",
   "shot_other.py": "7e641939d01abd79630fa205e0c2df3fb23f93086188ebcb3c11de2eeaadad85",
