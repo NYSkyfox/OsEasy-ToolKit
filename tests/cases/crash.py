@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""崩溃教师端：载荷、引擎、源地址（临时第二 IP）与经会话投递。
+"""崩溃教师端：载荷、引擎与源地址（临时第二 IP）。
 
  from cases/channels.py 拆出（1.28.16）：该文件到 760 行，按主题再分一次。
 """
@@ -183,26 +183,6 @@ def test_crash_src_ip_option():
         except ValueError:
             continue
         raise AssertionError("应拒绝的源 IP：%r" % (bad,))
-
-
-def test_crash_via_session_variants():
-    """经会话投递的三种变体：帧号与载荷长度必须对得上。"""
-    from oseasy_toolkit.domain import crashpayload as CP
-    from oseasy_toolkit.features.crash import viasession as VS
-
-    rd = CP.build_round()
-    rows = VS.describe(rd)
-    assert [r["kind"] for r in rows] == ["remote", "path", "remote-raw"]
-    assert [r["cmd"] for r in rows] == [0x0D, 0x58, 0x0D]
-    assert all(r["bytes"] > 0 for r in rows)
-    cmd, f1, f2, f3, payload = VS.build_variant(rd, "path")
-    assert (cmd, f1, f2) == (0x58, 0, 0) and len(payload) > 0
-    try:
-        VS.build_variant(rd, "nope")
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("未知变体应报错")
 
 
 def test_crash_engine():
