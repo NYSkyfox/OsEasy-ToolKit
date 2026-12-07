@@ -59,6 +59,7 @@ def main():
     check("DES/密码算法", test_crypto)
     check("广播补丁方案", test_broadcast_table)
     check("ffmpeg 整窗刷补丁", test_ffmpeg_sdl_patch)
+    check("其他-全局广播探测器", test_broadcast_watchdog)
     check("9003 教师/学生回环", test_9003_loopback)
     check("9030 UDP 回环", test_9030_loopback)
     check("批量目标解析/发送/CLI", test_batch_targets)

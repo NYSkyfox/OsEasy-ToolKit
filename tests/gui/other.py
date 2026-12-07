@@ -172,16 +172,40 @@ def run(app):
     assert _asked and "花屏" in _asked[0], _asked[:1]
     assert os.path.exists(_fake + ".bak"), "原地打补丁必须先留 .bak"
 
-    # ---- 勾上「自动监听」必须立刻开始收流（旧版只改布尔值，什么都不发生）----
+    # ---- 勾上「自动监听」= 武装全局探测器；发现广播先弹窗，确认才启动 ----
+    from oseasy_toolkit.app.gui.common import notice as _NOTICE
     app.other.v_cast_kind.set(PLAYER.KIND_WINDOW)
     app.other.v_cast_ffmpeg.set("")
-    app.other.v_cast_udp.set("17797")
-    app.other.v_cast_http.set("17796")
+    app.other.v_cast_udp.set("17795")
+    app.other.v_cast_http.set("17794")
     app.other.picker.set_ip("192.168.1.200")
     app.other.v_cast_auto.set(True)
     app.other._auto_toggled()
-    assert pump_until(app, lambda: app.other.cast is not None
-                      and app.other.cast.running, timeout=8.0), "勾上自动监听后没开始收流"
+    assert app.other.watchdog.armed, "勾上自动监听应武装全局探测器"
+    assert app.other.cast is None, "确认之前不该自己开始收流"
+    _info = {"group": "229.1.1.200", "udp": 17795,
+             "from": "192.168.1.200", "bytes": 1416}
+    _asked = []
+    _real_notice = _NOTICE.ask_start_broadcast
+    # 答「否」：只提示、继续监听，不启动收流
+    _NOTICE.ask_start_broadcast = lambda a, info: (_asked.append(info), False)[1]
+    try:
+        app.other._watch_found(_info)
+        pump(app, 0.3)
+    finally:
+        _NOTICE.ask_start_broadcast = _real_notice
+    assert _asked, "发现广播必须弹窗询问"
+    assert app.other.cast is None, "答「否」不应启动接收"
+    app.other.watchdog.stop()
+    # 答「是」：现在启动接收
+    _NOTICE.ask_start_broadcast = lambda a, info: True
+    try:
+        app.other._watch_found(_info)
+        assert pump_until(app, lambda: app.other.cast is not None
+                          and app.other.cast.running, timeout=8.0), "答「是」应开始收流"
+    finally:
+        _NOTICE.ask_start_broadcast = _real_notice
+    assert not app.other.watchdog.armed, "收流起来后探测器应让位"
     app.other.v_cast_auto.set(False)
     app.other._auto_toggled()
     app.other._cast_stop()

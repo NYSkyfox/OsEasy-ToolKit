@@ -23,7 +23,9 @@ from oseasy_toolkit.domain import netplan as NETPLAN
 from oseasy_toolkit.features.screencast import live as LIVECAST
 from oseasy_toolkit.features.screencast import player as PLAYER
 from oseasy_toolkit.features.screencast import view as CASTVIEW
+from oseasy_toolkit.features.screencast import watchdog as WATCHDOG
 from oseasy_toolkit.features.patch import ffmpeg_sdl as FFPATCH
+from oseasy_toolkit.app.gui.common import notice as NOTICE
 from oseasy_toolkit.platform.win import netcfg as NETCFG
 
 # 画面停多久算「广播结束」（秒）——兜底值，实际取「间隔设置」里的 cast.stall_s
@@ -95,9 +97,17 @@ class OtherTab(ttk.Frame):
         self._fps = 0.0
         self._fps_t = 0.0
         self._fps_frames = 0
-        self._auto_pending = False     # 等教师机 IP 到手后自动开始收流
+        self._auto_pending = False     # 等教师机 IP 到手后再武装探测器
         self._suppress_auto = False    # 用户刚关掉播放窗口：广播还在也别立刻再开
+        self._watch_cfg_cache = None   # 给 watchdog 线程读的配置快照（线程里不碰 tk）
         self._build()
+        # 全局探测：与页面是否可见无关，窗口不在前台也能发现广播
+        self.watchdog = WATCHDOG.Watchdog(
+            self._watch_config,
+            lambda info: self.app.bg.post(lambda: self._watch_found(info)),
+            on_log=lambda text, tag="info": self.app.bg.post(
+                lambda: self._log(text, tag)))
+        self.after(600, self._arm_if_enabled)
 
     # ------------------------------------------------------------ 构建
     def _build(self):
@@ -173,7 +183,7 @@ class OtherTab(ttk.Frame):
         # 默认不勾：勾上就等于「全自动」（立刻开始收流，有画面就开窗），
         # 不勾则保持手动——不会在启动时悄悄占端口。
         self.v_cast_auto = tk.BooleanVar(value=False)
-        ttk.Checkbutton(ops, text="自动监听（勾上即开始收流，有画面就自动开窗）",
+        ttk.Checkbutton(ops, text="自动监听（全局：发现广播先问你）",
                         command=self._auto_toggled,
                         variable=self.v_cast_auto).pack(side="left")
 
@@ -330,6 +340,7 @@ class OtherTab(ttk.Frame):
     def _teacher_changed(self):
         ip = self.picker.get()
         if not ip:
+            self._watch_cfg_cache = None
             self.lbl_cast_group.config(text="（留空按 229.1.x.y 推）", foreground="#666666")
             return
         try:
@@ -340,10 +351,19 @@ class OtherTab(ttk.Frame):
         self.lbl_cast_group.config(text="→ %s:%s" % (group, self.v_cast_udp.get().strip() or
                                                    LIVECAST.DEFAULT_UDP_PORT),
                                    foreground="#1e7b34")
-        # 「自动监听」在等 IP：拿到就自己开始收流，不用再点按钮
-        if self._auto_pending and self.cast is None and self.v_cast_auto.get():
+        # 给探测器一份配置快照：watchdog 线程只读它，绝不在后台线程碰 Tk 变量
+        try:
+            self._watch_cfg_cache = {
+                "teacher": ip, "group": group,
+                "udp": int(str(self.v_cast_udp.get()).strip()
+                           or LIVECAST.DEFAULT_UDP_PORT),
+                "local": "", "join_group": True}
+        except (TypeError, ValueError):
+            self._watch_cfg_cache = None
+        # 一直等在等 IP 的「自动监听」：拿到就武装全局探测器
+        if self._auto_pending and self.v_cast_auto.get():
             self._auto_pending = False
-            self.after(200, self._cast_start)
+            self.after(200, self._arm_if_enabled)
 
     # ------------------------------------------------------------ 网卡 / 当前配置
     def _refresh_adapters(self):
@@ -647,6 +667,7 @@ class OtherTab(ttk.Frame):
         self._teacher_changed()
         self.v_cast_status.set("状态：等待画面 · %s（组播 %s）" % (url, group))
         self._log("收流已启动：组播 %s:%d → %s" % (group, udp, url), "done")
+        self.watchdog.stop()            # 已经在收流，探测器让位（避免抢同一个 UDP 端口）
         if self.v_cast_auto.get():
             self._start_watch()
         else:
@@ -661,6 +682,7 @@ class OtherTab(ttk.Frame):
         self.cast.stop()
         self.cast = None
         self._cast_set_idle()
+        self._arm_if_enabled()          # 停了继续盯下一节课
         self._log("已停止：收包 %d，帧 %d（关键帧 %d），丢 %d，坏包 %d"
                   % (stats.get("packets", 0), stats.get("frames", 0),
                      stats.get("keyframes", 0), stats.get("lost", 0),
@@ -741,21 +763,54 @@ class OtherTab(ttk.Frame):
 
     # ------------------------------------------------------------ 自动监听
     def _auto_toggled(self):
-        """勾上「自动监听」立刻生效：开始收流（没 IP 就先去听广播）。"""
+        """勾上「自动监听」= 武装全局探测器；发现广播先弹窗问，不直接启动。"""
         if not self.v_cast_auto.get():
             self._auto_pending = False
+            self.watchdog.stop()
             self._log("自动监听已关闭：要手动点「开始收流」", "info")
             return
-        self._log("自动监听已开启：有广播出现就自动开窗，不用再点「开始收流」", "info")
-        if self.cast is not None and self.cast.running:
-            self._start_watch()
+        self._log("自动监听已开启（全局）：任何页面、窗口在后台都能发现广播，"
+                  "发现后会弹窗问你", "info")
+        self._arm_if_enabled()
+
+    def _arm_if_enabled(self):
+        """按勾选状态武装探测器；还没有教师机 IP 就先听 7777。"""
+        if not self.v_cast_auto.get():
             return
-        if self.picker.get() or self.v_cast_teacher.get().strip():
+        if self.cast is not None and self.cast.running:
+            return                      # 已经在收流，不用再探测
+        teacher = self.picker.get() or self.v_cast_teacher.get().strip()
+        if not teacher:
+            self._auto_pending = True
+            self._log("还没有教师机 IP：先在 7777 上听一下，听到就自动武装", "info")
+            self.picker.find()
+            return
+        if self.picker.get():
+            self._teacher_changed()     # 先把配置快照刷一遍
+        self.watchdog.start()
+        self._log("全局监听已武装：%s" % self.watchdog.describe(), "info")
+
+    def _watch_config(self):
+        """（watchdog 线程调用）配置快照；没有就返回 None。"""
+        return self._watch_cfg_cache
+
+    def _watch_found(self, info):
+        """（主线程调用）发现广播：先问一句，确认才启动接收。"""
+        if self.cast is not None and self.cast.running and self._player_alive():
+            return
+        if self._suppress_auto:
+            self._log("刚关过窗口，本次广播不再打扰", "info")
+            return
+        self.watchdog.stop()            # 问完再决定要不要继续盯
+        self._log("检测到屏幕广播：组播 %s:%d，来源 %s，首包 %d 字节"
+                  % (info.get("group"), info.get("udp"), info.get("from"),
+                     info.get("bytes", 0)), "done")
+        if NOTICE.ask_start_broadcast(self.app, info):
+            self._log("用户确认：现在启动接收", "info")
             self._cast_start()
             return
-        self._auto_pending = True
-        self._log("还没有教师机 IP：先在 7777 上听一下，听到就自动开始收流", "info")
-        self.picker.find()
+        self._log("用户选择先不看：继续监听，下次广播再问", "info")
+        self._arm_if_enabled()
 
     def _start_watch(self):
         self._stop_watch()
@@ -859,6 +914,10 @@ class OtherTab(ttk.Frame):
     # ------------------------------------------------------------ 生命周期
     def shutdown(self):
         """退出钩子：停监听、关播放器、停收流、恢复按钮状态。"""
+        try:
+            self.watchdog.stop()
+        except Exception:                 # noqa: BLE001 - 退出优先
+            pass
         self._stop_watch()
         self._stop_player("程序退出")
         if self.cast is not None:

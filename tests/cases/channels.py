@@ -539,3 +539,39 @@ def test_all_cmd3_are_ascii():
     text = script.decode("ascii")
     assert "';\"" not in text, "单引号字符串里混进了双引号"
     assert text.count("'") % 2 == 0, "单引号数量不是偶数，说明有未闭合字符串"
+
+
+def test_broadcast_watchdog():
+    """全局探测器：回环打一包就命中；没配置时只等待，不把线程带死。"""
+    import socket as _socket
+    from oseasy_toolkit.features.screencast import watchdog as W
+
+    cfg = {"group": "127.0.0.1", "udp": 17803, "join_group": False,
+           "teacher": "127.0.0.1"}
+    found = []
+    wd = W.Watchdog(lambda: cfg, found.append, probe_timeout=1.0, gap=0.1)
+    assert wd.armed is False, "未 start 时不该算已武装"
+    wd.start()
+    assert wd.armed is True
+    # UDP 探测有 bind 竞态：在超时内反复打，别只发一包
+    tx = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
+    try:
+        deadline = time.time() + 5
+        while time.time() < deadline and not found:
+            tx.sendto(b"x" * 7, ("127.0.0.1", 17803))
+            time.sleep(0.05)
+    finally:
+        tx.close()
+    wd.stop()
+    assert found and found[0]["bytes"] == 7, found
+    assert wd.hits == 1 and wd.probes >= 1, (wd.hits, wd.probes)
+    assert wd.armed is False, "stop 之后不该还算武装"
+    assert "监听" in wd.describe(), wd.describe()
+
+    # 没有配置（还不知道教师机）：只等待，不抛异常、不自增命中
+    wd2 = W.Watchdog(lambda: None, found.append, probe_timeout=0.2, gap=0.05)
+    wd2.start()
+    time.sleep(0.3)
+    wd2.stop()
+    assert wd2.hits == 0, wd2.hits
+    assert wd2.last_error is None, wd2.last_error
