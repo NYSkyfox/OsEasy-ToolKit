@@ -2,6 +2,7 @@
 """主窗口类：只负责把各装配步骤串起来，具体实现在 shell 各文件与 pages 中。"""
 from __future__ import annotations
 
+import time
 import tkinter as tk
 
 from oseasy_toolkit.app.gui import style
@@ -12,41 +13,53 @@ from oseasy_toolkit.app.gui.constants import MIN_SIZE, TAB_ATTRS, TITLE, WINDOW_
 from oseasy_toolkit.app.gui.shell import (actions, hints, menu, notebook, shutdown,
                                        statusbar)
 from oseasy_toolkit.app.gui.shell.watchdog import GrabWatchdog
+from oseasy_toolkit.app.startup import get as _startup_log
 
 
 class ToolKitApp(tk.Tk):
     """主窗口。构造后即完成菜单/页签/状态栏/看门狗装配。"""
 
     def __init__(self):
+        log = _startup_log()
+        log.begin("建主窗口")
         tk.Tk.__init__(self)
         self.title(TITLE)
         self.geometry(WINDOW_SIZE)
         self.minsize(*MIN_SIZE)
+        log.mark("Tk 根窗口", indent=1)
         # DPI 感知若已声明，把 Tk 的 scaling 调到真实 DPI：
         # 不动的话 125%/150% 机器上字号会偏小（系统已经不再放大窗口了）
         from oseasy_toolkit.platform.win import dpi as _dpi
         self.dpi_scaling = _dpi.apply_scaling(self)
         self.theme_name, self.style = style.setup(self)
+        log.mark("主题与字体（%s）" % self.theme_name, indent=1)
         # 回调自身的异常交给 report_internal_error（状态栏 + 日志 + stderr），不再静默
         self.bg = Background(self, on_internal_error=self._on_internal_error)
+        log.mark("后台任务泵", indent=1)
         menu.build_menu(self)
+        log.mark("菜单", indent=1)
         # 顺序要紧：状态栏必须在 Notebook 之前 pack。Notebook 是 expand=True，先装它就会
         # 把可用空间吃光，之后 side="bottom" 的底栏只能拿到 1x1（1.22.x 之前的状态栏就是
         # 这样一直没显示出来）。这里先给底栏一块固定的横向空间，剩下的才给 Notebook。
         statusbar.build_status(self)
+        log.mark("状态栏", indent=1)
         notebook.build_tabs(self)
+        log.mark("页签就绪（其余点开才建）", indent=1)
         # 悬停说明：装一次覆盖所有控件（含之后弹出的对话框），文字见 config/tooltips.py
         self.hint_bar = hints.install(self)
         # 单行输入框拖选到边界后的自动滚动（ttk 默认 300ms/100ms 才滚 2 字符，很顿）
         self.entry_scroll = install_entry_drag_scroll(self)
         # 右键菜单：单行输入框 + 多行文本区（撤消/剪切/复制/粘贴/删除/全选/清空）
         self.ctx_menu = install_context_menus(self)
+        log.mark("悬停说明 / 拖选滚动 / 右键菜单", indent=1)
         # 退出走 on_close（停服务/停泵再销毁）。此前没注册协议，点 X 是 Tk 默认
         # 的硬销毁：残留的非守护线程会让进程变成「窗口没了但进程还在」。
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         # 模态 grab 看门狗：最小化时若还有子窗握着 grab，主窗口会彻底不响应
         self.grab_watch = GrabWatchdog(self)
         self.grab_watch.start()
+        log.mark("退出钩子 / 模态看门狗", indent=1)
+        log.end()
 
     # ---- 按需建页签 ----------------------------------------------------
     def materialize(self, attr):
@@ -55,13 +68,17 @@ class ToolKitApp(tk.Tk):
         item = pending.pop(attr, None)
         if item is None:
             return self.__dict__.get(attr)
-        cls, title, holder = item
+        cls_name, title, holder = item
         index = self.nb.index(holder)
         was_selected = self.nb.select() == str(holder)
-        page = cls(self.nb, self)
+        started = time.perf_counter()
+        page = notebook.tab_class(cls_name)(self.nb, self)
         self.nb.insert(index, page, text=title)
         self.nb.forget(holder)
         holder.destroy()
+        # 按需建页：点开一页的代价也写进控制台，看得见才谈得上优化
+        _startup_log().took("建页 %s" % title,
+                            time.perf_counter() - started, indent=1)
         setattr(self, attr, page)
         self.__dict__.setdefault("_tab_built", []).append(page)
         if was_selected:

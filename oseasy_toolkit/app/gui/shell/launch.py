@@ -73,20 +73,33 @@ def main(argv=None):
         from oseasy_toolkit.app.selftest import run_selftest
         return run_selftest()
 
+    from oseasy_toolkit.app import startup as _startup
     from oseasy_toolkit.app.gui.shell.window import ToolKitApp
     from oseasy_toolkit.platform.win import dpi
 
+    log = _startup.get()
+    log.begin("声明 DPI 感知（高分屏缩放）")
     # 必须在建任何窗口之前声明 DPI 感知，否则高分屏下整窗会被位图拉伸
     dpi_ok, dpi_note = dpi.enable()
+    log.end("" if dpi_ok else dpi_note)
 
     v_dir, v_tab, v_shot = _parse(argv)
-    app = ToolKitApp()
+    app = ToolKitApp()                  # 内部逐段计时，见 window.ToolKitApp
     if dpi_ok:
         app.dpi_note = dpi_note
-    _apply_dir(app, v_dir)
-    _apply_tab(app, v_tab)
+    if v_dir:
+        log.begin("应用 --dir（补丁目录 + 同步体检）")
+        _apply_dir(app, v_dir)
+        log.end()
+    if v_tab:
+        log.begin("应用 --tab")
+        _apply_tab(app, v_tab)
+        log.end()
     _apply_shot(app, v_shot)
+    log.begin("进入主循环")
+    app.after_idle(lambda: log.end("窗口已绘制，可以操作了"))
     app.mainloop()
+    log.note("已退出主循环", indent=1)
     return 0
 
 

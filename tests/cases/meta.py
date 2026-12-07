@@ -511,3 +511,93 @@ def test_tooltips_no_ambiguity():
     assert "网络" in T.GROUP_OVERRIDES["oseasy_config"]
     assert (T.GROUP_OVERRIDES["unlock"]["网络"]
             != T.GROUP_OVERRIDES["oseasy_config"]["网络"])
+
+
+def test_startup_log():
+    """启动日志：每行带本步与累计、关闭时一字不发、导入账本给的是自身耗时。"""
+    import io
+
+    from oseasy_toolkit.app import startup
+
+    buf = io.StringIO()
+    log = startup.StartupLog(enabled=True, stream=buf)
+    log.banner("OsEasy-ToolKit 测试启动", ["Python 测试"])
+    log.begin("载入界面层")
+    log.mark("子步骤", indent=1)
+    log.end("完成")
+    log.took("建页 挂载", 0.0123, indent=1)
+    log.summary()
+
+    text = buf.getvalue()
+    assert "OsEasy-ToolKit 测试启动" in text, text
+    assert "-> 载入界面层" in text and "<- 载入界面层（完成）" in text, text
+    assert "12.3 ms" in text, text
+    assert "累计" in text and "启动完成" in text and "最慢" in text, text
+    assert [row[0] for row in log.rows()] == ["子步骤", "载入界面层", "建页 挂载"], \
+        log.rows()
+
+    # 关闭时一个字都不写：输出被重定向到管道/文件时不能冒出日志
+    quiet = io.StringIO()
+    off = startup.StartupLog(enabled=False, stream=quiet)
+    off.banner("x")
+    off.begin("y")
+    off.mark("z")
+    off.end()
+    off.summary()
+    assert quiet.getvalue() == ""
+
+    # 中文按两列算，表格才不会歪
+    assert startup.display_width("中文abc") == 7
+    assert startup.pad("中", 4) == "中  "
+
+    # 开关优先级：显式关 > 显式开 > 有没有控制台
+    for key, expect in (("OSEASY_NO_STARTUP_LOG", False),
+                        ("OSEASY_STARTUP_LOG", True)):
+        os.environ[key] = "1"
+        try:
+            assert startup.StartupLog(stream=io.StringIO()).enabled is expect, key
+        finally:
+            os.environ.pop(key, None)
+
+    # 导入账本：装得上、还原得掉、记得到「自身耗时」
+    import importlib
+    import sys as _sys
+
+    before = list(_sys.meta_path)
+    token = startup.track_imports(prefix="")
+    try:
+        assert _sys.meta_path != before, "计时器没装上"
+        importlib.reload(importlib.import_module("colorsys"))
+    finally:
+        startup.untrack_imports(token)
+    assert _sys.meta_path == before, "meta_path 没还原"
+    assert "colorsys" in token["book"].rows, list(token["book"].rows)[:5]
+    rows = startup.slow_imports(token, limit=5, min_ms=0.0)
+    assert rows and all(isinstance(ms, float) for _name, ms in rows), rows
+
+
+def test_startup_lazy_imports():
+    """启动只导入当前页：导窗口模块不许顺带导页面，pages 包自己也不许一次导全。"""
+    import subprocess
+
+    def run(code):
+        out = subprocess.run([sys.executable, "-c", code], cwd=ROOT,
+                             capture_output=True, text=True, timeout=180)
+        assert out.returncode == 0, out.stderr[-800:]
+        return out.stdout.strip()
+
+    bad = run("import sys;"
+              "import oseasy_toolkit.app.gui.shell.window;"
+              "print(','.join(sorted(m for m in sys.modules"
+              " if m.startswith('oseasy_toolkit.app.gui.pages.'))))")
+    assert bad == "", bad
+
+    pkg = run("import sys;"
+              "import oseasy_toolkit.app.gui.pages;"
+              "print(','.join(sorted(m for m in sys.modules"
+              " if m.startswith('oseasy_toolkit.app.gui.pages.'))))")
+    assert pkg == "", pkg
+
+    # 惰性不等于拿不到：按名字取仍然要能导入那一个模块
+    assert run("from oseasy_toolkit.app.gui.pages import MountTab;"
+               "print(MountTab.__name__)") == "MountTab"
