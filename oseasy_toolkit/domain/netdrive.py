@@ -61,28 +61,75 @@ BS = chr(92)
 #: 盘符候选：从后往前，避开 A/B（软驱）
 DRIVE_LETTERS = tuple("ZYXWVUTSRQPONMLKJIHGFED")
 
-#: net use 的常见错误码 -> 人话。翻译成「下一步该干什么」，而不只是复述错误
-NET_ERRORS = (
-    ("1219", "已有同名连接用不同凭据打开：先卸载那个盘符，或换一个盘符"),
-    ("1326", "用户名或口令不对（也可能目标机禁用了该账户）"),
-    ("1327", "该账户不允许空口令登录"),
-    ("1331", "该账户被禁用或已锁定"),
-    ("1909", "该账户已被锁定，稍后再试或换账户"),
-    ("53", "找不到网络路径：445 被防火墙/安全组挡住，或目标机的文件共享服务没开"),
-    ("67", "共享名不存在：管理员共享可能被策略关闭（C$ 被删）"),
-    ("55", "指定的共享名或设备名无效（多半是共享已被删除）"),
-    ("64", "网络名不再可用（连接被目标机断开）"),
-    ("85", "盘符已被占用：换一个或先卸载"),
-    ("225", "已存在同名映射"),
-    ("5", "拒绝访问：凭据有效但权限不足（需要管理员组）"),
+#: 默认共享目录：方案 2 建共享、方案 3 的 DAV 根都从盘根开始
+DEFAULT_SHARE_PATH = "C:" + BS
+
+#: net use 的常见错误码 -> {原因, 下一步, 能否自动重试}。
+#: 写「下一步该干什么」而不是复述错误：绝大多数失败是环境里的一条策略，用户不知道
+#: 该去哪条策略上改。retry=True 的条目表示「断开旧会话后重试一次就能过」，
+#: 由 platform/win/netuse.mount 自动做（Windows 一台目标机只认一个身份连接）。
+ERRORS = (
+    {"code": "1219",
+     "human": "同一台目标机已有一条用别的账号建立的连接（Windows 一台机器只认一个身份）",
+     "next": "断开那条旧连接再重连（挂载时会自动断开并重试一次）",
+     "retry": True},
+    {"code": "1326", "human": "用户名或口令不对",
+     "next": "确认账号写法（本地账号不带前缀，域账号写 域\\账号）；Win10/11 默认"
+             "禁用内置 Administrator，要用得先在目标机启用",
+     "retry": False},
+    {"code": "1327", "human": "这个账号不允许空口令经网络登录",
+     "next": "给账号设口令，或把「帐户: 限制使用空密码的本地帐户只进行控制台登录」设为已禁用",
+     "retry": False},
+    {"code": "1331", "human": "该账号被禁用或已锁定",
+     "next": "在目标机「本地用户和组」里启用/解锁", "retry": False},
+    {"code": "1909", "human": "该账号已被锁定（多半是连续错口令）",
+     "next": "等锁定计时结束，或换一个账号", "retry": False},
+    {"code": "1385", "human": "该账号没有被授予「从网络访问这台计算机」的权限",
+     "next": "目标机 secpol.msc → 本地策略 → 用户权限分配 → 从网络访问此计算机，"
+             "把这个账号加进去；同时确认「拒绝从网络访问这台计算机」里没有它",
+     "retry": False},
+    {"code": "53", "human": "找不到网络路径：445 不通，或被目标机防火墙/安全软件挡住",
+     "next": "确认目标机「文件和打印机共享」已开、445 未被拦；本页「诊断」会直接测端口",
+     "retry": False},
+    {"code": "67", "human": "共享名不存在：管理员共享 C$ 可能被策略删掉了",
+     "next": "目标机执行 net share 看还有没有 C$；没有就改用方案 2/3", "retry": False},
+    {"code": "55", "human": "指定的共享名或设备名无效（共享可能已被删除）",
+     "next": "重新建共享，或改用方案 1/3", "retry": False},
+    {"code": "64", "human": "网络名不再可用（连接被目标机断开）",
+     "next": "重试一次；仍然失败就检查目标机是否重启过、网线/无线是否掉过",
+     "retry": True},
+    {"code": "85", "human": "盘符已被占用",
+     "next": "换一个盘符，或先卸载原有映射", "retry": False},
+    {"code": "225", "human": "已存在同名映射",
+     "next": "先卸载再挂载（会自动清一次）", "retry": True},
+    {"code": "5", "human": "拒绝访问：凭据有效但权限不足",
+     "next": "该账号要属于目标机的管理员组（连 C$ 需要管理员）", "retry": False},
+    {"code": "1203", "human": "没有网络提供程序接受这个网络路径",
+     "next": "目标地址写错了，或本机 Workstation 服务没运行", "retry": False},
+    {"code": "2250", "human": "这个网络连接不存在",
+     "next": "本机「Workstation」服务可能被禁用：services.msc 里启动它", "retry": False},
 )
 
-#: WebDAV 模式下 net use 报的错更含糊，单独给几条（同一码含义不同）
-WEBDAV_ERRORS = (
-    ("67", "Windows 的 WebClient 服务没启动，或基本认证被禁用（BasicAuthLevel 太严）"),
-    ("59", "WebDAV 端点不可达：本机服务没起来，或端口被占用"),
-    ("1202", "WebDAV 端点不可达"),
-)
+#: WebDAV 模式下同一个错误码含义不同，整条覆盖（原因 + 下一步都换掉）
+WEBDAV_OVERRIDE = {
+    "67": {"human": "找不到网络名：本机 WebClient 服务没起来/没注册，"
+                    "或者 WebDAV 端点的根路径在目标机上打不开",
+           "next": "先点「准备 WebClient」（需要管理员），再点「诊断」——它会分辨是"
+                   "服务/策略问题还是根路径不可读",
+           "retry": False},
+    "59": {"human": "WebDAV 端点不可达：本机端点没起来，或端口被占用",
+           "next": "重新挂载一次；仍然失败就换一个盘符再看「诊断」", "retry": False},
+    "1202": {"human": "WebDAV 端点不可达", "next": "重新挂载一次，并看「诊断」里的端点自检",
+             "retry": False},
+    "1326": {"human": "WebDAV 端点拒绝了本机给的用户名/口令（本实现是随机生成的，"
+                      "出现这条说明端点与 net use 之间对不上）",
+             "next": "卸载后重新挂载，让两端用同一组随机凭据", "retry": True},
+}
+
+#: 兼容旧名字：老代码/文档按 (code, human) 读这张表
+NET_ERRORS = tuple((one["code"], one["human"]) for one in ERRORS)
+WEBDAV_ERRORS = tuple((one["code"], WEBDAV_OVERRIDE[one["code"]]["human"])
+                      for one in ERRORS if one["code"] in WEBDAV_OVERRIDE)
 
 
 def method(key):
@@ -162,10 +209,10 @@ def build_net_use(method_key, target, drive, user="", password="",
                 return [], "临时共享名未就绪"
             path = unc_path(target, share)
         argv = ["use", letter, path]
+        if password:
+            argv.append(password)          # 官方语法：口令在前、/user: 在后
         if user:
             argv.append("/user:" + user)
-        if password:
-            argv.append(password)
         argv.append("/persistent:yes" if persistent else "/persistent:no")
         return argv, path
     if method_key == "webdav":
@@ -174,10 +221,10 @@ def build_net_use(method_key, target, drive, user="", password="",
             return [], "WebDAV 端口未就绪"
         url = "http://127.0.0.1:%d/" % port
         argv = ["use", letter, url]
+        if webdav_password:
+            argv.append(webdav_password)   # 同上：口令在前、/user: 在后
         if webdav_user:
             argv.append("/user:" + webdav_user)
-        if webdav_password:
-            argv.append(webdav_password)
         argv.append("/persistent:no")
         return argv, url
     return [], "未知方案：%s" % (method_key,)
@@ -197,27 +244,119 @@ def build_smb_share_delete(share):
     return "net share %s /delete" % share
 
 
-def explain_error(text, method_key=""):
-    """把 net use 的输出翻译成「下一步该干什么」。认不出就返回原文一行。"""
+def _hit(raw, code):
+    """这段输出里是否提到了某个错误码（中文/英文两种写法）。"""
+    return bool(re.search(r"(错误|error)\s*%s\b" % code, raw, re.I)
+                or re.search(r"\b%s\b" % code, raw))
+
+
+def classify(text, method_key=""):
+    """把 net use 输出翻译成 {code, human, next, raw, retry}。
+
+    原文一律留在 raw 里。只回人话的话，用户回头复述不出「原话是什么」，排查就断了
+    —— 这条是被现实打过的：三种方案全失败，报错原文一句都没留下来。
+    """
     raw = " ".join(str(text or "").split())
-    table = WEBDAV_ERRORS if method_key == "webdav" else NET_ERRORS
-    for code, human in table:
-        if re.search(r"(错误|error)\s*%s\b" % code, raw, re.I) or \
-                re.search(r"\b%s\b" % code, raw):
-            return human
     if not raw:
-        return "命令没有任何输出（可能需要管理员权限）"
-    return raw[:180]
+        return {"code": "", "human": "命令没有任何输出（可能需要管理员权限）",
+                "next": "以管理员身份运行工具箱后重试", "raw": "", "retry": False}
+    for one in ERRORS:
+        if not _hit(raw, one["code"]):
+            continue
+        hit = dict(one)
+        if method_key == "webdav" and one["code"] in WEBDAV_OVERRIDE:
+            hit.update(WEBDAV_OVERRIDE[one["code"]])
+        hit["raw"] = raw[:240]
+        return hit
+    return {"code": "", "human": raw[:180], "next": "", "raw": raw[:240],
+            "retry": False}
+
+
+def render(verdict):
+    """把 classify 的结果拼成一行给人看的说明（原因 + 下一步 + 原文）。"""
+    parts = [verdict.get("human") or ""]
+    if verdict.get("next"):
+        parts.append("下一步：" + verdict["next"])
+    if verdict.get("raw"):
+        parts.append("原文：" + verdict["raw"])
+    return "；".join(part for part in parts if part)
+
+
+def explain_error(text, method_key=""):
+    """兼容入口：一段 net use 输出 -> 一行说明（原因 + 下一步 + 原文）。"""
+    return render(classify(text, method_key))
+
+
+def _row_of(line):
+    """从 net use 的一行里取出 (盘符, UNC)。
+
+    真实输出带状态列（OK / 不可用 / Unavailable），行首不是盘符::
+
+        OK           Z:        \\host\C$   Microsoft Windows Network
+        状态         本地       远程           网络
+
+    所以不能按「^盘符」匹配 —— 那样在真机上一行都匹配不到（老实现就是这个毛病，
+    于是「打开」按钮永远说没挂载）。这里改成整行里找「X:  \\\\...」或裸 UNC。
+    """
+    hit = re.search(r"(?:^|\s)([A-Za-z]:)\s+(\\\\\S+)", line)
+    if hit:
+        return hit.group(1).upper(), hit.group(2)
+    hit = re.search(r"(\\\\\S+)", line)
+    return "", (hit.group(1) if hit else "")
+
+
+def parse_sessions(text, host=""):
+    """解析 net use 输出里的所有连接，含**没有盘符**的 \\host\IPC$ 会话。
+
+    为什么需要：1219（一台机器只认一个身份）常常是某条无盘符的会话引起的，
+    而 parse_net_use 只认「X:  \\...」这种带盘符的行，看不见它。
+    """
+    found = []
+    want = (host or "").strip().lower()
+    for line in (text or "").splitlines():
+        _letter, remote = _row_of(line)
+        if not remote:
+            continue
+        if want and want not in remote.lower():
+            continue
+        if remote not in found:
+            found.append(remote)
+    return found
+
+
+def build_session_delete(host, share="IPC$"):
+    """断开与目标机的一条会话：net use \\host\IPC$ /delete /y。"""
+    path = unc_path(host, share)
+    return ["use", path, "/delete", "/y"] if path else []
+
+
+def build_share_probe(host, share="IPC$", user="", password=""):
+    """只建会话、不占盘符的连接（体检用）：net use \\host\IPC$ [口令] [/user:x]。"""
+    path = unc_path(host, share)
+    if not path:
+        return [], "目标机不合法"
+    argv = ["use", path]
+    if password:
+        argv.append(password)
+    if user:
+        argv.append("/user:" + user)
+    return argv, path
 
 
 def parse_net_use(text):
-    """解析 net use 输出，返回 [{"name": "Z:", "remote": "\\\\h\\C$", "ok": bool}]。"""
+    """解析 net use 输出，返回 [{"name": "Z:", "remote": "\\\\h\\C$", "ok": bool}]。
+
+    只收**带盘符**的行；无盘符的 IPC$ 会话由 parse_sessions 收。
+    """
     rows = []
     for line in (text or "").splitlines():
-        hit = re.match(r"^\s*([A-Za-z]:)\s+(\\\\\S+)", line)
-        if hit:
-            rows.append({"name": hit.group(1).upper(), "remote": hit.group(2).strip(),
-                         "ok": "unavailable" not in line.lower()})
+        letter, remote = _row_of(line)
+        if not letter or not remote:
+            continue
+        low = line.lower()
+        rows.append({"name": letter, "remote": remote,
+                     "ok": "unavailable" not in low and "不可用" not in line
+                           and "断开" not in line})
     return rows
 
 
@@ -227,8 +366,10 @@ def summary(method_key, target, drive):
     return "%s → %s（%s）" % (drive or "?", target or "?", one.get("label") or method_key)
 
 
-__all__ = ["BS", "METHODS", "METHOD_KEYS", "DRIVE_LETTERS", "NET_ERRORS", "WEBDAV_ERRORS",
-           "method", "valid_host", "normal_drive", "free_letters", "unc_path",
-           "share_name_for", "build_net_use", "build_smb_share_create",
-           "build_smb_share_delete", "explain_error", "parse_net_use", "summary"]
+__all__ = ["BS", "ERRORS", "METHODS", "METHOD_KEYS", "DRIVE_LETTERS", "NET_ERRORS",
+           "WEBDAV_ERRORS", "WEBDAV_OVERRIDE", "method", "valid_host",
+           "normal_drive", "free_letters", "unc_path", "share_name_for",
+           "build_net_use", "build_smb_share_create", "build_smb_share_delete",
+           "build_session_delete", "build_share_probe", "classify", "render",
+           "explain_error", "parse_net_use", "parse_sessions", "summary"]
 

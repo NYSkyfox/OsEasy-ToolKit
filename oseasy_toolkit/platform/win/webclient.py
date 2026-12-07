@@ -96,6 +96,30 @@ def stop_service():
     return ok, out.strip()[:140]
 
 
+def is_admin():
+    """当前进程有没有管理员令牌（改 HKLM、启服务都要它）。非 Windows 恒 False。"""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:            # noqa: BLE001 - 拿不到就当没有
+        return False
+
+
+def describe():
+    """WebDAV 相关的全部事实，供「诊断」逐行打印：[(项, 值, 是否正常)]。"""
+    state = service_state()
+    level = basic_auth_level()
+    admin = is_admin()
+    return [
+        ("WebClient 服务", state, state == "running"),
+        ("BasicAuthLevel", "%s（需要 >= %d）" % (level, WANTED_LEVEL),
+         level is not None and level >= WANTED_LEVEL),
+        ("管理员权限", "有" if admin else "没有（改策略/启服务都要它）", admin),
+    ]
+
+
 def ready():
     """挂载前的体检：返回 (ok, 说明, 需要做的动作)。"""
     if sys.platform != "win32":

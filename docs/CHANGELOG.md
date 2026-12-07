@@ -4997,3 +4997,69 @@ SDL 1.2 里 w/h 传 0 表示「一直刷到窗口边缘」，所以把四个参�
 - 「7777 听到教师机 → 自动武装」在真机上的时序；Linux 侧只覆盖了「已有 IP 时武装」。
 - 探测器与正式收流在**同一台机器**上轮流 join 同一个组播组的行为：代码里保证两者不同时持有 socket，
   但没有多网卡/多教室的现场数据。
+
+## 98. 挂载页：三个方案全挂？先把「原文」留下来（1.28.24）
+
+### 现场
+
+反馈：挂载页三个方案**全都不可用**；1、2 号的报错「好像与令牌有关」，3 号「说什么严格」——但**原话一句都没记住**。
+这句话本身就是产品缺陷的证据，不只是记忆问题。
+
+### 直接根因：我们把 net use 的原文丢了
+
+`netdrive.explain_error()` 命中错误码后**只返回人话**（例如「用户名或口令不对（也可能目标机禁用了该账户）」），
+原文 `发生系统错误 1326。 登录失败: 未知的用户名或错误密码。` 根本不进日志。于是：
+
+- 用户看见的是我们的转述，不是 Windows 的原话；
+- 转述丢了「哪一句」，回头复述不出来，排查从第一步就断了。
+
+「令牌」「严格」两条线索也都能对上我们自己的文案：`1327` 的转述是「该账户不允许空**口令**登录」，
+方案 3 的 67 号错误被写成「基本认证被禁用（BasicAuthLevel 太**严**）」。
+
+### 另外四个真 bug（都能解释「全都不通」）
+
+| # | 位置 | 毛病 | 后果 |
+| --- | --- | --- | --- |
+| 1 | `domain/netdrive.parse_net_use` | 用「行首必须是盘符」锚定；真实 `net use` 每行开头是**状态列**（`OK  Z:  \\h\C$`） | 真机上**一行都解析不出来**：`mounted_target` 恒空（「打开」永远说没挂载）、`used_letters` 漏掉已映射盘、清场也无从下手 |
+| 2 | `features/mount/service` 方案 3 | `DavBackend(root="")`：`net use` 第一次 `PROPFIND /` 时 Agent 收到裸反斜杠，`os.path.exists("\\")` 落到「当前驱动器根」 | 换个 Agent 的 cwd 就 404，`net use` 只回 **67**，再被我们的字典归因成「BasicAuthLevel 太严」——归因全错 |
+| 3 | `platform/win/netuse.run` | `stdin` 没接 DEVNULL；「有 `/user:` 但没口令」时 `net.exe` 会**交互式索要密码** | GUI 下卡 30 秒后报「net 命令超时（网络可能不通）」，与真实原因（缺口令）差得远 |
+| 4 | `platform/win/netuse.mount` | 1219/225 这类「旧会话占着身份」不处理 | 报一次就结束，而这恰恰是**自愈率最高**的一类 |
+
+顺带：方案 3 的 `prepare_webclient()` 失败只写一行日志就继续跑 `net use`，必然换来一句含糊的 67。
+
+### 修法
+
+| 层 | 改动 |
+| --- | --- |
+| `domain/netdrive` | 错误表改成 `{code, human, next, retry}`；`classify()` / `render()` 保留原文；`parse_net_use` 与新的 `parse_sessions` 改成**整行扫描**（状态列不再干扰，且能看见无盘符的 `\\h\IPC$` 会话）；新增 `build_session_delete` / `build_share_probe`；`net use` 参数顺序改回官方语法（口令在前、`/user:` 在后） |
+| `platform/win/netuse` | `stdin=DEVNULL`；失败分类后 **1219/225/64 自动断开会话再重试一次**；新增 `sessions_of` / `clear_sessions` / `probe_session` / `raw_mappings` |
+| `platform/win/webclient` | 新增 `is_admin()`、`describe()`（服务状态 / BasicAuthLevel / 管理员权限三行事实） |
+| `features/mount/service` | 方案 3 根目录取「共享目录」（默认 `C:\`）；挂载前先 `_dav_selftest()` 按资源管理器的方式问一次端点（OPTIONS + PROPFIND，把 404/401 与策略分开）；`webclient.ready()` 变成**硬门槛**；新增 `diagnose()` |
+| `app/gui/pages/mount/tab` | 新增「诊断」「复制报告」；方案 3 的「共享目录」改为可编辑（它就是 DAV 根）；说明行标出根目录默认值 |
+
+### 现在的失败信息长什么样
+
+```
+挂载失败：用户名或口令不对；下一步：确认账号写法（本地账号不带前缀，域账号写 域\账号）……
+原文：发生系统错误 1326。 登录失败: 未知的用户名或错误密码。
+```
+
+方案 3 在 `net use` 之前就会先报出真正的原因：
+
+```
+端点自检失败：根目录 C:\ 在目标机上读不到（PROPFIND 404）。把「共享目录」改成目标机确实存在的路径……
+```
+
+### 测试
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_netdrive_domain` | 1219 `retry=True`、`render` 带原文；`pw` 在 `/user:` 之前；`parse_net_use` 按**带状态列**的真输出解析出 `Z:`/`Y:`，且「不可用」记为 `ok=False`；`parse_sessions` 能看见 `IPC$`、按主机过滤 |
+| `test_mount_service_webdav`（新） | 端点自检：正常根 → 通过；根不存在 → 「404 + 根目录」；口令错 → `401`；`diagnose()` 三列结构，未投放 Agent 时该行判异常 |
+| GUI·挂载页 | 方案 3 时「共享目录」可编辑；点「诊断」后日志出现 `[正常]/[异常]` 行；「复制报告」有结果反馈 |
+
+### 未在本环境验证
+
+- `net use` 在真实 Windows 上的重试链（1219 → 断开 → 重试）：逻辑用假输出覆盖，**没有真机**。
+- `net.exe` 在 `stdin=DEVNULL` 且缺口令时的具体报错码（可能 1326，也可能空输出）。
+- WebDAV 挂载真机行为：`net use http://127.0.0.1:PORT/` 还受 WebClient 的 `FileSizeLimitInBytes` 与区域映射影响，本机只验到端点自检这一段（Linux + 假 Agent）。

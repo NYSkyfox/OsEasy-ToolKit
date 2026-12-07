@@ -45,6 +45,7 @@ def run(app):
     mount.v_method.set("webdav")
     mount._method_changed()
     assert str(mount.e_user.cget("state")) == "disabled"
+    assert str(mount.e_share.cget("state")) == "normal"   # DAV 根目录要能改
     assert str(mount.chk_ro.cget("state")) == "normal"
     assert str(mount.btn_prepare.cget("state")) == "normal"
     assert str(mount.btn_agent.cget("state")) == "normal"
@@ -57,5 +58,16 @@ def run(app):
     mount.v_method.set("admin_share")
     mount._method_changed()
     assert mount.probe()["ok"] is True
+    # 诊断：只打当场测得到的事实；日志要能整段复制出去（原文不能靠回忆）
+    assert hasattr(mount, "btn_diag") and hasattr(mount, "btn_copy")
+    before = mount.panel.dump()
+    mount.diagnose()
+    pump(app, 0.4)
+    after = mount.panel.dump()
+    assert len(after) > len(before) and "诊断" in after, after[-200:]
+    assert "[正常]" in after or "[异常]" in after, after[-300:]
+    mount.copy_report()
+    pump(app, 0.3)
+    assert "已复制" in mount.panel.dump() or "复制失败" in mount.panel.dump()
     # 卸载空会话不报错（退出流程会调它）
     assert mount.service.unmount()[0] is True

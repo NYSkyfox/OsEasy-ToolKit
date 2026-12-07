@@ -149,10 +149,35 @@ def test_netdrive_domain():
     assert "WebClient" in N.explain_error("系统发生 67 错误。", "webdav")
     assert "共享名不存在" in N.explain_error("系统发生 67 错误。", "admin_share")
     assert N.explain_error("") .startswith("命令没有任何输出")
-    # net use 输出解析
-    rows = N.parse_net_use("Z:  " + bs * 2 + "10.13.0.5" + bs + "C$  Microsoft Windows Network")
-    assert rows == [{"name": "Z:", "remote": bs * 2 + "10.13.0.5" + bs + "C$",
-                     "ok": True}], rows
+    # 错误翻译：必须带原文（只回人话的话用户复述不出「原话是什么」）
+    verdict = N.classify("系统发生 1219 错误。", "admin_share")
+    assert verdict["retry"] is True and verdict["code"] == "1219", verdict
+    assert "原文" in N.render(verdict) and "1219" in N.render(verdict)
+    assert N.classify("系统发生 53 错误。")["retry"] is False
+    # 命令构造：口令在前、/user: 在后（官方语法）
+    argv2, _p = N.build_net_use("admin_share", "10.13.0.5", "Z:", "Administrator", "pw")
+    assert argv2.index("pw") < argv2.index("/user:Administrator"), argv2
+    # 断开会话 / 只建会话的命令
+    assert N.build_session_delete("10.13.0.5") == [
+        "use", bs * 2 + "10.13.0.5" + bs + "IPC$", "/delete", "/y"]
+    probe_argv, _u = N.build_share_probe("10.13.0.5", "IPC$", "u", "p")
+    assert probe_argv == ["use", bs * 2 + "10.13.0.5" + bs + "IPC$", "p", "/user:u"]
+
+    # net use 输出解析：真实输出带状态列，行首不是盘符
+    real = ("状态       本地        远程                      网络" + chr(10) +
+            "OK                     " + bs * 2 + "10.13.0.5" + bs + "IPC$" + chr(10) +
+            "OK           Z:        " + bs * 2 + "10.13.0.5" + bs + "C$  Microsoft Windows Network" + chr(10) +
+            "不可用       Y:        " + bs * 2 + "10.13.0.9" + bs + "C$  Microsoft Windows Network")
+    rows = N.parse_net_use(real)
+    assert [one["name"] for one in rows] == ["Z:", "Y:"], rows
+    assert rows[0]["ok"] is True and rows[1]["ok"] is False, rows
+    assert rows[0]["remote"] == bs * 2 + "10.13.0.5" + bs + "C$"
+    # 无盘符的 IPC$ 会话只有 parse_sessions 看得见（1219 的元凶就在这）
+    assert N.parse_sessions(real) == [
+        bs * 2 + "10.13.0.5" + bs + "IPC$", bs * 2 + "10.13.0.5" + bs + "C$",
+        bs * 2 + "10.13.0.9" + bs + "C$"], N.parse_sessions(real)
+    assert N.parse_sessions(real, "10.13.0.5") == [
+        bs * 2 + "10.13.0.5" + bs + "IPC$", bs * 2 + "10.13.0.5" + bs + "C$"]
 
 
 def test_webdav_endpoint():
@@ -246,6 +271,55 @@ def test_webdav_endpoint():
             ro.stop()
     finally:
         server.stop()
+
+
+def test_mount_service_webdav():
+    """端点自检 + 诊断：把「根路径读不到」与「WebClient 策略太严」分开。
+
+    这是三种方案全失败那次的直接教训：net use 对 WebDAV 只会回一个 67，而 67 至少
+    有三个完全不同的原因（服务没起/策略太严/根路径不可读）。挂载前自己先问一次端点，
+    就能在日志里指出到底是哪一个。
+    """
+    from oseasy_toolkit.features.mount.service import MountService
+    from oseasy_toolkit.features.mount.webdav import DavBackend, DavServer
+
+    root = "C:" + chr(92) + "data"
+    agent = _fake_agent({root + chr(92) + "a.txt": b"hi"})
+    backend = DavBackend(agent, root=root, on_log=lambda *_a, **_k: None)
+    server = DavServer(backend, user="u", password="p").start()
+    try:
+        ok, note = MountService._dav_selftest(server.port, "u", "p", root)
+        assert ok, note
+        assert "通过" in note and root in note, note
+        # 口令不对：401（不是 207），也要能分辨
+        wrong_ok, wrong = MountService._dav_selftest(server.port, "u", "zzz", root)
+        assert not wrong_ok and "401" in wrong, wrong
+    finally:
+        server.stop()
+
+    # 根目录不存在：端点答 404，自检必须说「根目录读不到」，不许甩给 WebClient
+    doomed = "D:" + chr(92) + "nope"
+    bad = DavServer(DavBackend(agent, root=doomed,
+                               on_log=lambda *_a, **_k: None),
+                    user="u", password="p").start()
+    try:
+        bad_ok, bad_note = MountService._dav_selftest(bad.port, "u", "p", doomed)
+        assert not bad_ok and "404" in bad_note and "根目录" in bad_note, bad_note
+    finally:
+        bad.stop()
+
+    # 诊断：只报当场测得到的事实，任何平台都不抛
+    service = MountService(agent=agent, on_log=lambda *_a, **_k: None)
+    rows = service.diagnose("10.13.0.5", "webdav")
+    labels = [one[0] for one in rows]
+    assert "本机平台" in labels and "管理员权限" in labels, labels
+    assert any("Agent" in one for one in labels), labels
+    assert all(len(one) == 3 for one in rows), rows
+    # 没有 Agent 时，方案 2/3 的那一行必须是异常（而不是假装正常）
+    no_agent = MountService(agent=None, on_log=lambda *_a, **_k: None)
+    row = [one for one in no_agent.diagnose("", "webdav") if one[0] == "Agent"]
+    assert row and row[0][2] is False, row
+    assert no_agent.diagnose("", "")[0][1] == __import__("sys").platform
 
 
 def test_mount_service_probe():

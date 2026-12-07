@@ -9,13 +9,32 @@
 """
 from __future__ import annotations
 
+import base64
+import http.client
 import random
+import socket
 import string
-import tempfile
+import sys
 
 from oseasy_toolkit.domain import netdrive
 from oseasy_toolkit.features.mount.webdav import DavBackend, DavServer
 from oseasy_toolkit.platform.win import netuse, webclient
+
+
+def _tcp_open(host, port, timeout=1.0):
+    """目标机端口能不能连上（诊断用；不通就是 False，不抛）。"""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(timeout)
+    try:
+        sock.connect((host, int(port)))
+        return True
+    except Exception:            # noqa: BLE001 - 不通/解析失败都算不通
+        return False
+    finally:
+        try:
+            sock.close()
+        except OSError:
+            pass
 
 
 def _token(size=10):
@@ -32,6 +51,7 @@ class MountSession(object):
         self.target = target
         self.drive = netdrive.normal_drive(drive)
         self.uri = ""
+        self.root = ""
         self.share = ""
         self.dav = None
         self.dav_user = ""
@@ -69,6 +89,8 @@ class MountService(object):
         if method_key == "webdav":
             ok, note, todo = webclient.ready()
             out["notes"].append(note)
+            out["notes"].append("DAV 根目录默认 %s（「共享目录」可改）"
+                                % netdrive.DEFAULT_SHARE_PATH)
             if not ok:
                 # 不是硬错误：界面可以提供「一键准备好」按钮做这两件事
                 out["actions"] = [one for one in todo.split(",") if one]
@@ -77,6 +99,78 @@ class MountService(object):
             out["notes"].append("需要目标机 445 可达、且有管理员口令")
         out["ok"] = not out["problems"]
         return out
+
+    # ---- 诊断 ----
+    def diagnose(self, target="", method_key=""):
+        """把三种方案会用到的环境事实逐条列出来（界面「诊断」按钮直接用）。
+
+        返回 [(项, 值, 是否正常)]：只报当场测得到的东西，不猜。
+        """
+        rows = [("本机平台", sys.platform, sys.platform == "win32")]
+        admin = webclient.is_admin()
+        rows.append(("管理员权限", "有" if admin else "没有（改策略/启服务都要它）",
+                     admin))
+        if target:
+            if netdrive.valid_host(target):
+                for port in (445, 139):
+                    ok = _tcp_open(target, port)
+                    rows.append(("目标 %s:%d" % (target, port),
+                                 "通" if ok else "不通", ok))
+            else:
+                rows.append(("目标机", "不是合法 IP/主机名：%r" % target, False))
+            sessions = netuse.sessions_of(target)
+            rows.append(("与该目标的已有会话", "；".join(sessions) or "无",
+                         not sessions))
+        rows.append(("已占用盘符", ", ".join(netuse.used_letters()) or "无", True))
+        if sys.platform == "win32":
+            for label, value, ok in webclient.describe():
+                rows.append((label, value, ok))
+        if self.agent is None:
+            rows.append(("Agent", "未投放（方案 2/3 需要）",
+                         method_key == "admin_share"))
+        else:
+            rows.append(("Agent", getattr(self.agent, "greeting", "") or "在线", True))
+        return rows
+
+    @staticmethod
+    def _dav_selftest(port, user, password, root):
+        """在用 net use 之前，先按 Explorer 的方式问一次本机端点。
+
+        这样「端点/根路径不可读」与「WebClient 策略太严」不会混成同一个 67。
+        返回 (ok, 说明)。
+        """
+        conn = None
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", int(port), timeout=8)
+            conn.request("OPTIONS", "/")
+            resp = conn.getresponse()
+            resp.read()
+            if resp.status != 200:
+                return False, "端点自检失败：OPTIONS 返回 %d" % resp.status
+            if "1" not in (resp.getheader("DAV") or ""):
+                return False, "端点自检失败：响应没声明 DAV: 1"
+            auth = base64.b64encode(("%s:%s" % (user, password)).encode()).decode()
+            conn.request("PROPFIND", "/",
+                         headers={"Depth": "0", "Authorization": "Basic " + auth})
+            resp = conn.getresponse()
+            body = resp.read()
+            if resp.status == 404:
+                return False, ("端点自检失败：根目录 %s 在目标机上读不到（PROPFIND 404）。"
+                               "把「共享目录」改成目标机确实存在的路径，例如 %s"
+                               % (root, netdrive.DEFAULT_SHARE_PATH))
+            if resp.status != 207:
+                return False, ("端点自检失败：PROPFIND 返回 %d（期望 207）：%s"
+                               % (resp.status,
+                                  body[:120].decode("utf-8", "replace")))
+            return True, "端点自检通过（根 %s，Agent 可读）" % root
+        except Exception as exc:         # noqa: BLE001 - 端口/协议异常都归这里
+            return False, "端点自检失败：%s: %s" % (type(exc).__name__, exc)
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:        # noqa: BLE001
+                    pass
 
     def prepare_webclient(self, restore_to=None):
         """把本机 WebClient 调到可用（记下原值供卸载时还原）。"""
@@ -134,7 +228,12 @@ class MountService(object):
             return True, "已挂载 %s → %s（临时共享 %s）" % (sess.drive, sess.uri, share)
 
         if method_key == "webdav":
-            backend = DavBackend(self.agent, root="", read_only=read_only,
+            # 根目录必须显式。以前这里写死 root=""：net use 第一次问 PROPFIND / 时
+            # Agent 收到的是裸反斜杠，os.path.exists("\") 在 Windows 上落到「当前
+            # 驱动器根」，换个 Agent 的 cwd 就 404，然后被 net use 报成 67（找不到
+            # 网络名），用户看到的却是「BasicAuthLevel 太严」——归因全错。
+            sess.root = (share_path or "").strip() or netdrive.DEFAULT_SHARE_PATH
+            backend = DavBackend(self.agent, root=sess.root, read_only=read_only,
                                  on_log=self.on_log)
             sess.dav_user = "oseasy" + _token(4)
             sess.dav_password = _token(16)
@@ -145,6 +244,21 @@ class MountService(object):
                 return False, "本机 WebDAV 端点启动失败：%s" % exc
             changed, level = self.prepare_webclient()
             sess.restore_auth_level = level if changed else None
+            # ① 先按 Explorer 的方式问一次自己的端点：端点/根路径的问题在这里暴露，
+            #    不要留到 net use —— 那一步只会回一句含糊的 67。
+            ok, note = self._dav_selftest(sess.dav.port, sess.dav_user,
+                                          sess.dav_password, sess.root)
+            self.on_log(note, "done" if ok else "err")
+            if not ok:
+                self._close_dav(sess)
+                return False, note
+            # ② WebClient 没就绪时 net use 必失败，先卡住并把要做什么说清
+            ok, note = webclient.ready()
+            self.on_log(note, "done" if ok else "err")
+            if not ok:
+                self._close_dav(sess)
+                return False, ("本机 WebClient 还没准备好：%s。先解决它再挂载，"
+                               "否则 net use 只会回「找不到网络名」。" % note)
             ok, note = netuse.mount("webdav", "127.0.0.1", sess.drive,
                                     webdav_port=sess.dav.port,
                                     webdav_user=sess.dav_user,
@@ -155,8 +269,8 @@ class MountService(object):
             sess.uri = "http://127.0.0.1:%d/" % sess.dav.port
             sess.mounted = True
             self.session = sess
-            return True, "已挂载 %s → %s（经 Agent 转发，只读=%s）" % (
-                sess.drive, sess.uri, "是" if read_only else "否")
+            return True, "已挂载 %s → %s（根 %s，经 Agent 转发，只读=%s）" % (
+                sess.drive, sess.uri, sess.root, "是" if read_only else "否")
 
         return False, "未知方案：%s" % (method_key,)
 

@@ -36,8 +36,10 @@ def run(args, timeout=30):
     if sys.platform != "win32":
         return False, "非 Windows：net.exe 不可用", -1
     cmd = ["net"] + list(args)
+    # stdin 一律接 DEVNULL：net.exe 在「有 /user: 但没口令」时会**交互式索要密码**，
+    # 界面上表现成卡 30 秒然后报「超时」，与真实原因（缺口令）差得远。
     kwargs = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT,
-              "timeout": timeout}
+              "stdin": subprocess.DEVNULL, "timeout": timeout}
     if hasattr(subprocess, "CREATE_NO_WINDOW"):
         kwargs["creationflags"] = _CREATE_NO_WINDOW
     try:
@@ -84,17 +86,33 @@ def free_letters():
 
 def mount(method_key, target, drive, user="", password="", webdav_port=0,
           webdav_user="", webdav_password="", share="", persistent=False):
-    """执行挂载，返回 (ok, 人话说明)。"""
+    """执行挂载，返回 (ok, 说明)。说明里始终带 net.exe 原文。
+
+    失败分两类：
+      * 「旧会话占着身份」（1219/225/64）——能自愈：自动断开与目标机的已有会话
+        （含无盘符的 \\host\IPC$）再重试一次，成功就在说明里写清做过什么；
+      * 其它（口令错、445 不通、拒绝访问……）——把人话、下一步与原文一起返回，
+        用户复述问题时不会只剩一句「报错了」。
+    """
     argv, note = netdrive.build_net_use(
         method_key, target, drive, user=user, password=password,
         persistent=persistent, webdav_port=webdav_port,
         webdav_user=webdav_user, webdav_password=webdav_password, share=share)
     if not argv:
         return False, note
+    summary = netdrive.summary(method_key, note, netdrive.normal_drive(drive))
     ok, text, _code = run(argv)
     if ok:
-        return True, netdrive.summary(method_key, note, netdrive.normal_drive(drive))
-    return False, netdrive.explain_error(text, method_key)
+        return True, summary
+    verdict = netdrive.classify(text, method_key)
+    if verdict["retry"] and target:
+        killed = clear_sessions(target)
+        if killed:
+            ok, text2, _code = run(argv)
+            if ok:
+                return True, "%s（已自动断开旧会话 %d 条）" % (summary, len(killed))
+            verdict = netdrive.classify(text2 or text, method_key)
+    return False, netdrive.render(verdict)
 
 
 def unmount(drive):
@@ -106,6 +124,50 @@ def unmount(drive):
     if ok:
         return True, "已卸载 %s" % letter
     return False, netdrive.explain_error(text)
+
+
+def sessions_of(host):
+    """与 host 之间的所有会话（含无盘符的 IPC$）。拿不到输出就当没有。"""
+    ok, text, _code = run(["use"])
+    return netdrive.parse_sessions(text, host) if ok else []
+
+
+def clear_sessions(host):
+    """断开与 host 的所有会话，返回真的断开的 UNC 列表。
+
+    1219 的成因就是其中某一条（通常是无盘符的 IPC$），先清掉再重连即可；
+    清不掉的会在返回值里缺席，调用方据此决定要不要重试。
+    """
+    killed = []
+    for unc in sessions_of(host):
+        ok, _text, _code = run(["use", unc, "/delete", "/y"])
+        if ok:
+            killed.append(unc)
+    return killed
+
+
+def probe_session(host, user="", password="", share="IPC$"):
+    """只建一条不占盘符的会话，单独验证「凭据到底对不对」。
+
+    为什么值得单独做：net use 失败时，「口令错(1326)」与「445 不通(53)」在提示里
+    都只是「失败」。先连 IPC$（不需要管理员共享存在）能把这二者分开。
+    成功后会立刻断开，不留下会话。返回 (ok, 说明)。
+    """
+    argv, _note = netdrive.build_share_probe(host, share, user=user, password=password)
+    if not argv:
+        return False, "目标机不合法"
+    ok, text, _code = run(argv)
+    unc = netdrive.unc_path(host, share)
+    if ok:
+        run(["use", unc, "/delete", "/y"])
+        return True, "凭据有效：%s 可以连上（测完已断开）" % unc
+    return False, netdrive.render(netdrive.classify(text))
+
+
+def raw_mappings():
+    """net use 的原始输出（诊断用，一字不改地给人看）。"""
+    ok, text, _code = run(["use"])
+    return text if ok else ""
 
 
 def mounted_target(drive):
@@ -158,5 +220,6 @@ def delete_share(agent, share):
 
 __all__ = ["run", "list_mappings", "used_letters", "free_letters", "mount",
            "unmount", "mounted_target", "open_in_explorer", "create_share",
-           "delete_share"]
+           "delete_share", "sessions_of", "clear_sessions", "probe_session",
+           "raw_mappings"]
 

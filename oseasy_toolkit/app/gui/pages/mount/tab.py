@@ -28,7 +28,7 @@ class MountTab(ttk.Frame):
         self.v_drive = tk.StringVar(value="")
         self.v_user = tk.StringVar(value="Administrator")
         self.v_pass = tk.StringVar(value="")
-        self.v_share_path = tk.StringVar(value="C:" + chr(92))
+        self.v_share_path = tk.StringVar(value=netdrive.DEFAULT_SHARE_PATH)
         self.v_readonly = tk.BooleanVar(value=True)
         self._build()
         self._refresh_drives()
@@ -95,6 +95,10 @@ class MountTab(ttk.Frame):
         self.btn_unmount.pack(side="left", padx=(6, 0))
         self.btn_agent = ttk.Button(btns, text="检查 Agent", command=self.check_agent)
         self.btn_agent.pack(side="left", padx=(6, 0))
+        self.btn_diag = ttk.Button(btns, text="诊断", command=self.diagnose)
+        self.btn_diag.pack(side="left", padx=(12, 0))
+        self.btn_copy = ttk.Button(btns, text="复制报告", command=self.copy_report)
+        self.btn_copy.pack(side="left", padx=(6, 0))
 
         logbox = ttk.LabelFrame(self, text="日志", padding=4)
         logbox.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
@@ -127,12 +131,17 @@ class MountTab(ttk.Frame):
         key = self.v_method.get()
         one = netdrive.method(key) or {}
         needs = "、".join(one.get("needs") or [])
-        self.lbl_desc.config(text="%s（需要：%s）" % (one.get("desc", ""), needs))
+        tip = "%s（需要：%s）" % (one.get("desc", ""), needs)
+        if key == "webdav":
+            tip += "；DAV 根目录取「共享目录」（默认 %s）" % netdrive.DEFAULT_SHARE_PATH
+        self.lbl_desc.config(text=tip)
         uses_agent = key in ("smb_share", "webdav")
         uses_creds = key in ("admin_share", "smb_share")
         for widget in (self.e_user, self.e_pass):
             widget.configure(state="normal" if uses_creds else "disabled")
-        self.e_share.configure(state="normal" if key == "smb_share" else "disabled")
+        # 方案 3 的「共享目录」是 DAV 根：必须能改，否则只能靠默认盘根
+        self.e_share.configure(state="normal" if key in ("smb_share", "webdav")
+                              else "disabled")
         self.chk_ro.configure(state="normal" if key == "webdav" else "disabled")
         self.btn_prepare.configure(state="normal" if key == "webdav" else "disabled")
         self.btn_agent.configure(state="normal" if uses_agent else "disabled")
@@ -177,6 +186,32 @@ class MountTab(ttk.Frame):
         self.log("检测完成：%s" % ("可以挂载" if result["ok"] else "还有问题待处理"),
                  "done" if result["ok"] else "warn")
         return result
+
+    def diagnose(self):
+        """一条命令把环境事实打全：端口、会话、WebClient、盘符、Agent。"""
+        target = self.v_target.get().strip()
+        key = self.v_method.get()
+        self.service.agent = self._agent()
+        self.log("—— 诊断开始（目标 %s，方案 %s）——" % (target or "未填", key), "head")
+        for label, value, ok in self.service.diagnose(target, key):
+            self.log("[%s] %s：%s" % ("正常" if ok else "异常", label, value),
+                     "done" if ok else "warn")
+        self.log("诊断结束：需要排查时把这一屏（或点「复制报告」）贴出来即可", "info")
+
+    def copy_report(self):
+        """把日志整段复制到剪贴板：报错原文要能原样贴出去，而不是靠回忆。"""
+        text = self.panel.dump().strip()
+        if not text:
+            self.log("日志是空的：先点「诊断」再复制", "warn")
+            return
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(text)
+            self.update_idletasks()
+        except Exception as exc:         # noqa: BLE001 - 剪贴板不可用不该崩
+            self.log("复制失败：%s" % exc, "err")
+            return
+        self.log("已复制 %d 行日志到剪贴板" % (text.count(chr(10)) + 1), "done")
 
     def mount(self):
         key = self.v_method.get()
