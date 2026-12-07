@@ -24,6 +24,9 @@ CORE_CONF_NAME = "core.conf"
 #: 教师/学生角色持久化文件名（写在安装目录根下）
 TEA_SIDE_INI = "TeaSide.ini"
 
+#: 版本文件名（安装目录根下；内容是 {"version":"V10.9.1.5145"}）
+VERSION_FILE = "version"
+
 #: 候选安装目录；顺序即优先级，第一个是默认值。
 #: 客观事实：厂商的客户端/服务端都是 32 位程序，默认装在 (x86) 下；64 位安装与
 #: D: 盘安装是少数派，只作后备候选，不要排到前面去（否则现场探测先命中错目录）。
@@ -73,7 +76,8 @@ def default_install_dir():
 
 
 __all__ = ["VENDOR_DIRNAME", "INSTALL_DIRNAME", "SKIN_DIRNAME", "CORE_CONF_NAME",
-           "TEA_SIDE_INI", "DEFAULT_INSTALL_DIRS", "PREFERRED_INSTALL_DIR",
+           "TEA_SIDE_INI", "VERSION_FILE", "DEFAULT_INSTALL_DIRS",
+           "PREFERRED_INSTALL_DIR",
            "EXE_TEACHER", "EXE_STUDENT", "EXE_MMPC", "EXE_MULTICLIENT",
            "EXE_DEVICECONTROL", "EXE_SCREENRENDER", "DLL_STUDENT_LOGIC",
            "DLL_MAIN_LOGIC", "CONF_FILES", "SERVICE_MMPC", "DRIVERS",

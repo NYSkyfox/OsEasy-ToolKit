@@ -38,6 +38,8 @@ MANIFEST_VERSION = 2
 #: (名字, 脚本, 输出图片)。顺序即生成顺序。
 #: 顺序 = README「界面总览」的顺序（外层页签从左到右，页内子页签各占一条）。
 SHOTS = (
+    # ---- 首页 ----
+    ("home", "shot_home.py", "screenshot-home.png"),
     # ---- 9003 教师 ----
     ("teacher", "shot_pages.py", "screenshot-teacher.png"),
     # ---- 9003 学生 ----
@@ -82,6 +84,7 @@ COMMANDS_PREFIX = "oseasy_toolkit/domain/commands"
 
 #: 脚本 → 它负责的页面（相对 pages/）：可以写目录名，也可以写单文件（xxx.py）
 GROUP_PAGES = {
+    "shot_home.py": ("home",),
     "shot_pages.py": ("teacher.py", "mmpc9030", "liss8045.py"),
     "shot_student.py": ("student.py",),
     "shot_agent.py": ("mmpc9030",),

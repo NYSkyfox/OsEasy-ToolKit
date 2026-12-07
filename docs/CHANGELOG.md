@@ -5194,3 +5194,57 @@ OsEasy-ToolKit 1.28.26 启动
 - **Windows 控制台的实际观感**：cp936 中文能否对齐（本机是 xvfb + UTF-8）、`SetConsoleMode` 关快速编辑的效果、标题是否生效。
 - 双击 `.py` 时 `sys.stdout.isatty()` 为真这一前提（本机用 `OSEASY_STARTUP_LOG=1` 强制验证了输出路径）。
 - 启动期崩溃时「等回车」的窗口行为（只在有控制台时触发，本机未制造启动期崩溃来验）。
+
+## 101. 首页：本机 / OsEasy / 运行状态 / 教师机一屏看完（1.28.27）
+
+### 现场
+
+「9003 教师做第一个页面不合适：工具已经有这么多页了，应该有一个首页放状态信息。」
+要的内容很具体：设备与系统、Python、OsEasy 版本（读安装目录的 version）、MMPC 服务与进程、
+教师端/学生端（TeaSide.ini 的 Flag）、频道（core.conf）、当前教师机 IP 与教师机数量（7777 广播）、
+工具箱版本，再加一个「打开安装目录」。
+
+### 做了什么
+
+| 文件 | 改动 |
+| --- | --- |
+| `features/home/status.py`（新） | 采集层：`install_of` / `version_of` / `mode_of` / `channel_of` / `device_of` / `disk_of` / `services_of` / `processes_of` / `teachers_of` / `toolkit_of`，外加 TTL 缓存与 `collect(report)` |
+| `app/gui/pages/home/`（新） | 首页：5 张卡片 + 4 个按钮（刷新 / 扫描教师机 / 打开安装目录 / 复制报告）+ 日志面板 |
+| `constants.TAB_SPECS` | 首页插到第一位；`TAB_ATTRS` 同步（退出契约） |
+| `shell/notebook.TAB_MODULES` | 加 `HomeTab`（按需导入，不破坏上一版的惰性） |
+| `config/oseasy.py` | 新增 `VERSION_FILE = "version"`（厂商事实：内容是 `{"version":"V10.9.1.5145"}`） |
+| `features/discovery/teacher_finder.py` | `find_teacher(..., match_first=False)`：收满整段窗口再返回 —— 统计「有几台教师机」必须用它，否则永远只数到 1 |
+| `config/tooltips.py` | 首页页签说明 + 19 条字段说明（悬停状态栏） |
+
+能复用的一律复用：角色读 `oseasy_config.apply.read_teaside`、频道读 `teacher_finder.read_channel`、
+教师机读 `find_teacher`、服务读 `oseasy_config.service.status`、目录探测读 `core/ospaths`。
+没有第二份 `TeaSide.ini`/`core.conf` 解析代码。
+
+### 为什么它不拖慢启动
+
+| 措施 | 效果 |
+| --- | --- |
+| 构造函数只画骨架（全「读取中…」），**不读盘、不起进程** | 首页进启动路径也不增加 I/O |
+| `after_idle` 之后再提交后台任务，逐项 `report()` 回填 | 本机信息毫秒级先出现，不用等广播 |
+| 7777 广播**不自动扫**，只在按钮里监听 3 秒 | 不占用端口、不与学生端抢，也不让首页卡 3 秒 |
+| 文件类读取 5 秒 TTL、版本号 60 秒、广播结果 20 秒 | 来回切页签不会反复读盘/起进程 |
+
+`tests/gui/startup.py` 里加了一条硬断言：**新实例还没跑事件循环时，`home._values` 必须是空的** ——
+以后谁在构造函数里偷偷读盘，这条会立刻红。
+
+### 测试
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_home_version_and_mode` | version 的三种形态（标准 JSON / 残破 JSON / 纯文本 / 读不到）；TeaSide Flag=1→教师端、0→学生端、缺失→学生端 |
+| `test_home_channel_and_install` | `/channel/3/`→n=3、mask=8，多频道都给出来；core.conf 在 `skin/` 下算「有」；exe 全缺时 `missing` 有内容 |
+| `test_home_processes_and_teachers` | tasklist CSV 解析出在跑/没在跑（非 Windows 明确「不支持」）；同一台教师机重复广播只算一台；统计调用必须带 `match_first=False`；监听异常要变成一句话 |
+| `test_home_collect_and_cache` | 回调顺序 install→version→mode→channel；默认不产出 teachers；有缓存时补上；TTL=0 立即过期 |
+| GUI·home | 首页在第 0 个页签；5 张卡片字段齐全；等「完成」后本机信息落地；未扫描时写「未扫描」；打桩 2 台教师机后标签跟着变；复制报告有反馈；指定样本目录后能读到 `V10.9.1.5145` |
+
+### 未在本环境验证
+
+- Windows 上 `tasklist` 与 `sc query` 的真实字段（本机是 Linux，只验到「非 Windows 时明确说明」这条分支）。
+- `GlobalMemoryStatusEx` 与注册表 `ProcessorNameString` 在本机的取值（Linux 走 `/proc`，已验）。
+- 现场多教室/多频道时的教师机计数：`match_first=False` 只是「收满窗口」，实际能收到几台取决于广播节奏。
+- TeaSide.ini 改动后角色不生效这一条（由 MMPC 启动时读取决定），首页只能显示**文件里的值**，不能反映运行中的角色。

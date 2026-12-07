@@ -1,0 +1,154 @@
+# -*- coding: utf-8 -*-
+"""首页采集层：只吃注入的读取器/运行器，所以在任何平台上都能确定性验证。"""
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+
+
+def _reader(files):
+    """假的按路径读字节：files = {路径: bytes}。"""
+    def read(path):
+        if path not in files:
+            raise IOError("no such file: %s" % path)
+        return files[path]
+    return read
+
+
+def test_home_version_and_mode():
+    """version 文件三种形态都要认；TeaSide.ini 的 Flag 决定角色。"""
+    from oseasy_toolkit.features.home import status
+
+    base = "C:" + chr(92) + "OsEasy"
+    ver = os.path.join(base, "version")
+    # ① 厂商原样：{"version":"V10.9.1.5145"}（带 CRLF）
+    out = status.version_of(base, reader=_reader(
+        {ver: b'{"version":"V10.9.1.5145"}' + b"\r\n"}))
+    assert out["found"] and out["text"] == "V10.9.1.5145", out
+    # ② 残破 JSON：正则兜住
+    out = status.version_of(base, reader=_reader({ver: b'{"version": "V2.0"'}))
+    assert out["found"] and out["text"] == "V2.0", out
+    # ③ 纯文本一行
+    out = status.version_of(base, reader=_reader({ver: b"V3.1\r\n"}))
+    assert out["found"] and out["text"] == "V3.1", out
+    # ④ 读不到
+    out = status.version_of(base, reader=_reader({}))
+    assert out["found"] is False and out["text"] == "", out
+
+    tmp = tempfile.mkdtemp(prefix="oseasy_home_")
+    try:
+        with open(os.path.join(tmp, "TeaSide.ini"), "wb") as fh:
+            fh.write(b"[TeaSide]\r\nFlag=1\r\n")
+        assert status.mode_of(tmp)["role"] == "教师端"
+        with open(os.path.join(tmp, "TeaSide.ini"), "wb") as fh:
+            fh.write(b"[TeaSide]\r\nFlag=0\r\n")
+        assert status.mode_of(tmp)["role"] == "学生端"
+        os.unlink(os.path.join(tmp, "TeaSide.ini"))
+        missing = status.mode_of(tmp)
+        assert missing["role"] == "学生端" and missing["flag"] == 0, missing
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_home_channel_and_install():
+    """频道解析出 /channel/N/ 与掩码；安装目录要知道哪些文件缺。"""
+    from oseasy_toolkit.features.home import status
+
+    tmp = tempfile.mkdtemp(prefix="oseasy_home_")
+    try:
+        skin = os.path.join(tmp, "skin")
+        os.makedirs(skin)
+        with open(os.path.join(skin, "core.conf"), "w", encoding="utf-8") as fh:
+            fh.write("[/channel/3/]\n[/channel/5/]\n")
+        info = status.channel_of(tmp)
+        assert info["n"] == 3 and info["mask"] == 8, info
+        assert info["indices"] == [3, 5], info
+        assert "频道 3" in info["text"], info["text"]
+
+        # 安装目录：core.conf 在 skin/ 下算「有」，根目录的 version/TeaSide.ini 另算
+        with open(os.path.join(tmp, "version"), "w", encoding="utf-8") as fh:
+            fh.write('{"version":"V9.9"}')
+        with open(os.path.join(tmp, "TeaSide.ini"), "w", encoding="utf-8") as fh:
+            fh.write("[TeaSide]\nFlag=0\n")
+        inst = status.install_of(tmp)
+        assert inst["exists"] and inst["core_conf"].endswith("core.conf"), inst
+        assert inst["files"]["core.conf"] is True, inst["files"]
+        assert inst["files"]["version"] is True, inst["files"]
+        assert inst["exe"] and not any(inst["exe"].values()), inst["exe"]
+
+        # 目录不存在时也给完整结构（界面要按字段渲染）
+        gone = status.install_of(os.path.join(tmp, "nope"))
+        assert gone["exists"] is False and gone["missing"], gone
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_home_processes_and_teachers():
+    """tasklist 解析出「在跑/没在跑」；7777 收满窗口才数得对教师机。"""
+    from oseasy_toolkit.features.home import status
+
+    csv = ('"MMPC.exe","1234","Console","1","10,000 K"\r\n'
+           '"Student.exe","4321","Console","1","20,000 K"\r\n'
+           '"chrome.exe","999","Console","1","1 K"\r\n')
+    out = status.processes_of(runner=lambda argv: csv)
+    if os.name == "nt":
+        assert out["supported"] and "MMPC.exe" in out["running"], out
+    else:
+        # 非 Windows 明确「不支持」，而不是假装什么都没在跑
+        assert out["supported"] is False and out["text"], out
+
+    class _Result(object):
+        seen = [
+            {"teacher_ip": "10.13.0.57", "channel": 4, "src": "10.13.0.57"},
+            {"teacher_ip": "10.13.0.58", "channel": 4, "src": "10.13.0.58"},
+            {"teacher_ip": "10.13.0.57", "channel": 4, "src": "10.13.0.57"},
+        ]
+        reason = "ok"
+        error = ""
+
+    seen_kwargs = {}
+
+    def fake_listener(**kwargs):
+        seen_kwargs.update(kwargs)
+        return _Result()
+
+    info = status.teachers_of(timeout=0.1, channel_mask=4, listener=fake_listener)
+    assert info["count"] == 2, info          # 同一台重复广播只算一台
+    assert info["ips"] == ["10.13.0.57", "10.13.0.58"], info
+    assert info["channels"] == [4], info
+    # 统计必须用「收满窗口」模式，否则永远只数到 1
+    assert seen_kwargs.get("match_first") is False, seen_kwargs
+
+    def boom(**kwargs):
+        raise OSError("端口被占")
+
+    bad = status.teachers_of(timeout=0.1, listener=boom)
+    assert bad["count"] == 0 and "端口被占" in bad["text"], bad
+
+
+def test_home_collect_and_cache():
+    """collect 逐项回调、可跳过网络、缓存能过期。"""
+    from oseasy_toolkit.features.home import status
+
+    status.cache_clear()
+    keys = []
+    base = status.collect(lambda key, value, ms: keys.append(key),
+                          install_dir="", teacher_scan=False)
+    assert base, base
+    assert keys[:4] == ["install", "version", "mode", "channel"], keys
+    assert "teachers" not in keys, keys        # 默认不扫网络
+
+    # 有缓存时把广播结果补上（不再绑端口）
+    status.cache_put("teachers", {"count": 1, "ips": ["10.0.0.9"], "channels": [8],
+                                  "reason": "ok", "text": "1 台", "error": ""})
+    keys2 = []
+    status.collect(lambda key, value, ms: keys2.append(key), install_dir="",
+                   teacher_scan=False)
+    assert "teachers" in keys2, keys2
+    status.cache_clear()
+
+    # TTL：0 秒立即过期
+    status.cache_put("x", 1)
+    assert status.cache_get("x", 60) == 1
+    assert status.cache_get("x", 0) is None

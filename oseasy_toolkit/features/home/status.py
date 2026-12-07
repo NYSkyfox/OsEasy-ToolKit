@@ -1,0 +1,432 @@
+# -*- coding: utf-8 -*-
+"""首页要的状态：本机、OsEasy 安装/版本、运行状态、角色与频道、教师机。
+
+三条刻意的设计：
+
+  * **一项一个函数、一项一个小 dict**：界面才能逐项填。等 7777 广播要几秒，不能让它
+    拖住「本机内存多少」这种毫秒级的信息；
+  * **读盘/起进程都能注入**（reader/runner/isdir）：所以 Linux 上也能确定性地测，
+    不至于「只有 Windows 才敢改」；
+  * **网络默认不扫**：绑 7777 等一段时间是用户主动动作，不放在启动路径上 —— 首页
+    打开只读本地文件，要教师机信息请点「扫描教师机」。
+
+这里只做「取事实」，不做排版；文案与布局在 app/gui/pages/home。
+"""
+from __future__ import annotations
+
+import json
+import os
+import platform
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+from oseasy_toolkit import config as _config_pkg  # noqa: F401  (确保包已定位)
+from oseasy_toolkit.config import oseasy as CONF
+from oseasy_toolkit.core import ospaths as OSPATHS
+from oseasy_toolkit.features.discovery import teacher_finder as TF
+from oseasy_toolkit.features.oseasy_config import apply as APPLY
+from oseasy_toolkit.features.oseasy_config import service as MMPC_SVC
+
+#: 角色：厂商 GetPrivateProfileInt 语义，1 = 教师端，其余按学生端
+ROLE_TEXT = {0: "学生端", 1: "教师端"}
+
+#: 缓存有效期（秒）：文件类短、版本号长、广播单独算
+TTL_FAST = 5.0
+TTL_VERSION = 60.0
+TTL_TEACHER = 20.0
+
+#: 进程与服务要在意的厂商程序（顺序即展示顺序）
+WATCH_PROCESSES = (CONF.EXE_MMPC, CONF.EXE_TEACHER, CONF.EXE_STUDENT,
+                   CONF.EXE_SCREENRENDER, CONF.EXE_MULTICLIENT)
+
+_cache = {}
+
+
+def cache_get(key, ttl):
+    hit = _cache.get(key)
+    if not hit:
+        return None
+    value, at = hit
+    if (time.time() - at) > ttl:
+        return None
+    return value
+
+
+def cache_put(key, value):
+    _cache[key] = (value, time.time())
+    return value
+
+
+def cache_clear():
+    _cache.clear()
+
+
+# ---------------------------------------------------------------- 基础读取
+def read_text(path, reader=None):
+    """读文本：先 UTF-8/sig，再 GBK，最后带替换。失败返回空串。"""
+    try:
+        raw = reader(path) if reader else open(path, "rb").read()
+    except Exception:                # noqa: BLE001 - 读不到就是空
+        return ""
+    if isinstance(raw, str):
+        return raw
+    for encoding in ("utf-8-sig", "gbk"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", "replace")
+
+
+def _run(args, timeout=8):
+    """跑一条命令拿文本；Windows 上不弹黑框。失败返回空串。"""
+    kwargs = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT,
+              "stdin": subprocess.DEVNULL, "timeout": timeout}
+    if hasattr(subprocess, "CREATE_NO_WINDOW"):
+        kwargs["creationflags"] = 0x08000000
+    try:
+        proc = subprocess.run(list(args), **kwargs)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    raw = proc.stdout or b""
+    for encoding in ("gbk", "utf-8"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", "replace")
+
+
+def _mb(value):
+    """字节 -> 人话（GB / MB）。"""
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return "-"
+    if value >= 1024 ** 3:
+        return "%.1f GB" % (value / 1024.0 ** 3)
+    return "%.0f MB" % (value / 1024.0 ** 2)
+
+
+# ---------------------------------------------------------------- 安装与版本
+def install_of(install_dir, isdir=None, isfile=None):
+    """安装目录在不在、关键文件在不在。"""
+    probe_dir = os.path.isdir if isdir is None else isdir
+    probe_file = os.path.isfile if isfile is None else isfile
+    base = (install_dir or "").rstrip("\\/")
+    core = OSPATHS.core_conf_path(base, isfile=probe_file) if base else ""
+    files = [CONF.TEA_SIDE_INI, CONF.VERSION_FILE, CONF.CORE_CONF_NAME]
+    exes = [CONF.EXE_MMPC, CONF.EXE_TEACHER, CONF.EXE_STUDENT,
+            CONF.EXE_SCREENRENDER]
+    info = {
+        "dir": base,
+        "exists": bool(base) and probe_dir(base),
+        "core_conf": core if core and probe_file(core) else "",
+        # core.conf 的正式位置是 skin/ 下，根目录那份只是后备候选
+        "files": {name: (bool(core) if name == CONF.CORE_CONF_NAME
+                         else bool(base) and probe_file(os.path.join(base, name)))
+                  for name in files},
+        "exe": {name: bool(base) and probe_file(os.path.join(base, name))
+                for name in exes},
+    }
+    info["missing"] = [name for name, ok in info["files"].items() if not ok]
+    return info
+
+
+def version_of(install_dir, reader=None):
+    """读 <安装目录>/version —— 厂商写的是 {"version":"V10.9.1.5145"}。
+
+    三种都兜：合法 JSON、只有 "version":"..." 的残破 JSON、纯文本一行。
+    """
+    base = (install_dir or "").rstrip("\\/")
+    path = os.path.join(base, CONF.VERSION_FILE) if base else ""
+    text = read_text(path, reader=reader) if path else ""
+    out = {"path": path, "raw": text.strip()[:200], "text": "", "found": False}
+    if not text.strip():
+        return out
+    try:
+        obj = json.loads(text)
+    except ValueError:
+        obj = None
+    if isinstance(obj, dict):
+        value = obj.get("version") or obj.get("Version") or ""
+        if value:
+            out.update(text=str(value).strip(), found=True)
+            return out
+    hit = re.search(r'"\s*version\s*"\s*:\s*"([^"]+)"', text, re.I)
+    if hit:
+        out.update(text=hit.group(1).strip(), found=True)
+        return out
+    first = text.strip().splitlines()[0].strip()
+    if first:
+        out.update(text=first[:60], found=True)
+    return out
+
+
+def mode_of(install_dir):
+    """角色：读 TeaSide.ini 的 [TeaSide] Flag（1=教师端，其余=学生端）。"""
+    flag, note = APPLY.read_teaside(install_dir)
+    return {"flag": flag, "role": ROLE_TEXT.get(int(flag or 0), "学生端"),
+            "note": note}
+
+
+def channel_of(install_dir, reader=None):
+    """频道：core.conf 里所有 /channel/N/（当前频道 = 第一个，掩码 1<<N）。"""
+    base = (install_dir or "").rstrip("\\/")
+    path = ""
+    if base:
+        cands = OSPATHS.core_conf_candidates(base)
+        for one in cands:
+            if os.path.isfile(one):
+                path = one
+                break
+        path = path or (cands[0] if cands else "")
+    text = read_text(path, reader=reader) if path else ""
+    found = [int(n) for n in re.findall(r"/channel/(\d+)/", text)]
+    out = {"path": path, "indices": sorted(set(found)), "n": None, "mask": None,
+           "text": "未读到 core.conf"}
+    if found:
+        n = found[0]
+        out.update(n=n, mask=1 << n,
+                   text="频道 %d（掩码 %d%s）" % (
+                       n, 1 << n,
+                       "，core.conf 里还有 %d 个频道" % (len(set(found)) - 1)
+                       if len(set(found)) > 1 else ""))
+    return out
+
+
+# ---------------------------------------------------------------- 运行状态
+def services_of(query=None):
+    """关键服务：MMPC（厂商主服务）。非 Windows 只给一条说明。"""
+    if os.name != "nt":
+        return {"supported": False, "items": [],
+                "text": "非 Windows：服务状态只在目标机上有效"}
+    rows = []
+    try:
+        state = MMPC_SVC.status()
+        rows.append({"name": MMPC_SVC.SERVICE, "state": state.get("state", "?"),
+                     "text": state.get("text") or ""})
+    except Exception as exc:         # noqa: BLE001 - 查不到也要显示一行
+        rows.append({"name": MMPC_SVC.SERVICE, "state": "?", "text": str(exc)})
+    return {"supported": True, "items": rows, "text": ""}
+
+
+def processes_of(names=WATCH_PROCESSES, runner=None):
+    """哪些厂商进程在跑（Windows: tasklist CSV；其它平台明确说「不支持」）。"""
+    if os.name != "nt":
+        return {"supported": False, "running": [], "missing": list(names),
+                "text": "非 Windows：进程状态只在目标机上有效"}
+    out = runner(["tasklist", "/FO", "CSV", "/NH"]) if runner else \
+        _run(["tasklist", "/FO", "CSV", "/NH"])
+    seen = set()
+    for line in (out or "").splitlines():
+        parts = [one.strip('"') for one in line.split('","')]
+        if parts and parts[0]:
+            seen.add(parts[0].lstrip('"').lower())
+    running = [name for name in names if name.lower() in seen]
+    missing = [name for name in names if name.lower() not in seen]
+    return {"supported": True, "running": running, "missing": missing,
+            "text": "" if (running or missing) else "tasklist 没有输出（权限不足？）"}
+
+
+# ---------------------------------------------------------------- 本机信息
+def _cpu_text():
+    if os.name == "nt":
+        try:
+            import winreg
+            key = winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE,
+                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0")
+            with key:
+                return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
+        except Exception:            # noqa: BLE001
+            return platform.processor() or "?"
+    text = read_text("/proc/cpuinfo")
+    hit = re.search(r"model name\s*:\s*(.+)", text)
+    return hit.group(1).strip() if hit else (platform.processor() or "?")
+
+
+def _mem_total():
+    """物理内存字节数；拿不到返回 0。"""
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            class _Status(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong),
+                            ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong),
+                            ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong),
+                            ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong),
+                            ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+            status = _Status()
+            status.dwLength = ctypes.sizeof(_Status)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return int(status.ullTotalPhys)
+        except Exception:            # noqa: BLE001
+            pass
+        return 0
+    text = read_text("/proc/meminfo")
+    hit = re.search(r"MemTotal:\s*(\d+)\s*kB", text)
+    return int(hit.group(1)) * 1024 if hit else 0
+
+
+def device_of(ifaces=None):
+    """本机一屏信息。ifaces 可注入（网卡枚举在 Windows 上不便宜，走 arp 的缓存）。"""
+    host = ""
+    try:
+        host = socket.gethostname()
+    except Exception:                # noqa: BLE001
+        host = "?"
+    user = ""
+    try:
+        import getpass
+        user = getpass.getuser()
+    except Exception:                # noqa: BLE001
+        user = "?"
+    rows = []
+    if ifaces is not None:
+        try:
+            rows = ifaces() or []
+        except Exception:            # noqa: BLE001
+            rows = []
+    ip = mac = ""
+    for row in rows:
+        if row.get("ip") and row.get("up"):
+            ip, mac = row.get("ip", ""), row.get("mac", "")
+            break
+    if not ip and rows:
+        ip, mac = rows[0].get("ip", ""), rows[0].get("mac", "")
+    return {
+        "host": host,
+        "user": user,
+        "system": "%s %s" % (platform.system() or "?", platform.release() or ""),
+        "arch": platform.machine() or "?",
+        "cpu": _cpu_text(),
+        "cores": os.cpu_count() or 0,
+        "mem": _mb(_mem_total()),
+        "python": "%s (%d bit)" % (platform.python_version(),
+                                   8 * struct.calcsize("P")),
+        "ip": ip or "未取到",
+        "mac": mac or "未取到",
+    }
+
+
+def disk_of(path):
+    """某个盘的剩余/总量（安装目录所在盘最直观）。"""
+    try:
+        usage = shutil.disk_usage(path or os.path.abspath(os.sep))
+    except OSError:
+        return {"free": "-", "total": "-", "ok": False}
+    return {"free": _mb(usage.free), "total": _mb(usage.total), "ok": True}
+
+
+def toolkit_of(startup_ms=None):
+    """工具箱自身：版本、Python、启动耗时。"""
+    try:
+        from oseasy_toolkit.version import __version__
+    except Exception:                # noqa: BLE001
+        __version__ = "?"
+    return {"version": __version__,
+            "python": platform.python_version(),
+            "bits": 8 * struct.calcsize("P"),
+            "startup_ms": startup_ms,
+            "frozen": bool(getattr(sys, "frozen", False))}
+
+
+# ---------------------------------------------------------------- 教师机（7777）
+def teachers_of(timeout=3.0, channel_mask=None, listener=None):
+    """收一整段 7777 窗口：有几个不同教师机、各自频道。
+
+    与「找教师机」的区别：那个命中就返回（要的是最快拿到 IP），这里要**收满窗口**，
+    否则「一共有几个教师机」永远只有 1。listener 可注入，测试不用真发包。
+    """
+    find = listener or (lambda **kw: TF.find_teacher(**kw))
+    try:
+        result = find(timeout=timeout, expected_channel=channel_mask,
+                      match_first=False)
+    except TypeError:                # 旧签名（没有 match_first）
+        result = find(timeout=timeout, expected_channel=channel_mask)
+    except Exception as exc:         # noqa: BLE001 - 绑不上端口也要能显示
+        return {"count": 0, "ips": [], "channels": [], "error": str(exc),
+                "text": "扫描失败：%s" % exc}
+    seen = getattr(result, "seen", None) or []
+    ips = []
+    channels = set()
+    for item in seen:
+        ip = (item.get("teacher_ip") or item.get("src") or "").strip()
+        if ip and ip not in ips:
+            ips.append(ip)
+        chan = item.get("channel")
+        if chan is not None:
+            channels.add(chan)
+    reason = getattr(result, "reason", "")
+    text = ""
+    if ips:
+        text = "%d 台教师机：%s" % (len(ips), "，".join(ips[:6]))
+        if len(ips) > 6:
+            text += " …"
+    else:
+        text = TF.REASON_TEXT.get(reason, "没有收到广播") or "没有收到广播"
+    return {"count": len(ips), "ips": ips, "channels": sorted(channels),
+            "reason": reason, "text": text,
+            "error": getattr(result, "error", "") or ""}
+
+
+# ---------------------------------------------------------------- 汇总
+def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
+            use_cache=True, ifaces=None):
+    """按项跑一遍，每完成一项就 report(key, value, ms)。
+
+    为什么逐项回调：首页有七八项，其中「教师机」要几秒。逐项填的话用户先看到本机
+    信息，再看 OsEasy 版本……而不是盯着空表等最后一格。
+    """
+    base = install_dir or OSPATHS.existing_install_dir() or \
+        OSPATHS.default_install_dir()
+
+    def one(key, fn, ttl=TTL_FAST):
+        started = time.perf_counter()
+        value = cache_get(key, ttl) if use_cache else None
+        if value is None:
+            value = fn()
+            cache_put(key, value)
+        try:
+            report(key, value, (time.perf_counter() - started) * 1000.0)
+        except Exception:            # noqa: BLE001 - 界面没了也不该中断采集
+            pass
+        return value
+
+    one("install", lambda: install_of(base), TTL_FAST)
+    one("version", lambda: version_of(base), TTL_VERSION)
+    one("mode", lambda: mode_of(base), TTL_FAST)
+    one("channel", lambda: channel_of(base), TTL_FAST)
+    one("device", lambda: device_of(ifaces=ifaces), TTL_FAST)
+    one("disk", lambda: disk_of(base if os.path.isdir(base) else os.path.abspath(os.sep)))
+    one("services", services_of)
+    one("processes", processes_of)
+    one("toolkit", toolkit_of)
+    if teacher_scan:
+        one("teachers", lambda: teachers_of(timeout=teacher_timeout,
+                                            channel_mask=(cache_get("channel", TTL_FAST)
+                                                          or {}).get("mask")),
+            TTL_TEACHER)
+    else:
+        cached = cache_get("teachers", TTL_TEACHER)
+        if cached is not None:
+            report("teachers", cached, 0.0)
+    return base
+
+
+__all__ = ["ROLE_TEXT", "TTL_FAST", "TTL_VERSION", "TTL_TEACHER", "WATCH_PROCESSES",
+           "cache_get", "cache_put", "cache_clear", "read_text", "install_of",
+           "version_of", "mode_of", "channel_of", "services_of", "processes_of",
+           "device_of", "disk_of", "toolkit_of", "teachers_of", "collect"]

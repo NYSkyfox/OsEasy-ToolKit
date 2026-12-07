@@ -15,6 +15,9 @@ from oseasy_toolkit.app.gui.shell import shutdown
 def run(app):
     fresh = ToolKitApp()
     try:
+        # 首页要做的是「读一堆状态」，但构造函数里必须**零 I/O**：
+        # 还没跑事件循环（after_idle 尚未执行）时，取值表就该是空的。
+        assert fresh.home._values == {}, list(fresh.home._values)
         fresh.update_idletasks()
         attrs = [spec[0] for spec in TAB_SPECS]
         titles = [spec[2] for spec in TAB_SPECS]

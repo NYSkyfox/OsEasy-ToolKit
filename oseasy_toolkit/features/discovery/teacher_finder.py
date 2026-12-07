@@ -202,10 +202,13 @@ class FindResult(object):
 
 
 def find_teacher(timeout=8.0, port=PORT, expected_channel=None, stop_evt=None,
-                 require_lan=True, reuse=True, on_event=None):
+                 require_lan=True, reuse=True, on_event=None, match_first=True):
     """阻塞监听 7777，返回 FindResult。
 
-    timeout 秒内持续收；命中即返回。expected_channel 为掩码值或 None（不过滤）。
+    timeout 秒内持续收。expected_channel 为掩码值或 None（不过滤）。
+    match_first=True（默认）命中即返回 —— 「快速拿到教师机 IP」用这个；
+    match_first=False 收满整段窗口再返回，seen 里是这段时间听到的全部广播 ——
+    「一共有几台教师机」这种统计必须用它，否则永远只数到 1。
     stop_evt（threading.Event）置位后可提前结束，返回 reason=stopped。
     on_event(kind, payload) 可选，用于把"听到了 X"实时喂给界面。
     """
@@ -255,11 +258,19 @@ def find_teacher(timeout=8.0, port=PORT, expected_channel=None, stop_evt=None,
             seen.append(item)
             emit("heard", item)
             matched = parse_teacherip(data, expected_channel=expected_channel)
-            if matched is not None:
+            if matched is not None and match_first:
                 return FindResult(ip=matched["teacher_ip"],
                                   channel=matched["channel"], source=src,
                                   reason=REASON_OK, elapsed=time.time() - start,
                                   seen=seen, raw=matched["raw"], port=port)
+        # 收满窗口模式：听到过就报 ok（具体几台看 seen），没听到再区分
+        # 「一条都没有」与「有广播但频道不匹配」——后者对现场排查很重要
+        if seen and not match_first:
+            first = seen[0]
+            return FindResult(ip=first.get("teacher_ip") or first.get("src"),
+                              channel=first.get("channel"), source=first.get("src"),
+                              reason=REASON_OK, elapsed=time.time() - start,
+                              seen=seen, port=port)
         reason = REASON_MISMATCH if seen else REASON_TIMEOUT
         return FindResult(reason=reason, elapsed=time.time() - start,
                           seen=seen, port=port)

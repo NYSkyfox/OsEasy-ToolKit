@@ -15,6 +15,7 @@ from oseasy_toolkit.app.gui.constants import TAB_SPECS
 
 #: 页签类名 -> 模块路径（按需导入；新页面进 TAB_SPECS 时在这里登记一条）
 TAB_MODULES = {
+    "HomeTab": "oseasy_toolkit.app.gui.pages.home",
     "TeacherTab": "oseasy_toolkit.app.gui.pages.teacher",
     "StudentTab": "oseasy_toolkit.app.gui.pages.student",
     "Mmpc9030Tab": "oseasy_toolkit.app.gui.pages.mmpc9030",
