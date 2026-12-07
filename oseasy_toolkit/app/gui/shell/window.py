@@ -48,6 +48,54 @@ class ToolKitApp(tk.Tk):
         self.grab_watch = GrabWatchdog(self)
         self.grab_watch.start()
 
+    # ---- 按需建页签 ----------------------------------------------------
+    def materialize(self, attr):
+        """把某个占位页换成真页（已建则原样返回）。位置、标题、索引都不变。"""
+        pending = self.__dict__.get("_tab_pending") or {}
+        item = pending.pop(attr, None)
+        if item is None:
+            return self.__dict__.get(attr)
+        cls, title, holder = item
+        index = self.nb.index(holder)
+        was_selected = self.nb.select() == str(holder)
+        page = cls(self.nb, self)
+        self.nb.insert(index, page, text=title)
+        self.nb.forget(holder)
+        holder.destroy()
+        setattr(self, attr, page)
+        self.__dict__.setdefault("_tab_built", []).append(page)
+        if was_selected:
+            self.nb.select(page)
+        return page
+
+    def materialize_visible(self):
+        """用户点到哪个占位页，就把那一页建出来。"""
+        try:
+            current = self.nb.select()
+        except Exception:            # noqa: BLE001 - 窗口正在销毁
+            return None
+        for attr, (_cls, _title, holder) in list(
+                (self.__dict__.get("_tab_pending") or {}).items()):
+            if str(holder) == str(current):
+                return self.materialize(attr)
+        return None
+
+    def built_page(self, attr):
+        """已建好的页签对象；没建返回 None —— 只读场景（收日志/定位当前页）用它。"""
+        if attr in (self.__dict__.get("_tab_pending") or {}):
+            return None
+        return self.__dict__.get(attr)
+
+    def built_tabs(self):
+        """已经建出来的页签（退出时只停这些：没建过的没起过任何服务）。"""
+        return list(self.__dict__.get("_tab_built") or [])
+
+    def __getattr__(self, name):
+        # 只有「还没建」的页签名才会走到这里：访问即构建，调用方不需要知道是懒的
+        if name in (self.__dict__.get("_tab_pending") or {}):
+            return self.materialize(name)
+        raise AttributeError("ToolKitApp 没有属性 %r" % (name,))
+
     # ---- 公共动作（转发到 shell.actions） ------------------------------
     def confirm(self, text):
         return actions.confirm(self, text)

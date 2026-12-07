@@ -264,29 +264,52 @@ def _win_ifaces():
     return out
 
 
-def ifaces():
+#: 网卡枚举的缓存有效期（秒）。
+#: 为什么必须缓存：Windows 上一次枚举 = GetAdaptersAddresses + netsh，Linux 上一次 = 一个
+#: 外部进程；而界面在**构造期**就会问十几次（8 个场景的 context + 自检 + 网卡下拉）。
+#: 不缓存等于开机就起十几次进程，装机慢的机器上这就是「双击后要等好几秒」的主因。
+IFACE_TTL = 8.0
+_iface_cache = {"system": None, "rows": None, "at": 0.0}
+
+
+def clear_iface_cache():
+    """丢缓存：网卡状态变了要立刻看到新结果时用（对应界面「刷新网卡」）。"""
+    _iface_cache["rows"] = None
+    _iface_cache["at"] = 0.0
+
+
+def ifaces(refresh=False, ttl=None):
     """本机网卡列表（含 MAC / IP / 前缀 / 网关 / 后端设备名）。
 
     device 是「发帧时该传给哪」：Linux 是网卡名，Windows 是 Npcap 设备名。
     界面显示 name，发帧用 device —— 两者不能混，混了在 Windows 上必然发不出去。
+
+    结果按 IFACE_TTL 缓存；refresh=True 立即重查。返回的是副本，调用方改不到缓存。
     """
-    if os.name == "nt":
-        return _win_ifaces()
-    return _linux_ifaces()
+    now = time.monotonic()
+    life = IFACE_TTL if ttl is None else ttl
+    fresh = (_iface_cache["rows"] is not None
+             and _iface_cache["system"] == os.name
+             and now - _iface_cache["at"] <= life)
+    if refresh or not fresh:
+        _iface_cache["rows"] = _win_ifaces() if os.name == "nt" else _linux_ifaces()
+        _iface_cache["system"] = os.name
+        _iface_cache["at"] = now
+    return [dict(row) for row in _iface_cache["rows"]]
 
 
-def list_ifaces():
+def list_ifaces(refresh=False):
     """[(name, mac)]（旧接口，兼容既有调用与测试）。"""
-    return [(row["name"], row["mac"]) for row in ifaces()]
+    return [(row["name"], row["mac"]) for row in ifaces(refresh)]
 
 
-def iface_names():
-    return [row["name"] for row in ifaces()]
+def iface_names(refresh=False):
+    return [row["name"] for row in ifaces(refresh)]
 
 
-def find_iface(name):
+def find_iface(name, refresh=False):
     """按名字找网卡；name 为空时返回默认路由那块（找不到就第一块）。"""
-    rows = ifaces()
+    rows = ifaces(refresh)
     if not rows:
         return None
     for row in rows:
@@ -785,7 +808,8 @@ def run_lab(out_path="/tmp/arp_lab.json", keep=False):
     return arp_lab.run(out_path=out_path, keep=keep)
 
 
-__all__ = ["ArpError", "ETH_ARP", "backend", "available", "build_arp",
+__all__ = ["ArpError", "ETH_ARP", "IFACE_TTL", "backend", "available", "build_arp",
+           "clear_iface_cache",
            "build_reply", "build_request", "default_iface", "diag", "dry_run",
            "find_iface", "forward_get", "forward_set", "forward_supported",
            "frames_for", "gateway_of", "iface_names", "ifaces", "install",

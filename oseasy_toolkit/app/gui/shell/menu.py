@@ -145,8 +145,9 @@ def _current_page(app):
         selected = nb.select()
     except tk.TclError:
         return None, ''
+    probe = getattr(app, 'built_page', None)
     for attr, _cls, title in TAB_SPECS:
-        page = getattr(app, attr, None)
+        page = probe(attr) if callable(probe) else getattr(app, attr, None)
         if page is not None and str(page) == str(selected):
             return page, title
     return None, ''

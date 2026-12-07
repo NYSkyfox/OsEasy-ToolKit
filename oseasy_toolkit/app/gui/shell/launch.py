@@ -43,6 +43,8 @@ def _apply_tab(app, v_tab):
         return
     try:
         app.nb.select(int(v_tab))
+        # 选中的页签可能是占位页：立刻建出来，别让 --tab 落到空白页
+        app.materialize_visible()
     except Exception:
         pass
 

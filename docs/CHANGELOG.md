@@ -5063,3 +5063,56 @@ SDL 1.2 里 w/h 传 0 表示「一直刷到窗口边缘」，所以把四个参�
 - `net use` 在真实 Windows 上的重试链（1219 → 断开 → 重试）：逻辑用假输出覆盖，**没有真机**。
 - `net.exe` 在 `stdin=DEVNULL` 且缺口令时的具体报错码（可能 1326，也可能空输出）。
 - WebDAV 挂载真机行为：`net use http://127.0.0.1:PORT/` 还受 WebClient 的 `FileSizeLimitInBytes` 与区域映射影响，本机只验到端点自检这一段（Linux + 假 Agent）。
+
+## 99. 启动速度：页签按需构建 + 网卡枚举只查一次（1.28.25）
+
+### 现场
+
+「从双击 py 文件到出现 UI 窗口要等好几秒」，而且「功能越多越慢」——这句判断是对的：
+1.28.25 之前，**十二个页签在启动时全部构造**，而每个页面构造时都要向系统要东西。
+
+### 量出来的账（Linux/xvfb，同一台机器，改前 → 改后）
+
+| 阶段 | 改前 | 改后 |
+| --- | --- | --- |
+| import 全部模块 | 63 ms | 63 ms |
+| 构造主窗口（`ToolKitApp()`） | **357 ms** | **170 ms** |
+| 首帧绘制 | 85 ms | 37 ms |
+| 合计（到窗口可用） | **509 ms** | **269 ms** |
+| 构造期起的外部进程 | **22 次** | **1 次** |
+
+外部进程那 22 次是重点：**网卡枚举被调了 11 次**（每次在 Windows 上是
+`GetAdaptersAddresses` + `netsh`），来源是 8 个场景的 `context()`、自检、网卡下拉各问一遍。
+在装了杀毒软件的机器上，一次进程启动就是几十到几百毫秒，11 次就能吃掉好几秒。
+
+### 改了两处结构，不是打补丁
+
+| 层 | 改动 |
+| --- | --- |
+| `features/discovery/arp` | `ifaces()` 加**缓存**（`IFACE_TTL=8s`，`refresh=True` 强制重查，`clear_iface_cache()` 显式失效）；`list_ifaces` / `iface_names` / `find_iface` 全部走缓存；返回的是副本，调用方改不到缓存 |
+| `app/gui/shell/notebook` | 启动只摆**占位页**，真页由 `ToolKitApp.materialize()` 按需建；页签位置/标题/索引不变 |
+| `app/gui/shell/window` | 新增 `materialize` / `materialize_visible` / `built_page` / `built_tabs` / `__getattr__`：**访问 `app.mount` 即构建**，调用方不需要知道页签是懒的 |
+| `app/gui/shell/{shutdown,logs,menu,hints,launch}` | 五处遍历页签的代码改成 `built_page()`/`built_tabs()`：退出、收日志、定位当前页、悬停说明**不会**顺手把十二页全建一遍（`hints.page_key` 就是靠 `getattr` 逐个比对，悬停一次能建满 12 页） |
+
+### 现在的启动行为
+
+- 启动只建第一页（9003 教师）；点哪个页签建哪个，单页 **9~63 ms**；
+- `app.mount` 这种代码访问同样即时构建，`--tab N` 也会先建再选；
+- 退出只 `shutdown()` 已建出来的页（没建过的没起过服务，不需要停）；
+- 「保存全部日志」对没建过的页写一条空正文，**不**为了收日志去建页。
+
+### 测试
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_netdrive`… 无关 | — |
+| GUI·startup（新，`tests/gui/startup.py`） | ① 新实例 `built_tabs()` 只有 1 页；② `built_page('mount') is None` 且不触发构建；③ 12 个页签标题/顺序与 `TAB_SPECS` 一致；④ 访问 `app.mount` 后索引不变；⑤ 点开占位页会建且选中落到真页；⑥ `shutdown_tabs()` 前后已建数量不变 |
+| `test_netdrive_domain` 未变 | — |
+
+另外用一次性脚本量了改前/改后的耗时与进程数（上面那张账），脚本不进仓库。
+
+### 未在本环境验证
+
+- **Windows 上的真实秒数**：本机是 Linux/xvfb，只能用「外部进程次数」与阶段耗时做代理指标。
+- 网卡枚举缓存对「换网线/插拔 USB 网卡」的时效性：8 秒 TTL 内可能读到旧列表；界面上的「刷新网卡」走 `refresh=True`。
+- 第二实例（startup 用例里的 `fresh = ToolKitApp()`）在真机上的观感：会短暂出现第二个窗口，测试结束即销毁。

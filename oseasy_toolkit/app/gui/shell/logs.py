@@ -47,8 +47,10 @@ def collect(app):
     这样 index.txt 能写出「这页是空的」，而不是让人以为漏收了。
     """
     items = []
+    # 页签是按需建的：没建过的页只要一条空正文，不要为了收日志把它们全建一遍
+    probe = getattr(app, "built_page", None)
     for attr, _cls, title in TAB_SPECS:
-        panel = panel_of(getattr(app, attr, None))
+        panel = panel_of(probe(attr) if callable(probe) else getattr(app, attr, None))
         text = ''
         if panel is not None:
             try:

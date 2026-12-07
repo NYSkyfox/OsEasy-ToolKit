@@ -123,12 +123,20 @@ def page_key(app, widget):
             app._hint_pages = names
         except Exception:        # noqa: BLE001 - 只读对象，退化即可
             pass
+    # 只查**已经建出来**的页签：页签是按需构建的，这里若用 getattr 逐个比对，
+    # 悬停一次就会把十二页全建一遍（等于把「启动慢」原封不动搬到第一次划鼠标）
+    probe = getattr(app, "built_page", None)
+    pages = []
+    for name in names:
+        page = probe(name) if callable(probe) else getattr(app, name, None)
+        if page is not None:
+            pages.append((name, page))
     node = widget
     for _ in range(40):
         if node is None:
             break
-        for name in names:
-            if getattr(app, name, None) is node:
+        for name, page in pages:
+            if page is node:
                 return name
         node = getattr(node, "master", None)
     return ""
