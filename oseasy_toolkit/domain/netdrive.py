@@ -190,7 +190,7 @@ def share_name_for(host):
 
 def build_net_use(method_key, target, drive, user="", password="",
                   persistent=False, webdav_port=0, webdav_user="",
-                  webdav_password="", share=""):
+                  webdav_password="", share="", webdav_path="/"):
     """构造 net use 的 argv（不含 net.exe 本身）。返回 (argv, 说明)。
 
     密码作为独立 argv 元素传入，**不要**拼成一条字符串交给 shell：口令里的
@@ -219,7 +219,11 @@ def build_net_use(method_key, target, drive, user="", password="",
         port = int(webdav_port or 0)
         if port <= 0:
             return [], "WebDAV 端口未就绪"
-        url = "http://127.0.0.1:%d/" % port
+        # Windows 的 WebDAV 重定向器不肯映射服务器根，默认给子目录 /dav/
+        path = webdav_path or "/"
+        if not path.startswith("/"):
+            path = "/" + path
+        url = "http://127.0.0.1:%d%s" % (port, path)
         argv = ["use", letter, url]
         if webdav_password:
             argv.append(webdav_password)   # 同上：口令在前、/user: 在后

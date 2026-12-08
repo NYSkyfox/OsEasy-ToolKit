@@ -124,6 +124,36 @@ def is_admin():
         return False
 
 
+def winhttp_proxy():
+    """系统 WinHTTP 代理：返回 (有没有代理, 代理串, 绕过列表)。
+
+    为什么要看它：WebDAV 重定向器走的是 WinHTTP。机器上一旦配了代理，连 127.0.0.1
+    也会被转给代理 —— 表现就是 net use 回 **67「找不到网络名」**，而我们在本机直连
+    做的端点自检却是通的。这种情况只能靠绕过列表里有 127.0.0.1/localhost 解决。
+    """
+    ok, out = _run(["netsh", "winhttp", "show", "proxy"])
+    if not ok:
+        return False, "", ""
+    text = out or ""
+    low = text.lower()
+    if "直接访问" in text or "direct access" in low or "没有代理" in text:
+        return False, "", ""
+    server = bypass = ""
+    for line in text.splitlines():
+        if ":" not in line:
+            continue
+        head, _sep, tail = line.partition(":")
+        head_low = head.strip().lower()
+        tail = tail.strip()
+        if not tail:
+            continue
+        if "代理服务器" in head or "proxy server" in head_low:
+            server = tail
+        elif "绕过" in head or "bypass" in head_low:
+            bypass = tail
+    return bool(server), server, bypass
+
+
 def describe():
     """WebDAV 相关的全部事实，供「诊断」逐行打印：[(项, 值, 是否正常)]。"""
     state = service_state()
@@ -159,7 +189,7 @@ def ready():
 
 
 __all__ = ["REG_PATH", "REG_VALUE", "WANTED_LEVEL", "SERVICE", "basic_auth_level",
-           "parse_dword",
+           "parse_dword", "winhttp_proxy",
            "set_basic_auth_level", "service_state", "start_service", "stop_service",
            "ready"]
 

@@ -138,6 +138,22 @@ class MountService(object):
         return rows
 
     @staticmethod
+    def _proxy_hint():
+        """67 且两条路径都试过时，把「系统代理」这条最容易被忽略的原因说清楚。"""
+        try:
+            has_proxy, server, bypass = webclient.winhttp_proxy()
+        except Exception:            # noqa: BLE001 - 探测失败就不提
+            return ""
+        if not has_proxy:
+            return ""
+        low = (bypass or "").lower()
+        if "127.0.0.1" in low or "localhost" in low:
+            return ""
+        return ("；另外：本机配了 WinHTTP 代理（%s），绕过列表里没有 127.0.0.1 —— "
+                "WebDAV 重定向器会走代理，连 127.0.0.1 也连不上。临时绕过："
+                "netsh winhttp set proxy %s '127.0.0.1;localhost'" % (server, server))
+
+    @staticmethod
     def _webclient_gate():
         """WebClient 就绪判断：`ready()` 返回**三元组**，这里统一收敛成 (ok, 说明)。
 
@@ -279,11 +295,23 @@ class MountService(object):
             ok, note = netuse.mount("webdav", "127.0.0.1", sess.drive,
                                     webdav_port=sess.dav.port,
                                     webdav_user=sess.dav_user,
-                                    webdav_password=sess.dav_password)
+                                    webdav_password=sess.dav_password,
+                                    webdav_path=sess.dav.url_prefix + "/")
+            if not ok and "67" in note:
+                # 重定向器对路径形态很挑：子目录失败就回退根再试一次（两者映射同一棵树）
+                self.on_log("挂载 %s 失败（67），回退根路径再试一次…" % sess.dav.url,
+                            "warn")
+                ok, note = netuse.mount("webdav", "127.0.0.1", sess.drive,
+                                        webdav_port=sess.dav.port,
+                                        webdav_user=sess.dav_user,
+                                        webdav_password=sess.dav_password,
+                                        webdav_path="/")
+                if not ok:
+                    note += self._proxy_hint()
             if not ok:
                 self._close_dav(sess)
                 return False, note
-            sess.uri = "http://127.0.0.1:%d/" % sess.dav.port
+            sess.uri = sess.dav.url
             sess.mounted = True
             self.session = sess
             return True, "已挂载 %s → %s（根 %s，经 Agent 转发，只读=%s）" % (

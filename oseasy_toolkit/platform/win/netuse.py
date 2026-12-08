@@ -85,7 +85,8 @@ def free_letters():
 
 
 def mount(method_key, target, drive, user="", password="", webdav_port=0,
-          webdav_user="", webdav_password="", share="", persistent=False):
+          webdav_user="", webdav_password="", share="", persistent=False,
+          webdav_path="/"):
     """执行挂载，返回 (ok, 说明)。说明里始终带 net.exe 原文。
 
     失败分两类：
@@ -97,7 +98,8 @@ def mount(method_key, target, drive, user="", password="", webdav_port=0,
     argv, note = netdrive.build_net_use(
         method_key, target, drive, user=user, password=password,
         persistent=persistent, webdav_port=webdav_port,
-        webdav_user=webdav_user, webdav_password=webdav_password, share=share)
+        webdav_user=webdav_user, webdav_password=webdav_password, share=share,
+        webdav_path=webdav_path)
     if not argv:
         return False, note
     summary = netdrive.summary(method_key, note, netdrive.normal_drive(drive))

@@ -440,3 +440,93 @@ def test_mount_webclient_and_policy():
     boom = _FakeAgent(raise_exc=IOError("连接已断"))
     ok, note = netuse.fix_blank_password(boom)
     assert not ok and "连接已断" in note, (ok, note)
+
+
+def test_mount_webdav_prefix_and_proxy():
+    """WebDAV 走 67 的两个经典成因：**不能映射服务器根** 与 **系统代理**。
+
+    实机现象：端点自检通过、BasicAuthLevel=2、WebClient 在跑，net use 仍回
+    「系统发生错误 67。找不到网络名。」 —— 说明问题在重定向器，不在我们的服务。
+    """
+    from oseasy_toolkit.domain import netdrive as N
+    from oseasy_toolkit.features.mount import service as SERVICE
+    from oseasy_toolkit.platform.win import webclient
+
+    root = "C:" + chr(92) + "data"
+    agent = _fake_agent({root + chr(92) + "a.txt": b"hi"})
+    backend = SERVICE.DavBackend(agent, root=root, on_log=lambda *a, **k: None)
+    server = SERVICE.DavServer(backend, user="u", password="p").start()
+    base = "http://127.0.0.1:%d" % server.port
+    try:
+        # ① 子目录可读，且 href 带前缀（Windows 只肯映射子目录）
+        code, _h, data = _request(server.url, "PROPFIND", {"Depth": "1"},
+                                  user="u", password="p")
+        assert code == 207, code
+        text = data.decode("utf-8")
+        assert "/dav/" in text and "a.txt" in text, text[:300]
+        assert _request(server.url + "a.txt", user="u", password="p")[2] == b"hi"
+        # ② 根路径仍然可用（回退路径与 CLI 的旧用法都靠它）
+        assert _request(base + "/a.txt", user="u", password="p")[0] == 200
+        assert server.url.endswith("/dav/"), server.url
+    finally:
+        server.stop()
+
+    # ③ URL 拼装：webdav_path 要进 net use 命令
+    argv, note = N.build_net_use("webdav", "", "Z:", webdav_port=18080,
+                                 webdav_user="u", webdav_password="p",
+                                 webdav_path="/dav/")
+    assert "http://127.0.0.1:18080/dav/" in argv and note.endswith("/dav/"), (argv, note)
+
+    # ④ 代理探测：直接访问 / 有代理 / 有代理但有绕过
+    original_run = webclient._run
+    try:
+        webclient._run = lambda args, timeout=25: (True, "直接访问(没有代理服务器)。")
+        assert webclient.winhttp_proxy() == (False, "", "")
+
+        webclient._run = lambda args, timeout=25: (
+            True, "当前的 WinHTTP 代理设置:" + chr(10) + chr(10) +
+            "    代理服务器:      proxy.lan:8080" + chr(10) +
+            "    绕过列表:        *.local" + chr(10))
+        has_proxy, box, bypass = webclient.winhttp_proxy()
+        assert has_proxy and box == "proxy.lan:8080", (has_proxy, box, bypass)
+        assert "127.0.0.1" not in bypass
+
+        webclient._run = lambda args, timeout=25: (
+            True, "代理服务器: proxy.lan:8080" + chr(10) +
+            "绕过列表: 127.0.0.1;localhost" + chr(10))
+        assert "127.0.0.1" in webclient.winhttp_proxy()[2]
+    finally:
+        webclient._run = original_run
+
+    # ⑤ 67 时回退根路径重试一次，两次都失败要附上代理提示
+    saved = (SERVICE.netuse.mount, SERVICE.webclient.ready,
+             SERVICE.webclient.basic_auth_level, SERVICE.webclient.service_state,
+             SERVICE.webclient.winhttp_proxy, SERVICE.webclient.start_service)
+    attempts = []
+    try:
+        SERVICE.webclient.ready = lambda: (True, "就绪", "")
+        SERVICE.webclient.basic_auth_level = lambda: 2
+        SERVICE.webclient.service_state = lambda: "running"
+        SERVICE.webclient.start_service = lambda: (True, "已在运行")
+        SERVICE.webclient.winhttp_proxy = lambda: (True, "proxy.lan:8080", "*.local")
+        SERVICE.netuse.mount = lambda *a, **k: (
+            attempts.append(k.get("webdav_path")),
+            (True, "已挂载") if len(attempts) == 2 else (False, "原文：发生系统错误 67。"))[1]
+        svc = SERVICE.MountService(agent=agent, on_log=lambda *a, **k: None)
+        ok, note = svc.mount("webdav", "", "Z:", share_path=root)
+        assert ok, note
+        assert attempts == ["/dav/", "/"], attempts
+
+        attempts.clear()
+        SERVICE.netuse.mount = lambda *a, **k: (
+            attempts.append(k.get("webdav_path")), (False, "原文：发生系统错误 67。"))[1]
+        svc2 = SERVICE.MountService(agent=agent, on_log=lambda *a, **k: None)
+        ok, note = svc2.mount("webdav", "", "Z:", share_path=root)
+        assert not ok and len(attempts) == 2, (ok, attempts)
+        assert "WinHTTP 代理" in note and "127.0.0.1" in note, note
+        svc2.unmount()
+    finally:
+        (SERVICE.netuse.mount, SERVICE.webclient.ready,
+         SERVICE.webclient.basic_auth_level, SERVICE.webclient.service_state,
+         SERVICE.webclient.winhttp_proxy, SERVICE.webclient.start_service) = saved
+        SERVICE.webclient.cache_clear() if hasattr(SERVICE.webclient, "cache_clear") else None

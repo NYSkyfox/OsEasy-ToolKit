@@ -68,14 +68,15 @@ class DavBackend(object):
         joined = base + chr(92) + chr(92).join(parts) if base else chr(92).join(parts)
         return joined
 
-    def rel_url(self, remote):
-        """远端路径 -> URL 路径（PROPFIND 里要给 href）。"""
+    def rel_url(self, remote, prefix=""):
+        """远端路径 -> URL 路径（PROPFIND 里要给 href，带挂载前缀）。"""
         base = (self.root or "").rstrip(chr(92))
         path = remote or ""
         if base and path.lower().startswith(base.lower()):
             path = path[len(base):]
         pieces = [one for one in path.replace(chr(92), "/").split("/") if one]
-        return "/" + "/".join(p for p in (urllib.parse.quote(x) for x in pieces))
+        return (prefix or "") + "/" + "/".join(
+            p for p in (urllib.parse.quote(x) for x in pieces))
 
     # ---- 读 ----
     def stat(self, remote):
@@ -116,6 +117,19 @@ class DavHandler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+    def _path(self):
+        """请求路径去掉挂载前缀。
+
+        为什么要有前缀：Windows 的 WebDAV 重定向器**不肯映射服务器根**
+        （net use Z: http://host:port/ 会回 67「找不到网络名」），必须给一个子目录。
+        所以我们把整棵树同时挂在 /dav/ 下：映射子目录、协议仍照旧。
+        """
+        prefix = getattr(self.server, "url_prefix", "") or ""
+        raw = (self.path or "/").split("?")[0]
+        if prefix and raw.lower().startswith(prefix.lower()):
+            raw = raw[len(prefix):] or "/"
+        return raw or "/"
 
     def _auth_ok(self):
         user = self.server.dav_user
@@ -169,7 +183,7 @@ class DavHandler(BaseHTTPRequestHandler):
         depth = (self.headers.get("Depth") or "1").strip().lower()
         body = self._read_body()       # 请求体里可能有 <prop> 列表，本实现对全量属性回 200
         try:
-            remote = self.backend.path_of(self.path)
+            remote = self.backend.path_of(self._path())
         except ValueError:
             return self._deny(400)
         try:
@@ -200,7 +214,7 @@ class DavHandler(BaseHTTPRequestHandler):
         out = ['<?xml version="1.0" encoding="utf-8"?>',
                '<D:multistatus xmlns:D="DAV:">']
         for entry in entries:
-            href = self.backend.rel_url(entry.get("path") or "")
+            href = self.backend.rel_url(entry.get("path") or "", getattr(self.server, "url_prefix", "") or "")
             size = int(entry.get("size") or 0)
             is_dir = bool(entry.get("dir"))
             shown = href.rstrip("/")
@@ -259,7 +273,7 @@ class DavHandler(BaseHTTPRequestHandler):
         if not self._auth_ok():
             return self._deny()
         try:
-            remote = self.backend.path_of(self.path)
+            remote = self.backend.path_of(self._path())
             info = self.backend.stat(remote)
         except ValueError:
             return self._deny(400)
@@ -314,7 +328,7 @@ class DavHandler(BaseHTTPRequestHandler):
             return self._deny(403)
         data = self._read_body()
         try:
-            remote = self.backend.path_of(self.path)
+            remote = self.backend.path_of(self._path())
         except ValueError:
             return self._deny(400)
         import os
@@ -346,10 +360,10 @@ class DavHandler(BaseHTTPRequestHandler):
         if self.backend.read_only:
             return self._deny(403)
         try:
-            remote = self.backend.path_of(self.path)
+            remote = self.backend.path_of(self._path())
             self.backend.remove(remote)
         except Exception as exc:     # noqa: BLE001
-            self.backend.on_log("DELETE 失败 %s：%s" % (self.path, exc), "err")
+            self.backend.on_log("DELETE 失败 %s：%s" % (self._path(), exc), "err")
             return self._deny(409)
         self.send_response(204)
         self.send_header("Content-Length", "0")
@@ -361,10 +375,10 @@ class DavHandler(BaseHTTPRequestHandler):
         if self.backend.read_only:
             return self._deny(403)
         try:
-            remote = self.backend.path_of(self.path)
+            remote = self.backend.path_of(self._path())
             self.backend.mkdir(remote)
         except Exception as exc:     # noqa: BLE001
-            self.backend.on_log("MKCOL 失败 %s：%s" % (self.path, exc), "err")
+            self.backend.on_log("MKCOL 失败 %s：%s" % (self._path(), exc), "err")
             return self._deny(409)
         self.send_response(201)
         self.send_header("Content-Length", "0")
@@ -376,6 +390,9 @@ class DavHandler(BaseHTTPRequestHandler):
             return ""
         parsed = urllib.parse.urlparse(raw)
         path = parsed.path or raw
+        prefix = getattr(self.server, "url_prefix", "") or ""
+        if prefix and path.lower().startswith(prefix.lower()):
+            path = path[len(prefix):] or "/"
         return self.backend.path_of(path)
 
     def do_MOVE(self):           # noqa: N802
@@ -390,7 +407,7 @@ class DavHandler(BaseHTTPRequestHandler):
         if self.backend.read_only:
             return self._deny(403)
         try:
-            src = self.backend.path_of(self.path)
+            src = self.backend.path_of(self._path())
             dst = self._destination()
             if not dst:
                 return self._deny(400)
@@ -401,7 +418,7 @@ class DavHandler(BaseHTTPRequestHandler):
             else:
                 self.backend.copy(src, dst)
         except Exception as exc:     # noqa: BLE001
-            self.backend.on_log("%s 失败 %s：%s" % (op, self.path, exc), "err")
+            self.backend.on_log("%s 失败 %s：%s" % (op, self._path(), exc), "err")
             return self._deny(409)
         self.send_response(201)
         self.send_header("Content-Length", "0")
@@ -450,13 +467,22 @@ class DavHandler(BaseHTTPRequestHandler):
 class DavServer(object):
     """把 DavServer 起在 127.0.0.1 的随机端口上；卸载时 stop()。"""
 
-    def __init__(self, backend, bind="127.0.0.1", port=0, user="", password=""):
+    def __init__(self, backend, bind="127.0.0.1", port=0, user="", password="",
+                 url_prefix="/dav"):
         self.httpd = ThreadingHTTPServer((bind, int(port)), DavHandler)
         self.httpd.daemon_threads = True
         self.httpd.backend = backend
         self.httpd.dav_user = user
         self.httpd.dav_password = password
+        #: 挂载前缀：Windows 只肯映射子目录（根路径回 67），默认 /dav
+        self.url_prefix = (url_prefix or "").rstrip("/")
+        self.httpd.url_prefix = self.url_prefix
         self.thread = None
+
+    @property
+    def url(self):
+        """给 net use 用的完整 URL（带前缀、带结尾斜杠）。"""
+        return "http://127.0.0.1:%d%s/" % (self.port, self.url_prefix or "")
 
     @property
     def port(self):

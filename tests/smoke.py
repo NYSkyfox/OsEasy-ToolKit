@@ -47,7 +47,7 @@ for _path in (_os.path.join(ROOT, "tests"), ROOT):
 from cases import *  # noqa: E402,F401,F403
 from cases._shared import (_mount_domain, _mount_probe,  # noqa: E402
                            _mount_service_webdav, _mount_webclient_policy,
-                           _mount_webdav)
+                           _mount_webdav, _mount_webdav_prefix)
 
 
 
@@ -171,6 +171,7 @@ def main():
     check("挂载前置体检(Agent/WebClient/目标校验)", _mount_probe)
     check("挂载·WebDAV 端点自检+诊断(根目录404/401分开)", _mount_service_webdav)
     check("挂载·BasicAuthLevel解析/ready三元组/1327策略", _mount_webclient_policy)
+    check("挂载·WebDAV 子目录/dav + 67 回退根 + 代理探测", _mount_webdav_prefix)
     check("目录图标取法(不给目录传空路径)", test_folder_icon_strategy)
     check("上一层边界(盘根/UNC 共享幂等)", test_remote_parent_boundary)
     check("路径逻辑只有一份(两种模式共用)", test_path_logic_is_shared)
