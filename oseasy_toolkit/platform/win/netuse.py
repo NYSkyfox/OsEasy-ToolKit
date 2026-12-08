@@ -206,6 +206,27 @@ def create_share(agent, share, path=""):
     return False, "创建共享未确认：%s" % out.strip()[:160]
 
 
+def fix_blank_password(agent, enable=True):
+    """经 Agent（SYSTEM）放开/恢复「限制空密码帐户仅控制台登录」。
+
+    1327 的成因就是这条策略：目标机账号没有口令，Windows 默认禁止它做网络登录。
+    走 Agent 执行，不改口令、不需要另外的凭据；enable=False 时恢复默认（禁止）。
+    返回 (ok, 说明)。
+    """
+    cmd = netdrive.build_blank_password_policy(enable)
+    try:
+        out = agent.exec_cmd(cmd) or ""
+    except Exception as exc:     # noqa: BLE001 - 连接断/远端报错都归到这里
+        return False, "修改空口令策略失败：%s" % exc
+    low = out.lower()
+    if "拒绝访问" in out or "access is denied" in low or "错误 5" in out:
+        return False, "修改空口令策略被拒绝：Agent 不是 SYSTEM"
+    if "成功" in out or "success" in low or not out.strip():
+        return True, ("已放开空口令网络登录（LimitBlankPasswordUse=0）" if enable
+                      else "已恢复限制（LimitBlankPasswordUse=1）")
+    return False, "修改空口令策略未确认：%s" % out.strip()[:160]
+
+
 def delete_share(agent, share):
     """删除目标机上的临时共享。返回 (ok, 说明)。"""
     cmd = netdrive.build_smb_share_delete(share)
@@ -221,5 +242,5 @@ def delete_share(agent, share):
 __all__ = ["run", "list_mappings", "used_letters", "free_letters", "mount",
            "unmount", "mounted_target", "open_in_explorer", "create_share",
            "delete_share", "sessions_of", "clear_sessions", "probe_session",
-           "raw_mappings"]
+           "raw_mappings", "fix_blank_password"]
 

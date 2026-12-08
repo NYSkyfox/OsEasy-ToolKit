@@ -22,7 +22,7 @@ SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy
 
 __all__ = ["ROOT", "SAMPLE", "_udp_echo", "_own_nodes",
            "_mount_domain", "_mount_webdav", "_mount_probe",
-           "_mount_service_webdav"]
+           "_mount_service_webdav", "_mount_webclient_policy"]
 
 
 
@@ -89,3 +89,10 @@ def _mount_probe():
 def _mount_service_webdav():
     import mount_cases
     mount_cases.test_mount_service_webdav()
+
+
+
+
+def _mount_webclient_policy():
+    import mount_cases
+    mount_cases.test_mount_webclient_and_policy()

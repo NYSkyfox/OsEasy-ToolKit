@@ -240,6 +240,22 @@ def build_smb_share_create(share, path="C:\\"):
     return "net share %s=%s /grant:everyone,FULL" % (share, path)
 
 
+#: 空口令网络登录策略（1327 的开关）：Lsa 下的 LimitBlankPasswordUse
+LSA_POLICY_KEY = "SYSTEM" + BS + "CurrentControlSet" + BS + "Control" + BS + "Lsa"
+BLANK_POLICY_VALUE = "LimitBlankPasswordUse"
+
+
+def build_blank_password_policy(enable=True):
+    """改「限制使用空密码的本地帐户只进行控制台登录」。
+
+    1327 = 目标机账号没有口令，而 Windows 默认禁止空口令帐户做**网络**登录。
+    对应注册表项就是 Lsa\LimitBlankPasswordUse：1=禁止（默认），0=允许。
+    由 Agent（SYSTEM）执行，不需要另外的凭据。
+    """
+    return 'reg add "HKLM%s%s" /v %s /t REG_DWORD /d %d /f' % (
+        BS, LSA_POLICY_KEY, BLANK_POLICY_VALUE, 0 if enable else 1)
+
+
 def build_smb_share_delete(share):
     return "net share %s /delete" % share
 
@@ -370,6 +386,7 @@ __all__ = ["BS", "ERRORS", "METHODS", "METHOD_KEYS", "DRIVE_LETTERS", "NET_ERROR
            "WEBDAV_ERRORS", "WEBDAV_OVERRIDE", "method", "valid_host",
            "normal_drive", "free_letters", "unc_path", "share_name_for",
            "build_net_use", "build_smb_share_create", "build_smb_share_delete",
+           "build_blank_password_policy", "LSA_POLICY_KEY", "BLANK_POLICY_VALUE",
            "build_session_delete", "build_share_probe", "classify", "render",
            "explain_error", "parse_net_use", "parse_sessions", "summary"]
 

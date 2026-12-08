@@ -97,6 +97,8 @@ class MountService(object):
                 out["problems"].append("本机 WebClient 未就绪（可点「准备 WebClient」）")
         if method_key in ("admin_share", "smb_share"):
             out["notes"].append("需要目标机 445 可达、且有管理员口令")
+            out["notes"].append("若报 1327（空口令不许网络登录）：Agent 在线时可一键解除"
+                                "该策略，见挂载失败后的提示")
         out["ok"] = not out["problems"]
         return out
 
@@ -123,7 +125,10 @@ class MountService(object):
                          not sessions))
         rows.append(("已占用盘符", ", ".join(netuse.used_letters()) or "无", True))
         if sys.platform == "win32":
+            seen = {row[0] for row in rows}
             for label, value, ok in webclient.describe():
+                if label in seen:      # 「管理员权限」上面已经有一行，别打两遍
+                    continue
                 rows.append((label, value, ok))
         if self.agent is None:
             rows.append(("Agent", "未投放（方案 2/3 需要）",
@@ -131,6 +136,17 @@ class MountService(object):
         else:
             rows.append(("Agent", getattr(self.agent, "greeting", "") or "在线", True))
         return rows
+
+    @staticmethod
+    def _webclient_gate():
+        """WebClient 就绪判断：`ready()` 返回**三元组**，这里统一收敛成 (ok, 说明)。
+
+        上一版在挂载流程里写成 `ok, note = webclient.ready()`，真机上直接抛
+        `too many values to unpack (expected 2)` —— 就是日志里那句「挂载失败」。
+        收敛成一个函数之后，测试也能直接盯住这个元数。
+        """
+        ok, note, _todo = webclient.ready()
+        return ok, note
 
     @staticmethod
     def _dav_selftest(port, user, password, root):
@@ -176,7 +192,8 @@ class MountService(object):
         """把本机 WebClient 调到可用（记下原值供卸载时还原）。"""
         state = {"level": webclient.basic_auth_level()}
         changed = False
-        if state["level"] is not None and state["level"] < webclient.WANTED_LEVEL:
+        # 读不到（None）也要写：默认值只允许 https，不写就必然收到 67
+        if state["level"] is None or state["level"] < webclient.WANTED_LEVEL:
             ok, note = webclient.set_basic_auth_level(webclient.WANTED_LEVEL)
             self.on_log(note, "done" if ok else "err")
             changed = True
@@ -253,7 +270,7 @@ class MountService(object):
                 self._close_dav(sess)
                 return False, note
             # ② WebClient 没就绪时 net use 必失败，先卡住并把要做什么说清
-            ok, note = webclient.ready()
+            ok, note = self._webclient_gate()
             self.on_log(note, "done" if ok else "err")
             if not ok:
                 self._close_dav(sess)

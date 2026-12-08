@@ -344,3 +344,99 @@ def test_mount_service_probe():
     # 卸载空会话不报错（退出流程会调）
     assert service.unmount()[0] is True
 
+
+
+class _FakeAgent(object):
+    """只实现 exec_cmd 的鸭子对象：1327 策略是经 Agent 执行的。"""
+
+    alive = True
+    greeting = "HELLO test"
+
+    def __init__(self, output="", raise_exc=None):
+        self.output = output
+        self.raise_exc = raise_exc
+        self.commands = []
+
+    def exec_cmd(self, cmd):
+        self.commands.append(cmd)
+        if self.raise_exc is not None:
+            raise self.raise_exc
+        return self.output
+
+
+def test_mount_webclient_and_policy():
+    """真机三连的回归：BasicAuthLevel 解析、ready() 三元组、1327 策略命令。
+
+    实机日志原文：
+      * BasicAuthLevel：None（需要 >= 2）  —— reg query 打的是 0x2，旧解析只认十进制
+      * 挂载失败：too many values to unpack (expected 2) —— 把 ready() 的三元组当二元组解
+      * 挂载失败：发生系统错误 1327 …… 空口令不许网络登录
+    """
+    from oseasy_toolkit.domain import netdrive as N
+    from oseasy_toolkit.features.mount import service as SERVICE
+    from oseasy_toolkit.platform.win import netuse, webclient
+
+    # ① 注册表行的两种写法都要认（真机是 0x2）
+    assert webclient.parse_dword("    BasicAuthLevel    REG_DWORD    0x2") == 2
+    assert webclient.parse_dword("    BasicAuthLevel    REG_DWORD    0x0") == 0
+    assert webclient.parse_dword("    BasicAuthLevel    REG_DWORD    1") == 1
+    assert webclient.parse_dword("") is None
+    assert webclient.parse_dword("BasicAuthLevel REG_SZ abc") is None
+
+    # basic_auth_level 走 _run：用假输出验证整条链，而不是只测解析
+    original_run = webclient._run
+    webclient._run = lambda args, timeout=25: (
+        True, "HKEY_LOCAL_MACHINE" + chr(92) + "x" + chr(10) +
+        "    BasicAuthLevel    REG_DWORD    0x2" + chr(10))
+    try:
+        assert webclient.basic_auth_level() == 2
+    finally:
+        webclient._run = original_run
+
+    # 读不到时 ready() 必须当「未就绪」，不能当成没问题。
+    # 平台与两个探测都打桩，测试才与宿主机无关（Linux 上也走 win32 分支）。
+    class _SysStub(object):
+        platform = "win32"
+
+    saved = (webclient.sys, webclient.basic_auth_level, webclient.service_state)
+    try:
+        webclient.sys = _SysStub()
+        webclient.basic_auth_level = lambda: None
+        webclient.service_state = lambda: "running"
+        ok, note, todo = webclient.ready()
+        assert not ok and "basic_auth" in todo, (ok, note, todo)
+        assert "读不到" in note, note
+        webclient.basic_auth_level = lambda: 2
+        assert webclient.ready()[0] is True
+    finally:
+        (webclient.sys, webclient.basic_auth_level,
+         webclient.service_state) = saved
+
+    # ② ready() 是三元组：闸门必须收敛成两个值（上一版就在这炸的）
+    original_ready = SERVICE.webclient.ready
+    SERVICE.webclient.ready = lambda: (True, "就绪", "")
+    try:
+        assert SERVICE.MountService._webclient_gate() == (True, "就绪")
+    finally:
+        SERVICE.webclient.ready = original_ready
+
+    # ③ 1327 的开关：AllowBlank=0 / 恢复=1，且命令带 Lsa 键
+    allow = N.build_blank_password_policy(True)
+    deny = N.build_blank_password_policy(False)
+    assert "LimitBlankPasswordUse" in allow and "/d 0" in allow, allow
+    assert "/d 1" in deny, deny
+    assert "Lsa" in allow, allow
+
+    # ④ 经 Agent 执行：成功/被拒/异常三条分支
+    good = _FakeAgent("命令成功完成。")
+    ok, note = netuse.fix_blank_password(good)
+    assert ok and "LimitBlankPasswordUse=0" in note, (ok, note)
+    assert good.commands and "LimitBlankPasswordUse" in good.commands[0]
+
+    denied = _FakeAgent("拒绝访问。")
+    ok, note = netuse.fix_blank_password(denied)
+    assert not ok and "拒绝" in note, (ok, note)
+
+    boom = _FakeAgent(raise_exc=IOError("连接已断"))
+    ok, note = netuse.fix_blank_password(boom)
+    assert not ok and "连接已断" in note, (ok, note)

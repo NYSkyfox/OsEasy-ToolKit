@@ -15,6 +15,13 @@ from oseasy_toolkit.domain import netdrive
 from oseasy_toolkit.features.mount.service import MountService
 from oseasy_toolkit.platform.win import netuse, webclient
 
+#: 1327（空口令不许网络登录）时问用户的那句话
+BLANK_ASK = ("目标机拒绝了这次登录：系统错误 1327 —— 该账号没有口令，"
+             "而 Windows 默认禁止空口令帐户做网络登录。\n\n"
+             "Agent 在线，可以经它把目标机的「限制使用空密码的本地帐户只进行"
+             "控制台登录」放开（LimitBlankPasswordUse=0），然后重试挂载。\n\n"
+             "要现在解掉并重试吗？")
+
 
 class MountTab(ttk.Frame):
     """挂载页：方案选择 + 参数 + 操作 + 日志。"""
@@ -29,6 +36,7 @@ class MountTab(ttk.Frame):
         self.v_user = tk.StringVar(value="Administrator")
         self.v_pass = tk.StringVar(value="")
         self.v_share_path = tk.StringVar(value=netdrive.DEFAULT_SHARE_PATH)
+        self._blank_fix_tried = False     # 1327 只自动处理一次，避免死循环
         self.v_readonly = tk.BooleanVar(value=True)
         self._build()
         self._refresh_drives()
@@ -240,8 +248,44 @@ class MountTab(ttk.Frame):
         self._refresh_drives()
 
     def _mount_failed(self, exc):
+        text = str(exc)
         self.lbl_state.config(text="挂载失败", foreground="#b00020")
-        self.log("挂载失败：%s" % exc, "err")
+        self.log("挂载失败：%s" % text, "err")
+        self._maybe_fix_blank_password(text)
+
+    def _maybe_fix_blank_password(self, text):
+        """1327 的特殊处理：目标机禁止空口令网络登录，Agent 在线时一键放开再重试。
+
+        为什么值得自动做：这一条在现场几乎必然出现（学生机 Administrator 通常没口令），
+        而用户看到的是「用户名或口令不对」之外的另一种 1327，靠自己改策略要摸到
+        secpol.msc 里那一项。Agent 本身就是 SYSTEM，一条 reg add 就够了。
+        """
+        if "1327" not in (text or "") or self._blank_fix_tried:
+            return
+        agent = self._agent()
+        if agent is None:
+            self.log("1327 = 目标机禁止空口令经网络登录；Agent 不在线，"
+                     "只能到目标机改策略（见上一条「下一步」）", "warn")
+            return
+        self._blank_fix_tried = True
+        if not self.app.confirm(BLANK_ASK):
+            self.log("按你的选择不改目标机策略。若仍要挂载，请在目标机给该账号设个口令。",
+                     "info")
+            return
+        self.log("经 Agent 放开空口令网络登录…", "info")
+
+        def work():
+            return netuse.fix_blank_password(agent, enable=True)
+
+        def done(payload):
+            ok, note = payload
+            self.log(note, "done" if ok else "err")
+            if ok:
+                self.log("策略已放开，重新挂载…", "info")
+                self.mount()
+
+        self.app.bg.submit(work, on_done=done,
+                           on_error=lambda err: self.log("解除失败：%s" % err, "err"))
 
     def unmount(self):
         def work():

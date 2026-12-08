@@ -42,6 +42,23 @@ def _run(args, timeout=25):
     return proc.returncode == 0, out
 
 
+def parse_dword(line):
+    """从 `reg query` 的一行里取 DWORD 值。
+
+    真机踩到的坑：`reg query` 打的是 **十六进制**（`BasicAuthLevel    REG_DWORD    0x2`），
+    旧实现只认 `.isdigit()`，于是永远读成 None —— 诊断里那行
+    「BasicAuthLevel：None（需要 >= 2）」就是它，连带把「读不到」当成「已就绪」。
+    """
+    parts = (line or "").split()
+    if not parts:
+        return None
+    token = parts[-1].strip()
+    try:
+        return int(token, 16) if token.lower().startswith("0x") else int(token, 10)
+    except ValueError:
+        return None
+
+
 def basic_auth_level():
     """当前 BasicAuthLevel；读不到返回 None。"""
     ok, out = _run(["reg", "query", "HKLM" + chr(92) + REG_PATH, "/v", REG_VALUE])
@@ -49,9 +66,9 @@ def basic_auth_level():
         return None
     for line in out.splitlines():
         if REG_VALUE in line:
-            parts = line.split()
-            if parts and parts[-1].isdigit():
-                return int(parts[-1])
+            value = parse_dword(line)
+            if value is not None:
+                return value
     return None
 
 
@@ -127,18 +144,22 @@ def ready():
     level = basic_auth_level()
     state = service_state()
     todo = []
-    if level is not None and level < WANTED_LEVEL:
+    # 读不到 ≠ 没问题：value 不存在时 WebClient 会按默认（只允许 https）走，
+    # 必须当成「未就绪」并把「写注册表」列进待办，否则挂载必然收到 67。
+    if level is None or level < WANTED_LEVEL:
         todo.append("basic_auth")
     if state != "running":
         todo.append("start")
     if not todo:
         return True, "WebClient 已就绪（BasicAuthLevel=%s）" % level, ""
     return False, "WebClient 未就绪：%s" % ("；".join(
-        {"basic_auth": "BasicAuthLevel=%s（需要 2）" % level,
+        {"basic_auth": ("BasicAuthLevel 读不到，需要 2" if level is None
+                        else "BasicAuthLevel=%s，需要 2" % level),
          "start": "服务未运行"}[one] for one in todo)), ",".join(todo)
 
 
 __all__ = ["REG_PATH", "REG_VALUE", "WANTED_LEVEL", "SERVICE", "basic_auth_level",
+           "parse_dword",
            "set_basic_auth_level", "service_state", "start_service", "stop_service",
            "ready"]
 

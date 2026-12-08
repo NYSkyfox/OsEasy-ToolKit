@@ -18,6 +18,7 @@ import time
 from tkinter import filedialog
 from oseasy_toolkit.app.gui.app import ToolKitApp
 from oseasy_toolkit.features.proto9003 import student as S
+from oseasy_toolkit.platform.win import netuse
 
 from gui._util import ROOT, SAMPLE, pump, pump_until  # noqa: F401
 
@@ -69,5 +70,31 @@ def run(app):
     mount.copy_report()
     pump(app, 0.3)
     assert "已复制" in mount.panel.dump() or "复制失败" in mount.panel.dump()
+    # 1327：目标机禁止空口令网络登录 —— Agent 在线时先问一次，再经 Agent 放开并重试
+    asked, fixed = [], []
+    mount._agent = lambda: object()            # 假装 Agent 在线
+    mount.app.confirm = lambda text: asked.append(text) or True
+    original_fix = netuse.fix_blank_password
+    netuse.fix_blank_password = lambda agent, enable=True: (
+        fixed.append(enable), (True, "已放开空口令网络登录（LimitBlankPasswordUse=0）"))[1]
+    original_mount = mount.service.mount
+    mount.service.mount = lambda *a, **k: (False, "模拟：仍然失败")
+    try:
+        mount._blank_fix_tried = False
+        mount._mount_failed(RuntimeError("发生系统错误 1327。 用户帐户限制阻止了此用户"))
+        pump(app, 0.4)
+        assert asked and "1327" in asked[0], asked
+        assert fixed == [True], fixed
+        dump = mount.panel.dump()
+        assert "放开空口令" in dump and "重新挂载" in dump, dump[-300:]
+        # 只自动处理一次：再报 1327 不再弹窗
+        asked.clear()
+        mount._mount_failed(RuntimeError("发生系统错误 1327。"))
+        pump(app, 0.2)
+        assert asked == [], asked
+    finally:
+        netuse.fix_blank_password = original_fix
+        mount.service.mount = original_mount
+
     # 卸载空会话不报错（退出流程会调它）
     assert mount.service.unmount()[0] is True

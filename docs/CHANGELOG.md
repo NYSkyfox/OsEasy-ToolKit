@@ -5304,3 +5304,66 @@ Tcl 自己 abort 掉进程：窗口瞬间消失，Python 层连 traceback 都来
 - **Windows 上的 `SO_EXCLUSIVEADDRUSE`**：本机是 Linux，验的是「端口唯一 + 先绑定后生成」这套逻辑；独占标志的实际效果要在真机上用两台以上目标确认。
 - 真实 `WM_DROPFILES` 投递：本机只能验队列与降级路径，拖放本身没有 Windows 桌面可测。
 - 多目标 `<Map>` 切换回调的时机：切换页签在真机上的触发顺序（tabs 自绘，未在 Windows 上观察）。
+
+## 103. 挂载页实机三连：注册表解析 / 三元组解包 / 1327（1.28.29）
+
+### 现场（用户贴回的真实日志）
+
+```
+[正常] WebClient 服务：running
+[异常] BasicAuthLevel：None（需要 >= 2）
+挂载失败：这个账号不允许空口令经网络登录……原文：发生系统错误 1327。
+端点自检通过（根 C:\\，Agent 可读）
+挂载失败：too many values to unpack (expected 2)
+```
+
+三条都定位到了，而且第一条正是上一版那次「三种方案全不可用」里没抓到的真凶之一。
+
+### ① BasicAuthLevel 为什么是 None
+
+`reg query` 打出来的是**十六进制**：
+
+```
+    BasicAuthLevel    REG_DWORD    0x2
+```
+
+旧解析只认 `parts[-1].isdigit()`，`0x2` 不是数字 → 永远返回 None。于是两件事同时错：
+
+| 错法 | 后果 |
+| --- | --- |
+| 值读不出来 | 诊断永远显示 `None（需要 >= 2）` |
+| `ready()` 把 `None` 当成「没问题」 | 明明只允许 https，也报「已就绪」；`net use` 随后必然 67 |
+
+修法：新增 `parse_dword()`（`0x` 前缀按 16 进制、否则按 10 进制）；`ready()` 把 None 视为**未就绪**并把「写注册表」列进待办；`prepare_webclient()` 在 None 时也写一次（默认只允许 https，不写就必错）。
+
+### ② `too many values to unpack`
+
+`webclient.ready()` 返回**三元组** `(ok, note, todo)`，1.28.24 在挂载流程里写成了 `ok, note = ready()` —— 端点自检一通过就炸在这一行。
+收敛成 `MountService._webclient_gate()`，只在一处解包，测试直接盯元数（以后再有人改签名，用例会先红）。
+
+### ③ 1327：目标机禁止空口令网络登录
+
+现场学生机 Administrator 常见**没有口令**，而 Windows 默认禁止空口令帐户做**网络**登录 —— 这就是 1327，与口令对不对无关。
+
+Agent 本来就是目标机上的 SYSTEM，所以现在失败后直接问一句：
+
+> 目标机拒绝了这次登录（1327）。Agent 在线，可以经它把「限制使用空密码的本地帐户只进行控制台登录」放开（`LimitBlankPasswordUse=0`），然后重试挂载。要现在解掉并重试吗？
+
+- 答「是」→ `reg add "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v LimitBlankPasswordUse /t REG_DWORD /d 0 /f`（经 Agent 执行）→ 自动重试一次挂载；
+- 答「否」→ 不改目标机，只留提示；
+- **只自动处理一次**：防止策略没生效时反复弹窗；Agent 不在线时只提示，不弹。
+
+顺带：`netuse.fix_blank_password(agent, enable=False)` 留了恢复入口（`/d 1`），需要还原时可用。
+
+### 测试
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_mount_webclient_and_policy` | `0x2`/`0x0`/`1` 都解析对、垃圾行返回 None；`basic_auth_level()` 走假 `_run` 得 2；`ready()` 在 None 时必须「未就绪」且待办含 `basic_auth`、值为 2 时「就绪」；`_webclient_gate()` 把三元组收敛成两元；1327 命令含 `Lsa`/`LimitBlankPasswordUse` 且 `/d 0`、恢复 `/d 1`；`fix_blank_password` 成功/被拒/异常三条分支 |
+| GUI·挂载页 | 1327 失败 → 弹一次确认 → 经 Agent 放开 → 自动重试；再报 1327 不再弹窗 |
+
+### 未在本环境验证
+
+- **放开策略后 C$/临时共享是否真能连上**：本机是 Linux，只验到命令构造与调用链；真机还要看目标机是否是「Guest 被禁用 + 空口令」两重限制都在。
+- 方案 3 在真机上是否越过 67：`BasicAuthLevel` 现在能读到 2 了，但 `net use http://127.0.0.1:PORT/` 还受 WebClient 的 `FileSizeLimitInBytes`、区域映射影响。
+- 放开 `LimitBlankPasswordUse` 属**降低目标机安全限制**：本版只在用户点「是」时执行，且没有自动恢复（恢复入口已留）。
