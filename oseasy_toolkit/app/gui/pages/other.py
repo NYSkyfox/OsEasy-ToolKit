@@ -4,7 +4,9 @@
 页面分两块：上面「广播画面直连」占满主区域（可自动监听并拉起播放器），
 下面「本机 IP」压成紧凑几行（座位号→IP→掩码/网关/DNS，改 IP 用）。右侧日志纵贯两行。
 
-广播那块自己做「加组播 → 重组 H.264 分片 → 封 MPEG-TS → 本地 HTTP」，播放交给 ffmpeg
+广播那块自己做「加组播 → 重组 H.264 分片」，之后有两种交法（见 SCHEME_*）：
+「直连」把整帧裸 H.264 直接喂给解码器（默认，路径接近官方 ScreenRender.exe）；
+「TS」再封成 MPEG-TS 走本地 HTTP（兼容外部播放器）。播放交给 ffmpeg
 （优先学生端自带的那份）。键盘鼠标被锁、桌面被切发生在 MultiClient 侧，与本页无关。
 """
 from __future__ import annotations
@@ -37,6 +39,16 @@ KIND_TIPS = {
                         "启动时会问要不要顺手打「整窗刷」补丁（16 字节）",
     PLAYER.KIND_WINDOW: "自带窗口：黑底画布自己贴图，窗口拉成什么形状都等比居中、四周加黑边",
     PLAYER.KIND_VLC: "VLC 窗口：用学生端安装目录里那份 vlc.exe，真正的播放器，同样支持拉伸",
+}
+
+#: 「收流方案」下拉：两条管线二选一（画面样式仍由下面三个单选决定）
+#:   direct —— 收流端重组出整帧 H.264 后**直接**喂给解码器（裸流走 stdin）
+#:   ts     —— 整帧封成 MPEG-TS，经本地 HTTP 交给播放器（兼容外部播放器/PotPlayer）
+SCHEME_DIRECT = "direct"
+SCHEME_TS = "ts"
+SCHEME_LABELS = {
+    SCHEME_DIRECT: "新方案：直连 H.264（低延迟，推荐）",
+    SCHEME_TS: "现有方案：TS + 本地 HTTP（兼容外部播放器）",
 }
 
 #: 选了「ffmpeg 原生窗口」但那份 ffmpeg 还没打补丁时，启动前的询问文案
@@ -136,17 +148,38 @@ class OtherTab(ttk.Frame):
         cast.columnconfigure(0, weight=1)
 
         # 三个方案平铺在顶部，三选一（顺序按「原生窗口 → 自绘窗口 → VLC」）
+        # 两层选择：第一行「收流方案」（二选一，决定怎么把帧交给解码器），
+        # 第二行「画面样式」（三个单选）。分两行是因为下拉 + 三个单选放一行会超出右边界
+        # （VLC 那个单选被挤出可视区，看着像没做）。
         plan = ttk.Frame(cast)
         plan.grid(row=0, column=0, sticky="we")
-        ttk.Label(plan, text="画面方案").pack(side="left")
+        scheme_line = ttk.Frame(plan)
+        scheme_line.pack(fill="x")
+        ttk.Label(scheme_line, text="收流方案").pack(side="left")
+        self.v_cast_scheme = tk.StringVar(value=SCHEME_LABELS[SCHEME_DIRECT])
+        self.cb_cast_scheme = ttk.Combobox(
+            scheme_line, textvariable=self.v_cast_scheme, state="readonly", width=34,
+            values=(SCHEME_LABELS[SCHEME_DIRECT], SCHEME_LABELS[SCHEME_TS]))
+        self.cb_cast_scheme.pack(side="left", padx=(4, 10))
+        self.cb_cast_scheme.bind("<<ComboboxSelected>>",
+                                 lambda _e: self._cast_scheme_changed())
+        self.lbl_cast_scheme = ttk.Label(
+            scheme_line, text="整帧直接进解码器：不封 TS、不起 HTTP", foreground="#666666")
+        self.lbl_cast_scheme.pack(side="left")
+
+        kind_line = ttk.Frame(plan)
+        kind_line.pack(fill="x", pady=(4, 0))
+        ttk.Label(kind_line, text="画面样式").pack(side="left")
         self.v_cast_kind = tk.StringVar(value=PLAYER.KIND_WINDOW)
         self.rb_cast_kind = {}
         for kind in (PLAYER.KIND_FFMPEG, PLAYER.KIND_WINDOW, PLAYER.KIND_VLC):
-            rb = ttk.Radiobutton(plan, text=PLAYER.label_of(kind), value=kind,
+            rb = ttk.Radiobutton(kind_line, text=PLAYER.label_of(kind), value=kind,
                                  variable=self.v_cast_kind,
                                  command=self._cast_kind_changed)
             rb.pack(side="left", padx=(10, 0))
             self.rb_cast_kind[kind] = rb
+        # 默认是新方案（直连）：VLC 收不了裸流 stdin，先把这个单选禁掉
+        self.rb_cast_kind[PLAYER.KIND_VLC].configure(state="disabled")
         self.lbl_cast_tip = ttk.Label(cast, text=KIND_TIPS[PLAYER.KIND_WINDOW],
                                       foreground="#666666", wraplength=660)
         self.lbl_cast_tip.grid(row=1, column=0, sticky="w", pady=(4, 0))
@@ -212,7 +245,10 @@ class OtherTab(ttk.Frame):
             row=7, column=0, sticky="w", pady=(8, 0))
 
         notes = (
-            "自己做「加组播 → 重组分片 → 封 MPEG-TS」，在 http://127.0.0.1:HTTP端口/live.ts 出一路直播，",
+            "两条收流方案：新方案「直连」= 加组播 → 重组分片 → 整帧 H.264 直接进解码器"
+            "（不封 TS、不起 HTTP，路径与官方 ScreenRender 一致，延迟最低）；",
+            "现有方案「TS」= 再封成 MPEG-TS，在 http://127.0.0.1:HTTP端口/live.ts 出一路直播"
+            "（外部播放器 PotPlayer 等要用这个）；",
             "不需要 ScreenRender.exe 参与（它坏了也能看）。视频组 229.1.x.y:7778，teacher 心跳 229.9.x.y:7771。",
             "画面方案选「自带窗口」时窗口可自由拉伸：画面等比居中，多出来的地方补黑边。",
             "只解决「画面」——键鼠被锁、桌面被切发生在 MultiClient 侧，与本功能无关。",
@@ -550,6 +586,39 @@ class OtherTab(ttk.Frame):
     def _resolve_ffmpeg(self):
         return PLAYER.find_ffmpeg(explicit=self.v_cast_ffmpeg.get())
 
+    def _cast_scheme(self):
+        """当前收流方案：下拉里存的是中文标签，这里翻回代号。"""
+        text = (self.v_cast_scheme.get() or "").strip()
+        for code, label in SCHEME_LABELS.items():
+            if text == label:
+                return code
+        return SCHEME_DIRECT
+
+    def _cast_scheme_changed(self):
+        """切换收流方案：直连下 VLC 无法用 stdin 收裸流，直接禁掉那一个单选。"""
+        scheme = self._cast_scheme()
+        direct = scheme == SCHEME_DIRECT
+        vlc = self.rb_cast_kind.get(PLAYER.KIND_VLC)
+        if vlc is not None:
+            vlc.configure(state="disabled" if direct else "normal")
+        if direct and self._cast_kind() == PLAYER.KIND_VLC:
+            self.v_cast_kind.set(PLAYER.KIND_WINDOW)
+            self._cast_kind_changed()
+        if self.cast is not None and self.cast.running:
+            self._cast_stop()
+            self._log("切换收流方案：已停止当前收流，请重新点「开始收流」", "warn")
+        try:
+            self.lbl_cast_scheme.config(
+                text=("整帧直接进解码器：不封 TS、不起 HTTP" if direct
+                      else "封成 TS 经本地 HTTP 输出：外部播放器要用这个"))
+        except (AttributeError, tk.TclError):
+            pass
+        self._log("收流方案 → %s。%s" % (
+            SCHEME_LABELS[scheme],
+            "整帧 H.264 直接进解码器：不封 TS、不起本地 HTTP（延迟最低）"
+            if direct else
+            "封成 MPEG-TS 经本地 HTTP 输出：外部播放器（PotPlayer 等）要用这个"), "info")
+
     def _cast_kind_changed(self):
         kind = self._cast_kind()
         self._refresh_player_hint()
@@ -650,8 +719,13 @@ class OtherTab(ttk.Frame):
         except ValueError as exc:
             self._log(str(exc), "err")
             return
-        cast = LIVECAST.LiveCast(teacher, group=group, udp_port=udp, http_port=http,
-                                 on_event=self._cast_event)
+        direct = self._cast_scheme() == SCHEME_DIRECT
+        if direct:
+            cast = LIVECAST.DirectCast(teacher, group=group, udp_port=udp,
+                                       on_event=self._cast_event)
+        else:
+            cast = LIVECAST.LiveCast(teacher, group=group, udp_port=udp,
+                                     http_port=http, on_event=self._cast_event)
         try:
             url = cast.start()
         except OSError as exc:
@@ -665,8 +739,13 @@ class OtherTab(ttk.Frame):
         self.btn_cast_start.configure(state="disabled")
         self.btn_cast_stop.configure(state="normal")
         self._teacher_changed()
-        self.v_cast_status.set("状态：等待画面 · %s（组播 %s）" % (url, group))
-        self._log("收流已启动：组播 %s:%d → %s" % (group, udp, url), "done")
+        if direct:
+            self.v_cast_status.set("状态：等待画面 · 直连（组播 %s）" % group)
+            self._log("收流已启动（直连）：组播 %s:%d → 整帧 H.264 直接进解码器"
+                      % (group, udp), "done")
+        else:
+            self.v_cast_status.set("状态：等待画面 · %s（组播 %s）" % (url, group))
+            self._log("收流已启动：组播 %s:%d → %s" % (group, udp, url), "done")
         self.watchdog.stop()            # 已经在收流，探测器让位（避免抢同一个 UDP 端口）
         if self.v_cast_auto.get():
             self._start_watch()
@@ -700,6 +779,10 @@ class OtherTab(ttk.Frame):
             self._log("先点「开始收流」才有地址可复制", "warn")
             return
         url = self.cast.url
+        if not url:
+            self._log("直连方案没有播放地址（帧直接进解码器）；要用外部播放器，"
+                      "请把「收流方案」切到「现有方案」", "warn")
+            return
         try:
             self.clipboard_clear()
             self.clipboard_append(url)
@@ -719,12 +802,17 @@ class OtherTab(ttk.Frame):
                       % _exe_hint(kind), "err")
             self.lbl_cast_player.config(text="没找到 %s，可手工指定" % _exe_hint(kind))
             return
+        direct = self._cast_scheme() == SCHEME_DIRECT
         if kind == PLAYER.KIND_WINDOW:
             self._open_cast_window(exe)
             return
         self.player = PLAYER.Player(exe, self.cast.url, kind=kind,
-                                    window_size=self._cast_window_size())
+                                    window_size=self._cast_window_size(),
+                                    feed=direct)
         ok, msg = self.player.start()
+        if ok and direct:
+            # 直连：从这里开始，每个整帧直接进解码器（不再走 TS/HTTP）
+            self.cast.on_frame = self.player.feed
         if ok:
             self._log("检测到广播画面，已拉起播放器：%s（%s）"
                       % (os.path.basename(exe), PLAYER.label_of(kind)), "done")
@@ -738,10 +826,14 @@ class OtherTab(ttk.Frame):
         if len(size) != 2:
             self._log("还没定下分辨率，等第一帧出来再开窗口", "warn")
             return
+        direct = self._cast_scheme() == SCHEME_DIRECT
         try:
             self.player = CASTWIN.CastWindow(self, self.cast.url, exe,
                                             video_size=size, on_log=self._log,
-                                            on_close=self._cast_window_closed)
+                                            on_close=self._cast_window_closed,
+                                            feed=direct)
+            if direct:
+                self.cast.on_frame = self.player.feed
         except tk.TclError as exc:
             self._log("打开自带窗口失败：%s" % exc, "err")
             self.player = None

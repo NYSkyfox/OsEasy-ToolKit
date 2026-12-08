@@ -103,7 +103,7 @@ class LiveCast(object):
 
     def __init__(self, teacher, group=None, udp_port=DEFAULT_UDP_PORT,
                  http_port=DEFAULT_HTTP_PORT, local="", join_group=True,
-                 on_event=None):
+                 on_event=None, http=True, on_frame=None):
         self.teacher = str(teacher or "").strip()
         self.group = group_for_teacher(self.teacher, group)
         self.local = _local_address(local)
@@ -117,6 +117,9 @@ class LiveCast(object):
         self.clients = []
         self._lock = threading.Lock()
         self._stop = threading.Event()
+        #: 直连方案：不封 TS、不起 HTTP，只把整帧交给 on_frame（见 DirectCast）
+        self._http = bool(http)
+        self.on_frame = on_frame
         self._udp = None
         self._server = None
         self._udp_thread = None
@@ -131,6 +134,8 @@ class LiveCast(object):
     # ------------------------------------------------------------ 信息
     @property
     def url(self):
+        if not self._http:
+            return ""
         return "http://127.0.0.1:%d/live.ts" % self.http_port
 
     @property
@@ -145,7 +150,7 @@ class LiveCast(object):
                 "skipped": self.reassembler.skipped,
                 "keyless": self.reassembler.keyless,
                 "foreign": self.dropped_foreign,
-                "clients": len(self.clients), "url": self.url,
+                "clients": len(self.clients), "url": self.url, "http": self._http,
                 "group": self.group}
 
     def _emit(self, kind, data):
@@ -180,24 +185,31 @@ class LiveCast(object):
             sock.close()
             raise
 
-        try:
-            self._server = ThreadingHTTPServer(("127.0.0.1", self.http_port),
-                                               self._handler())
-            self._server.daemon_threads = True
-        except OSError:
-            sock.close()
-            raise
+        if self._http:
+            try:
+                self._server = ThreadingHTTPServer(("127.0.0.1", self.http_port),
+                                                   self._handler())
+                self._server.daemon_threads = True
+            except OSError:
+                sock.close()
+                raise
 
         self._stop.clear()
         self._udp = sock
         self._udp_thread = threading.Thread(target=self._recv_loop, name="livecast-udp",
                                             daemon=True)
-        self._http_thread = threading.Thread(target=self._server.serve_forever,
-                                             name="livecast-http", daemon=True)
         self._udp_thread.start()
-        self._http_thread.start()
-        self._emit("log", ("已开始收流：组播 %s，本机 %s:%d；播放地址 %s"
-                           % (self.group, self.local, self.udp_port, self.url), "head"))
+        if self._http:
+            self._http_thread = threading.Thread(target=self._server.serve_forever,
+                                                 name="livecast-http", daemon=True)
+            self._http_thread.start()
+        if self._http:
+            self._emit("log", ("已开始收流：组播 %s，本机 %s:%d；播放地址 %s"
+                               % (self.group, self.local, self.udp_port, self.url), "head"))
+        else:
+            self._emit("log", ("已开始收流（直连）：组播 %s，本机 %s:%d；"
+                               "整帧直接交给解码器，不封 TS、不起 HTTP"
+                               % (self.group, self.local, self.udp_port), "head"))
         return self.url
 
     def stop(self):
@@ -264,11 +276,18 @@ class LiveCast(object):
         self.frames += 1
         if frame.key:
             self.keyframes += 1
-        ts = self.muxer.mux(frame)
-        with self._lock:
-            clients = list(self.clients)
-        for client in clients:
-            client.offer(ts, frame.key)
+        if self.on_frame is not None:
+            # 直连方案：整帧 H.264（Annex-B）原样交出去，不经过任何容器
+            try:
+                self.on_frame(frame.data)
+            except Exception:        # noqa: BLE001 - 下游断了不该杀掉收流
+                pass
+        if self._http:
+            ts = self.muxer.mux(frame)
+            with self._lock:
+                clients = list(self.clients)
+            for client in clients:
+                client.offer(ts, frame.key)
         self._emit("tick", self.stats())
 
     # ------------------------------------------------------------ HTTP
@@ -318,3 +337,26 @@ class LiveCast(object):
                             state.clients.remove(client)
 
         return Handler
+
+
+class DirectCast(LiveCast):
+    """直连方案：收流 + 重组，把整帧 H.264 交给 on_frame，不做 TS、不起 HTTP。
+
+    为什么更快：官方 ScreenRender.exe 就是这条路径（收分片 → avcodec_decode_video2 →
+    SDL 纹理直传），中间没有容器也没有本地回环。这里照抄它的数据流：解码仍交给 ffmpeg，
+    但省掉「TS 复用 + HTTP + ffmpeg 解复用」三段。
+    """
+
+    def __init__(self, teacher, group=None, udp_port=DEFAULT_UDP_PORT, local="",
+                 join_group=True, on_event=None, on_frame=None):
+        LiveCast.__init__(self, teacher, group=group, udp_port=udp_port,
+                          local=local, join_group=join_group, on_event=on_event,
+                          http=False, on_frame=on_frame)
+
+    @property
+    def url(self):
+        return ""
+
+    def start(self):
+        LiveCast.start(self)
+        return ""

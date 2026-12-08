@@ -141,10 +141,18 @@ def letterbox_filter(width, height):
 
 
 def build_command(exe, url, title=DEFAULT_TITLE, low_latency=True,
-                  loglevel="warning", kind=KIND_FFMPEG, window_size=None):
-    """拼播放器命令行。kind 决定用哪种播放方式（默认仍是老的 ffmpeg -f sdl）。"""
+                  loglevel="warning", kind=KIND_FFMPEG, window_size=None,
+                  feed=False):
+    """拼播放器命令行。kind 决定用哪种播放方式（默认仍是老的 ffmpeg -f sdl）。
+
+    feed=True = 直连方案：输入是从 stdin 读的裸 H.264（Annex-B），不用 URL。
+    VLC 的 stdin 输入不可靠，这一档只支持 ffmpeg / ffplay；调用方若在直连下选 VLC，
+    本函数返回空列表，由上层给出「切回现有方案」的提示。
+    """
     exe = str(exe)
     if kind == KIND_VLC:
+        if feed:
+            return []
         # VLC 认 -f 里的 content-type，但强制 ts 解复用更稳（我们的流就是裸 TS）
         # VLC 默认 --network-caching=1000（整整 1 秒！），而且是它自己的时钟在等。
         # 150 ms 足够吸收抖动，再把网络时钟同步关掉：实时流不需要跟发送端对齐墙钟。
@@ -160,13 +168,19 @@ def build_command(exe, url, title=DEFAULT_TITLE, low_latency=True,
             cmd.append("-framedrop")
         if title:
             cmd.extend(["-window_title", str(title)])
-        cmd.extend(["-i", str(url)])
+        if feed:
+            cmd.extend(["-f", "h264", "-i", "pipe:0"])
+        else:
+            cmd.extend(["-i", str(url)])
         return cmd
 
     cmd = [exe, "-hide_banner", "-loglevel", loglevel]
     if low_latency:
         cmd.extend(LOW_LATENCY_ARGS)
-    cmd.extend(["-i", str(url)])
+    if feed:
+        cmd.extend(["-f", "h264", "-i", "pipe:0"])
+    else:
+        cmd.extend(["-i", str(url)])
     if window_size:
         # 黑边烘进画面：老 SDL 直接把纹理铺满整窗也不会变形
         cmd.extend(["-vf", letterbox_filter(*window_size)])
@@ -188,9 +202,15 @@ class Player(object):
     """一个播放器进程。播放器退出（用户关窗/解码失败）后 alive() 返回 False。"""
 
     def __init__(self, exe, url, title=DEFAULT_TITLE, low_latency=True,
-                 kind=KIND_FFMPEG, window_size=None):
+                 kind=KIND_FFMPEG, window_size=None, feed=False):
         self.exe = str(exe)
         self.url = str(url)
+        #: 直连：整帧 H.264 走 stdin（不支持 VLC，见 build_command）
+        self.feed_mode = bool(feed)
+        self._feed_q = None
+        self._writer = None
+        self.fed_frames = 0
+        self.fed_dropped = 0
         self.title = title
         self.low_latency = bool(low_latency)
         self.kind = kind if kind in KINDS else KIND_FFMPEG
@@ -201,7 +221,26 @@ class Player(object):
     @property
     def command(self):
         return build_command(self.exe, self.url, self.title, self.low_latency,
-                             kind=self.kind, window_size=self.window_size)
+                             kind=self.kind, window_size=self.window_size,
+                             feed=self.feed_mode)
+
+    def feed(self, data):
+        """直连：把一整帧 H.264 推给播放器；只留最新两帧，慢了丢旧的。"""
+        if not self.feed_mode or not data or self._feed_q is None:
+            return
+        import queue as _queue
+        for _attempt in range(2):
+            try:
+                self._feed_q.put_nowait(data)
+                self.fed_frames += 1
+                return
+            except _queue.Full:
+                try:
+                    self._feed_q.get_nowait()
+                    self.fed_dropped += 1
+                except _queue.Empty:
+                    break
+        self.fed_dropped += 1
 
     def describe(self):
         return "%s（%s）" % (label_of(self.kind), os.path.basename(self.exe))
@@ -213,22 +252,54 @@ class Player(object):
         if not self.exe or not os.path.isfile(self.exe):
             self.error = "找不到播放器：%s" % (self.exe or "（空）",)
             return False, self.error
+        cmd = self.command
+        if not cmd:
+            self.error = ("这个播放方式不支持直连（VLC 需要容器输入）；"
+                          "请切到「现有方案」再试")
+            return False, self.error
+        import queue as _queue
+        import threading as _threading
+        self._feed_q = _queue.Queue(maxsize=2) if self.feed_mode else None
         try:
             kwargs = {}
             if os.name == "nt":
                 kwargs["creationflags"] = 0
             self.proc = subprocess.Popen(
-                self.command,
+                cmd,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                stdin=subprocess.DEVNULL,
+                stdin=subprocess.PIPE if self.feed_mode else subprocess.DEVNULL,
                 cwd=os.path.dirname(self.exe) or None,
                 **kwargs)
         except OSError as exc:
             self.error = "启动播放器失败：%s" % exc
             return False, self.error
+        if self.feed_mode:
+            self._writer = _threading.Thread(target=self._write_loop,
+                                             name="cast-player-feed", daemon=True)
+            self._writer.start()
         self.error = None
-        return True, "已启动播放器（pid %d）" % self.proc.pid
+        mode = "（直连：裸 H.264 → stdin）" if self.feed_mode else ""
+        return True, "已启动播放器（pid %d）%s" % (self.proc.pid, mode)
+
+    def _write_loop(self):
+        import queue as _queue
+        stream = self.proc.stdin if self.proc is not None else None
+        if stream is None:
+            return
+        while True:
+            proc = self.proc
+            if proc is None or proc.poll() is not None:
+                break
+            try:
+                data = self._feed_q.get(timeout=0.2)
+            except _queue.Empty:
+                continue
+            try:
+                stream.write(data)
+                stream.flush()
+            except (OSError, ValueError):
+                break
 
     def alive(self):
         return self.proc is not None and self.proc.poll() is None

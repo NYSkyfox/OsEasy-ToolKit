@@ -630,3 +630,57 @@ def test_cast_latency_tuning():
     assert client.dropped >= 3, client.dropped
     newest = client.queue.queue[-1]
     assert newest == bytes((live.CLIENT_QUEUE_FRAMES + 2,)) * 8, newest
+
+
+def test_cast_direct_pipeline():
+    """直连方案：整帧 H.264 走 stdin，不封 TS、不起 HTTP。
+
+    这条对着官方 ScreenRender.exe 的路径（收分片 → 解码 → SDL 直传）：我们的解码仍交给
+    ffmpeg，但省掉「TS 复用 + 本地 HTTP + 解复用」三段。
+    """
+    import socket
+    import struct
+    import time
+
+    from oseasy_toolkit.features.screencast import live, player, view
+
+    # ① 命令：直连时输入是 pipe，且不能带 -nostdin（那会把输入关掉）
+    cmd = view.build_command("ffmpeg", "", 640, 360, feed=True)
+    joined = " ".join(cmd)
+    assert "-f h264 -i pipe:0" in joined, joined
+    assert "-nostdin" not in joined, joined
+    # 旧方案（有 URL）仍然带 -nostdin
+    assert "-nostdin" in " ".join(view.build_command("ffmpeg", "http://x/s.ts", 64, 64))
+
+    # ② 三种画面样式：ffmpeg / ffplay 能直连；VLC 不行（它要容器）
+    ff = " ".join(player.build_command("ffmpeg", "", feed=True,
+                                       kind=player.KIND_FFMPEG))
+    # Windows 上是 -f sdl（真窗口），开发机上退回 -f null 冒烟
+    assert "pipe:0" in ff and ("-f sdl" in ff or "-f null" in ff), ff
+    fp = " ".join(player.build_command("ffplay", "", feed=True,
+                                       kind=player.KIND_FFPLAY))
+    assert "pipe:0" in fp, fp
+    assert player.build_command("vlc", "", feed=True, kind=player.KIND_VLC) == []
+
+    # ③ DirectCast：收 3 个分片 → 3 帧交给 on_frame；没有 HTTP、没有地址
+    frames = []
+    cast = live.DirectCast("127.0.0.1", group="239.255.9.9", udp_port=28761,
+                           join_group=False, on_frame=frames.append)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        cast.start()
+        assert cast._http is False and cast.url == ""
+        body = (bytes((0, 0, 1, 0x67, 0x42, 0x00, 0x1e))
+                + bytes((0, 0, 1, 0x68, 0xce, 0x3c, 0x80))
+                + bytes((0, 0, 1, 0x65)) + b"\x88" * 64)
+        deadline = time.time() + 6
+        for seq in range(3):
+            header = struct.pack("<8H", 0xFFFF, 0, 1, 320, 240, seq, 320, 240)
+            while time.time() < deadline and len(frames) <= seq:
+                sock.sendto(header + body, ("127.0.0.1", 28761))
+                time.sleep(0.05)
+        assert len(frames) == 3, frames
+        assert cast.stats()["http"] is False
+    finally:
+        sock.close()
+        cast.stop()

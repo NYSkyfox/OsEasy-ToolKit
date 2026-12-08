@@ -12,6 +12,7 @@ ffmpeg 只负责「按目标尺寸解码成 rawvideo」，等比、居中、黑�
 from __future__ import annotations
 
 import os
+import queue
 import subprocess
 import threading
 
@@ -59,12 +60,23 @@ def ppm_header(width, height):
     return b"P6\n%d %d\n255\n" % (int(width), int(height))
 
 
-def build_command(exe, url, width, height, low_latency=True):
-    """拼解码命令行：只解码 + 缩放，输出裸 rgb24 到 stdout。"""
-    cmd = [str(exe), "-hide_banner", "-nostdin", "-loglevel", "error"]
+def build_command(exe, url, width, height, low_latency=True, feed=False):
+    """拼解码命令行：只解码 + 缩放，输出裸 rgb24 到 stdout。
+
+    feed=True 时输入不是 URL，而是**从 stdin 读裸 H.264**（Annex-B）—— 直连方案：
+    收流端已经重组出整帧，不必再封 TS、也不必起本地 HTTP。
+    """
+    cmd = [str(exe), "-hide_banner", "-loglevel", "error"]
+    if not feed:
+        # -nostdin 只在「输入不是 stdin」时加：喂管道时加了它就等于把输入关掉
+        cmd.append("-nostdin")
     if low_latency:
         cmd.extend(LOW_LATENCY_ARGS)
-    cmd.extend(["-i", str(url), "-an", "-sn", "-dn"])
+    if feed:
+        cmd.extend(["-f", "h264", "-i", "pipe:0"])
+    else:
+        cmd.extend(["-i", str(url)])
+    cmd.extend(["-an", "-sn", "-dn"])
     cmd.extend(["-vf", "scale=%d:%d:flags=%s" % (int(width), int(height), SCALE_FLAGS)])
     # -vsync 0：来一帧出一帧，别为了凑帧率复制或丢帧（老版本只认这个写法）
     cmd.extend(["-vsync", "0", "-f", "rawvideo", "-pix_fmt", PIX_FMT, "-"])
@@ -74,9 +86,16 @@ def build_command(exe, url, width, height, low_latency=True):
 class FramePump(object):
     """一路「URL → 裸帧」的解码管道，尺寸变了就重开一路。"""
 
-    def __init__(self, exe, url, on_frame, on_log=None, low_latency=True):
+    def __init__(self, exe, url, on_frame, on_log=None, low_latency=True,
+                 feed=False):
         self.exe = str(exe or "")
         self.url = str(url or "")
+        #: 直连：整帧 H.264 走 stdin，不用 URL（见 features/screencast/live.DirectCast）
+        self.feed_mode = bool(feed)
+        self._feed_q = queue.Queue(maxsize=2)
+        self._writer = None
+        self.fed_frames = 0
+        self.fed_dropped = 0
         self._on_frame = on_frame
         self._on_log = on_log or (lambda text, level="info": None)
         self.low_latency = bool(low_latency)
@@ -89,7 +108,25 @@ class FramePump(object):
 
     # ---------------------------------------------------------- 信息
     def command_for(self, width, height):
-        return build_command(self.exe, self.url, width, height, self.low_latency)
+        return build_command(self.exe, self.url, width, height, self.low_latency,
+                             feed=self.feed_mode)
+
+    def feed(self, data):
+        """直连：把一整帧 H.264 推进解码器。队列只留最新两帧，慢了就丢旧的。"""
+        if not self.feed_mode or not data:
+            return
+        for _attempt in range(2):
+            try:
+                self._feed_q.put_nowait(data)
+                self.fed_frames += 1
+                return
+            except queue.Full:
+                try:
+                    self._feed_q.get_nowait()
+                    self.fed_dropped += 1
+                except queue.Empty:
+                    break
+        self.fed_dropped += 1
 
     def alive(self):
         return self._proc is not None and self._proc.poll() is None
@@ -108,10 +145,11 @@ class FramePump(object):
             self.error = "找不到解码用的 ffmpeg：%s" % (self.exe or "（空）",)
             return False, self.error
         cmd = self.command_for(width, height)
+        self._feed_q = queue.Queue(maxsize=2)
         try:
             self._proc = subprocess.Popen(
                 cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                stdin=subprocess.DEVNULL)
+                stdin=subprocess.PIPE if self.feed_mode else subprocess.DEVNULL)
         except OSError as exc:
             self.error = "起解码进程失败：%s" % exc
             return False, self.error
@@ -122,7 +160,30 @@ class FramePump(object):
                                         args=(self._proc, width, height, self._stop),
                                         name="cast-frame", daemon=True)
         self._thread.start()
-        return True, "按 %dx%d 解码" % (width, height)
+        if self.feed_mode:
+            self._writer = threading.Thread(target=self._write_loop,
+                                            args=(self._proc, self._stop),
+                                            name="cast-feed", daemon=True)
+            self._writer.start()
+        return True, "按 %dx%d 解码%s" % (width, height,
+                                          "（直连：裸 H.264 → stdin）"
+                                          if self.feed_mode else "")
+
+    def _write_loop(self, proc, stop):
+        """把 feed() 推来的整帧写进解码进程的 stdin。"""
+        stream = proc.stdin
+        if stream is None:
+            return
+        while not stop.is_set():
+            try:
+                data = self._feed_q.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            try:
+                stream.write(data)
+                stream.flush()
+            except (OSError, ValueError):
+                break
 
     def retarget(self, width, height):
         """尺寸变了才重开；没变就当无事发生，避免拖动窗口时反复重启。"""
@@ -136,6 +197,11 @@ class FramePump(object):
         self._stop.set()
         thread, self._thread = self._thread, None
         if proc is not None and proc.poll() is None:
+            try:
+                if proc.stdin is not None:
+                    proc.stdin.close()      # 直连：关 stdin 让解码器自然收尾
+            except OSError:
+                pass
             try:
                 proc.terminate()
                 proc.wait(timeout=timeout)

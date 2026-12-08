@@ -35,7 +35,7 @@ class CastWindow(tk.Toplevel):
 
     def __init__(self, master, url, exe, video_size=None,
                  title="OsEasy 屏幕广播", on_log=None, on_close=None,
-                 low_latency=True):
+                 low_latency=True, feed=False):
         tk.Toplevel.__init__(self, master)
         self.title(title)
         self.configure(bg=BG)
@@ -48,8 +48,11 @@ class CastWindow(tk.Toplevel):
         self._on_log = on_log or (lambda text, level="info": None)
         self._on_close = on_close
 
+        #: 直连方案：不连 URL，整帧 H.264 由 DirectCast 推进解码器的 stdin
+        self.feed_mode = bool(feed)
         self.pump = VIEW.FramePump(exe, url, on_frame=self._on_frame,
-                                   on_log=self._on_log, low_latency=low_latency)
+                                   on_log=self._on_log, low_latency=low_latency,
+                                   feed=self.feed_mode)
         self.canvas = tk.Canvas(self, bg=BG, highlightthickness=0, borderwidth=0)
         self.canvas.pack(fill="both", expand=True)
         self._item = self.canvas.create_image(0, 0, anchor="nw")
@@ -82,7 +85,14 @@ class CastWindow(tk.Toplevel):
         return was_open
 
     def describe(self):
-        return "自带窗口 %dx%d（画面 %dx%d）" % (self._target + self.video_size)
+        return "自带窗口 %dx%d（画面 %dx%d，%s）" % (
+            self._target + self.video_size,
+            "直连" if self.feed_mode else "TS")
+
+    def feed(self, data):
+        """直连：把一整帧 H.264 交给解码管道（由 DirectCast 调用）。"""
+        if self.feed_mode:
+            self.pump.feed(data)
 
     def close(self):
         if self._closed:

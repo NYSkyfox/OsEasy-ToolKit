@@ -5476,3 +5476,49 @@ WebDAV 重定向器那一侧：
 - 真机上三种模式的实际观感：本机只有 Linux/xvfb，量的是解码链路，没有 SDL/VLC 窗口可比。
 - `-threads 1` 在弱机上解 1920×1080 的余量：这条参数是为延迟选的，CPU 吃紧时会更早丢帧（`-vsync 0` 不补帧）。
 - 抓包样本是 7.7 fps 的静态画面场景；课堂动态画面帧率更高时，固定深度里的「重排」部分会按帧率缩放。
+
+## 106. 直连方案：不封 TS、不起 HTTP（1.28.32）
+
+### 需求
+
+「把这个候选实现掉；模式选择重新设计：两大类的下拉二选一，每种下面仍是三个单选；新方案能更好，所以默认选它。」
+
+### 新方案做了什么
+
+| 层 | 改动 |
+| --- | --- |
+| `features/screencast/live.py` | 新增 `DirectCast`（`LiveCast` 的子类）：只做「组播 → 重组 → 回调」，**不封 TS、不起 HTTP**；`LiveCast` 本身加了 `http=`/`on_frame=` 两个可选开关，两条路共用同一套收流代码 |
+| `features/screencast/view.py` | `FramePump(feed=True)`：输入改成 `-f h264 -i pipe:0`，`Popen(stdin=PIPE)` + 写线程；**直连时不能加 `-nostdin`**（那会把输入关掉） |
+| `features/screencast/player.py` | `build_command(..., feed=True)`：ffmpeg / ffplay 都改成读 `pipe:0`；**VLC 返回空命令**（它的 stdin 输入不可靠），由界面禁掉那一档 |
+| `app/gui/cast_window.py` | `CastWindow(..., feed=True)` + `feed(data)` 透传 |
+| `app/gui/pages/other.py` | 顶部改成**两层**：第一行「收流方案」下拉（默认新方案）、第二行「画面样式」三个单选；直连下禁用 VLC；切换方案会停掉当前收流并提示；直连没有播放地址，「复制地址」给出说明 |
+
+链路对比：
+
+```
+官方 ScreenRender.exe : 组播 → 重组 → avcodec_decode_video2 → SDL 纹理直传
+本工具·新方案(直连)  : 组播 → 重组 → 整帧 H.264 → ffmpeg stdin → rawvideo → 自绘窗口
+本工具·现有方案(TS)  : 组播 → 重组 → TS 封装 → 本地 HTTP → ffmpeg 解复用 → 解码 → 自绘窗口
+```
+
+新方案去掉了 TS 复用、本地 HTTP 往返、ffmpeg 解复用三段（上一轮实测这条链路固定延迟 1.08 s）。
+
+### 不积压：feed 队列只留 2 帧
+
+`feed()` 的队列 `maxsize=2`，满了**丢最旧**并计 `fed_dropped`；写线程从队列取一帧写一次 stdin。
+解码器跟不上时表现为丢帧（画面仍是最新的），而不是像以前那样越拖越远。
+
+### 测试
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_cast_direct_pipeline`（新） | 直连命令含 `-f h264 -i pipe:0` 且**不含** `-nostdin`（旧方案仍含）；ffmpeg/ffplay 直连命令含 `pipe:0`；VLC 直连返回空命令；`DirectCast` 回环发 3 个分片 → `on_frame` 收到 3 帧，`_http is False`、`url == ""`、`stats()["http"] is False` |
+| GUI·其他页 | `cb_cast_scheme` 存在且默认「新方案」；直连下 VLC 单选 `disabled`、切到现有方案后恢复；新方案能起停收流且状态写「直连」；`_cast_copy()` 在直连下提示「没有播放地址」 |
+
+另外手工验过：本地造 4 段裸 H.264 喂 `FramePump(feed=True)`，解出 14 帧 320×240×3 的 rawvideo（首帧 230400 字节）。
+
+### 未在本环境验证
+
+- **Windows 上那份 ffmpeg（N-77953, 2016）从 stdin 读裸 H.264** 的行为：本机只有新版 ffmpeg；老版本对 `pipe:` 输入的关键帧等待/缓冲可能不同。
+- SDL 输出（`-f sdl`）在 stdin 喂流下的表现：本机是 `-f null` 冒烟，没有窗口可比。
+- 真实组播下的端到端延迟改进幅度：需要现场用同一节课对比新旧方案；理论上省掉三段，实际幅度受解码与渲染支配。

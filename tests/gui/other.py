@@ -20,6 +20,8 @@ from oseasy_toolkit.app.gui.app import ToolKitApp
 from oseasy_toolkit.app.gui import cast_window as CASTWIN
 from oseasy_toolkit.features.proto9003 import student as S
 from oseasy_toolkit.features.screencast import player as PLAYER
+from oseasy_toolkit.app.gui.pages.other import (SCHEME_DIRECT,
+                                                   SCHEME_LABELS, SCHEME_TS)
 
 from gui._util import (ROOT, SAMPLE, _labels_of, _tkmenu,  # noqa: F401
                        pump, pump_until)
@@ -66,6 +68,18 @@ def run(app):
     for _rb in app.other.rb_cast_kind.values():
         assert _rb.winfo_class() == "TRadiobutton", _rb.winfo_class()
     assert app.other._cast_kind() == PLAYER.KIND_WINDOW, app.other._cast_kind()
+    # 1.28.32：两层选择 —— 收流方案下拉（直连/TS），下面是三个画面样式单选
+    assert hasattr(app.other, "cb_cast_scheme"), "缺少收流方案下拉"
+    assert app.other._cast_scheme() == SCHEME_DIRECT, app.other._cast_scheme()
+    assert app.other.v_cast_scheme.get() == SCHEME_LABELS[SCHEME_DIRECT]
+    # 直连方案下 VLC 收不了裸流 stdin：那个单选必须是禁用的
+    assert app.other.rb_cast_kind[PLAYER.KIND_VLC].instate(["disabled"]), "VLC 应被禁用"
+    app.other.v_cast_scheme.set(SCHEME_LABELS[SCHEME_TS])
+    app.other._cast_scheme_changed()
+    assert not app.other.rb_cast_kind[PLAYER.KIND_VLC].instate(["disabled"]),         "切到现有方案后 VLC 应可用"
+    app.other.v_cast_scheme.set(SCHEME_LABELS[SCHEME_DIRECT])
+    app.other._cast_scheme_changed()
+    assert app.other.rb_cast_kind[PLAYER.KIND_VLC].instate(["disabled"])
     assert app.other.v_cast_kind.get() == PLAYER.KIND_WINDOW, app.other.v_cast_kind.get()
     assert "自带窗口" in PLAYER.label_of(PLAYER.KIND_WINDOW)
     assert app.other.v_cast_udp.get() == "7778", app.other.v_cast_udp.get()
@@ -91,6 +105,8 @@ def run(app):
     # 起流：Linux 上加入组播可能失败，但绑定与收流线程必须能起、能停
     app.other.v_cast_http.set("17798")
     app.other.v_cast_udp.set("17799")
+    app.other.v_cast_scheme.set(SCHEME_LABELS[SCHEME_TS])
+    app.other._cast_scheme_changed()
     app.other._cast_start()
     assert pump_until(app, lambda: app.other.cast is not None
                       and app.other.cast.running, timeout=8.0), "收流没起来"
@@ -101,6 +117,23 @@ def run(app):
     assert not app.other.btn_cast_start.instate(["disabled"]), "开始按钮应恢复可用"
     app.other.v_cast_udp.set("7778")
     app.other.v_cast_http.set("17778")
+
+    # 新方案（直连）：同一个端口也能起，但没有播放地址，状态写「直连」
+    app.other.v_cast_scheme.set(SCHEME_LABELS[SCHEME_DIRECT])
+    app.other._cast_scheme_changed()
+    app.other.v_cast_udp.set("17797")
+    app.other._cast_start()
+    assert pump_until(app, lambda: app.other.cast is not None
+                      and app.other.cast.running, timeout=8.0), "直连收流没起来"
+    assert app.other.cast.url == "", app.other.cast.url
+    assert "直连" in app.other.v_cast_status.get(), app.other.v_cast_status.get()
+    app.other.log.clear()
+    app.other._cast_copy()
+    pump(app, 0.1)
+    assert "没有播放地址" in app.other.log.dump(), app.other.log.dump()[-200:]
+    app.other._cast_stop()
+    assert pump_until(app, lambda: app.other.cast is None, timeout=8.0), "直连没停下"
+    app.other.v_cast_udp.set("7778")
 
     # 状态卡片：tick 回调必须真的跑通（曾因缺 import time 静默抛 NameError）
     app.other._update_metrics({"frames": 3, "packets": 9, "lost": 0}, "未播放")
@@ -116,6 +149,8 @@ def run(app):
         app.other.v_cast_udp.set("17799")
         app.other.v_cast_http.set("17798")
         app.other.v_cast_auto.set(True)
+        app.other.v_cast_scheme.set(SCHEME_LABELS[SCHEME_TS])
+        app.other._cast_scheme_changed()
         # 这条覆盖「外部播放器」分支：切成 ffmpeg 档，用 /bin/true 冒充播放器
         app.other.v_cast_kind.set(PLAYER.KIND_FFMPEG)
         app.other.v_cast_ffmpeg.set(_true)
