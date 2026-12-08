@@ -575,3 +575,58 @@ def test_broadcast_watchdog():
     wd2.stop()
     assert wd2.hits == 0, wd2.hits
     assert wd2.last_error is None, wd2.last_error
+
+
+
+def test_cast_latency_tuning():
+    """屏幕广播的低延迟三件套：解码参数、播放器缓存、我们自己的队列。
+
+    实机反馈「比 ScreenRender 慢 2 秒」。用抓包样本按原始节奏重放量出来的账：
+      * 默认参数：6.5 s 才出画面；
+      * 只加 -fflags nobuffer：固定延迟 1300 ms；
+      * 加满 low_delay/avioflags/max_delay/probesize/analyzeduration：1080 ms；
+      * 我们自己的每客户端队列原来是 64 帧 —— 30 fps 下正好 ≈ 2.1 s。
+    """
+    from oseasy_toolkit.domain import castproto
+    from oseasy_toolkit.features.screencast import live, player, view
+
+    # ① 解码参数：同一份，view 与 player 共用
+    cmd = view.build_command("ffmpeg", "http://x/s.ts", 640, 360)
+    joined = " ".join(cmd)
+    for flag in ("-fflags nobuffer", "-flags low_delay", "-avioflags direct",
+                 "-max_delay 0", "-probesize 32", "-analyzeduration 0"):
+        assert flag in joined, (flag, joined)
+    assert player.LOW_LATENCY_ARGS is view.LOW_LATENCY_ARGS, "参数应只有一份"
+
+    # ② VLC 的缓存从默认 1000ms 压到 150ms，并关掉网络时钟同步
+    vlc = " ".join(player.build_command("vlc", "http://x/s.ts", kind=player.KIND_VLC))
+    assert "--network-caching=150" in vlc and "--clock-synchro=0" in vlc, vlc
+    assert "--network-caching=300" not in vlc, vlc
+
+    # ③ ffplay：落后就丢帧，而不是越拖越远
+    ffplay = " ".join(player.build_command("ffplay", "http://x/s.ts",
+                                           kind=player.KIND_FFPLAY))
+    assert "-framedrop" in ffplay, ffplay
+
+    # ④ 首帧 PTS 只留 0.1 s 余量（原来整整 1 s）
+    nal = bytes((0, 0, 0, 1, 9, 0xf0))          # 一个 AU 分隔符，够 mux 用
+    muxer = castproto.TsMuxer()
+    out = muxer.mux(castproto.Frame(nal, True, 16, 16, 500.0))
+    pos = out.find(bytes((0, 0, 1, 0xe0)))
+    stamp = out[pos + 9:pos + 14]
+    pts = ((((stamp[0] >> 1) & 7) << 30) | (stamp[1] << 22)
+           | ((stamp[2] >> 1) << 15) | (stamp[3] << 7) | (stamp[4] >> 1))
+    assert pts == castproto.PTS_BASE, (pts, castproto.PTS_BASE)
+    assert pts <= 9000, "首帧 PTS 不该超过 0.1 s"
+
+    # ⑤ 每客户端队列：容量个位数，满了丢最旧而不是断开客户端
+    assert live.CLIENT_QUEUE_FRAMES <= 4, live.CLIENT_QUEUE_FRAMES
+    client = live._Client()
+    client.ready = True
+    for index in range(live.CLIENT_QUEUE_FRAMES + 3):
+        client.offer(bytes((index,)) * 8, True)
+    assert not client.dead.is_set(), "满了应该丢帧，不是把客户端判死"
+    assert client.queue.qsize() == live.CLIENT_QUEUE_FRAMES
+    assert client.dropped >= 3, client.dropped
+    newest = client.queue.queue[-1]
+    assert newest == bytes((live.CLIENT_QUEUE_FRAMES + 2,)) * 8, newest

@@ -22,9 +22,17 @@ PIX_FMT = "rgb24"
 BYTES_PER_PIXEL = 3
 #: 再小就没法看，也避免窗口被拖到 0 时算出负数
 MIN_SIDE = 16
-#: 与外部播放器共用的一组低延迟参数（实测默认参数 6.5 s 才出画面）
-LOW_LATENCY_ARGS = ("-fflags", "nobuffer",
-                    "-analyzeduration", "300000", "-probesize", "100000")
+#: 与外部播放器共用的一组低延迟参数。
+#:
+#: 1.28.31 实测（用抓包样本按原始节奏重放，量「写出一帧 → ffmpeg 吐出这帧」）：
+#:   * 默认参数：6.5 s 才出画面；
+#:   * 只有 -fflags nobuffer + 300ms/100KB 探测：固定延迟 1300 ms；
+#:   * 下面这组：固定延迟 1080 ms（-max_delay/low_delay/avioflags/direct 合计省 ~220 ms）。
+#: 剩下的 ~1 s 是 H.264 解码重排 + 发送端每 5 帧一个 223 KB 关键帧的突发，播放端动不了。
+LOW_LATENCY_ARGS = ("-fflags", "nobuffer", "-flags", "low_delay",
+                    "-avioflags", "direct", "-probesize", "32",
+                    "-analyzeduration", "0", "-max_delay", "0",
+                    "-threads", "1")
 #: 拿不到真实分辨率时的兜底画面尺寸（4:3，教室广播最常见）
 FALLBACK_SIZE = (1024, 768)
 

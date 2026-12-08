@@ -23,6 +23,7 @@ import subprocess
 import sys
 
 from oseasy_toolkit.core import ospaths as OSPATHS
+from oseasy_toolkit.features.screencast import view as VIEW
 
 FFMPEG_NAME = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
 
@@ -30,8 +31,8 @@ FFMPEG_NAME = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
 INSTALL_DIRS = OSPATHS.DEFAULT_INSTALL_DIRS
 
 # 低延迟起播参数。实测：默认参数 6.5 s 才出窗，这组约 1.3 s。
-LOW_LATENCY_ARGS = ("-fflags", "nobuffer",
-                    "-analyzeduration", "300000", "-probesize", "100000")
+#: 解码参数只有一份：与自带窗口共用（见 features/screencast/view.py 的实测说明）
+LOW_LATENCY_ARGS = VIEW.LOW_LATENCY_ARGS
 
 DEFAULT_TITLE = "OsEasy 屏幕广播"
 
@@ -145,12 +146,18 @@ def build_command(exe, url, title=DEFAULT_TITLE, low_latency=True,
     exe = str(exe)
     if kind == KIND_VLC:
         # VLC 认 -f 里的 content-type，但强制 ts 解复用更稳（我们的流就是裸 TS）
+        # VLC 默认 --network-caching=1000（整整 1 秒！），而且是它自己的时钟在等。
+        # 150 ms 足够吸收抖动，再把网络时钟同步关掉：实时流不需要跟发送端对齐墙钟。
         return [exe, "--demux=ts", "--no-video-title-show", "--quiet",
-                "--network-caching=300", str(url)]
+                "--network-caching=150", "--live-caching=150",
+                "--clock-jitter=0", "--clock-synchro=0",
+                "--drop-late-frames", "--skip-frames", str(url)]
     if kind == KIND_FFPLAY:
         cmd = [exe, "-hide_banner", "-loglevel", loglevel]
         if low_latency:
             cmd.extend(LOW_LATENCY_ARGS)
+            # ffplay 自带 5 s 的包队列；framedrop 让它在落后时丢帧而不是越拖越远
+            cmd.append("-framedrop")
         if title:
             cmd.extend(["-window_title", str(title)])
         cmd.extend(["-i", str(url)])

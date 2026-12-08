@@ -30,7 +30,9 @@ MAX_FRAME_BYTES = 8 * 1024 * 1024
 REORDER_WINDOW = 32
 GAP_TIMEOUT = 0.4
 IDLE_RESET = 2.0
-KEY_WAIT_LIMIT = 3.0           # 等不到关键帧也放行，避免新会话干等
+KEY_WAIT_LIMIT = 3.0
+#: 首帧 PTS 基准（90 kHz）：留 0.1 s 给 PCR/PTS 关系的初始余量
+PTS_BASE = 9000           # 等不到关键帧也放行，避免新会话干等
 
 _START_CODE = re.compile(b"\x00\x00\x01")
 
@@ -227,7 +229,11 @@ class TsMuxer(object):
     def mux(self, frame):
         if self.origin is None:
             self.origin = frame.received
-        pts = max(self.last_pts + 1, round((frame.received - self.origin) * 90000) + 90000)
+        # 首帧 PTS 只留 0.1 s 余量：以前是 +90000（整整 1 秒）。播放器一般会锁定
+        # 首帧 PTS 当作自己的起点，所以这 1 秒不一定表现为延迟；但 VLC 等会按 PTS
+        # 与 PCR 的关系做初始等待，1 秒余量纯属白给。
+        pts = max(self.last_pts + 1,
+                  round((frame.received - self.origin) * 90000) + PTS_BASE)
         self.last_pts = pts
         pcr = max(0, pts - 4500)
         out = bytearray(self.psi(0, self.PAT_SECTION))

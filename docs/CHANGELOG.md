@@ -5414,3 +5414,65 @@ WebDAV 重定向器那一侧：
 - **真机上 `/dav/` 是否就绕过 67**：本机是 Linux，只验到「前缀可服务 + 回退顺序 + 代理提示」这三段逻辑；重定向器真实行为只能在 Windows 上确认。
 - UNC 形态（`\\\\127.0.0.1@port\\dav`）没有实现：`net use http://` 是主路径，UNC 作为备选留待真机验证后再决定。
 - **改代理绕过是机器级设置**：本版只**提示**命令，不自动执行（`netsh winhttp set proxy` 会覆盖原有配置，学校机器上不宜替用户做）。
+
+## 105. 广播画面比 ScreenRender 慢 2 秒：钱花在哪（1.28.31）
+
+### 先把账量出来（用工作区的抓包样本）
+
+`ghidra/samples/packet_capture/教师机抓包.pcapng` 里有屏幕广播的原始流量：
+
+| 项 | 实测 |
+| --- | --- |
+| 流 | `192.168.0.200:8778 → 229.1.0.200:7778`，309 s / 78742 包 / 112 MB（≈2.9 Mbps） |
+| 帧 | 1920×1080，**7.7 fps**，每片 1400 B、一帧最多 153 片 |
+| 关键帧 | **每 5 帧一个**，单帧 ~223 KB，**发送耗时最长 235 ms**（突发） |
+| 帧间空档 | 中位 92 ms，p90 105 ms |
+
+然后按**原始到达节奏**重放这 480 帧（我们的 `TsMuxer` → 本地 HTTP → ffmpeg），逐帧量
+「写出一帧 → ffmpeg 吐出这帧」：
+
+| 参数 | 首帧 | 每帧延迟中位 |
+| --- | --- | --- |
+| ffmpeg 默认 | **6.5 s** | — |
+| 只有 `-fflags nobuffer`（1.28.30 之前） | 1.32 s | **1.30 s** |
+| 加满 `low_delay/avioflags/max_delay/probesize/analyzeduration` | 0.91 s | **1.08 s** |
+
+关键结论：**延迟不随时间增长**（第 1 帧 902 ms、第 12 帧 924 ms）→ 不是越积越多，
+而是固定管线深度。把首帧 PTS 从 1 s 改成 0 对 ffmpeg 没有影响（它锁定首帧 PTS），
+所以那 1 秒以前也没白给多少 —— 但它对 VLC 这类按 PTS/PCR 起播的实现有风险。
+
+### 三个我们真正能控的地方
+
+| # | 位置 | 原来 | 现在 |
+| --- | --- | --- | --- |
+| 1 | `live.py` 每客户端队列 | **64 帧 / 8 MB** —— 30 fps 下正好 **≈2.1 s**，和现场反馈的「2 秒」同量级；满了还会把客户端判死 | **3 帧 / 1 MB**，满了**丢最旧**并计 `dropped`，不再断开 |
+| 2 | VLC 模式 | `--network-caching=300`（VLC 默认其实是 **1000**，整 1 秒） | `150` + `--clock-jitter=0 --clock-synchro=0 --drop-late-frames --skip-frames` |
+| 3 | ffmpeg/ffplay | `-fflags nobuffer -analyzeduration 300000 -probesize 100000` | 加 `-flags low_delay -avioflags direct -max_delay 0 -probesize 32 -analyzeduration 0 -threads 1`；ffplay 另加 `-framedrop` |
+| 4 | `castproto.TsMuxer` | 首帧 PTS = 90000（**1.0 s**） | `PTS_BASE = 9000`（0.1 s），PCR 仍在其前 50 ms |
+
+解码参数现在**只有一份**（`view.LOW_LATENCY_ARGS`），player 直接引用 —— 以前两处各写一份，
+改一处忘一处就是又一次「某个模式特别慢」。
+
+### 剩下那 ~1 秒是什么
+
+实测固定深度 1.08 s 里，主要成分是：
+
+- **H.264 解码重排**：发送端的关键帧间隔是 5 帧，带 P/B 帧时解码器要等参考帧；
+- **发送端关键帧突发**：每 5 帧一帧 223 KB、一次最多占用 235 ms，接收端必须攒够才能解码；
+- TS 解复用的最小缓冲（我们再压就会开始丢包/花屏）。
+
+再往下压只有一条路：**自绘窗口直接解 H.264**（跳过 ffmpeg 的 TS 解复用，自己接 libavcodec 或
+软解），能再省 200~400 ms，但要把解码、色彩空间、丢帧策略全部自己做 —— 记在后续选项里，
+本轮不动。
+
+### 测试
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_cast_latency_tuning`（新） | 解码参数含 `low_delay/avioflags/max_delay 0/probesize 32/analyzeduration 0`；`player.LOW_LATENCY_ARGS is view.LOW_LATENCY_ARGS`（只有一份）；VLC 是 150 且带 `clock-synchro=0`、不再有 300；ffplay 有 `-framedrop`；首帧 PTS == `PTS_BASE` ≤ 9000；客户端队列 ≤4 帧、满了丢最旧且 `dropped` 增长、**不**判死 |
+
+### 未在本环境验证
+
+- 真机上三种模式的实际观感：本机只有 Linux/xvfb，量的是解码链路，没有 SDL/VLC 窗口可比。
+- `-threads 1` 在弱机上解 1920×1080 的余量：这条参数是为延迟选的，CPU 吃紧时会更早丢帧（`-vsync 0` 不补帧）。
+- 抓包样本是 7.7 fps 的静态画面场景；课堂动态画面帧率更高时，固定深度里的「重排」部分会按帧率缩放。

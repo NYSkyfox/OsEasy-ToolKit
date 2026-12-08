@@ -23,8 +23,13 @@ DEFAULT_UDP_PORT = 7778
 DEFAULT_HTTP_PORT = 17778
 DEFAULT_VERIFY_PORT = 7788
 MAX_CLIENTS = 4
-CLIENT_QUEUE_FRAMES = 64
-CLIENT_MAX_BYTES = 8 * 1024 * 1024
+#: 每个播放端最多积压几帧。/ 多少字节。
+#:
+#: 1.28.31 之前是 64 帧 / 8 MB —— 30 fps 下 64 帧正好 ≈ 2.1 秒，和现场反馈的
+#: 「比 ScreenRender 慢 2 秒」是同一个量级。队列只是给抖动留的余量，不是缓冲器：
+#: 满了就丢最旧的帧（播放器最多花一帧时间等下一个关键帧），绝不能越积越久。
+CLIENT_QUEUE_FRAMES = 3
+CLIENT_MAX_BYTES = 1024 * 1024
 SOCKET_RCVBUF = 4 * 1024 * 1024
 RECV_TIMEOUT = 0.2
 
@@ -66,6 +71,7 @@ class _Client(object):
         self.queue = queue.Queue(maxsize=CLIENT_QUEUE_FRAMES)
         self.dead = threading.Event()
         self.buffered = 0
+        self.dropped = 0        # 因队列满丢掉的帧数（诊断「越看越慢」用）
         self.lock = threading.Lock()
 
     def offer(self, data, key):
@@ -73,14 +79,23 @@ class _Client(object):
             return
         self.ready = True
         with self.lock:
-            if self.buffered + len(data) > CLIENT_MAX_BYTES:
+            if len(data) > CLIENT_MAX_BYTES:      # 单帧就超上限：这个客户端没法要
                 self.dead.set()
                 return
-            try:
-                self.queue.put_nowait(data)
-                self.buffered += len(data)
-            except queue.Full:
-                self.dead.set()
+            for _attempt in range(3):       # 丢了最旧的还塞不进就放弃这一帧
+                try:
+                    self.queue.put_nowait(data)
+                    self.buffered += len(data)
+                    return
+                except queue.Full:
+                    # 丢最旧的：宁可少一帧，也不要让延迟无上限地长上去
+                    try:
+                        old = self.queue.get_nowait()
+                        self.buffered -= len(old)
+                        self.dropped += 1
+                    except queue.Empty:
+                        break
+            self.dropped += 1
 
 
 class LiveCast(object):
