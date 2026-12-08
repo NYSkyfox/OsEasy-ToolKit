@@ -5248,3 +5248,59 @@ OsEasy-ToolKit 1.28.26 启动
 - `GlobalMemoryStatusEx` 与注册表 `ProcessorNameString` 在本机的取值（Linux 走 `/proc`，已验）。
 - 现场多教室/多频道时的教师机计数：`match_first=False` 只是「收满窗口」，实际能收到几台取决于广播节奏。
 - TeaSide.ini 改动后角色不生效这一条（由 MMPC 启动时读取决定），首页只能显示**文件里的值**，不能反映运行中的角色。
+
+## 102. 多目标自动端口撞车 + 拖文件闪退（1.28.28）
+
+### 现场
+
+1. SystemAgent 连接多台设备时，**自动端口**会冲突，只有一台能连；手填不同端口就正常。
+2. 从资源管理器**拖文件到文件浏览**，工具箱直接闪退（进程消失，不是弹错误）。
+
+### 一、端口：三处叠加的错
+
+| # | 位置 | 毛病 |
+| --- | --- | --- |
+| 1 | `listener.pick_ports(8080, 4444)` | 「自动端口」其实**优先固定端口**：第二台设备必然从 8080/4444 起试 |
+| 2 | `listener.free_port` | 探测 socket 设了 `SO_REUSEADDR`。Windows 上这个选项的语义是「**允许抢占已经在监听的端口**」，于是占用中的端口被探成「空闲」 |
+| 3 | `AgentListener.start` / `ThreadingHTTPServer` | 绑定也带 `SO_REUSEADDR`：第二个监听能在同一端口上再绑一次（抢端口），两台设备抢一个监听，只有一台能连上 |
+| 4 | `AgentSession.start` | 顺序是「探测端口 → 生成脚本 → 再绑定」，探测与绑定之间还有空档 |
+
+四者叠加，表现就是「自动端口只连得上一台、手填就没事」。
+
+### 修法：先绑定，再生成脚本
+
+| 层 | 改动 |
+| --- | --- |
+| `features/agent/session.py` | **先起反连监听**（端口 0 → 系统分配），拿到真实端口后再生成脚本，最后起脚本 HTTP。探测环节直接从主路径消失 |
+| `features/agent/listener.py` | 新增 `bind_flags()`：Windows 用 `SO_EXCLUSIVEADDRUSE`（独占），POSIX 保持 `SO_REUSEADDR`；`probe_socket()` 返回**仍持有**的 socket，`pick_ports` 同时持有两只 → http 与 rev 必定不同号；`pick_ports` 默认改为 0（系统分配） |
+| `features/agent/script_server.py` | Windows 上关掉 `allow_reuse_address`（见上：REUSEADDR 在那边等于允许抢端口） |
+| 手填端口被占用 | 不再让投放失败：自动换系统端口继续，并在日志里写「反连端口 X 被占用，本次改用 Y」 |
+
+### 二、拖放闪退：为什么是「闪退」而不是报错
+
+旧实现在窗口过程里直接调 `widget.after(0, ...)`。窗口过程是 Windows 在**Tk 的消息循环内部**
+回调进来的 —— 此刻 Tcl 解释器可能正处在一次调用的中途，再进 Tcl（哪怕只是 `after`）会让
+Tcl 自己 abort 掉进程：窗口瞬间消失，Python 层连 traceback 都来不及打。这就是「闪退」的由来。
+
+| 改动 | 说明 |
+| --- | --- |
+| 窗口过程只做两件事 | 取路径 → 塞进 `DropQueue`；**绝不**在里面碰 Tcl |
+| Tk 侧 `after(100ms)` 轮询 | 把队列取走后再调业务回调，此时才是安全的 Tcl 上下文 |
+| 回调整体 `try/except BaseException` | 异常绝不能越过 ctypes 边界（越过去就是进程崩） |
+| `SetWindowLongPtrW` 返回 0 时回滚 | 旧实现会把窗口留在「挂了一半」的状态 |
+| 同一 hwnd 再次 `enable` 只切回调 | 多目标时由 `<Map>` 把回调切到当前页，否则「拖进去的文件传到另一个目标」 |
+| `files._on_files_dropped` 整体兜住 | 失败写进页面那行灰字与日志，不再让异常穿到窗口过程 |
+| 新增 `dropfiles.stats()` | `drops / paths / errors / last_error`，以后再遇到「拖一下就没了」能立刻判断是不是拖放触发 |
+
+### 测试
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_agent_multi_session_ports` | 同时起 3 个会话，六个端口互不相同；脚本里嵌的必须是**真实**反连端口；手填端口被占时自动让开且日志说明 |
+| `test_dropfiles_queue_behaviour` | 路径只入队、积压一次取走、空路径不入队；`stats()` 字段齐全；非 Windows 下 `available/enable/disable` 明确返回 False |
+
+### 未在本环境验证
+
+- **Windows 上的 `SO_EXCLUSIVEADDRUSE`**：本机是 Linux，验的是「端口唯一 + 先绑定后生成」这套逻辑；独占标志的实际效果要在真机上用两台以上目标确认。
+- 真实 `WM_DROPFILES` 投递：本机只能验队列与降级路径，拖放本身没有 Windows 桌面可测。
+- 多目标 `<Map>` 切换回调的时机：切换页签在真机上的触发顺序（tabs 自绘，未在 Windows 上观察）。

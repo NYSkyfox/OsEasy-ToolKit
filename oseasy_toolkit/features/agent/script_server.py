@@ -7,8 +7,20 @@
 """
 from __future__ import annotations
 
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class _ScriptHTTPServer(ThreadingHTTPServer):
+    """Windows 上必须关掉 allow_reuse_address。
+
+    ThreadingHTTPServer 默认 allow_reuse_address=1（= SO_REUSEADDR）。在 Windows 上
+    那等于「允许两个服务绑同一个端口」—— 多台设备同时投放时，第二台的脚本服务会抢走
+    第一台的端口，两边的目标机就都下不到脚本。POSIX 上 REUSEADDR 是重启服务的必需
+    品、抢不了占用中的端口，所以按平台区分。
+    """
+    allow_reuse_address = (os.name != "nt")
 
 
 class _ScriptHandler(BaseHTTPRequestHandler):
@@ -64,7 +76,7 @@ class ScriptServer(object):
         routes = {self._path: script}
         routes.update(dict(extra_paths or {}))
         # handler 直接读 self.server 上的配置，不必再动态造子类
-        self.httpd = ThreadingHTTPServer((host, int(port)), _ScriptHandler)
+        self.httpd = _ScriptHTTPServer((host, int(port)), _ScriptHandler)
         self.httpd.script = script
         self.httpd.path_prefix = self._path
         self.httpd.routes = routes

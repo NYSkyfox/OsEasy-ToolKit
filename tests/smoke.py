@@ -162,6 +162,8 @@ def main():
     check("悬停说明表无歧义(重复键/按页覆盖)", test_tooltips_no_ambiguity)
     check("Python 版 Agent 文件操作(端到端/回环)", test_agent_python_script_ops)
     check("Agent 下载护栏(大小复核/跳过无权限目录)", test_agent_download_guards)
+    check("多目标·自动端口不撞(先绑定后生成/占用自动让开)", test_agent_multi_session_ports)
+    check("拖放·路径只入队(窗口过程不碰 Tcl/非Windows明确不可用)", test_dropfiles_queue_behaviour)
     check("文件图标(PNG 编码/类型键/平台退化)", test_icon_pipeline)
     check("挂载三方案(命令构造/错误翻译/盘符)", _mount_domain)
     check("WebDAV 代理端点(PROPFIND/Range/PUT/LOCK/只读)", _mount_webdav)

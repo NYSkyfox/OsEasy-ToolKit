@@ -122,6 +122,9 @@ class FilesPage(ttk.Frame):
         self._drag_out_ready = False
         self._drag_from = None
         self._register_drop()
+        # 同一个顶层窗口只有一个 WM_DROPFILES 回调：多目标时哪一页被切到前面，
+        # 谁就把回调抢回来。否则「拖进去的文件传到了另一个目标」——比闪退更隐蔽。
+        self.bind("<Map>", lambda _event: self._register_drop(), add="+")
 
     # ---- 列表 ----
     def show_error(self, text):
@@ -602,7 +605,17 @@ class FilesPage(ttk.Frame):
             self._drop_hint = "拖入不可用（需 Windows），用「上传」按钮"
 
     def _on_files_dropped(self, paths):
-        """窗口收到拖放：全部上传到当前目录（可多选，一次拖多个也行）。"""
+        """窗口收到拖放：全部上传到当前目录（可多选，一次拖多个也行）。
+
+        整个函数包了一层：这里由窗口过程间接触发，任何没兜住的异常都会变成
+        「拖一下就没了」，日志里连一行都不留。
+        """
+        try:
+            self._do_files_dropped(paths)
+        except Exception as exc:         # noqa: BLE001 - 拖放失败不该杀进程
+            self.show_error("处理拖入文件失败：%s: %s" % (type(exc).__name__, exc))
+
+    def _do_files_dropped(self, paths):
         if not self.host.need():
             return
         base = self._synced_path()

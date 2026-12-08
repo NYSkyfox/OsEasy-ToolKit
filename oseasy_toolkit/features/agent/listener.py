@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import os
 import socket
 import threading
 import time
@@ -10,36 +11,80 @@ import time
 from oseasy_toolkit.features.agent.client import Agent
 
 
-def free_port(prefer=0, bind="0.0.0.0", span=64):
-    """从 prefer 起找一个能 bind 的端口；prefer=0 时由系统分配。"""
-    candidates = [prefer] if not prefer else list(range(int(prefer), int(prefer) + span))
+def bind_flags(sock):
+    """给监听/探测 socket 设正确的复用标志。
+
+    这是多目标投放踩到的坑：Windows 上 SO_REUSEADDR 的语义是「允许抢占一个**已经在
+    监听**的端口」，于是第二台设备的探测照样「成功」，监听也能绑上去 —— 表面上都连
+    得上，实际两台抢一个端口，只能连一台。Windows 必须用 SO_EXCLUSIVEADDRUSE
+    （独占，占用就失败）；POSIX 相反：REUSEADDR 是重启服务的必需品，且抢不了占用中的
+    端口，所以保留。
+    """
+    if os.name == "nt":
+        exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", -5)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, exclusive, 1)
+            return
+        except OSError:
+            pass                        # 老系统没有这个选项：退回下面
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    except OSError:
+        pass
+
+
+def probe_socket(bind="0.0.0.0", prefer=0, span=1):
+    """绑定并**保持打开**地挑一个端口（调用方负责 close）。
+
+    返回 socket 而不是端口号：调用方能在同一时刻持有多个，保证 http 与 rev 不会
+    拿到同一个号；也避免「关了再让别人抢」的空档。
+    """
+    candidates = [int(prefer)] if not prefer else list(
+        range(int(prefer), int(prefer) + max(1, int(span))))
+    last = None
     for port in candidates:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        bind_flags(s)
         try:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             s.bind((bind, int(port)))
-            return s.getsockname()[1]
-        except OSError:
-            continue
-        finally:
+            return s
+        except OSError as exc:
+            last = exc
             s.close()
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    raise last or OSError("没有可用端口")
+
+
+def free_port(prefer=0, bind="0.0.0.0", span=64):
+    """从 prefer 起找一个能 bind 的端口；prefer=0 时由系统分配。"""
+    s = probe_socket(bind, prefer, span if prefer else 1)
     try:
-        s.bind((bind, 0))
         return s.getsockname()[1]
     finally:
         s.close()
 
 
-def pick_ports(prefer_http=8080, prefer_rev=4444, bind="0.0.0.0"):
+def pick_ports(prefer_http=0, prefer_rev=0, bind="0.0.0.0"):
     """一次挑齐两处端口：脚本 HTTP 与反连 TCP。
+
+    默认 **0 = 交给系统分配**：以前默认 8080/4444，多台设备同时投放必然撞。
+    两只探测 socket 在这里**同时持有**，所以 http 与 rev 一定是两个不同的号。
 
     "exfil" 键必须保留（恒为 0）：cli.py 与 gui/pages/mmpc9030/agent/ 仍在读
     ports["exfil"] 显示端口信息，删键会让它们 KeyError。回传 HTTP 端口
     已废弃——目标端脚本从不往它 POST，属于没有生产者的幽灵功能。
     """
-    http = free_port(prefer_http, bind)
-    rev = free_port(prefer_rev, bind)
+    socks = []
+    try:
+        socks.append(probe_socket(bind, prefer_http, 64 if prefer_http else 1))
+        socks.append(probe_socket(bind, prefer_rev, 64 if prefer_rev else 1))
+        http = socks[0].getsockname()[1]
+        rev = socks[1].getsockname()[1]
+    finally:
+        for one in socks:
+            try:
+                one.close()
+            except OSError:
+                pass
     return {"http": http, "exfil": 0, "rev": rev}
 
 
@@ -79,7 +124,7 @@ class AgentListener(object):
 
     def start(self):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        bind_flags(srv)          # Windows 独占：第二个监听不会抢同一个端口
         srv.bind((self.bind, self.port))
         srv.listen(2)
         srv.settimeout(0.5)

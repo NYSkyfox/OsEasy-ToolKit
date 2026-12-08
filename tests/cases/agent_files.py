@@ -559,3 +559,85 @@ def test_path_logic_is_shared():
                             "files.py")
     gui = _io.open(gui_path, encoding="utf-8").read()
     assert "S.remote_parent(" in gui, "文件浏览页应调用共享的 remote_parent"
+
+
+def test_agent_multi_session_ports():
+    """多目标同时投放：自动端口必须互不相同；手填端口被占用要自动让开。
+
+    这条守的是实机 bug：自动端口曾经优先 8080/4444，而 Windows 的 SO_REUSEADDR
+    允许抢占已监听的端口，于是第二台设备绑到了同一个端口 —— 只有一台能连上。
+    """
+    import socket
+
+    from oseasy_toolkit.features.agent.session import AgentSession
+
+    logs = []
+    sessions = []
+    try:
+        for _index in range(3):
+            sess = AgentSession(bind="127.0.0.1", accept_timeout=5,
+                                on_log=lambda text, tag="info": logs.append(text))
+            sess.start("127.0.0.1")
+            sessions.append(sess)
+        ports = [(one.http_port, one.rev_port) for one in sessions]
+        flat = [port for pair in ports for port in pair]
+        assert len(set(flat)) == len(flat), ("端口撞了", ports)
+        # 脚本里嵌的必须是真实反连端口（先绑定、后生成，才可能一致）
+        scripts = [one.script_srv.routes.get(one.script_path, b"") for one in sessions]
+        for sess, body in zip(sessions, scripts):
+            assert str(sess.rev_port).encode() in body, (sess.rev_port, body[:200])
+    finally:
+        for one in sessions:
+            one.stop()
+
+    # 手填端口被占：换一个系统端口继续，并在日志里说明
+    blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    blocker.bind(("127.0.0.1", 0))
+    blocker.listen(1)
+    busy = blocker.getsockname()[1]
+    logs = []
+    sess = AgentSession(bind="127.0.0.1", rev_port=busy, accept_timeout=5,
+                        on_log=lambda text, tag="info": logs.append(text))
+    try:
+        ports = sess.start("127.0.0.1")
+        assert ports["rev"] != busy, ports
+        assert any("被占用" in one for one in logs), logs
+    finally:
+        sess.stop()
+        blocker.close()
+
+
+def test_dropfiles_queue_behaviour():
+    """拖放：路径只进队列、由 Tk 侧取走；非 Windows 明确不可用。
+
+    实机 bug 是「拖文件进来直接闪退」：旧实现窗口过程里直接调 widget.after()，
+    等于在 Tk 自己的消息循环中途再进 Tcl，进程被 Tcl abort 掉。现在窗口过程只入队。
+    """
+    from oseasy_toolkit.platform.win import dropfiles
+
+    drops = dropfiles.DropQueue()
+    assert drops.take() == []
+    assert drops.put(["C:" + chr(92) + "a.txt"]) == 1
+    assert drops.put([None, ""]) == 0          # 空路径不进队列
+    assert drops.take() == ["C:" + chr(92) + "a.txt"]
+    assert drops.take() == []
+    drops.put(["x", "y"])
+    drops.put(["z"])
+    assert drops.take() == ["x", "y", "z"]     # 积压一次取走
+
+    # 轮询间隔、统计项都要在（诊断闪退时靠它判断是不是拖放触发的）
+    assert dropfiles.POLL_MS >= 50
+    stats = dropfiles.stats()
+    assert set(stats) >= {"drops", "paths", "errors", "last_error"}, stats
+
+    if __import__("sys").platform != "win32":
+        class _Widget(object):
+            def winfo_toplevel(self):
+                return self
+
+            def winfo_id(self):
+                return 1
+
+        assert dropfiles.available() is False
+        assert dropfiles.enable(_Widget(), lambda paths: None) is False
+        assert dropfiles.disable(_Widget()) is False

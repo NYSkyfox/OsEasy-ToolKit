@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from oseasy_toolkit.features.agent.client import AgentError
-from oseasy_toolkit.features.agent.listener import AgentListener, free_port, pick_ports
+from oseasy_toolkit.features.agent.listener import AgentListener
 from oseasy_toolkit.features.agent.script_server import ScriptServer
 from oseasy_toolkit.features.agent.templates import build_agent_cmd3, build_agent_script
 from oseasy_toolkit.features.agent.templates_py import build_py_cmd3, build_py_script
@@ -56,17 +56,39 @@ class AgentSession(object):
         self.stop()
         self.state = SESSION_WAITING
         self.error = None
-        rev = int(rev_port or self.want_rev or 0)
-        if not self.want_http:
-            ports = pick_ports(8080, rev or 4444, self.bind)
-            http_port, rev = ports["http"], ports["rev"]
-        else:
-            http_port = free_port(self.want_http, self.bind, span=1)
-            rev = free_port(rev or 4444, self.bind, span=1)
+        want_http = int(self.want_http or 0)
+        want_rev = int(rev_port or self.want_rev or 0)
+        # 顺序很要紧：**先把反连监听绑上**，端口由系统分配（want_rev=0），绑完端口就定死
+        # 了，再拿实际端口去生成脚本。旧实现是「先探测端口、再生成脚本、再分别绑定」，
+        # 探测与绑定之间有空档，而且 Windows 的 SO_REUSEADDR 允许抢已监听的端口 ——
+        # 多台设备同时投放时两台会绑到同一个端口，表现为「只有一台能连」。
+        try:
+            self.listener = AgentListener(self.bind, want_rev,
+                                          on_agent=self._on_agent,
+                                          on_log=self.on_log,
+                                          accept_timeout=self.accept_timeout).start()
+            self.rev_port = self.listener.port
+        except OSError as exc:
+            if not want_rev:
+                self.state = SESSION_CLOSED
+                self.error = "反连端口自动分配失败: %s" % exc
+                raise AgentError(self.error)
+            # 手填的端口被别的程序占着：换一个系统端口继续，别再让投放失败
+            try:
+                self.listener = AgentListener(
+                    self.bind, 0, on_agent=self._on_agent, on_log=self.on_log,
+                    accept_timeout=self.accept_timeout).start()
+                self.rev_port = self.listener.port
+                self.on_log("反连端口 %d 被占用，本次改用 %d"
+                            % (want_rev, self.rev_port), "warn")
+            except OSError as exc2:
+                self.state = SESSION_CLOSED
+                self.error = "反连端口 %d 不可用: %s" % (want_rev, exc2)
+                raise AgentError(self.error)
         # 两份脚本都准备好：Python 模式的启动链末尾有 PowerShell 兜底，
         # 目标机解释器不对时它要能取到 PS 版脚本，否则兜底命令只会拿到 404。
-        py_script = build_py_script(srv_ip, rev)
-        ps_script = build_agent_script(srv_ip, rev)
+        py_script = build_py_script(srv_ip, self.rev_port)
+        ps_script = build_agent_script(srv_ip, self.rev_port)
         if self.mode == "python":
             self.script_path = "/agent.py"
             extra = {"/agent.ps1": ps_script}
@@ -76,24 +98,27 @@ class AgentSession(object):
             extra = {}
             script = ps_script
         try:
-            self.script_srv = ScriptServer(self.bind, http_port, script,
+            self.script_srv = ScriptServer(self.bind, want_http, script,
                                            self.script_path, extra_paths=extra,
                                            on_log=self._srv_log).start()
             self.http_port = self.script_srv.port
         except OSError as exc:
-            self.error = "脚本 HTTP 端口 %d 不可用: %s" % (http_port, exc)
-            self.state = SESSION_CLOSED
-            raise AgentError(self.error)
-        try:
-            self.listener = AgentListener(self.bind, rev,
-                                          on_agent=self._on_agent,
-                                          on_log=self.on_log,
-                                          accept_timeout=self.accept_timeout).start()
-            self.rev_port = self.listener.port
-        except OSError as exc:
-            self.stop()
-            self.error = "反连端口 %d 不可用: %s" % (rev, exc)
-            raise AgentError(self.error)
+            if want_http:
+                try:
+                    self.script_srv = ScriptServer(
+                        self.bind, 0, script, self.script_path,
+                        extra_paths=extra, on_log=self._srv_log).start()
+                    self.http_port = self.script_srv.port
+                    self.on_log("脚本 HTTP 端口 %d 被占用，本次改用 %d"
+                                % (want_http, self.http_port), "warn")
+                except OSError as exc2:
+                    self.stop()
+                    self.error = "脚本 HTTP 端口 %d 不可用: %s" % (want_http, exc2)
+                    raise AgentError(self.error)
+            else:
+                self.stop()
+                self.error = "脚本 HTTP 端口自动分配失败: %s" % exc
+                raise AgentError(self.error)
         self.on_log("服务就绪：脚本 HTTP %d / 反连 %d"
                     % (self.http_port, self.rev_port), "info")
         # "exfil" 键保留恒为 0：cli.py 与 gui/pages/mmpc9030/agent/ 仍在读它
