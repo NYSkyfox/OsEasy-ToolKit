@@ -80,6 +80,7 @@ def main():
     check("投放判定·失败即报错", test_deploy_blocker)
     check("投放判定·接收窗口", test_deploy_watch_window)
     check("投放判定·发送不阻塞", test_deploy_send_is_fast)
+    check("投放判定·有监听不误判", test_deploy_listening_not_blocked)
     check("补丁报告缓存", test_patch_report_cache)
     check("补丁备份与还原", test_patch_backup_and_restore)
     check("补丁 CLI 预设", test_patch_cli_presets)

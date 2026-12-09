@@ -5598,6 +5598,7 @@ Windows 上对没有监听的 UDP 端口，第一次 `sendto` 通常也「成功
 | 改动 | 说明 |
 | --- | --- |
 | `transport.send_datagram` | 结果 dict 多一个 `kind`：`ok / refused / unreach / send / silent / ""`（不判定） |
+| `send_datagram(..., probe_refusal=True)` | 发送前先 `connect()` 钉住对端（不发任何报文）：Linux/BSD 上未连接的 UDP socket 收不到 ICMP，连接过的才会以 `ECONNREFUSED` 报回来；Windows 两种情况都会抛 10054/10061，多这一步无副作用（广播目标不 connect） |
 | `transport.error_kind()` | 把各平台各语言的错误文本归类：10054/10061/ECONNREFUSED/ECONNRESET/「积极拒绝」/「强迫关闭」；10051/10064/10065/EHOSTUNREACH/「到主机的路由」/「网络不可达」 |
 | `deploy_agent_cmd3(..., watch=0.6)` | 发完之后**在同一个 socket 上再收 0.6 秒**，只为接住那条 ICMP 拒绝；真回包立刻返回，不拖满窗口 |
 | `deploy_blocker(host, res)` | 统一判定：「发不出去 / 9030 没监听 / 目标不可达 / 发送出错」直接给中文结论；**认不出的（静默丢包）仍按老流程等**，不误杀 |
@@ -5609,10 +5610,11 @@ Windows 上对没有监听的 UDP 端口，第一次 `sendto` 通常也「成功
 
 | 项 | 结果 |
 | --- | --- |
-| 「拒绝」路径 | `deploy_agent_cmd3` 立刻返回 `kind=refused`，`deploy_blocker` 给出「9030 端口没有监听…」 |
-| 成功路径的额外开销 | 最多 0.6 秒（真回包更短），只在投放那一次 |
-| 发送 + 窗口总耗时（关掉的本地端口） | < 1.0 秒，不阻塞界面（本来就在后台线程） |
-| 投放失败后 | `session` 回收，端口释放，状态灯停在下「投递失败」 |
+| 关掉的本地端口（真发一次） | `kind=refused`、**0.000 s** 返回，`recv: [Errno 111] Connection refused`；旧实现要等满 120 秒 |
+| 有监听且回包 | `kind=ok`、**0.051 s**（回包即早退），不判死 |
+| 有监听但不回包 | `kind=silent`、**0.601 s**（窗口走满），不判死——继续等反连 |
+| 成功路径的额外开销 | 最多 0.6 秒，只在投放那一次；界面不阻塞（本来就在后台线程） |
+| 投放失败后 | `session` 回收，端口释放，状态灯停在「投递失败」 |
 
 ### 测试
 
@@ -5621,12 +5623,13 @@ Windows 上对没有监听的 UDP 端口，第一次 `sendto` 通常也「成功
 | `test_error_kind`（新） | 10054/10061/ECONNREFUSED/10065/No route to host 各归其类；认不出的返回空 |
 | `test_deploy_blocker`（新） | `refused/unreach/send/未发出` 四种都给中文结论；`ok` 与 `silent` 一律不拦 |
 | `test_deploy_watch_window`（新） | 投放发送带 `want_reply=True`、`drain=False`、窗口 ≤ `DEPLOY_WATCH`；调用方 `timeout` 是上限 |
-| `test_deploy_send_is_fast`（新） | 真发到关掉的本地端口：`sent=True`、总耗时 < 1 秒、不抛异常 |
+| `test_deploy_send_is_fast`（新） | 真发到关掉的本地端口：`sent=True`、总耗时 < 1 秒、不抛异常；Linux 上必须真的判出 `refused` |
+| `test_deploy_listening_not_blocked`（新） | 目标有监听但不回包 → `kind=silent`、`deploy_blocker` 必须为空（不许误杀） |
 | GUI 冒烟（agent_connect） | 假 `deploy_agent_cmd3` 返回「积极拒绝」→ 6 秒内落到 `failed`、状态文字含 9030、`session` 被回收、日志含「没有监听 / MMPC」 |
 
 ### 未在本环境验证
 
-- Windows 真机上 ICMP 拒绝的**具体错误号**：本机（Linux）对未连接 UDP socket 不回报 ICMP，
-  只验了分类与流程；实现同时认 10054 与 10061 两种表述，现场两种都不会漏。
+- Windows 真机上 ICMP 拒绝的**具体错误号**：本机只验到 Linux 的 `ECONNREFUSED`（111）；
+  实现同时认 10054 / 10061 与中文「积极拒绝」「强迫关闭」，现场两种表述都不会漏。
 - 目标机开着防火墙「丢弃」而不是「拒绝」时仍会走等待流程（这是有意保留：静默丢包
   与 MMPC 未启无法区分，贸然判死会误杀慢启动的机器）。

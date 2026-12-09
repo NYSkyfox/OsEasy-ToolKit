@@ -70,7 +70,7 @@ def _res_from_bus(host, port, raw):
 
 
 def send_one(host, port, obj, timeout=1.5, want_reply=False, drain=True,
-             grace=0.05):
+             grace=0.05, probe_refusal=False):
     data = payload_bytes(obj)
     if len(data) > MAX_PAYLOAD:
         return {"host": host, "port": int(port), "payload": serialize(obj),
@@ -79,7 +79,8 @@ def send_one(host, port, obj, timeout=1.5, want_reply=False, drain=True,
                 "kind": BUS.KIND_SEND}
     raw = BUS.send_datagram(host, int(port), data, timeout=timeout,
                             want_reply=want_reply, drain=drain, grace=grace,
-                            allow_broadcast=BUS.is_broadcast_target(host))
+                            allow_broadcast=BUS.is_broadcast_target(host),
+                            probe_refusal=probe_refusal)
     return _res_from_bus(host, port, raw)
 
 
@@ -121,7 +122,7 @@ def deploy_agent_cmd3(host, cmd3, port=UDP_PORT, timeout=1.5,
     if timeout:
         window = min(window, max(0.05, float(timeout)))
     res = send_one(host, port, obj, timeout=window, want_reply=True,
-                   drain=False, grace=0.05)
+                   drain=False, grace=0.05, probe_refusal=True)
     res["cmd3"] = cmd3
     return res
 

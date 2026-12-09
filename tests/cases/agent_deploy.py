@@ -9,7 +9,9 @@ killallproc 发出去在本地也算「成功」，旧实现只看到 sent=True 
 """
 from __future__ import annotations
 
+import os
 import socket
+import threading
 import time
 
 from oseasy_toolkit.core import transport as BUS
@@ -97,3 +99,34 @@ def test_deploy_send_is_fast():
     assert res["sent"] is True, res
     assert dt < 1.0, "发送 + 接收窗口耗时 %.2fs，窗口没生效？" % dt
     assert res["kind"] in ("", BUS.KIND_SILENT, BUS.KIND_REFUSED), res
+    # 本机（Linux）能真的把 ICMP 拒绝捞出来：probe_refusal=True 会先 connect 对端，
+    # 未连接的 UDP socket 收不到 ICMP，连接过的才会以 ECONNREFUSED 报回来。
+    if os.name != "nt":
+        assert res["kind"] == BUS.KIND_REFUSED, res
+        assert "没有监听" in S.deploy_blocker("127.0.0.1", res)
+
+
+def test_deploy_listening_not_blocked():
+    """目标 9030 有监听（哪怕不回包）就不许判死：那是「等服务」，不是「发不出去」。"""
+    srv = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.settimeout(3)
+    port = srv.getsockname()[1]
+    got = {"n": 0}
+
+    def serve():
+        try:
+            srv.recvfrom(4096)          # 收到就算通，故意不回包
+            got["n"] = 1
+        except OSError:
+            pass
+
+    threading.Thread(target=serve, daemon=True).start()
+    try:
+        res = S.deploy_agent_cmd3("127.0.0.1", "echo ok", port=port,
+                                  watch=0.3, timeout=0.3)
+    finally:
+        srv.close()
+    assert res["sent"] is True, res
+    assert res["kind"] in ("", BUS.KIND_SILENT, BUS.KIND_OK), res
+    assert S.deploy_blocker("127.0.0.1", res) == "", "有监听却被判死了"

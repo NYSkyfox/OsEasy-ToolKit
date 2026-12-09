@@ -84,7 +84,7 @@ def _as_bytes(data):
 
 def send_datagram(host, port, data, timeout=1.5, want_reply=False, drain=True,
                   grace=0.05, max_replies=MAX_REPLIES, allow_broadcast=False,
-                  on_reply=None):
+                  on_reply=None, probe_refusal=False):
     """发送一个 UDP 数据报，按需回收包。
 
     返回 dict（键固定）：host / port / payload(UTF-8 解码文本) / bytes(int) /
@@ -103,6 +103,15 @@ def send_datagram(host, port, data, timeout=1.5, want_reply=False, drain=True,
     try:
         if allow_broadcast:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        if probe_refusal and not allow_broadcast:
+            # connect() 只是给 socket 钉一个默认对端（不产生任何报文）。为什么要它：
+            # 未连接的 UDP socket 在 Linux/BSD 上收不到 ICMP 端口不可达，连接过的
+            # 才会以 ECONNREFUSED 报回来；Windows 两种情况都会在 recvfrom 上抛
+            # 10054/10061，多这一步无副作用。广播目标不 connect。
+            try:
+                sock.connect((host, int(port)))
+            except OSError:
+                pass
         sock.settimeout(timeout)
         t0 = time.time()
         sock.sendto(raw, (host, int(port)))
