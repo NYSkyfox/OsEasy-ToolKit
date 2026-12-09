@@ -24,9 +24,32 @@ for _path in (os.path.join(ROOT, "tests"), ROOT):
         sys.path.insert(0, _path)
 
 
+def _summary(text):
+    """把关键信息写进 GitHub 的 step summary。
+
+    为什么需要：Actions 的 job 日志要 admin 权限才读得到，而 step summary 会显示在
+    run 页面上（无需鉴权）。失败时把 traceback 写进去，排查不用再猜。
+    """
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(text + chr(10))
+    except OSError:
+        pass
+
+
 def step(name, fn):
     print("== %s" % name, flush=True)
-    fn()
+    _summary("### %s" % name)
+    try:
+        fn()
+    except BaseException:
+        import traceback
+        _summary("```" + chr(10) + traceback.format_exc()[-4000:] + chr(10) + "```")
+        raise
+    _summary("ok")
     print("   ok", flush=True)
 
 
