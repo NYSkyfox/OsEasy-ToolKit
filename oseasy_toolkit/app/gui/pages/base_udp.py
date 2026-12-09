@@ -52,7 +52,9 @@ class UdpBatchTab(ttk.Frame):
         self.v_batch = self.v_target
         self.v_host = self.v_target
         self.v_workers = tk.StringVar(value="16")
-        self.v_auth = tk.BooleanVar(value=False)
+        # 授权是全局姿态：9030 命令页与远程控制页共用同一个变量（1.29.1）
+        from oseasy_toolkit.app.gui.pages.shared import auth_var
+        self.v_auth = auth_var(self.app)
         self.v_want = tk.BooleanVar(value=True)
 
         left = ttk.Frame(self)

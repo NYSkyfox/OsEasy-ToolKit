@@ -1,53 +1,64 @@
 # -*- coding: utf-8 -*-
-"""9030 页装配容器：命令子页 + SYSTEM Agent 子页。"""
+"""9030 页：只剩命令页（1.29.1 起 SYSTEM Agent 拆到独立的「远程控制」页）。
+
+为什么拆：Agent 已经不是「9030 命令的附属功能」了 —— 它有自己的共享通道、多目标
+编排、断线恢复，后续还要给工具箱**所有**功能提供「在远端执行」的能力。挂在 9030
+的子页签里既不好找，也让两条互不相干的链路互相拖累（拆开后 9030 页不再 import
+整个 agent 包，启动更快）。
+
+本类保留全部旧名字做转发：gui_smoke 与 tools/dev/ 的截图脚本按 app.mmpc.agent_panel
+这类路径取控件，所以 nb 指向**顶层** notebook、agent_tab 指向「远程控制」页 ——
+老写法 tab.nb.select(tab.agent_tab) 仍然表示「切到 Agent 页」。
+"""
 from __future__ import annotations
 
 from tkinter import ttk
 
-from oseasy_toolkit.app.gui.pages.mmpc9030.agent import AgentPanel
 from oseasy_toolkit.app.gui.pages.mmpc9030.pane import _Mmpc9030Pane
 
 
-class Mmpc9030Tab(ttk.Frame):
-    """9030 页：命令页（_Mmpc9030Pane）+ SYSTEM Agent 页（AgentPanel）的装配容器。
+class _LazyAgentPresets(object):
+    """AGENT_PRESETS 的惰性描述符：9030 页不再为了它 import 整个 agent 包。"""
 
-    本类只做三件事：装 Notebook、把两个子页挂进去、把子页的公开属性/方法按旧路径在这一层
-    保留（gui_smoke 与外部脚本都直接用 app.mmpc.v_target / app.mmpc._select_cmd 这种路径
-    访问）。状态全部留在子页里：本层只做显式转发，不保存第二份，也不会出现两处不同步。
-    """
+    def __get__(self, obj, owner=None):
+        from oseasy_toolkit.app.gui.pages.mmpc9030.agent.cmd import PRESETS
+        return PRESETS
+
+
+class Mmpc9030Tab(ttk.Frame):
+    """9030 命令页 + 旧名字转发（Agent 相关的一切转发到「远程控制」页）。"""
 
     # 命令终端的预设命令（gui_smoke 直接读 atab.AGENT_PRESETS）
-    AGENT_PRESETS = AgentPanel.AGENT_PRESETS
+    AGENT_PRESETS = _LazyAgentPresets()
 
     def __init__(self, parent, app):
         ttk.Frame.__init__(self, parent, padding=4)
         self.app = app
-        self.nb = ttk.Notebook(self)
-        self.nb.pack(fill="both", expand=True)
-        # 命令页的 padding 由 UdpBatchTab 自己给，这里不再叠加
-        self.cmd_tab = ttk.Frame(self.nb)
-        self.agent_tab = ttk.Frame(self.nb, padding=4)
-        self.nb.add(self.cmd_tab, text="9030 命令")
-        self.nb.add(self.agent_tab, text="SYSTEM Agent")
-        self.pane = _Mmpc9030Pane(self.cmd_tab, app)
+        self.pane = _Mmpc9030Pane(self, app)
         self.pane.pack(fill="both", expand=True)
-        # Agent 面板与命令页共享三样东西：命令页日志、授权勾选、目标初值
-        self.agent_panel = AgentPanel(self.agent_tab, app, self.pane.log,
-                                      auth_var=self.pane.v_auth,
-                                      initial_host=self._initial_host())
-        self.agent_panel.pack(fill="both", expand=True)
 
-    def _initial_host(self):
-        """Agent 页「目标」初值：命令页「目标/批量」里的第一个。"""
-        try:
-            return (self.pane._targets() or [""])[0]
-        except Exception:
-            return ""
+    # ---- 兼容层：顶层 notebook 与「远程控制」页 ----------------------------
+    @property
+    def nb(self):
+        """顶层 notebook。旧代码把它当内层用：nb.select(agent_tab) 语义不变。"""
+        return self.app.nb
+
+    @property
+    def agent_tab(self):
+        """「远程控制」顶级页（访问即建页，与 app.remote 同一个对象）。"""
+        return self.app.materialize("remote")
+
+    @property
+    def agent_panel(self):
+        """Agent 面板（在「远程控制」页里）。"""
+        return self.agent_tab.agent_panel
 
     def shutdown(self):
-        """退出钩子（R36）：先停 Agent 面板（连接/会话/心跳），再停命令页的预设组合。"""
-        self.agent_panel.shutdown()
+        """退出钩子：先停命令页的预设组合，再停远程控制页（若已建）。"""
         self.pane.shutdown()
+        remote = self.app.built_page("remote")
+        if remote is not None:
+            remote.shutdown()
 
     # ================= 命令页属性（转发到 pane） =================
     # 显式 property 取代原来的别名表与 setattr 复制：静态可查、IDE 可跳转、可单点修改。

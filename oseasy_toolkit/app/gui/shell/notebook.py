@@ -19,6 +19,7 @@ TAB_MODULES = {
     "TeacherTab": "oseasy_toolkit.app.gui.pages.teacher",
     "StudentTab": "oseasy_toolkit.app.gui.pages.student",
     "Mmpc9030Tab": "oseasy_toolkit.app.gui.pages.mmpc9030",
+    "RemoteTab": "oseasy_toolkit.app.gui.pages.remote",
     "Liss8045Tab": "oseasy_toolkit.app.gui.pages.liss8045",
     "ArpTab": "oseasy_toolkit.app.gui.pages.arp",
     "PatchTab": "oseasy_toolkit.app.gui.pages.patch",

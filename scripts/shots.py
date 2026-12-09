@@ -87,7 +87,7 @@ GROUP_PAGES = {
     "shot_home.py": ("home",),
     "shot_pages.py": ("teacher.py", "mmpc9030", "liss8045.py"),
     "shot_student.py": ("student.py",),
-    "shot_agent.py": ("mmpc9030",),
+    "shot_agent.py": ("mmpc9030", "remote"),
     "shot_arp.py": ("arp",),
     "shot_arp_both.py": ("arp",),
     "shot_memory.py": ("patch",),
@@ -112,7 +112,7 @@ GROUP_EXTRA = {
 }
 
 #: 明确按「公共」处理、不算漏配的页面文件（多页共用 / 包初始化）
-PAGE_PUBLIC = ("__init__.py", "base_udp.py")
+PAGE_PUBLIC = ("__init__.py", "base_udp.py", "shared.py")
 
 #: 不参与指纹的文件（相对仓库根）：版本号在任何一张截图里都看不见
 #: （无 WM 的 xvfb 不画标题栏，「关于」框也不在截图清单里），改它不该触发重拍

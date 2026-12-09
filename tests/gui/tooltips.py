@@ -96,15 +96,13 @@ def run(app):
         first_tab, app.hint.get())
     app.nb.select(app.mmpc)
     pump(app, 0.2)
-    inner = [one for one in app.mmpc.winfo_children()
-             if one.winfo_class() == "TNotebook"][0]
-    inner.event_generate("<Enter>")
-    app.update()
-    inner.event_generate("<Motion>", x=30, y=12)
-    app.update()
-    inner_tab = inner.tab(inner.index("@30,12"), "text")
-    assert app.hint.get() == _ui.HINT_PREFIX + _tips.TABS[inner_tab], (
-        inner_tab, app.hint.get())
+    # 1.29.1：9030 页不再有内层 notebook —— Agent 拆成了独立的「远程控制」一级页。
+    # 内层悬停这一项改成：一级页签里有「远程控制」，且它有悬停说明。
+    _titles = [app.nb.tab(i, "text") for i in range(len(app.nb.tabs()))]
+    assert "远程控制" in _titles, _titles
+    assert "9030 命令" in _titles, _titles
+    assert "9030 命令/Agent" not in _titles, _titles
+    assert _tips.TABS.get("远程控制"), "远程控制页缺少悬停说明"
 
     # ⑤ Tk 自建控件没有 Python 包装对象：下拉列表窗（ttk::combobox::PopdownWindow）、
     #    tk_messageBox 的对话框等在事件里 event.widget 是 Tk 路径**字符串**。
