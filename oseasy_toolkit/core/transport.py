@@ -20,6 +20,51 @@ import time
 MAX_REPLIES = 8
 BATCH_WORKERS = 16
 
+# --------------------------------------------------------------------------
+# 结果分类（结果 dict 的 "kind" 键）
+# --------------------------------------------------------------------------
+#: 收到回包
+KIND_OK = "ok"
+#: 调用方没要求回包：不参与判定
+KIND_NONE = ""
+#: 目标端口没有监听（ICMP 端口不可达）
+KIND_REFUSED = "refused"
+#: 目标主机/网络不可达
+KIND_UNREACH = "unreach"
+#: 本机发不出去（网卡/权限/地址非法）
+KIND_SEND = "send"
+#: 发出去了但没有任何回应（可能被防火墙丢弃）
+KIND_SILENT = "silent"
+
+#: 认「端口不可达」的片段。同一个 ICMP 端口不可达，各家表述完全不同：
+#: Windows 10054「远程主机强迫关闭了一个现有的连接」、10061「由于目标计算机
+#: 积极拒绝，无法连接」，Linux ECONNREFUSED / ECONNRESET，中文英文还不一样。
+#: 只认片段，认不出就当"不知道"，交给上层继续等，不做过度推断。
+_REFUSED_MARKS = ("10054", "10061", "econnrefused", "econnreset",
+                  "积极拒绝", "强迫关闭", "forcibly closed",
+                  "connection refused", "connection reset")
+#: 认「不可达」的片段（Windows 10051/10064/10065，Linux EHOSTUNREACH 等）
+_UNREACH_MARKS = ("10051", "10064", "10065", "ehostunreach", "enetunreach",
+                  "ehostdown", "unreachable", "no route to host",
+                  "host is down", "不可达", "到主机的路由", "无法访问网络")
+
+
+def error_kind(error):
+    """把 socket 错误文本归类；认不出返回空串（= 不做结论）。
+
+    只用于「这次一定连不上」的快速判定（例如投放 Agent 时目标机 9030 没有
+    监听）：认出来就能立刻报错，认不出仍按老规矩等超时。
+    """
+    text = str(error or "").strip().lower()
+    if not text:
+        return ""
+    for mark in _REFUSED_MARKS:
+        if mark in text:
+            return KIND_REFUSED
+    for mark in _UNREACH_MARKS:
+        if mark in text:
+            return KIND_UNREACH
+    return ""
 
 def is_broadcast_target(host):
     """广播目标判断（简化）：255.255.255.255 或以 .255 结尾。
@@ -51,7 +96,9 @@ def send_datagram(host, port, data, timeout=1.5, want_reply=False, drain=True,
     raw = _as_bytes(data)
     res = {"host": host, "port": int(port),
            "payload": raw.decode("utf-8", "replace"),
-           "bytes": len(raw), "sent": False, "replies": [], "error": ""}
+           "bytes": len(raw), "sent": False, "replies": [], "error": "",
+           # kind：这次发送的结论分类（见文件头 KIND_*；""=不要求回包，未判定）
+           "kind": KIND_NONE}
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         if allow_broadcast:
@@ -80,12 +127,16 @@ def send_datagram(host, port, data, timeout=1.5, want_reply=False, drain=True,
             except socket.timeout:
                 break
             except OSError as exc:
+                # 收包阶段的错误才是「目标端口没监听」的出口：UDP 没有握手，
+                # 目标机回的 ICMP 端口不可达要到下一次 socket 操作才抛出来。
                 res["error"] = "recv: %s" % exc
+                res["kind"] = error_kind(exc) or KIND_SEND
                 break
             entry = {"from": "%s:%d" % (src[0], src[1]),
                      "text": blob.decode("utf-8", "replace"),
                      "hex": blob[:64].hex()}
             res["replies"].append(entry)
+            res["kind"] = KIND_OK
             if on_reply is not None:
                 try:
                     on_reply(entry, (time.time() - t0) * 1000.0)
@@ -95,11 +146,15 @@ def send_datagram(host, port, data, timeout=1.5, want_reply=False, drain=True,
                 break
     except OSError as exc:
         res["error"] = "send: %s" % exc
+        res["kind"] = error_kind(exc) or KIND_SEND
     finally:
         try:
             sock.close()
         except OSError:
             pass
+    # 发出去了、收也收完了还是没结论：want_reply 时就是"没有回应"
+    if not res["kind"] and res["sent"] and want_reply:
+        res["kind"] = KIND_SILENT
     return res
 
 

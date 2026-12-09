@@ -64,7 +64,9 @@ def _res_from_bus(host, port, raw):
             # 回包文本沿用原来的 512 字节上限，避免超长应答撑爆日志
             "replies": [{"from": r["from"], "text": r["text"][:512], "hex": r["hex"]}
                         for r in raw["replies"]],
-            "error": raw["error"]}
+            "error": raw["error"],
+            # kind：总线给的发送结论分类（refused/unreach/send/silent/ok/""）
+            "kind": raw.get("kind") or ""}
 
 
 def send_one(host, port, obj, timeout=1.5, want_reply=False, drain=True,
@@ -73,7 +75,8 @@ def send_one(host, port, obj, timeout=1.5, want_reply=False, drain=True,
     if len(data) > MAX_PAYLOAD:
         return {"host": host, "port": int(port), "payload": serialize(obj),
                 "bytes": len(data), "sent": False, "replies": [],
-                "error": "payload too large (%d > %d)" % (len(data), MAX_PAYLOAD)}
+                "error": "payload too large (%d > %d)" % (len(data), MAX_PAYLOAD),
+                "kind": BUS.KIND_SEND}
     raw = BUS.send_datagram(host, int(port), data, timeout=timeout,
                             want_reply=want_reply, drain=drain, grace=grace,
                             allow_broadcast=BUS.is_broadcast_target(host))
@@ -95,12 +98,62 @@ def send_targets(targets, obj, timeout=1.5, want_reply=False, port=UDP_PORT,
 
 
 
-def deploy_agent_cmd3(host, cmd3, port=UDP_PORT, timeout=1.5):
-    """把任意启动命令（PowerShell 或 Python 版）用 killallproc 投到目标。"""
+#: 投放发完之后留的接收窗口（秒）。只用来接目标机的 ICMP 端口不可达。
+DEPLOY_WATCH = 0.6
+
+
+def deploy_agent_cmd3(host, cmd3, port=UDP_PORT, timeout=1.5,
+                      watch=DEPLOY_WATCH):
+    """把任意启动命令（PowerShell 或 Python 版）用 killallproc 投到目标。
+
+    watch（秒）：发完之后在同一个 socket 上再收一小会儿。这一步只有一个目
+    的——把「目标机 9030 根本没有监听」捞出来。
+
+    以前是发完立刻关 socket（want_reply=False）：UDP 没有握手，killallproc
+    也不要回包，于是目标机回过来的 ICMP 端口不可达（Windows 10054/10061、
+    Linux ECONNREFUSED）没有任何人接，调用方只拿到 sent=True，然后白等到
+    反连超时——而那种情况永远等不到。局域网 RTT 通常不到 1 ms，0.6 秒足够；
+    万一目标机真回了包也立刻返回，不会把成功路径拖满整个窗口。
+    """
     obj = {"type": "killallproc", "cmd1": "", "cmd3": cmd3}
-    res = send_one(host, port, obj, timeout=timeout)
+    # 窗口不超过调用方给的上限（老调用方用 timeout 表达"愿意等多久"）
+    window = DEPLOY_WATCH if watch is None else max(0.05, float(watch))
+    if timeout:
+        window = min(window, max(0.05, float(timeout)))
+    res = send_one(host, port, obj, timeout=window, want_reply=True,
+                   drain=False, grace=0.05)
     res["cmd3"] = cmd3
     return res
+
+
+def deploy_blocker(host, res):
+    """投放是否已经「一定连不上」；返回中文说明，空串表示还值得等反连。
+
+    分四类，前四类都不可能自愈：
+
+      * 本机发不出去（网卡/权限/地址非法）；
+      * 目标 9030 没有监听（ICMP 端口不可达，即 Windows 那句「由于目标计算机
+        积极拒绝，无法连接」）—— 目标机 MMPC 服务没起或已停；
+      * 目标主机/网络不可达；
+      * 收包阶段其他错误。
+
+    只做"确定"的判断：认不出的（例如静默丢包）仍按老流程等反连，不误杀。
+    """
+    err = (res.get("error") or "").strip()
+    kind = res.get("kind") or ""
+    if not res.get("sent"):
+        return ("投放失败：9030 报文没有发出去（%s）。检查本机网卡/权限/"
+                "目标地址是否合法。" % (err or "原因未知"))
+    if kind == BUS.KIND_REFUSED:
+        return ("投放失败：目标 %s 的 9030 端口没有监听（%s）—— 目标机 MMPC "
+                "服务未启动或已停止，反连永远等不到。请先在目标机启动 MMPC "
+                "服务，再点「投放 Agent」。" % (host, err or "目标计算机积极拒绝"))
+    if kind == BUS.KIND_UNREACH:
+        return ("投放失败：目标 %s 不可达（%s）—— 9030 报文没有送到。检查 IP、"
+                "网段与目标机是否在线。" % (host, err or "主机或网络不可达"))
+    if kind == BUS.KIND_SEND:
+        return "投放失败：9030 发送出错（%s）。" % (err or "本机发送失败")
+    return ""
 
 
 def killallproc_payload(cmd3):

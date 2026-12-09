@@ -24,9 +24,13 @@ def _cmd_probe(args, host, ip):
              % (ip, ports["http"], ports["report"]))
         _log("诊断命令: %s" % cmd3)
         res = S.deploy_agent_cmd3(host, cmd3)
-        _log("killallproc → %s sent=%s err=%s"
-             % (host, res.get("sent"), res.get("error")))
-        if not res.get("sent"):
+        _log("killallproc → %s sent=%s kind=%s err=%s"
+             % (host, res.get("sent"), res.get("kind") or "-",
+                res.get("error")))
+        # 发送侧已判死（9030 没监听 / 目标不可达）：不再等回传
+        blocker = S.deploy_blocker(host, res)
+        if blocker:
+            _log(blocker, "err")
             return 1
         if not pr.wait(args.wait):
             _log("未收到回传：%s" % pr.failure_hint(), "err")
@@ -92,9 +96,13 @@ def cmd_agent(args):
         cmd3 = sess.cmd3(ip)
         _log("启动命令: %s" % cmd3)
         res = S.deploy_agent_cmd3(host, cmd3)
-        _log("killallproc → %s sent=%s err=%s"
-             % (host, res.get("sent"), res.get("error")))
-        if not res.get("sent"):
+        _log("killallproc → %s sent=%s kind=%s err=%s"
+             % (host, res.get("sent"), res.get("kind") or "-",
+                res.get("error")))
+        # 发送侧已判死（9030 没监听 / 目标不可达）：反连永远等不到，直接退出
+        blocker = S.deploy_blocker(host, res)
+        if blocker:
+            _log(blocker, "err")
             return 1
         _log("等待 Agent 反连 %s:%d（最多 %ss）…" % (ip, ports["rev"], args.wait))
         if not sess.wait(args.wait):

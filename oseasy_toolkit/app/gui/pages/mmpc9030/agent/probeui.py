@@ -45,9 +45,11 @@ class ProbeMixin(object):
                 cmd3 = probe.cmd3(ip)
                 self.alog("诊断命令：%s" % cmd3, "dim")
                 res = S.deploy_agent_cmd3(host, cmd3)
-                if not res.get("sent"):
+                # 9030 没监听/目标不可达：目标机连命令都收不到，别等着回传
+                blocker = S.deploy_blocker(host, res)
+                if blocker:
                     return {"ok": False, "host": host, "report": "",
-                            "error": res.get("error") or "UDP 发送失败"}
+                            "error": blocker}
                 got = probe.wait()
                 return {"ok": got, "host": host,
                         "report": probe.report or "",

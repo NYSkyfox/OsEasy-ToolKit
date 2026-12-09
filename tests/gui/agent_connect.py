@@ -458,3 +458,37 @@ def run(app):
         _M9030.UDP_PORT = _old_port
         _stop.set()
         _srv.close()
+
+    # ---- 投放失败要立刻收尾：9030 没监听时不许进入「等待反连」----
+    # 用假的 deploy_agent_cmd3 造一个「由于目标计算机积极拒绝，无法连接」的结果，
+    # 走真实的 TargetView.deploy → _deploy_sent：状态必须落到失败、服务必须回收、
+    # 也不许留下倒计时线程。旧实现在这里会白等 max(10, wait) 秒。
+    _fake = {"host": "192.0.2.77", "port": 9030, "sent": True, "replies": [],
+             "cmd3": "fake", "kind": "refused",
+             "error": "recv: [WinError 10061] 由于目标计算机积极拒绝，无法连接。"}
+    _orig_dep = _S9030.deploy_agent_cmd3
+    _S9030.deploy_agent_cmd3 = lambda host, cmd3, **kw: dict(_fake, host=host)
+    _view = None
+    try:
+        _view = panel._new_target("192.0.2.77")
+        _view.log_page.clear()
+        _t0 = time.time()
+        _view.deploy({"host": "192.0.2.77", "ip": "127.0.0.1", "http": 0,
+                      "rev": 0, "wait": 120, "mode": "powershell",
+                      "interp": "auto", "py_exe": "", "ps_fallback": False})
+        _landed = pump_until(app, lambda: _view.state == "failed", 8)
+        _dt = time.time() - _t0
+        assert _landed, ("投放没有落到失败态：state=%s text=%s"
+                         % (_view.state, _view.state_text))
+        assert "9030" in _view.state_text, _view.state_text
+        assert _dt < 6, "失败结论用了 %.1fs（是不是又在等反连？）" % _dt
+        # 端口不能白占着：会话服务必须被回收
+        pump_until(app, lambda: _view.session is None, 5)
+        assert _view.session is None, "投放失败后没有回收会话服务"
+        _dump2 = _view.log_page.panel.dump()
+        assert "没有监听" in _dump2 and "MMPC" in _dump2, _dump2[-600:]
+    finally:
+        _S9030.deploy_agent_cmd3 = _orig_dep
+        if _view is not None and _view in panel._targets:
+            panel._remove_target(_view)
+        pump(app, 0.1)

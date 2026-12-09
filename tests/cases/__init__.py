@@ -31,6 +31,7 @@ from cases.logbundle import *  # noqa: F401,F403
 from cases.shots import *  # noqa: F401,F403
 from cases.agent import *  # noqa: F401,F403
 from cases.agent_files import *  # noqa: F401,F403
+from cases.agent_deploy import *  # noqa: F401,F403
 from cases.scanning import *  # noqa: F401,F403
 from cases.gui import *  # noqa: F401,F403
 from cases.home import *  # noqa: F401,F403

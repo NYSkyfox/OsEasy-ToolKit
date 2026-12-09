@@ -495,7 +495,7 @@ class TargetView(ttk.Frame):
             return sess, ports, res, plan
 
         self.app.bg.submit(work, on_done=self._deploy_sent,
-                           on_error=self._deploy_failed)
+                           on_error=self._deploy_error)
         return True
 
     def _deploy_sent(self, payload):
@@ -515,30 +515,54 @@ class TargetView(ttk.Frame):
                 self.alog("%s 端口 %d 已被占用，本次改用 %d"
                           % (name, want, ports[key]), "warn")
         self._actual_ports = (ports["http"], ports["rev"])
+        self.alog("服务就绪：脚本 HTTP %d / 反连 %d"
+                  % (ports["http"], ports["rev"]), "info")
+        # 发送侧的结论：目标 9030 没监听 / 目标不可达时，反连永远不会来，
+        # 这里立刻判失败。必须和「等待超时」分开——超时要等满 max(10, wait)
+        # 秒才有结论，而这种情况是**确定的**，等再久也不会有反连。
+        blocker = S.deploy_blocker(self.host, res)
+        if blocker:
+            kind = res.get("kind") or ""
+            short = {"refused": "9030 未监听",
+                     "unreach": "目标不可达"}.get(kind, "投递失败")
+            self._deploy_failed(blocker, release=True, short=short)
+            return
         self._deploying = False
         self.panel._sync_row(self)
         self.overview_page.set_pending("等待反连…")
         self.overview_page.set_link(target=self.host, ports=self.ports_text(),
                                     local=self._local_ip)
-        self.alog("服务就绪：脚本 HTTP %d / 反连 %d；等待目标回连…"
-                  % (ports["http"], ports["rev"]), "info")
-        self.panel.note("目标 %s killallproc → sent=%s"
-                        % (self.host, res.get("sent")),
-                        "warn" if not res.get("sent") else "info")
-        if not res.get("sent"):
-            self._deploy_failed(IOError(res.get("error") or "UDP 发送失败"))
-            return
+        self.alog("killallproc 已发出（sent=%s）；等待目标回连…"
+                  % (res.get("sent"),), "info")
         self._set_state(STATE_WAITING, "● 等待反连…", COLOUR_WAIT)
         self.panel._refresh_buttons()
         self._start_countdown(ports["rev"], plan["wait"])
 
-    def _deploy_failed(self, exc):
+    def _deploy_error(self, exc):
+        """投放链路上抛出的异常（建服务失败、生成命令失败…）：判失败并回收。"""
+        self._deploy_failed(exc, release=True)
+
+    def _deploy_failed(self, exc, release=False, short="投递失败"):
+        """投放失败：立刻收尾，绝不再等反连（等待只在「确实发出去了」时才成立）。
+
+        release=True 时把刚建好的脚本/反连服务一起回收：「发不出去」「9030 没
+        监听」这类失败重试也用不上它们，留着只是白占端口。
+        """
         self._deploying = False
-        self._set_state(STATE_FAILED, "● 投递失败", COLOUR_BAD)
-        self.overview_page.set_offline("投递失败")
+        self._watch_stop.set()          # 万一起了倒计时：立刻停
+        self._set_state(STATE_FAILED, "● " + short, COLOUR_BAD)
+        self.overview_page.set_offline(short)
         self.alog("投放失败: %s" % exc, "err")
-        self.panel.note("目标 %s 投放失败: %s" % (self.label(), exc), "err")
+        self.panel.note("目标 %s %s" % (self.label(), exc), "err")
         self.panel._refresh_buttons()
+        if not release:
+            return
+        session, self.session = self.session, None
+        self._actual_ports = None
+        if session is not None:
+            self.app.bg.submit(
+                session.stop, on_done=lambda _r: None,
+                on_error=lambda e: self.alog("回收投放服务失败: %s" % e, "err"))
 
     def _start_countdown(self, rev_port, limit):
         """倒计时线程：目标回连成功或超时就退出（常驻 1s 轮询，不占 CPU）。"""
