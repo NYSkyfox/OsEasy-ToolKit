@@ -11,6 +11,11 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.8", "3.11"]
+    env:
+      # Windows 控制台默认 cp936：一旦有符号编不出来，print 会直接抛异常。
+      # 统一 UTF-8 输出，和 Linux 行为一致（不改被测代码）。
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,8 +26,10 @@ jobs:
         run: python tests/win_check.py --only compile
       - name: main.py --selftest
         run: python tests/win_check.py --only selftest
-      - name: 分层与未定义名门禁
+      - name: 分层门禁
         run: python tests/win_check.py --only arch
+      - name: 未定义名
+        run: python tests/win_check.py --only undefined
       - name: 远端任务与部署包
         run: python tests/win_check.py --only remote-task
       - name: main.py remote-run 实跑

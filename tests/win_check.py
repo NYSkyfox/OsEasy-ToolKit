@@ -82,16 +82,22 @@ def check_selftest():
     assert "selftest OK" in text, text[-400:]
 
 
+def _run_tool(script, extra=()):
+    out = subprocess.run([sys.executable, os.path.join(ROOT, script)] + list(extra),
+                         cwd=ROOT, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT)
+    text = _decode(out.stdout)
+    # 只认退出码：中文在 Windows 控制台里可能被代码页截断，不该由文案决定成败
+    assert out.returncode == 0, text[-800:]
+    return text
+
+
 def check_arch():
-    for script, token in (("tools/arch_check.py", "违规"),
-                          ("tools/check_undefined.py", "有问题")):
-        out = subprocess.run([sys.executable, os.path.join(ROOT, script)]
-                             + (["--strict"] if "arch" in script else []),
-                             cwd=ROOT, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT)
-        text = _decode(out.stdout)
-        # 只认退出码：中文在 Windows 控制台里可能被代码页截断，不该由文案决定成败
-        assert out.returncode == 0, text[-600:]
+    _run_tool("tools/arch_check.py", ("--strict",))
+
+
+def check_undefined():
+    _run_tool("tools/check_undefined.py")
 
 
 def _load_remote_cases():
@@ -139,6 +145,7 @@ STEPS = (
     ("compile", check_compile),
     ("selftest", check_selftest),
     ("arch", check_arch),
+    ("undefined", check_undefined),
     ("remote-task", check_remote),
     ("remote-cli", check_remote_run_cli),
 )
