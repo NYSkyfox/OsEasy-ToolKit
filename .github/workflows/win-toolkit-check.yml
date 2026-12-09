@@ -16,6 +16,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: 结构 / 语法 / 远端执行链路
-        run: python tests/win_check.py
+      # 每一步单独一条：失败时从 job 的 step 列表就能定位，不必读日志
+      - name: 全量编译
+        run: python tests/win_check.py --only compile
+      - name: main.py --selftest
+        run: python tests/win_check.py --only selftest
+      - name: 分层与未定义名门禁
+        run: python tests/win_check.py --only arch
+      - name: 远端任务与部署包
+        run: python tests/win_check.py --only remote-task
+      - name: main.py remote-run 实跑
+        run: python tests/win_check.py --only remote-cli
 

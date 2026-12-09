@@ -134,15 +134,36 @@ def check_remote_run_cli():
     assert "selftest OK" in (res.get("stdout") or ""), res.get("stdout", "")[-300:]
 
 
-def main():
-    step("compileall", check_compile)
-    step("main.py --selftest", check_selftest)
-    step("arch/undefined", check_arch)
-    step("remote exec (4)", check_remote)
-    step("main.py remote-run", check_remote_run_cli)
+#: 检查项：名字 → 函数。workflow 把它拆成独立步骤，失败时能从 API 看出是哪一项
+STEPS = (
+    ("compile", check_compile),
+    ("selftest", check_selftest),
+    ("arch", check_arch),
+    ("remote-task", check_remote),
+    ("remote-cli", check_remote_run_cli),
+)
+
+
+def main(argv=None):
+    argv = list(argv if argv is not None else sys.argv[1:])
+    only = ""
+    if "--only" in argv:
+        idx = argv.index("--only")
+        only = argv[idx + 1] if idx + 1 < len(argv) else ""
+    if only:
+        table = dict(STEPS)
+        if only not in table:
+            print("未知检查项 %r（可选：%s）" % (only, "、".join(table)), flush=True)
+            return 2
+        step(only, table[only])
+        print("WIN CHECK OK (%s)" % only)
+        return 0
+    for name, fn in STEPS:
+        step(name, fn)
     print("WIN CHECK OK")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
 
