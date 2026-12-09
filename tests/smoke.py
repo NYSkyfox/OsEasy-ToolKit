@@ -165,6 +165,7 @@ def main():
     check("Agent 下载护栏(大小复核/跳过无权限目录)", test_agent_download_guards)
     check("屏幕广播·低延迟(解码参数/播放器缓存/队列丢旧)", test_cast_latency_tuning)
     check("广播·直连方案(裸H.264走stdin/不封TS不起HTTP)", test_cast_direct_pipeline)
+    check("广播·取消监听不卡界面(stop只置位/probe可中断)", test_broadcast_watchdog_stop_is_fast)
     check("多目标·自动端口不撞(先绑定后生成/占用自动让开)", test_agent_multi_session_ports)
     check("拖放·路径只入队(窗口过程不碰 Tcl/非Windows明确不可用)", test_dropfiles_queue_behaviour)
     check("文件图标(PNG 编码/类型键/平台退化)", test_icon_pipeline)

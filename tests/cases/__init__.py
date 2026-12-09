@@ -19,6 +19,7 @@ for _path in (_os.path.join(_ROOT, "tests"), _ROOT):
 from cases._shared import *  # noqa: F401,F403
 from cases.protocol import *  # noqa: F401,F403
 from cases.channels import *  # noqa: F401,F403
+from cases.bcast_watchdog import *  # noqa: F401,F403
 from cases.crash import *  # noqa: F401,F403
 from cases.catalog import *  # noqa: F401,F403
 from cases.patch import *  # noqa: F401,F403

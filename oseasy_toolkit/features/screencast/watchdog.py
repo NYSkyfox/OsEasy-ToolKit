@@ -23,10 +23,14 @@ PROBE_GAP = 1.0
 COOLDOWN = 20.0
 
 
-def probe_once(group, port, local="", join_group=True, timeout=PROBE_TIMEOUT):
-    """join 组播收一个包；收到返回 (data, addr)，超时返回 None。
+def probe_once(group, port, local="", join_group=True, timeout=PROBE_TIMEOUT,
+               stop=None, slice_s=0.2):
+    """join 组播收一个包；收到返回 (data, addr)，超时或被叫停返回 None。
 
     join_group=False 时只 bind 端口（测试用回环单播打进来）。
+
+    为什么按 200 ms 分片收：整段 3 秒的 recvfrom 不可中断，取消勾选时要么等满 3 秒、
+    要么放弃 join 直接把线程丢在那儿。分片之后 stop 一置位，最多 200 ms 就出来。
     """
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -36,9 +40,21 @@ def probe_once(group, port, local="", join_group=True, timeout=PROBE_TIMEOUT):
             mreq = (socket.inet_aton(str(group))
                     + socket.inet_aton(local or "0.0.0.0"))
             sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
-        sock.settimeout(timeout)
-        return sock.recvfrom(65536)
-    except (socket.timeout, OSError):
+        remain = max(0.0, float(timeout))
+        while True:
+            if stop is not None and stop.is_set():
+                return None
+            if remain <= 0:
+                return None
+            step = min(slice_s, remain)
+            sock.settimeout(step)
+            try:
+                return sock.recvfrom(65536)
+            except socket.timeout:
+                remain -= step
+            except OSError:
+                return None
+    except OSError:
         return None
     finally:
         try:
@@ -68,10 +84,16 @@ class Watchdog(object):
     # ---------------------------------------------------------- 生命周期
     @property
     def armed(self):
-        return self._thread is not None and self._thread.is_alive()
+        # 「还活着」不够：stop() 只置位不等待，正在退出的线程不该再算作监听中
+        return (self._thread is not None and self._thread.is_alive()
+                and not self._stop.is_set())
 
     def start(self):
-        """开始常驻探测（重复调用无副作用）。"""
+        """开始常驻探测（重复调用无副作用）。
+
+        stop() 之后旧线程最多 200 ms 才退干净；这里不 join 它（那又变成阻塞），
+        直接起新线程 —— 旧线程已经是 stop 状态，不会再回调 on_found。
+        """
         if self.armed:
             return True
         self._stop = threading.Event()
@@ -80,10 +102,17 @@ class Watchdog(object):
         self._thread.start()
         return True
 
-    def stop(self, timeout=2.0):
+    def stop(self, wait=False, timeout=2.0):
+        """叫停探测线程。
+
+        **默认不等待**：这个方法通常在 Tk 主线程被调（取消勾选）。以前它 join 最多 2 秒，
+        而探测线程正卡在 3 秒的 recvfrom 上 —— 表现就是「取消勾选后界面冻一下」。
+        现在只置位：探测循环按 200 ms 分片检查，最多 0.2 秒自己退。需要确定性收尾的
+        场景（测试、退出流程）再显式传 wait=True。
+        """
         self._stop.set()
-        thread, self._thread = self._thread, None
-        if thread is not None and thread.is_alive():
+        thread = self._thread
+        if wait and thread is not None and thread.is_alive():
             thread.join(timeout)
 
     def rearm(self, seconds=None):
@@ -103,6 +132,8 @@ class Watchdog(object):
             if now < self._cooldown_until:
                 stop.wait(min(self._cooldown_until - now, 1.0))
                 continue
+            if stop.is_set():
+                break
             cfg = None
             try:
                 cfg = self._resolve()
@@ -120,11 +151,13 @@ class Watchdog(object):
             got = probe_once(cfg.get("group"), cfg.get("udp"),
                              local=cfg.get("local") or "",
                              join_group=cfg.get("join_group", True),
-                             timeout=self.probe_timeout)
+                             timeout=self.probe_timeout, stop=stop)
             if stop.is_set():
                 break
             if got is None:
                 continue
+            if stop.is_set():
+                break
             data, addr = got
             self.hits += 1
             self.rearm()
