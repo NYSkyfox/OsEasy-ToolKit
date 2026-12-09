@@ -27,10 +27,14 @@ class _LocalAgent(object):
 
     def _local(self, remote):
         path = str(remote or "").replace("\\", "/")
-        if path.startswith("C:/Windows/Temp"):
-            path = self.root + "/_wintemp" + path[len("C:/Windows/Temp"):]
-        elif path[:2].upper() == "C:":
-            path = self.root + path[2:]
+        root = self.root.replace("\\", "/").rstrip("/")
+        # 已经是本根目录下的真实路径：原样返回。
+        # 缺这一步时，"C:\\...\\Temp\\oe_rt" 会被再拼一次根目录，Windows 上直接撞
+        # 260 字符路径上限（Linux 上只是多一层不存在的目录）。
+        if path == root or path.startswith(root + "/"):
+            return path
+        if path[:2].upper() == "C:":
+            path = root + path[2:]
         return path
 
     def exec_cmd(self, cmd):
