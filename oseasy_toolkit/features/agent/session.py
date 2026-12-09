@@ -1,5 +1,16 @@
 # -*- coding: utf-8 -*-
-"""一次投放的完整生命周期：脚本分发服务 + 反连监听 + 部署衔接（AgentSession）。"""
+"""一次投放的完整生命周期：脚本分发服务 + 反连监听 + 部署衔接（AgentSession）。
+
+用途分工（1.29.0）：
+
+  * **CLI**（main.py 的 agent 子命令）：用本类，单目标、短生命周期、结束即停；
+  * **GUI**：用 features/agent/hub.py 的 AgentHub，所有目标共用一个脚本服务与
+    一个反连端口，断线后监听不撤、让目标机脚本自己重连回来。
+
+端口回退只有一处实现（以前 listener 与 http 各抄一份，第三份在 start 的 except 里），
+三个 except 的语义完全一样：手填端口被占用 → 换系统端口继续；连系统端口都拿不到 →
+判失败并给出原因。
+"""
 from __future__ import annotations
 
 from oseasy_toolkit.features.agent.client import AgentError
@@ -7,7 +18,6 @@ from oseasy_toolkit.features.agent.listener import AgentListener
 from oseasy_toolkit.features.agent.script_server import ScriptServer
 from oseasy_toolkit.features.agent.templates import build_agent_cmd3, build_agent_script
 from oseasy_toolkit.features.agent.templates_py import build_py_cmd3, build_py_script
-
 
 SESSION_IDLE = "idle"
 SESSION_WAITING = "waiting"
@@ -18,12 +28,10 @@ SESSION_CLOSED = "closed"
 class AgentSession(object):
     """管理一次投放用到的脚本服务与反连监听，避免重复点击泄漏端口。"""
 
-    def __init__(self, bind="0.0.0.0", http_port=0, rev_port=0, exfil_port=0,
+    def __init__(self, bind="0.0.0.0", http_port=0, rev_port=0,
                  accept_timeout=120, on_log=None, on_agent=None,
                  mode="powershell", interp="auto", py_exe="",
-                 ps_fallback=False):
-        # exfil_port 已废弃：保留形参以兼容 cli.py 与 gui 的调用，传 0 即可
-        # （回传 HTTP 端口没有任何目标端生产者，服务已删除）。
+                 ps_fallback=False, loop=False):
         self.bind = bind
         self.mode = mode if mode in ("powershell", "python") else "powershell"
         self.interp = interp or "auto"
@@ -33,6 +41,8 @@ class AgentSession(object):
         # 往往就是因为 powershell 被杀软拦（SysWOW64\WindowsPowerShell 弹窗），
         # 兜底命令里带 powershell 等于把报毒点请回来，只能按需打开。
         self.ps_fallback = bool(ps_fallback)
+        #: True = 反连监听保持常开（断线后脚本能自己回来）；CLI 保持 False
+        self.loop = bool(loop)
         self.script_path = "/agent.ps1"
         self.want_http = int(http_port or 0)
         self.want_rev = int(rev_port or 0)
@@ -58,33 +68,12 @@ class AgentSession(object):
         self.error = None
         want_http = int(self.want_http or 0)
         want_rev = int(rev_port or self.want_rev or 0)
-        # 顺序很要紧：**先把反连监听绑上**，端口由系统分配（want_rev=0），绑完端口就定死
-        # 了，再拿实际端口去生成脚本。旧实现是「先探测端口、再生成脚本、再分别绑定」，
-        # 探测与绑定之间有空档，而且 Windows 的 SO_REUSEADDR 允许抢已监听的端口 ——
-        # 多台设备同时投放时两台会绑到同一个端口，表现为「只有一台能连」。
-        try:
-            self.listener = AgentListener(self.bind, want_rev,
-                                          on_agent=self._on_agent,
-                                          on_log=self.on_log,
-                                          accept_timeout=self.accept_timeout).start()
-            self.rev_port = self.listener.port
-        except OSError as exc:
-            if not want_rev:
-                self.state = SESSION_CLOSED
-                self.error = "反连端口自动分配失败: %s" % exc
-                raise AgentError(self.error)
-            # 手填的端口被别的程序占着：换一个系统端口继续，别再让投放失败
-            try:
-                self.listener = AgentListener(
-                    self.bind, 0, on_agent=self._on_agent, on_log=self.on_log,
-                    accept_timeout=self.accept_timeout).start()
-                self.rev_port = self.listener.port
-                self.on_log("反连端口 %d 被占用，本次改用 %d"
-                            % (want_rev, self.rev_port), "warn")
-            except OSError as exc2:
-                self.state = SESSION_CLOSED
-                self.error = "反连端口 %d 不可用: %s" % (want_rev, exc2)
-                raise AgentError(self.error)
+        # 顺序很要紧：先把反连监听绑上（端口由系统分配时，绑完就定死），再拿实际端口
+        # 去生成脚本。旧实现是「先探测端口、再生成脚本、再分别绑定」，探测与绑定之间
+        # 有空档，而且 Windows 的 SO_REUSEADDR 允许抢已监听的端口 —— 多台设备同时
+        # 投放时两台会绑到同一个端口，表现为「只有一台能连」。
+        self.listener = self._listen(want_rev)
+        self.rev_port = self.listener.port
         # 两份脚本都准备好：Python 模式的启动链末尾有 PowerShell 兜底，
         # 目标机解释器不对时它要能取到 PS 版脚本，否则兜底命令只会拿到 404。
         py_script = build_py_script(srv_ip, self.rev_port)
@@ -97,32 +86,60 @@ class AgentSession(object):
             self.script_path = "/agent.ps1"
             extra = {}
             script = ps_script
-        try:
-            self.script_srv = ScriptServer(self.bind, want_http, script,
-                                           self.script_path, extra_paths=extra,
-                                           on_log=self._srv_log).start()
-            self.http_port = self.script_srv.port
-        except OSError as exc:
-            if want_http:
-                try:
-                    self.script_srv = ScriptServer(
-                        self.bind, 0, script, self.script_path,
-                        extra_paths=extra, on_log=self._srv_log).start()
-                    self.http_port = self.script_srv.port
-                    self.on_log("脚本 HTTP 端口 %d 被占用，本次改用 %d"
-                                % (want_http, self.http_port), "warn")
-                except OSError as exc2:
-                    self.stop()
-                    self.error = "脚本 HTTP 端口 %d 不可用: %s" % (want_http, exc2)
-                    raise AgentError(self.error)
-            else:
-                self.stop()
-                self.error = "脚本 HTTP 端口自动分配失败: %s" % exc
-                raise AgentError(self.error)
+        self.script_srv = self._serve_http(want_http, script, extra)
+        self.http_port = self.script_srv.port
         self.on_log("服务就绪：脚本 HTTP %d / 反连 %d"
                     % (self.http_port, self.rev_port), "info")
-        # "exfil" 键保留恒为 0：cli.py 与 gui/pages/mmpc9030/agent/ 仍在读它
-        return {"http": self.http_port, "exfil": 0, "rev": self.rev_port}
+        return {"http": self.http_port, "rev": self.rev_port}
+
+    # ---------------------------------------------------------------- 端口回退
+    def _listen(self, want):
+        """绑反连端口：手填被占用就换系统端口，系统端口都拿不到才算失败。"""
+        try:
+            return AgentListener(self.bind, want, on_agent=self._on_agent,
+                                 on_log=self.on_log,
+                                 accept_timeout=self.accept_timeout,
+                                 loop=self.loop).start()
+        except OSError as exc:
+            if not want:
+                self.state = SESSION_CLOSED
+                self.error = "反连端口自动分配失败: %s" % exc
+                raise AgentError(self.error)
+            try:
+                listener = AgentListener(self.bind, 0, on_agent=self._on_agent,
+                                         on_log=self.on_log,
+                                         accept_timeout=self.accept_timeout,
+                                         loop=self.loop).start()
+            except OSError as exc2:
+                self.state = SESSION_CLOSED
+                self.error = "反连端口 %d 不可用: %s" % (want, exc2)
+                raise AgentError(self.error)
+            self.on_log("反连端口 %d 被占用，本次改用 %d"
+                        % (want, listener.port), "warn")
+            return listener
+
+    def _serve_http(self, want, script, extra):
+        """起脚本服务：同样的回退规则（手填 → 系统端口 → 失败）。"""
+        try:
+            return ScriptServer(self.bind, want, script, self.script_path,
+                                extra_paths=extra, on_log=self._srv_log).start()
+        except OSError as exc:
+            if not want:
+                self.stop()
+                self.state = SESSION_CLOSED
+                self.error = "脚本 HTTP 端口自动分配失败: %s" % exc
+                raise AgentError(self.error)
+            try:
+                srv = ScriptServer(self.bind, 0, script, self.script_path,
+                                   extra_paths=extra, on_log=self._srv_log).start()
+            except OSError as exc2:
+                self.stop()
+                self.state = SESSION_CLOSED
+                self.error = "脚本 HTTP 端口 %d 不可用: %s" % (want, exc2)
+                raise AgentError(self.error)
+            self.on_log("脚本 HTTP 端口 %d 被占用，本次改用 %d"
+                        % (want, srv.port), "warn")
+            return srv
 
     def cmd3(self, srv_ip):
         """按当前模式生成在目标机拉起 Agent 的命令行。"""
@@ -163,7 +180,6 @@ class AgentSession(object):
         if close_agent and self.agent is not None:
             try:
                 self.agent.bye()
-                self.agent.close()
             except Exception:
                 pass
         self.agent = None
@@ -177,3 +193,8 @@ class AgentSession(object):
         self.script_srv = None
         if self.state != SESSION_CLOSED:
             self.state = SESSION_CLOSED
+
+
+__all__ = ["AgentSession", "SESSION_CLOSED", "SESSION_IDLE", "SESSION_ONLINE",
+           "SESSION_WAITING"]
+

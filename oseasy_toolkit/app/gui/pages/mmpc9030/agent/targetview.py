@@ -28,8 +28,13 @@ from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import FilesPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.log import LogPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.overview import OverviewPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.pagetabs import BG_BAR, PageTabs
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.xfer import XferMixin
 from oseasy_toolkit.config import ui
+from oseasy_toolkit.features.agent.templates import RECONNECT_S
 from oseasy_toolkit.features.udp import mmpc9030 as S
+
+#: 日志里提示「脚本多久回来一次」，与目标端脚本里的常量保持同一来源
+RECONNECT_HINT = RECONNECT_S
 
 
 #: 单个目标的状态机；左侧目标列表按它显示文字与颜色
@@ -98,7 +103,7 @@ def stop_with_timeout(label, fn, log, timeout=2.0):
     return True
 
 
-class TargetView(ttk.Frame):
+class TargetView(XferMixin, ttk.Frame):
     """一个目标的完整工作区（页签 + 日志 + 进度 + 连接）。
 
     对上面（AgentPanel）暴露：
@@ -155,10 +160,12 @@ class TargetView(ttk.Frame):
 
     @property
     def busy(self):
-        """是否占用着一份连接或一次投放（用于「还能不能投下一个」的判断）。"""
-        if self._deploying or self.online:
-            return True
-        return self.session is not None and bool(self.session.running)
+        """是否占用着一份连接或一次投放（用于「还能不能投下一个」的判断）。
+
+        1.29.0 起 session 指向**共享通道**（所有目标同一个），它的 running 不能
+        代表「这个目标被占用」，所以只按本目标的投放/在线状态判断。
+        """
+        return bool(self._deploying or self.online)
 
     def _set_state(self, state, text=None, colour=None):
         self.state = state
@@ -388,12 +395,23 @@ class TargetView(ttk.Frame):
         on_error 可选：文件浏览页要自己把失败原因显示在它那一行灰字上，只写会话
         日志用户看不到；不传就退回默认的「写日志」。
         """
+        self._busy_ops = getattr(self, "_busy_ops", 0) + 1
+
+        def finished(result=None, error=None):
+            self._busy_ops = max(0, getattr(self, "_busy_ops", 1) - 1)
+            if error is not None:
+                failed(error)
+                return
+            if on_done is not None:
+                on_done(result)
+
         def failed(exc):
             self.alog("失败: %s" % exc, "err")
             if on_error is not None:
                 on_error(exc)
 
-        self.app.bg.submit(fn, on_done=on_done, on_error=failed)
+        self.app.bg.submit(fn, on_done=finished,
+                           on_error=lambda exc: finished(None, exc))
 
     def ask(self, title, prompt, initial=""):
         return self.panel.ask(title, prompt, initial=initial)
@@ -401,65 +419,14 @@ class TargetView(ttk.Frame):
     def confirm(self, text):
         return self.panel.confirm(text)
 
-    def xfer_start(self, text):
-        self._xfer_busy = True
-        self._cancel_xfer_hide()
-        self.prog.configure(value=0)
-        self.lbl_xfer.config(text=text + " …")
-        self.prog.grid()
-        self.lbl_xfer.grid()
-
-    def progress(self, done, total):
-        pct = 0 if not total else int(done * 100.0 / total)
-        text = "%s / %s" % (S.natural_size(done), S.natural_size(total))
-        self.app.bg.post(lambda: (self.prog.configure(value=pct),
-                                  self.lbl_xfer.config(
-                                      text="传输中 %d%%  %s" % (pct, text))))
-
-    def xfer_done(self, text):
-        self._xfer_busy = False
-        self.prog.configure(value=100)
-        self.lbl_xfer.config(text=text)
-        self.alog(text, "done")
-        self._schedule_xfer_hide()
-
-    def _schedule_xfer_hide(self):
-        """完成后延迟收起进度条：立刻消失会让人看不见结果，久留又白占一行。"""
-        self._cancel_xfer_hide()
-        try:
-            from oseasy_toolkit.features.preferences import timing
-            delay = timing.get_int("patch.progress_hide_ms")
-        except Exception:            # noqa: BLE001 - 偏好读不到就用一个保守值
-            delay = 2500
-        try:
-            self._xfer_hide_id = self.app.after(delay, self._xfer_hide)
-        except tk.TclError:
-            self._xfer_hide_id = None
-
-    def _cancel_xfer_hide(self):
-        if self._xfer_hide_id is not None:
-            try:
-                self.app.after_cancel(self._xfer_hide_id)
-            except Exception:        # noqa: BLE001
-                pass
-            self._xfer_hide_id = None
-
-    def _xfer_hide(self):
-        self._xfer_hide_id = None
-        if self._xfer_busy:
-            return                   # 又开始了新的传输：别把新进度条收掉
-        try:
-            self.prog.grid_remove()
-            self.lbl_xfer.grid_remove()
-        except tk.TclError:
-            pass
-
     # ============================================================ 投放与连接
     def deploy(self, plan):
-        """按面板给的 plan 起服务端并下发 UDP 投放命令。
+        """投放：向目标机 9030 发 killallproc，让它把共享通道的脚本跑起来。
 
-        plan 的键：host / ip / http / rev / wait / mode / interp / py_exe /
-        ps_fallback。端口 0 表示自动挑选。
+        plan 的键：host / ip / wait / mode / interp / py_exe / ps_fallback。
+        端口不在这里挑了：1.29.0 起所有目标共用一个脚本服务与一个反连端口
+        （见 features/agent/hub.py）——否则脚本重连的地址每次都不同，「断线后自己
+        回来」就永远等不到。
         """
         if self._deploying:
             self.alog("正在投放中，请等待或点「取消」", "warn")
@@ -479,43 +446,37 @@ class TargetView(ttk.Frame):
         else:
             self.alog("目标端模式：powershell", "info")
 
+        # 共享通道必须在**主线程**里取：ensure_hub 要读端口配置（Tk 变量）。
+        # 后台线程只负责起服务与发 UDP，不碰任何 Tk 对象。
+        try:
+            hub = self.panel.ensure_hub()
+        except Exception as exc:          # noqa: BLE001 - 起不来就按投放失败处理
+            self._deploy_failed(exc)
+            return False
+
         def work():
-            sess = S.AgentSession(bind="0.0.0.0", http_port=plan["http"],
-                                  rev_port=plan["rev"],
-                                  accept_timeout=plan["wait"],
-                                  on_log=self.alog, on_agent=self._agent_ready,
-                                  mode=plan["mode"], interp=plan["interp"],
-                                  py_exe=plan["py_exe"],
-                                  ps_fallback=bool(plan["ps_fallback"]))
-            ports = sess.start(plan["ip"])
-            cmd3 = sess.cmd3(plan["ip"])
+            ports = hub.start(plan["ip"])
+            cmd3 = hub.cmd3(plan["ip"], mode=plan["mode"],
+                            interp=plan["interp"], py_exe=plan["py_exe"],
+                            ps_fallback=bool(plan["ps_fallback"]))
             # 把真正下发的命令行写进日志：解释器/路径/兜底是否成型一眼可见
             self.alog("下发命令：%s" % cmd3, "dim")
             res = S.deploy_agent_cmd3(plan["host"], cmd3)
-            return sess, ports, res, plan
+            return ports, res, plan
 
         self.app.bg.submit(work, on_done=self._deploy_sent,
                            on_error=self._deploy_error)
         return True
 
     def _deploy_sent(self, payload):
-        sess, ports, res, plan = payload
+        ports, res, plan = payload
         if self._cancelled:
-            # 取消发生在投放途中：刚建好的服务端立刻回收，不再改界面
-            self.app.bg.submit(
-                sess.stop, on_done=lambda _r: None,
-                on_error=lambda e: self.alog("回收投放服务失败: %s" % e, "err"))
+            self.alog("投放已取消：共享通道仍在监听，目标机脚本回来时不会被自动接入",
+                      "warn")
             return
-        self.session = sess
-        # 同步连接的固定端口若被别的目标占着，free_port 会静默换一个；这里明说，
-        # 否则用户会以为「我填了 8080，为什么目标是去连 39411」。
-        for key, name in (("http", "脚本 HTTP"), ("rev", "反连")):
-            want = int(plan.get(key) or 0)
-            if want and want != ports[key]:
-                self.alog("%s 端口 %d 已被占用，本次改用 %d"
-                          % (name, want, ports[key]), "warn")
+        self.session = self.panel.hub
         self._actual_ports = (ports["http"], ports["rev"])
-        self.alog("服务就绪：脚本 HTTP %d / 反连 %d"
+        self.alog("共享通道：脚本 HTTP %d / 反连 %d（所有目标共用）"
                   % (ports["http"], ports["rev"]), "info")
         # 发送侧的结论：目标 9030 没监听 / 目标不可达时，反连永远不会来，
         # 这里立刻判失败。必须和「等待超时」分开——超时要等满 max(10, wait)
@@ -525,7 +486,7 @@ class TargetView(ttk.Frame):
             kind = res.get("kind") or ""
             short = {"refused": "9030 未监听",
                      "unreach": "目标不可达"}.get(kind, "投递失败")
-            self._deploy_failed(blocker, release=True, short=short)
+            self._deploy_failed(blocker, short=short)
             return
         self._deploying = False
         self.panel._sync_row(self)
@@ -539,30 +500,23 @@ class TargetView(ttk.Frame):
         self._start_countdown(ports["rev"], plan["wait"])
 
     def _deploy_error(self, exc):
-        """投放链路上抛出的异常（建服务失败、生成命令失败…）：判失败并回收。"""
-        self._deploy_failed(exc, release=True)
+        """投放链路上抛出的异常（起共享通道失败、生成命令失败…）：判失败。"""
+        self._deploy_failed(exc)
 
-    def _deploy_failed(self, exc, release=False, short="投递失败"):
+    def _deploy_failed(self, exc, short="投递失败"):
         """投放失败：立刻收尾，绝不再等反连（等待只在「确实发出去了」时才成立）。
 
-        release=True 时把刚建好的脚本/反连服务一起回收：「发不出去」「9030 没
-        监听」这类失败重试也用不上它们，留着只是白占端口。
+        注意不要停共享通道：它是所有目标共用的，停掉等于把所有在线目标的监听一起拔了。
+        目标端脚本连不上时会自己保活重试，与这里的失败互不影响。
         """
         self._deploying = False
         self._watch_stop.set()          # 万一起了倒计时：立刻停
+        self._actual_ports = None
         self._set_state(STATE_FAILED, "● " + short, COLOUR_BAD)
         self.overview_page.set_offline(short)
         self.alog("投放失败: %s" % exc, "err")
         self.panel.note("目标 %s %s" % (self.label(), exc), "err")
         self.panel._refresh_buttons()
-        if not release:
-            return
-        session, self.session = self.session, None
-        self._actual_ports = None
-        if session is not None:
-            self.app.bg.submit(
-                session.stop, on_done=lambda _r: None,
-                on_error=lambda e: self.alog("回收投放服务失败: %s" % e, "err"))
 
     def _start_countdown(self, rev_port, limit):
         """倒计时线程：目标回连成功或超时就退出（常驻 1s 轮询，不占 CPU）。"""
@@ -588,7 +542,8 @@ class TargetView(ttk.Frame):
         self._set_state(STATE_TIMEOUT, "● 反连超时", COLOUR_BAD)
         self.overview_page.set_offline("反连超时")
         self.alog("等待反连超时：检查目标是否能访问本机端口、PowerShell 是否被策略拦截；"
-                  "可选中该目标再点「投放 Agent」重试", "err")
+                  "目标端脚本若已跑起来，它会每 %ds 重试一次，连上会自动弹窗" % RECONNECT_HINT,
+                  "err")
         self.panel.note("目标 %s 等待反连超时" % self.label(), "err")
         self.panel._refresh_buttons()
 
@@ -636,18 +591,45 @@ class TargetView(ttk.Frame):
                 agent = self.agent
                 if agent is None:
                     return
+                if getattr(self, "_busy_ops", 0):
+                    # 代理正忙（EXEC 长命令 / 大文件传输）：PS 版 EXEC 没有目标端
+                    # 超时，这时发 PING 只会排在它后面，等成超时就被误判成掉线。
+                    # 跳过这一轮，下一轮（5 秒后）再探。
+                    continue
                 if not agent.ping(3.0):
                     self.app.bg.post(self._on_lost)
                     return
         threading.Thread(target=loop, name="agent-watch", daemon=True).start()
 
     def _on_lost(self):
-        self._set_state(STATE_LOST, "● 连接已断开", COLOUR_BAD)
-        self.overview_page.set_offline("连接已断开")
-        self.alog("Agent 心跳失败，连接已断开（可重新投放）", "err")
-        self.panel.note("目标 %s 心跳失败，连接已断开" % self.label(), "warn")
+        """心跳失败：**不撤监听、不发 BYE**，目标端脚本会自己重连回来。
+
+        这是「异常断开」与「主动断开」的分界：异常断开时脚本必须继续活着，
+        否则目标关机/工具箱闪退之后就再也没有人能发起恢复。
+        """
+        self._set_state(STATE_LOST, "● 已断开（等待脚本重连）", COLOUR_BAD)
+        self.overview_page.set_offline("已断开（等待重连）")
+        self.alog("连接断开：目标端脚本仍在运行，会每 %ds 自动重连；"
+                  "重连上会弹窗询问是否恢复。若要彻底清理，点「断开」发退出指令"
+                  % RECONNECT_HINT, "warn")
+        self.panel.note("目标 %s 连接断开，等待脚本自己回来" % self.label(), "warn")
         self.agent = None
         self.panel._refresh_buttons()
+
+    def attach(self, agent):
+        """把一条（可能来自恢复的）连接接到本目标上，并沿用原有状态栏。"""
+        if agent is None:
+            return False
+        old = self.agent
+        self.agent = agent
+        self.session = self.panel.hub
+        if old is not None and old is not agent:
+            try:
+                old.close()             # 旧连接可能只是半死：直接关，不发 BYE
+            except Exception:
+                pass
+        self._on_online()
+        return True
 
     def cancel_deploy(self):
         """取消投放：停倒计时、标记取消，服务端由 _deploy_sent 或这里回收。"""
@@ -655,19 +637,15 @@ class TargetView(ttk.Frame):
         self._deploying = False
         # 取消途中才建好的会话由 _deploy_sent 回收（R37 竞态）
         self._cancelled = True
-        session, self.session = self.session, None
+        self.session = None
         self._set_state(STATE_CANCELLED, "● 已取消", COLOUR_GREY)
         self.overview_page.set_offline("已取消")
-        self.alog("已取消投放并关闭本地服务", "warn")
+        # 共享通道是所有目标共用的，取消一次投放不能把它关掉
+        self.alog("已取消本次投放（共享通道保持监听）", "warn")
         self.panel._refresh_buttons()
-        if session is not None:
-            # session.stop() 是串行关多个服务（0.5s 轮询），不能放主线程
-            self.app.bg.submit(
-                session.stop, on_done=lambda _r: None,
-                on_error=lambda e: self.alog("关闭投放服务失败: %s" % e, "err"))
 
     def disconnect(self):
-        """断开这个目标（R37）。
+        """主动断开（1.29.0）：发 BYE 让目标端脚本清理痕迹并退出。
 
         串行关 listener + 两个 HTTP 服务端（shutdown 轮询 0.5s）会冻结界面
         0.5-1.5 秒：主线程只收引用并切 UI，真正的关闭丢到后台线程，_closing 防
@@ -688,20 +666,26 @@ class TargetView(ttk.Frame):
 
         def work():
             if agent is not None:
+                # BYE = 主动断开：目标端脚本回 BYEOK 后清理自身痕迹并退出
+                ok = False
                 try:
-                    agent.bye()
+                    ok = agent.bye()
                 except Exception as exc:      # noqa: BLE001
                     self.alog("发送退出指令失败: %s" % exc, "warn")
                 try:
                     agent.close()
                 except Exception as exc:      # noqa: BLE001
                     self.alog("关闭 Agent 连接失败: %s" % exc, "err")
-            if session is not None:
-                session.stop(close_agent=False)
-            return True
+                return ok
+            return None
 
-        def done(_r):
+        def done(replied):
             self._closing = False
+            if replied:
+                self.alog("目标端已确认退出并清理脚本", "done")
+            elif replied is not None:
+                self.alog("目标端没有回 BYEOK（老版本脚本）：连接已关闭，但脚本可能仍在"
+                          "目标机重连。若它回来，可以再点「断开」或直接忽略", "warn")
             self.panel._refresh_buttons()
 
         def failed(exc):
@@ -723,21 +707,19 @@ class TargetView(ttk.Frame):
         self._closing = True
         self._watch_stop.set()
         self._deploying = False
-        agent, session = self.agent, self.session
+        agent = self.agent
         self.agent = None
         self.session = None
 
         if agent is not None:
             def close_agent():
+                # 正常关闭工具箱 = 主动断开：发 BYE，脚本清理后退出；
+                # 异常退出（任务管理器结束/闪退）根本走不到这里，脚本会保活重连。
                 try:
-                    agent.bye()
+                    agent.bye(wait=1.0)
                 finally:
                     agent.close()
             stop_with_timeout("目标 %s 的连接" % self.label(), close_agent,
-                              self._log_direct)
-        if session is not None:
-            stop_with_timeout("目标 %s 的会话" % self.label(),
-                              lambda: session.stop(close_agent=False),
                               self._log_direct)
 
 

@@ -35,7 +35,7 @@ def test_agent_channel():
 
     # 端口挑选：三个端口互不相同且都能 bind
     ports = A.pick_ports(18080, 18444)
-    assert len(set(ports.values())) == 3, ports
+    assert len(set(ports.values())) == 2, ports
     for port in ports.values():
         s = socket.socket()
         try:
@@ -109,7 +109,7 @@ def test_agent_session():
         assert sess.http_port == ports["http"] > 0, ports
         assert sess.rev_port == ports["rev"] > 0, ports
         # 回传端口是幽灵端口（无生产者），已从 AgentSession 删除；键位保留为 0
-        assert ports["exfil"] == 0, ports
+        assert "exfil" not in ports, ports   # 1.29.0：幽灵端口已删除
         assert len({ports["http"], ports["rev"]}) == 2, ports
         assert logs and "服务就绪" in logs[-1], logs
         # 脚本服务真的可访问

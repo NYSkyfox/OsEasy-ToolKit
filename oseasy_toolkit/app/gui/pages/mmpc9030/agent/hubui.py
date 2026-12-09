@@ -1,0 +1,184 @@
+# -*- coding: utf-8 -*-
+"""共享通道与恢复（GUI 侧 mixin）：connection 的来处、恢复弹窗、一键连接全部。
+
+为什么单独一层：这三件事都属于「多目标 + 断线后自己回来」这套编排，与「谁来投放、
+参数怎么存」无关。AgentPanel 只当宿主（提供 app / log / alog / note / v_auth /
+form / _targets / _new_target / _pick_deploy_target / confirm / _refresh_buttons）。
+
+宿主必须提供：app / log / alog / note / v_auth / form / hub / _targets /
+_new_target / _select_target / _pick_deploy_target / confirm / _refresh_buttons。
+"""
+from __future__ import annotations
+
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetview import STATE_CANCELLED
+from oseasy_toolkit.config import agent as agent_cfg
+from oseasy_toolkit.config import limits
+from oseasy_toolkit.features.agent.hub import AgentHub
+from oseasy_toolkit.features.scan import scan as scan_lan
+
+
+class HubMixin(object):
+    """共享投放通道：创建、路由回连、恢复确认、一键连接全部。"""
+
+    def _hub_ports(self):
+        """共享通道用哪一对端口。
+
+        默认就用配置里的 8080 / 4444，而不用随机端口：目标端脚本把端口写死在内存里，
+        异常断开后它只会重连这个端口。端口每次变，「工具箱重启后等它自己回来」就永远
+        等不到。用户勾了「自动端口」也一样给这对默认值——它表示「不必手填」，
+        不代表「每次换一个」。
+        """
+        ports = self.form.ports() or {}
+        http = int(ports.get("http") or 0) or int(agent_cfg.HTTP_PORT_DEFAULT)
+        rev = int(ports.get("rev") or 0) or int(agent_cfg.REV_PORT_DEFAULT)
+        return http, rev
+
+    def ensure_hub(self):
+        """懒创建共享通道（第一次投放时起，之后一直用到面板销毁）。"""
+        if self.hub is None:
+            http, rev = self._hub_ports()
+            self.hub = AgentHub(bind="0.0.0.0", http_port=http, rev_port=rev,
+                                accept_timeout=120, on_log=self.alog,
+                                on_agent=self._on_hub_agent,
+                                on_error=lambda exc: self.note(
+                                    "共享通道异常：%s" % exc, "err"))
+        return self.hub
+
+    def _on_hub_agent(self, agent):
+        """共享通道收到一条回连（accept 线程）：切回主线程再决定归属。"""
+        self.app.bg.post(lambda: self._route_agent(agent))
+
+    def _find_view_for(self, agent):
+        """按 greeting 里的主机名（其次按对端 IP）找已有目标。"""
+        host = (getattr(agent, "host", "") or "").strip().lower()
+        peer = ""
+        if getattr(agent, "peer", None):
+            peer = str(agent.peer[0])
+        for one in self._targets:
+            if host and (one.host or "").strip().lower() == host:
+                return one
+        for one in self._targets:
+            if peer and (one.host or "") == peer:
+                return one
+        return None
+
+    def _agent_label(self, agent):
+        info = getattr(agent, "greeting_info", None) or {}
+        return info.get("host") or (agent.peer[0] if agent.peer else "未知目标")
+
+    def _reject_agent(self, agent, label):
+        """用户拒绝恢复/接入 = 主动断开：通知目标端清理痕迹后退出。"""
+        self.alog("已拒绝 %s，通知目标端退出并清理脚本" % label, "warn")
+
+        def work():
+            try:
+                return agent.bye()
+            except Exception as exc:      # noqa: BLE001
+                self.alog("通知 %s 退出失败：%s" % (label, exc), "err")
+                return False
+
+        self.app.bg.submit(work, on_done=lambda ok: self.alog(
+            "目标端已确认清理退出" if ok else "目标端未确认（老脚本），连接已关闭",
+            "done" if ok else "warn"))
+
+    def _route_agent(self, agent):
+        """把一条回连分配到目标：已在线的直接替换，断过的弹窗问恢复，陌生的问接入。"""
+        label = self._agent_label(agent)
+        info = getattr(agent, "greeting_info", {}) or {}
+        note = info.get("note") or getattr(agent, "greeting", "") or ""
+        view = self._find_view_for(agent)
+        if view is not None and view.online:
+            # 同一目标又来一条（重复投放 / 脚本重连得很快）：静默替换，不打扰用户
+            view.attach(agent)
+            self.alog("%s 建立了新连接，已替换旧连接" % label, "info")
+            return
+        if view is not None:
+            question = "\n".join([
+                "目标 %s 请求恢复连接：" % label,
+                note,
+                "",
+                "是否恢复？",
+                "",
+                "选「否」= 主动断开：目标端脚本会退出并清理自身痕迹。",
+            ])
+            if not self.confirm(question):
+                view._set_state(STATE_CANCELLED, "● 已拒绝恢复", "#666666")
+                self._reject_agent(agent, label)
+                return
+            view.attach(agent)
+            self.alog("已恢复与 %s 的连接（%s）" % (label, note), "done")
+            return
+        # 工具箱里没有这个目标的记录（常见于工具箱异常退出后重启）
+        question = "\n".join([
+            "目标 %s 请求接入（工具箱里没有它的记录）：" % label,
+            note,
+            "",
+            "是否接入？",
+            "",
+            "选「否」会通知它退出并清理脚本。",
+        ])
+        if not self.confirm(question):
+            self._reject_agent(agent, label)
+            return
+        hosts = [one for one in self._targets if not one.busy and not one.host]
+        view = hosts[0] if hosts else self._new_target(label)
+        view.host = label
+        self._select_target(view.iid, force=True)
+        view.attach(agent)
+        self.alog("已接入 %s（%s）" % (label, note), "done")
+
+    # ======================================================== 一键连接全部
+    def deploy_all(self):
+        """一键连接全部：扫当前局域网 9030 在线设备，逐台投放并等待回连。
+
+        复用 9030 命令页的扫描（features/scan，mode=udp9030）：只认「9030 有应答」
+        的机器——那正是能执行 killallproc 的机器，别的证据（ICMP/ARP）投不进去。
+        """
+        if not self.v_auth.get():
+            self.log.log("一键连接需勾选「已获授权」", "err")
+            return
+        if self._batch_active:
+            self.log.log("一键连接已经在跑了，等它结束", "warn")
+            return
+        self._batch_active = True
+        self.log.log("开始扫描局域网（9030 寻呼），找可以投放的机器…", "info")
+        self._refresh_buttons()
+
+        def work():
+            return scan_lan(mode="udp9030")
+
+        def done(rows):
+            self._batch_active = False
+            self._refresh_buttons()
+            hosts = [rec["ip"] for rec in (rows or [])
+                     if "mmpc" in (rec.get("evidence") or [])]
+            if not hosts:
+                self.log.log("没有扫到 9030 在线的设备：确认目标机 MMPC 服务在跑、"
+                             "本机与目标同网段", "err")
+                return
+            limit = limits.AGENT_MAX_TARGETS
+            busy = len([one for one in self._targets if one.busy])
+            room = max(0, limit - busy)
+            if len(hosts) > room:
+                self.log.log("扫到 %d 台，但同时在线的目标上限是 %d（已有 %d 台），"
+                             "本次只投前 %d 台" % (len(hosts), limit, busy, room), "warn")
+                hosts = hosts[:room]
+            if not hosts:
+                return
+            plan = self.form.profile()
+            plan["ip"] = self.app.local_ip()
+            self.form.remember()
+            self.log.log("开始向 %d 台设备投放 Agent：%s"
+                         % (len(hosts), "、".join(hosts)), "info")
+            for host in hosts:
+                view = self._pick_deploy_target(host)
+                view.deploy(dict(plan, host=host))
+            self._refresh_buttons()
+
+        def failed(exc):
+            self._batch_active = False
+            self._refresh_buttons()
+            self.log.log("扫描失败：%s" % exc, "err")
+
+        self.app.bg.submit(work, on_done=done, on_error=failed)
+

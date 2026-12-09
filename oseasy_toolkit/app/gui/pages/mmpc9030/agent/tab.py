@@ -31,17 +31,22 @@ from oseasy_toolkit.config import limits
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.cmd import PRESETS
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.deployform import DeployForm
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.elevui import ElevMixin
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.hubui import HubMixin
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.facade import CurrentTargetFacade
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.probeui import ProbeMixin
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetlist import TargetList
-from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetview import (STATE_TEXT,
-                                                                    TargetView)
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetview import (
+    STATE_CANCELLED, STATE_TEXT, TargetView)
 #: 只做为替换点 re-export：回归测试把 tab.PyProbe 换成「立刻返回」的替身，
 #: ProbeMixin 通过 _probe_factory() 取实现，因此替换继续生效。
 from oseasy_toolkit.features.agent.probe import PyProbe  # noqa: F401
+from oseasy_toolkit.features.agent.hub import AgentHub
+from oseasy_toolkit.features.scan import scan as scan_lan
+from oseasy_toolkit.config import agent as agent_cfg
 
 
-class AgentPanel(ElevMixin, CurrentTargetFacade, ProbeMixin, ttk.Frame):
+class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
+                 ttk.Frame):
     """SYSTEM Agent 面板：可以同时投多个目标，列表里点一行切换工作区。
 
     装配层（Mmpc9030Tab）注入三项共享依赖：
@@ -63,6 +68,9 @@ class AgentPanel(ElevMixin, CurrentTargetFacade, ProbeMixin, ttk.Frame):
         self._targets = []          # [TargetView]，按创建顺序
         self._seq = 0
         self._view = None           # 当前显示的目标
+        #: 共享投放通道（1.29.0）：所有目标共用一个脚本服务与一个反连端口
+        self.hub = None
+        self._batch_active = False
         self._build()
 
     # ================================================================ 装配
@@ -90,26 +98,30 @@ class AgentPanel(ElevMixin, CurrentTargetFacade, ProbeMixin, ttk.Frame):
         self.e_ahost.bind("<Return>", lambda _e: self.deploy())
         self.btn_deploy = ttk.Button(bar, text="投放 Agent", command=self.deploy)
         self.btn_deploy.grid(row=0, column=2, padx=(6, 0))
+        # 一键连接全部：扫 9030 在线设备 → 逐台投放（1.29.0）
+        self.btn_deploy_all = ttk.Button(bar, text="一键连接全部", width=12,
+                                         command=self.deploy_all)
+        self.btn_deploy_all.grid(row=0, column=3, padx=(4, 0))
         self.btn_cancel = ttk.Button(bar, text="取消", width=6,
                                      command=self.cancel_deploy, state="disabled")
-        self.btn_cancel.grid(row=0, column=3, padx=(4, 0))
+        self.btn_cancel.grid(row=0, column=4, padx=(4, 0))
         self.btn_bye = ttk.Button(bar, text="断开当前", width=9,
                                   command=self.disconnect, state="disabled")
-        self.btn_bye.grid(row=0, column=4, padx=(4, 0))
+        self.btn_bye.grid(row=0, column=5, padx=(4, 0))
         self.btn_cancel.grid_remove()      # 平时不占位
         # 提权自检：只读地取身份/管理员/SYSTEM/构建号，并给出 CVE-2026-69451 判定
         self.btn_elev = ttk.Button(bar, text="提权自检", width=10,
                                    command=self.elev_check)
-        self.btn_elev.grid(row=0, column=5, padx=(4, 0))
+        self.btn_elev.grid(row=0, column=6, padx=(4, 0))
         # 借 CVE-2026-69451 的 PoC 把一条命令提到 SYSTEM（需要 tools/payloads/ 里有 PoC）
         self.btn_elev_run = ttk.Button(bar, text="SYSTEM 执行", width=11,
                                        command=self.elev_run)
-        self.btn_elev_run.grid(row=0, column=6, padx=(4, 0))
+        self.btn_elev_run.grid(row=0, column=7, padx=(4, 0))
         self.lbl_state = ttk.Label(bar, text="● 未连接", foreground="#666666")
-        self.lbl_state.grid(row=0, column=7, padx=(12, 0), sticky="w")
+        self.lbl_state.grid(row=0, column=8, padx=(12, 0), sticky="w")
         ttk.Checkbutton(bar, text="已获授权", variable=self.v_auth).grid(
-            row=0, column=8, padx=(12, 0))
-        bar.columnconfigure(7, weight=1)
+            row=0, column=9, padx=(12, 0))
+        bar.columnconfigure(8, weight=1)
 
     def _build_workspace(self):
         """主区：左侧目标列表 + 右侧工作区栈（每目标一个 TargetView）。"""
@@ -187,12 +199,14 @@ class AgentPanel(ElevMixin, CurrentTargetFacade, ProbeMixin, ttk.Frame):
     def _refresh_buttons(self):
         view = self._view
         deploying = bool(view is not None and view._deploying)
-        connected = bool(view is not None
-                         and (view.online or view.session is not None))
+        # session 现在指向共享通道（所有目标同一个），不能再用它代表「这个目标已连」
+        connected = bool(view is not None and (view.online or view._deploying))
         self._show_cancel(deploying)
         try:
             self.btn_cancel.config(state="normal" if deploying else "disabled")
             self.btn_bye.config(state="normal" if connected else "disabled")
+            self.btn_deploy_all.config(
+                state="disabled" if self._batch_active else "normal")
         except tk.TclError:
             pass
 
@@ -373,12 +387,23 @@ class AgentPanel(ElevMixin, CurrentTargetFacade, ProbeMixin, ttk.Frame):
 
     # ================================================================ 退出
     def shutdown(self):
-        """退出钩子（R36）：逐个停掉目标的连接、会话服务与心跳线程。"""
+        """退出钩子：先让每个目标发 BYE（脚本清理退出），再关共享通道。
+
+        正常关闭工具箱走这里：目标端脚本收到 BYE 后会删掉自己（内存执行则直接退出）。
+        异常退出（任务管理器结束/闪退）根本走不到这里，脚本保活并继续重连，
+        下次打开工具箱时由它主动敲门。
+        """
         for one in list(self._targets):
             try:
                 one.shutdown()
             except Exception:          # noqa: BLE001 - 退出流程不因单点失败中断
                 pass
+        if self.hub is not None:
+            try:
+                self.hub.stop()
+            except Exception:          # noqa: BLE001
+                pass
+            self.hub = None
 
 
 __all__ = ["AgentPanel"]

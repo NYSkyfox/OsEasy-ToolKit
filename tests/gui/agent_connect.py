@@ -482,9 +482,10 @@ def run(app):
                          % (_view.state, _view.state_text))
         assert "9030" in _view.state_text, _view.state_text
         assert _dt < 6, "失败结论用了 %.1fs（是不是又在等反连？）" % _dt
-        # 端口不能白占着：会话服务必须被回收
-        pump_until(app, lambda: _view.session is None, 5)
-        assert _view.session is None, "投放失败后没有回收会话服务"
+        # 1.29.0：服务端是所有目标共用的共享通道，投放失败**不能**把它关掉
+        # （关掉等于把所有在线目标的监听一起拔了），只要求没有进入倒计时。
+        assert _view.session is panel.hub, "失败后应仍指向共享通道"
+        assert panel.hub is not None and panel.hub.running, "共享通道被误关了"
         _dump2 = _view.log_page.panel.dump()
         assert "没有监听" in _dump2 and "MMPC" in _dump2, _dump2[-600:]
     finally:
@@ -492,3 +493,97 @@ def run(app):
         if _view is not None and _view in panel._targets:
             panel._remove_target(_view)
         pump(app, 0.1)
+
+    # ---- 断线后脚本自己回来：弹窗问是否恢复；拒绝 = 主动断开（发 BYE 清理）----
+    from fixtures.fake_agent import TINY_PNG
+
+    class _Stub(object):
+        """冒充一条从共享通道回连的 Agent（只提供界面会用到的那几个方法）。"""
+
+        def __init__(self, host="PC-RECOVER"):
+            self.host = host
+            self.greeting = "HELLO LAB\student|1|" + host
+            self.greeting_info = {"note": "LAB\student|1|" + host,
+                                  "host": host, "version": 3, "user": "LAB\student"}
+            self.peer = ("10.0.0.9", 50000)
+            self.byed = 0
+            self.closed = 0
+            self.alive = True
+
+        def bye(self, wait=1.5):
+            self.byed += 1
+            return True
+
+        def close(self):
+            self.closed += 1
+
+        def ping(self, timeout=3.0):
+            return True
+
+        def info(self):
+            return ["LAB\\student", "1", self.host, "Windows 10 Pro"]
+
+        def pwd(self):
+            return "C:\\"
+
+        def shot(self):
+            return TINY_PNG
+
+    _rec = panel._new_target("PC-RECOVER")
+    _rec._set_state("lost", "● 已断开（等待脚本重连）", "#b00020")
+    _saved_confirm = panel.confirm
+    try:
+        _st = _Stub()
+        panel.confirm = lambda text: True          # 接受恢复
+        panel._route_agent(_st)
+        pump(app, 0.6)
+        assert _rec.online and _rec.agent is _st, "接受恢复后没接上"
+        assert "已连接" in _rec.state_text, _rec.state_text
+
+        # 再断一次，这次拒绝：必须发 BYE（= 通知目标端清理退出）
+        _rec._on_lost()
+        pump(app, 0.2)
+        _st2 = _Stub()
+        panel.confirm = lambda text: False
+        panel._route_agent(_st2)
+        pump(app, 0.6)
+        assert _st2.byed == 1, "拒绝恢复没有发 BYE（脚本会一直重连）"
+        assert _rec.state == "cancelled", _rec.state
+    finally:
+        panel.confirm = _saved_confirm
+        if _rec in panel._targets:
+            panel._remove_target(_rec)
+        pump(app, 0.1)
+
+    # ---- 一键连接全部：扫 9030 在线设备 → 逐台投放 ----
+    # 一键连接全部在 HubMixin 里（1.29.0 从 tab.py 拆出）：补丁要打在真正用它的模块上
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent import hubui as _atab2
+    _saved_scan = _atab2.scan_lan
+    _saved_dep2 = _S9030.deploy_agent_cmd3
+    _deployed = []
+
+    def _fake_scan(mode="udp9030", **kw):
+        return [{"ip": "10.9.0.11", "evidence": ["mmpc"], "mmpc": "vdi"},
+                {"ip": "10.9.0.12", "evidence": ["mmpc", "liss"], "mmpc": "vdi"},
+                {"ip": "10.9.0.13", "evidence": ["icmp"]}]     # 只有 ICMP：不能投
+
+    _atab2.scan_lan = _fake_scan
+    _S9030.deploy_agent_cmd3 = lambda host, cmd3, **kw: (
+        _deployed.append(host) or
+        {"host": host, "port": 9030, "sent": True, "replies": [], "cmd3": cmd3,
+         "kind": "refused", "error": "refused"})
+    try:
+        atab.v_auth.set(True)
+        panel.deploy_all()
+        pump_until(app, lambda: len(_deployed) >= 2, 15)
+        assert sorted(_deployed) == ["10.9.0.11", "10.9.0.12"], _deployed
+        _hosts = sorted(one.host for one in panel._targets if one.host)
+        for want in ("10.9.0.11", "10.9.0.12"):
+            assert want in _hosts, _hosts
+    finally:
+        _atab2.scan_lan = _saved_scan
+        _S9030.deploy_agent_cmd3 = _saved_dep2
+        for one in list(panel._targets):
+            if one.host in ("10.9.0.11", "10.9.0.12") and one in panel._targets:
+                panel._remove_target(one)
+        pump(app, 0.2)

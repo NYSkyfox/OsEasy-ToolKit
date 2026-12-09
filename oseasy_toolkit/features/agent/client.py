@@ -12,6 +12,10 @@ from oseasy_toolkit.features.agent.paths import remote_join, split_path
 CHUNK = 49152
 UP_CHUNK = 3072
 
+#: 单个 blob 的字符数上限（total 由服务端给，不能无脑信）。512 MB 远大于任何截图/文件分片，
+#: 放在这里只是防止畸形应答把内存吃光。
+MAX_BLOB_CHARS = 512 * 1024 * 1024
+
 #: 递归下载的最大目录深度：给 junction / 符号链接兜底，避免远端配出环时无限展开
 MAX_DEPTH = 64
 
@@ -39,6 +43,12 @@ class Agent(object):
         self.reader = sock.makefile("rb")
         self.lock = threading.RLock()
         self.greeting = ""
+        #: greeting 的结构化版本（listener.parse_greeting 填；单独 new 出来时为空）
+        self.greeting_info = {}
+        #: 目标机主机名（从 greeting 里取；路由与恢复提示都靠它）
+        self.host = ""
+        #: 协议版本：3 = 带版本握手；1 = 老脚本（只保证最早那批命令）
+        self.version = 0
         self.peer = None
         self.alive = True
         self.last_ping = 0.0
@@ -88,6 +98,10 @@ class Agent(object):
         if len(parts) < 2 or parts[0] != tag + "B":
             raise AgentError("非预期应答: %r" % head)
         total = int(parts[1])
+        if total < 0 or total > MAX_BLOB_CHARS:
+            # 畸形/恶意应答：宁可断开，也不要把内存交给对方决定
+            self.close()
+            raise AgentError("应答长度异常: %r" % head)
         buf, got = [], 0
         while got < total:
             chunk = self._line()
@@ -280,7 +294,12 @@ class Agent(object):
                 while True:
                     if cancel is not None and cancel.is_set():
                         self._send("DONE")
-                        self._line()
+                        try:
+                            self._line()
+                        except Exception:
+                            pass
+                        # 取消也要收尾：否则目标机留一个截断的上传文件
+                        self._cleanup_remote(remote_path)
                         raise AgentError("已取消")
                     chunk = fh.read(UP_CHUNK)
                     if not chunk:
@@ -293,11 +312,15 @@ class Agent(object):
             line = self._line()
         if not line.startswith("PUTOK "):
             raise AgentError("上传失败: %r" % line)
-        got = int(line.split(" ", 1)[1])
+        try:
+            got = int(line.split(" ", 1)[1])
+        except (IndexError, ValueError):
+            got = -1
         if got != size:
-            # 协议没有删除命令：远端残留的半截文件只能靠人清理，错误里给路径提示
-            raise AgentError("上传不完整：远端 %d / 本地 %d 字节（远端路径 %s，"
-                             "协议无删除命令，请手动清理）"
+            # 1.29.0：目标端在分片损坏时会自己删半成品；字节数对不上（服务端提前收尾）
+            # 时客户端再补一次 RM，尽力不把残文件留在别人机器上。
+            self._cleanup_remote(remote_path)
+            raise AgentError("上传不完整：远端 %d / 本地 %d 字节（远端路径 %s，已尝试清理）"
                              % (got, size, remote_path))
         return got
 
@@ -403,10 +426,39 @@ class Agent(object):
         self.last_skipped = skipped
         return count, done
 
-    def bye(self):
+    def bye(self, wait=1.5):
+        """主动断开：发 BYE，等目标端回 BYEOK 再关连接。
+
+        为什么一定要等确认：**只有 BYE 才算「主动断开」**，目标端凭它清理痕迹
+        （内存执行没有文件可删）并退出；收不到 BYE 的连接断开属于异常断开（断网、
+        目标关机、工具箱被结束），脚本会继续保活重连。等不到 BYEOK 时按老版本处理，
+        直接关掉即可，不要卡住调用方。
+        """
+        ok = False
         try:
             with self.lock:
                 self._send("BYE")
+                if wait and self.sock is not None:
+                    old = self.sock.gettimeout()
+                    try:
+                        self.sock.settimeout(float(wait))
+                        ok = self._line().startswith("BYEOK")
+                    except Exception:
+                        ok = False
+                    finally:
+                        try:
+                            self.sock.settimeout(old)
+                        except Exception:
+                            pass
+        except Exception:
+            ok = False
+        self.close()
+        return ok
+
+    def _cleanup_remote(self, path):
+        """尽力删掉远端半成品（上传失败/取消时用）。删不掉静默：真正要报的是传输错误。"""
+        try:
+            self.op("RM", path)
         except Exception:
             pass
 

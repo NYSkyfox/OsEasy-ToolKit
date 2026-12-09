@@ -50,6 +50,11 @@ def run(app):
 
     _real_agent = files.host.agent
     files.host.agent = _FakeDirAgent()
+    # 列表还没加载过时 _cur_path 是空的，_synced_path() 会拒绝操作（这是产品行为，
+    # 为的是「别按列表里的旧路径去删新目录下的同名文件」）。这里显式给一个已同步目录。
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import norm_remote
+    files.v_remote_path.set("C:/Windows")
+    files._cur_path = norm_remote(files.v_remote_path.get())
     _askdir = filedialog.askdirectory
     filedialog.askdirectory = lambda **_k: tempfile.mkdtemp(prefix="oseasy_dl_")
     try:

@@ -256,4 +256,6 @@ class FakeAgent(object):
         return True
 
     def _cmd_bye(self, _rest):
+        # 1.29.0：主动断开要先回 BYEOK，客户端据此确认「脚本已收到并会清理退出」
+        self._writeline("BYEOK")
         return False
