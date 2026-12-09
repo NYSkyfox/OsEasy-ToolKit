@@ -14,6 +14,7 @@ from oseasy_toolkit.app.cli.capture import cmd_capture
 from oseasy_toolkit.app.cli.teacher9003 import cmd_student, cmd_teacher, cmd_zero
 from oseasy_toolkit.app.cli.teacherfind import cmd_find_teacher
 from oseasy_toolkit.app.cli.unlock import cmd_unlock
+from oseasy_toolkit.app.cli.remote import cmd_remote_run
 
 
 def _add_target_args(parser, default_port, default_timeout):
@@ -308,5 +309,10 @@ def build_parser():
     ul.add_argument("--stop-on-error", action="store_true", help="第一个失败就停")
     ul.add_argument("--json", action="store_true", help="输出 JSON")
     ul.set_defaults(func=cmd_unlock)
+
+    rr = sub.add_parser("remote-run", help="在目标机上执行一条工具箱 CLI 任务（远端执行落地端）")
+    rr.add_argument("task", help="任务 JSON 路径")
+    rr.add_argument("--out", default=None, help="结果 JSON 路径（默认与任务同目录）")
+    rr.set_defaults(func=cmd_remote_run)
 
     return p

@@ -8,7 +8,14 @@ from tkinter import messagebox
 
 
 def confirm(app, text):
-    """是/否确认框。"""
+    """是/否确认框。
+
+    长文本（ARP 一次 100+ 台、解锁批量项等）必须走可滚动窗口：messagebox 会把整段
+    平铺，高度不受控，确认按钮会被顶到屏幕外，用户只能盲按回车（现场反馈）。
+    """
+    from oseasy_toolkit.app.gui.shell import longdialog
+    if longdialog.is_long(text):
+        return longdialog.ask_long(app, "确认", text)
     return messagebox.askyesno("确认", text, parent=app)
 
 

@@ -249,7 +249,12 @@ class ArpTab(ttk.Frame):
 
     def _confirm_text(self, plan):
         lines = [plan.get("summary", ""), ""]
-        lines.extend(plan.get("steps") or [])
+        # 一次选 100+ 台时把每一步都列出来会把确认框顶出屏幕（现场反馈）。
+        # 只列前 8 步 + 总数，完整清单留在页面的计划表里。
+        steps = list(plan.get("steps") or [])
+        lines.extend(steps[:8])
+        if len(steps) > 8:
+            lines.append("…共 %d 步（完整清单见左侧计划表）" % len(steps))
         lines.append("")
         lines.append(plan.get("restore_hint", ""))
         if plan.get("forward"):

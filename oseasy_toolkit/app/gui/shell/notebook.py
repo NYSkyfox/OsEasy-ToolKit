@@ -45,7 +45,14 @@ def tab_class(cls_name):
 
 
 def build_tabs(app):
-    """建 Notebook 与占位页；页签类都不导入，等 materialize() 再说。"""
+    """建 Notebook 与占位页；页签类都不导入，等 materialize() 再说。
+
+    1.30.0：页签上面多一条「执行方」栏（本机/远端）。它是全局姿态，所以放在
+    所有页面之外，页面自己不感知它。
+    """
+    from oseasy_toolkit.app.gui.shell.globalbar import GlobalBar
+    app.globalbar = GlobalBar(app, app)
+    app.globalbar.pack(side="top", fill="x", padx=4, pady=(4, 0))
     nb = ttk.Notebook(app)
     nb.pack(fill="both", expand=True, padx=4, pady=(4, 0))
     app.nb = nb

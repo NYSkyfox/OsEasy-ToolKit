@@ -61,6 +61,17 @@ class ToolKitApp(tk.Tk):
         log.mark("退出钩子 / 模态看门狗", indent=1)
         log.end()
 
+    # ---- 执行方（本机 / 远端） ------------------------------------------
+    @property
+    def executor(self):
+        """全局执行方：顶部栏切换它，页面通过它把动作发到本机或远端。"""
+        ex = self.__dict__.get("_executor")
+        if ex is None:
+            from oseasy_toolkit.features.remote.executor import Executor
+            ex = Executor(self)
+            self.__dict__["_executor"] = ex
+        return ex
+
     # ---- 按需建页签 ----------------------------------------------------
     def materialize(self, attr):
         """把某个占位页换成真页（已建则原样返回）。位置、标题、索引都不变。"""

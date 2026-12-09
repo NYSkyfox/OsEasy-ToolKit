@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+import shlex
+import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent import AgentPanel
@@ -47,6 +49,82 @@ class RemoteTab(ttk.Frame):
                                       auth_var=self.v_auth,
                                       initial_host=self._initial_host())
         self.agent_panel.pack(fill="both", expand=True)
+        self._build_runbox()
+
+    # ------------------------------------------------------- 远端执行（1.30.0）
+    def _build_runbox(self):
+        """执行一条工具箱 CLI：跑在哪由**顶部全局执行方**决定。
+
+        这是远端执行的第一版入口：页面上任何功能的 CLI 都能在这里直接跑，
+        不用等它逐个接进按钮（页面接入按 ROADMAP 分批做）。
+        """
+        box = ttk.LabelFrame(self, text="执行工具箱 CLI（按顶部「执行方」）",
+                             padding=4)
+        box.pack(fill="x", pady=(6, 0))
+        self.runbox = box
+        line = ttk.Frame(box)
+        line.pack(fill="x")
+        self.v_argv = tk.StringVar(value="unlock --status --json")
+        ttk.Label(line, text="main.py").pack(side="left")
+        self.e_argv = ttk.Entry(line, textvariable=self.v_argv)
+        self.e_argv.pack(side="left", fill="x", expand=True, padx=(4, 6))
+        self.e_argv.bind("<Return>", lambda _e: self.run_cli())
+        self.btn_run = ttk.Button(line, text="执行", width=6, command=self.run_cli)
+        self.btn_run.pack(side="left")
+        self.lbl_where = ttk.Label(line, text="", foreground="#666666")
+        self.lbl_where.pack(side="left", padx=(8, 0))
+        self.out = tk.Text(box, height=6, wrap="none", font=("Consolas", 9),
+                           background="#0c0c0c", foreground="#d4d4d4",
+                           insertbackground="#ffffff", bd=0)
+        self.out.pack(fill="both", expand=True, pady=(4, 0))
+        self._sync_where()
+
+    def _sync_where(self):
+        ex = getattr(self.app, "executor", None)
+        if ex is None:
+            return
+        try:
+            self.lbl_where.config(text="→ " + ex.describe(),
+                                  foreground="#b26a00" if ex.remote else "#666666")
+        except tk.TclError:
+            pass
+
+    def run_cli(self):
+        """把输入框里的参数交给执行方（本机或远端），结果写进下面的输出区。"""
+        argv = shlex.split(self.v_argv.get() or "")
+        if not argv:
+            return
+        nl = chr(10)          # 用 chr(10) 而不是转义：本文件曾被补丁脚本写坏过两次
+        ex = self.app.executor
+        self._sync_where()
+        self.btn_run.configure(state="disabled")
+        self._append("[%s] main.py %s" % (ex.describe(), " ".join(argv)) + nl)
+
+        def done(res):
+            self.btn_run.configure(state="normal")
+            self._sync_where()
+            head = "rc=%s · %s ms · %s" % (res.get("rc"), res.get("elapsed_ms"),
+                                           res.get("where") or "")
+            self._append(head + nl)
+            out = (res.get("stdout") or "").strip()
+            err = (res.get("stderr") or "").strip()
+            if out:
+                self._append(out + nl)
+            if err:
+                self._append("[stderr] " + err + nl)
+
+        def failed(exc):
+            self.btn_run.configure(state="normal")
+            self._append("[失败] %s" % exc + nl)
+
+        self.app.bg.submit(lambda: ex.run(argv), on_done=done, on_error=failed)
+
+    def _append(self, text):
+        try:
+            self.out.insert("end", text)
+            self.out.see("end")
+        except tk.TclError:
+            pass
 
     # ------------------------------------------------------------------ 依赖
     def _initial_host(self):

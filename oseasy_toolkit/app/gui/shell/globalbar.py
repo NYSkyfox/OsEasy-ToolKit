@@ -1,0 +1,112 @@
+# -*- coding: utf-8 -*-
+"""顶部全局执行方栏（1.30.0）：本机 / 远端单设备单选。
+
+为什么放在页签**上面**：执行方是全局姿态，不是某一页的设置。任何页面执行动作前，
+都应该能一眼看到「我现在操作的是哪台机器」——这是整套远端执行的安全底线。
+
+设备列表来自「远程控制」页已连接的 Agent（单选，多选留到后期）。列表长度不可控
+（一次连 100+ 台也正常），所以用下拉而不是平铺；页面没建过就不刷新，避免为了
+一个空列表把远程控制页拉起来。
+"""
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk
+
+#: 刷新周期（毫秒）：连接/断开由面板维护，这里只做低成本轮询
+TICK_MS = 3000
+
+
+class GlobalBar(ttk.Frame):
+    """执行方栏：单选（本机/远端）+ 远端设备下拉 + 状态说明。"""
+
+    def __init__(self, parent, app):
+        ttk.Frame.__init__(self, parent, padding=(6, 3))
+        self.app = app
+        self._map = {}
+        self.v_mode = tk.StringVar(value="local")
+        self.v_dev = tk.StringVar(value="")
+        self._build()
+        self.refresh()
+        self.after(TICK_MS, self._tick)
+
+    def _build(self):
+        ttk.Label(self, text="执行方").pack(side="left")
+        ttk.Radiobutton(self, text="本机", value="local", variable=self.v_mode,
+                        command=self._changed).pack(side="left", padx=(6, 0))
+        self.rb_remote = ttk.Radiobutton(self, text="远端", value="remote",
+                                         variable=self.v_mode,
+                                         command=self._changed)
+        self.rb_remote.pack(side="left", padx=(2, 0))
+        self.cb = ttk.Combobox(self, textvariable=self.v_dev, state="disabled",
+                               width=26, values=())
+        self.cb.pack(side="left", padx=(8, 4))
+        self.cb.bind("<<ComboboxSelected>>", lambda _e: self._changed())
+        self.btn_refresh = ttk.Button(self, text="刷新", width=6,
+                                      command=self.refresh)
+        self.btn_refresh.pack(side="left")
+        self.lbl = ttk.Label(self, text="", foreground="#666666")
+        self.lbl.pack(side="left", padx=(10, 0))
+
+    # ------------------------------------------------------------------ 设备
+    def devices(self):
+        """已连接的远端目标（不建页：没打开过远程控制页就是空列表）。"""
+        tab = self.app.built_page("remote")
+        panel = getattr(tab, "agent_panel", None) if tab is not None else None
+        out = []
+        for view in getattr(panel, "_targets", None) or []:
+            if getattr(view, "online", False):
+                out.append(view)
+        return out
+
+    def refresh(self):
+        views = self.devices()
+        labels, mapping = [], {}
+        for view in views:
+            name = (view.host or "?") + "（" + (view.ports_text() or "-") + "）"
+            labels.append(name)
+            mapping[name] = view
+        self._map = mapping
+        try:
+            self.cb.configure(values=labels,
+                              state="readonly" if labels else "disabled")
+            if labels and self.v_dev.get() not in mapping:
+                self.v_dev.set(labels[0])
+            elif not labels:
+                self.v_dev.set("")
+        except tk.TclError:
+            return
+        self._changed(quiet=True)
+        return labels
+
+    def _tick(self):
+        if not self.winfo_exists():
+            return
+        self.refresh()
+        self.after(TICK_MS, self._tick)
+
+    # ------------------------------------------------------------------ 切换
+    def _changed(self, quiet=False):
+        ex = self.app.executor
+        remote = self.v_mode.get() == "remote"
+        view = self._map.get(self.v_dev.get())
+        if remote and view is not None:
+            ex.set_remote(view.agent, view.host)
+            self._say("之后的动作在 %s 上执行" % (view.host or "远端"), "#b26a00")
+        else:
+            ex.clear()
+            if remote and not quiet:
+                self._say("还没有已连接的目标：先在「远程控制」页投放 Agent", "#b00020")
+            else:
+                self._say("", "#666666")
+        return ex.describe()
+
+    def _say(self, text, colour):
+        try:
+            self.lbl.config(text=text, foreground=colour)
+        except tk.TclError:
+            pass
+
+
+__all__ = ["GlobalBar", "TICK_MS"]
+
