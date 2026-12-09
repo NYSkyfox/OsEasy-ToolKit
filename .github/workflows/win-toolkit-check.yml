@@ -30,8 +30,14 @@ jobs:
         run: python tests/win_check.py --only arch
       - name: 未定义名
         run: python tests/win_check.py --only undefined
-      - name: 远端任务与部署包
+      - name: 远端任务执行
         run: python tests/win_check.py --only remote-task
+      - name: 部署包内容
+        run: python tests/win_check.py --only remote-bundle
+      - name: 执行方·本机
+        run: python tests/win_check.py --only remote-local
+      - name: 执行方·远端（假目标机）
+        run: python tests/win_check.py --only remote-agent
       - name: main.py remote-run 实跑
         run: python tests/win_check.py --only remote-cli
 

@@ -115,12 +115,25 @@ def _load_remote_cases():
     return mod
 
 
-def check_remote():
+def _remote_case(name):
     R = _load_remote_cases()
-    R.test_remote_task_roundtrip()
-    R.test_remote_bundle_contents()
-    R.test_remote_executor_local()
-    R.test_remote_executor_over_agent()
+    getattr(R, name)()
+
+
+def check_remote_task():
+    _remote_case("test_remote_task_roundtrip")
+
+
+def check_remote_bundle():
+    _remote_case("test_remote_bundle_contents")
+
+
+def check_remote_local():
+    _remote_case("test_remote_executor_local")
+
+
+def check_remote_agent():
+    _remote_case("test_remote_executor_over_agent")
 
 
 def check_remote_run_cli():
@@ -146,7 +159,10 @@ STEPS = (
     ("selftest", check_selftest),
     ("arch", check_arch),
     ("undefined", check_undefined),
-    ("remote-task", check_remote),
+    ("remote-task", check_remote_task),
+    ("remote-bundle", check_remote_bundle),
+    ("remote-local", check_remote_local),
+    ("remote-agent", check_remote_agent),
     ("remote-cli", check_remote_run_cli),
 )
 
