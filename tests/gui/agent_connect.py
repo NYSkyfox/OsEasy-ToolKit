@@ -529,7 +529,8 @@ def run(app):
         def shot(self):
             return TINY_PNG
 
-    _rec = panel._new_target("PC-RECOVER")
+    # 路由按**对端 IP**匹配（1.30.2），所以目标 host 用 IP，计算机名只当别名
+    _rec = panel._new_target("10.0.0.9")
     _rec._set_state("lost", "● 已断开（等待脚本重连）", "#b00020")
     _saved_confirm = panel.confirm
     try:
@@ -549,6 +550,28 @@ def run(app):
         pump(app, 0.6)
         assert _st2.byed == 1, "拒绝恢复没有发 BYE（脚本会一直重连）"
         assert _rec.state == "cancelled", _rec.state
+
+        # ---- 首次回连必须静默接上：那是正常握手，不是恢复请求 ----
+        _first = panel._new_target("10.9.1.5")
+        _first._expect_agent = True
+        _first._set_state("waiting", "● 等待反连…", "#b26a00")
+        _st3 = _Stub("PC-FIRST")
+        _st3.peer = ("10.9.1.5", 51000)
+        _calls = {"n": 0}
+
+        def _no_confirm(text):
+            _calls["n"] += 1
+            return True
+
+        panel.confirm = _no_confirm
+        panel._route_agent(_st3)
+        pump(app, 0.4)
+        assert _calls["n"] == 0, "首次回连弹了窗（不该弹）"
+        assert _first.online and _first.agent is _st3, "首次回连没有静默接上"
+        if _first in panel._targets:
+            panel._remove_target(_first)
+        panel.confirm = lambda text: False
+        pump(app, 0.1)
     finally:
         panel.confirm = _saved_confirm
         if _rec in panel._targets:
@@ -563,9 +586,13 @@ def run(app):
     _deployed = []
 
     def _fake_scan(mode="udp9030", **kw):
-        return [{"ip": "10.9.0.11", "evidence": ["mmpc"], "mmpc": "vdi"},
+        rows = [{"ip": "10.9.0.11", "evidence": ["mmpc"], "mmpc": "vdi"},
                 {"ip": "10.9.0.12", "evidence": ["mmpc", "liss"], "mmpc": "vdi"},
                 {"ip": "10.9.0.13", "evidence": ["icmp"]}]     # 只有 ICMP：不能投
+        # 再加 10 台 9030 在线，验证「不被 8 台上限截断」（1.30.2 现场 bug）
+        rows.extend({"ip": "10.9.0.%d" % n, "evidence": ["mmpc"], "mmpc": "vdi"}
+                    for n in range(20, 30))
+        return rows
 
     _atab2.scan_lan = _fake_scan
     _S9030.deploy_agent_cmd3 = lambda host, cmd3, **kw: (
@@ -575,15 +602,18 @@ def run(app):
     try:
         atab.v_auth.set(True)
         panel.deploy_all()
-        pump_until(app, lambda: len(_deployed) >= 2, 15)
-        assert sorted(_deployed) == ["10.9.0.11", "10.9.0.12"], _deployed
+        _want = 12          # 2 台 + 10 台（只有 ICMP 的那台不投）
+        pump_until(app, lambda: len(set(_deployed)) >= _want, 40)
+        assert len(set(_deployed)) == _want, (_want, sorted(set(_deployed)))
         _hosts = sorted(one.host for one in panel._targets if one.host)
-        for want in ("10.9.0.11", "10.9.0.12"):
-            assert want in _hosts, _hosts
+        for n in list(range(11, 13)) + list(range(20, 30)):
+            want = "10.9.0.%d" % n
+            assert want in _hosts, (want, _hosts)
+        assert "10.9.0.13" not in _hosts, "只有 ICMP 的机器不该被投"
     finally:
         _atab2.scan_lan = _saved_scan
         _S9030.deploy_agent_cmd3 = _saved_dep2
         for one in list(panel._targets):
-            if one.host in ("10.9.0.11", "10.9.0.12") and one in panel._targets:
+            if (one.host or "").startswith("10.9.0.") and one in panel._targets:
                 panel._remove_target(one)
         pump(app, 0.2)

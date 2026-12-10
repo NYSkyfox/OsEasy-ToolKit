@@ -255,7 +255,9 @@ class AgentListener(object):
         """读首包、造 Agent；畸形握手也只记一句日志，不丢连接。"""
         greeting = b""
         try:
-            conn.settimeout(5.0)
+            # 首包只需要读一行 HELLO：2 秒足够。上百台同时回连时 accept 线程是串行
+            # 读首包的，5 秒会让后面的机器排队几十秒（1.30.2）。
+            conn.settimeout(2.0)
             greeting = conn.recv(4096)
         except OSError:
             pass

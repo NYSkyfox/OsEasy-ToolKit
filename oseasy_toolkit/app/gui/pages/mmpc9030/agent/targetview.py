@@ -159,6 +159,12 @@ class TargetView(XferMixin, ttk.Frame):
         return self.agent is not None and getattr(self.agent, "alive", True)
 
     @property
+    def accepts_first_contact(self):
+        """还在等本次投放的首次回连（这时静默接上，不弹窗）。"""
+        return bool(getattr(self, "_expect_agent", False)) and (
+            self._deploying or self.state in (STATE_DEPLOYING, STATE_WAITING))
+
+    @property
     def busy(self):
         """是否占用着一份连接或一次投放（用于「还能不能投下一个」的判断）。
 
@@ -435,6 +441,9 @@ class TargetView(XferMixin, ttk.Frame):
         self._local_ip = plan["ip"]
         self._deploying = True
         self._cancelled = False
+        #: 本次投放还在等「第一次回连」。首次回连必须静默接上，不能弹窗 ——
+        #: 弹窗只属于「异常断开之后目标机自己敲门」（1.30.2 修）。
+        self._expect_agent = True
         self._actual_ports = None
         self._set_state(STATE_DEPLOYING, "● 投放中…", COLOUR_WAIT)
         self.overview_page.set_pending("投放中…")
@@ -510,6 +519,7 @@ class TargetView(XferMixin, ttk.Frame):
         目标端脚本连不上时会自己保活重试，与这里的失败互不影响。
         """
         self._deploying = False
+        self._expect_agent = False
         self._watch_stop.set()          # 万一起了倒计时：立刻停
         self._actual_ports = None
         self._set_state(STATE_FAILED, "● " + short, COLOUR_BAD)
@@ -539,6 +549,7 @@ class TargetView(XferMixin, ttk.Frame):
 
     def _deploy_timeout(self):
         self._deploying = False
+        self._expect_agent = False
         self._set_state(STATE_TIMEOUT, "● 反连超时", COLOUR_BAD)
         self.overview_page.set_offline("反连超时")
         self.alog("等待反连超时：检查目标是否能访问本机端口、PowerShell 是否被策略拦截；"
@@ -609,6 +620,7 @@ class TargetView(XferMixin, ttk.Frame):
         """
         self._set_state(STATE_LOST, "● 已断开（等待脚本重连）", COLOUR_BAD)
         self.overview_page.set_offline("已断开（等待重连）")
+        self._expect_agent = False
         self.alog("连接断开：目标端脚本仍在运行，会每 %ds 自动重连；"
                   "重连上会弹窗询问是否恢复。若要彻底清理，点「断开」发退出指令"
                   % RECONNECT_HINT, "warn")
@@ -620,6 +632,11 @@ class TargetView(XferMixin, ttk.Frame):
         """把一条（可能来自恢复的）连接接到本目标上，并沿用原有状态栏。"""
         if agent is None:
             return False
+        self._expect_agent = False
+        # 目标机自报的计算机名留一份：它下次用主机名敲门时也认得出（IP 变了也不丢）
+        name = (getattr(agent, "host", "") or "").strip()
+        if name:
+            self.host_name = name
         old = self.agent
         self.agent = agent
         self.session = self.panel.hub
@@ -637,6 +654,7 @@ class TargetView(XferMixin, ttk.Frame):
         self._deploying = False
         # 取消途中才建好的会话由 _deploy_sent 回收（R37 竞态）
         self._cancelled = True
+        self._expect_agent = False
         self.session = None
         self._set_state(STATE_CANCELLED, "● 已取消", COLOUR_GREY)
         self.overview_page.set_offline("已取消")

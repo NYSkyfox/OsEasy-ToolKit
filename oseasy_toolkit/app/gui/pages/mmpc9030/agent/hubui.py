@@ -16,6 +16,9 @@ from oseasy_toolkit.config import limits
 from oseasy_toolkit.features.agent.hub import AgentHub
 from oseasy_toolkit.features.scan import scan as scan_lan
 
+#: 一键连接全部时每多少台让界面刷一次（只影响刷新手感，不影响投递总数）
+DEPLOY_BATCH = 8
+
 
 class HubMixin(object):
     """共享投放通道：创建、路由回连、恢复确认、一键连接全部。"""
@@ -49,16 +52,21 @@ class HubMixin(object):
         self.app.bg.post(lambda: self._route_agent(agent))
 
     def _find_view_for(self, agent):
-        """按 greeting 里的主机名（其次按对端 IP）找已有目标。"""
-        host = (getattr(agent, "host", "") or "").strip().lower()
+        """找这条回连属于哪个目标：**先按对端 IP**，再按目标机自报的计算机名。
+
+        为什么 IP 优先：目标列表里填的是 IP（用户输入/扫描结果），而 greeting 里是
+        COMPUTERNAME。以前先比名字，于是每台首次回连都匹配不上、被当成「陌生目标」
+        弹窗（1.30.2 现场问题）。
+        """
         peer = ""
         if getattr(agent, "peer", None):
-            peer = str(agent.peer[0])
+            peer = str(agent.peer[0]).strip()
+        name = (getattr(agent, "host", "") or "").strip().lower()
         for one in self._targets:
-            if host and (one.host or "").strip().lower() == host:
+            if peer and (one.host or "").strip() == peer:
                 return one
         for one in self._targets:
-            if peer and (one.host or "") == peer:
+            if name and (getattr(one, "host_name", "") or "").strip().lower() == name:
                 return one
         return None
 
@@ -91,6 +99,13 @@ class HubMixin(object):
             # 同一目标又来一条（重复投放 / 脚本重连得很快）：静默替换，不打扰用户
             view.attach(agent)
             self.alog("%s 建立了新连接，已替换旧连接" % label, "info")
+            return
+        if view is not None and view.accepts_first_contact:
+            # 我们刚投出去的机器第一次连回来：这是**正常握手**，不是恢复请求。
+            # 这里绝不能弹窗：弹窗会阻塞主线程，一关窗还会发 BYE 把脚本踢掉
+            # （1.30.2 现场“点了一堆确认、最后全部等待回连”就是这么来的）。
+            view.attach(agent)
+            self.alog("%s 已回连（%s）" % (view.host or label, note), "done")
             return
         if view is not None:
             question = "\n".join([
@@ -156,23 +171,13 @@ class HubMixin(object):
                 self.log.log("没有扫到 9030 在线的设备：确认目标机 MMPC 服务在跑、"
                              "本机与目标同网段", "err")
                 return
-            limit = limits.AGENT_MAX_TARGETS
-            busy = len([one for one in self._targets if one.busy])
-            room = max(0, limit - busy)
-            if len(hosts) > room:
-                self.log.log("扫到 %d 台，但同时在线的目标上限是 %d（已有 %d 台），"
-                             "本次只投前 %d 台" % (len(hosts), limit, busy, room), "warn")
-                hosts = hosts[:room]
-            if not hosts:
-                return
+            # 一键连接全部**不受** AGENT_MAX_TARGETS 约束：那个上限只用于「手工一台台
+            # 投」的提示。扫到多少台就投多少台（1.30.2：现场只建出 7 台就是被它截断的）。
             plan = self.form.profile()
             plan["ip"] = self.app.local_ip()
             self.form.remember()
-            self.log.log("开始向 %d 台设备投放 Agent：%s"
-                         % (len(hosts), "、".join(hosts)), "info")
-            for host in hosts:
-                view = self._pick_deploy_target(host)
-                view.deploy(dict(plan, host=host))
+            self.log.log("开始向 %d 台设备投放 Agent…" % len(hosts), "info")
+            self._deploy_batch(hosts, plan)
             self._refresh_buttons()
 
         def failed(exc):
@@ -181,4 +186,29 @@ class HubMixin(object):
             self.log.log("扫描失败：%s" % exc, "err")
 
         self.app.bg.submit(work, on_done=done, on_error=failed)
+
+    def _deploy_batch(self, hosts, plan):
+        """把扫到的目标全部投出去（顺序执行，每 8 台让界面刷一次）。
+
+        为什么不用 after() 续跑：定时器一旦因为某台目标构造失败而断链，后面的机器就
+        永远收不到投放指令 —— 现场「点了连接全部只出来七八台」正是这么来的。这里逐台
+        兜异常，保证每台都被尝试一次。
+        """
+        sent = 0
+        failed = 0
+        for host in list(hosts):
+            try:
+                view = self._pick_deploy_target(host)
+                view.deploy(dict(plan, host=host))
+                sent += 1
+            except Exception as exc:          # noqa: BLE001 - 单台失败不拖垮整批
+                failed += 1
+                self.log.log("投放 %s 失败：%s" % (host, exc), "err")
+            if sent and sent % DEPLOY_BATCH == 0:
+                try:
+                    self.update_idletasks()   # 让新建的目标行画出来，避免「假死」观感
+                except Exception:              # noqa: BLE001
+                    pass
+        self.log.log("投放指令已全部发出：%d 台%s，等待回连…"
+                     % (sent, "（%d 台失败）" % failed if failed else ""), "info")
 

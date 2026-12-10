@@ -108,3 +108,23 @@ def test_bye_handshake_and_cleanup():
     assert got and got[0] == b"BYE", got
     listener.stop()
 
+
+
+def test_hub_start_is_idempotent():
+    """并发 start() 不许重建端口：否则先建好的监听被第二个线程关掉，脚本全连不上。"""
+    import threading as _th
+    hub = AgentHub(bind="127.0.0.1", on_agent=lambda a: None)
+    try:
+        first = hub.start("127.0.0.1")
+        results = []
+        threads = [_th.Thread(target=lambda: results.append(hub.start("127.0.0.1")))
+                   for _ in range(8)]
+        for one in threads:
+            one.start()
+        for one in threads:
+            one.join(10)
+        assert len(results) == 8, len(results)
+        assert all(one == first for one in results), (first, results)
+        assert hub.ports() == first and hub.running
+    finally:
+        hub.stop()
