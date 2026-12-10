@@ -222,6 +222,8 @@ class MountTab(ttk.Frame):
         self.log("已复制 %d 行日志到剪贴板" % (text.count(chr(10)) + 1), "done")
 
     def mount(self):
+        if self.app.remote_ask('挂载网络驱动器', 'mount --host 10.13.0.5 --drive Z:'):
+            return
         key = self.v_method.get()
         target = self.v_target.get().strip()
         self.service.agent = self._agent()

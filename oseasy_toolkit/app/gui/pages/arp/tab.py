@@ -178,6 +178,8 @@ class ArpTab(ttk.Frame):
 
     # ---- 动作 ----------------------------------------------------------
     def dry(self):
+        if self.app.remote_ask('ARP 试运行/扫描', 'arp scan --cidr 192.168.1.0/24'):
+            return
         plan = self._plan or {}
         if not plan.get("ok"):
             self.log("还不能试运行：" + "；".join(plan.get("problems") or ["计划无效"]),
@@ -196,6 +198,8 @@ class ArpTab(ttk.Frame):
         self.log("只是构造，没发出去。确认无误再点「开始投毒」。", "dim")
 
     def start(self):
+        if self.app.remote_ask('ARP 投毒', 'arp poison --targets 192.168.1.10 --gateway 192.168.1.1'):
+            return
         if self._poisoning:
             self.log("已经在投毒中，先点「停止」", "warn")
             return

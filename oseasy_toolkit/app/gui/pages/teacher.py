@@ -123,6 +123,8 @@ class TeacherTab(ttk.Frame):
 
     # ---- 控制 ----------------------------------------------------------
     def start(self):
+        if self.app.remote_ask('9003 教师端', 'teacher --port 9003'):
+            return
         if self.server and self.server.running:
             self.log.log("已在运行", "warn")
             return

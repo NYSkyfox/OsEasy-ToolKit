@@ -87,14 +87,22 @@ class PatchTab(ttk.Frame):
     def _apply_current(self):
         """只对表格里当前选中的那一行应用补丁。"""
         key = self.files.current_key()
-        if key:
-            self.files.apply_keys([key])
+        if not key:
+            return
+        if self.app.run_remote(["patch", "--dir", self.v_dir.get(), "--apply", key],
+                               on_log=self.log.log, label="应用补丁 %s" % key):
+            return
+        self.files.apply_keys([key])
 
     def _restore_current(self):
         """只对表格里当前选中的那一行从 .bak 还原。"""
         key = self.files.current_key()
-        if key:
-            self.files.restore_keys([key])
+        if not key:
+            return
+        if self.app.run_remote(["patch", "--dir", self.v_dir.get(), "--restore", key],
+                               on_log=self.log.log, label="还原补丁 %s" % key):
+            return
+        self.files.restore_keys([key])
 
     def _build_dir(self):
         top = ttk.LabelFrame(self, text="安装目录", padding=4)

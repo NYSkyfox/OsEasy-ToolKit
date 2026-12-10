@@ -283,11 +283,37 @@ class UdpBatchTab(ttk.Frame):
         self.app.bg.submit(work, on_done=done,
                            on_error=lambda exc: self.log.log("发送失败: %s" % exc, "err"))
 
+    def _remote_argv(self, hosts):
+        """把当前表单翻译成 CLI：9030 → mmpc，8045 → liss（1.32.0）。"""
+        cli = "mmpc" if int(self.port) == 9030 else "liss"
+        argv = [cli]
+        if len(hosts) == 1:
+            argv += ["--host", hosts[0]]
+        else:
+            argv += ["--targets", ",".join(hosts)]
+        try:
+            obj = self._current_obj()
+        except Exception:
+            obj = dict((k, v) for k, v in (self.current.get("fields") or {}))
+        argv += ["--type", str(obj.get("type") or self.current.get("type") or "")]
+        fields = dict((k, v) for k, v in obj.items()
+                      if k != "type" and v is not None and str(v) != "")
+        if fields:
+            argv += ["--json", json.dumps(fields, ensure_ascii=False)]
+        if self._want_reply():
+            argv += ["--reply"]
+        if len(hosts) > 1:
+            argv += ["--workers", str(self._batch_workers())]
+        return argv
+
     def send_current(self):
         if not self._guard(self.current.get("risk")):
             return
         host = self._first_target("单发")
         if host is None:
+            return
+        if self.app.run_remote(self._remote_argv([host]), on_log=self.log.log,
+                               label="%s → %s" % (self.current.get("type"), host)):
             return
         self._do_send(host)
 
@@ -309,6 +335,10 @@ class UdpBatchTab(ttk.Frame):
             return
         want = self._want_reply()
         workers = self._batch_workers()
+        if self.app.run_remote(self._remote_argv(targets), on_log=self.log.log,
+                               label="批量 %s → %d 台" % (self.current.get("type"),
+                                                         len(targets))):
+            return
         self._batch_t0 = time.time()
         self.log.log("批量发送：%d 个目标，并发 %d" % (len(targets), workers), "info")
 

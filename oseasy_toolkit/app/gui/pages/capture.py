@@ -180,6 +180,8 @@ class CaptureTab(ttk.Frame):
 
     # ---------------------------------------------------------------- 抓包控制
     def _start(self):
+        if self.app.remote_ask('抓包', 'capture --iface 1 --seconds 30'):
+            return
         if self.cap is not None and self.cap.running:
             self.log.log("抓包已经在运行", "warn")
             return

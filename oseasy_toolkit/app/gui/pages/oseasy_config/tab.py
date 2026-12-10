@@ -119,6 +119,8 @@ class OsConfigTab(ttk.Frame):
         self.service.refresh()
 
     def save(self):
+        if self.app.remote_ask('写 OsEasy 配置', 'osconfig --set channel=2'):
+            return
         """转发到配置子页保存；成功后刷新状态与服务信息。"""
         state = self.core.save()
         if state:

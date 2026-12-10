@@ -21,7 +21,8 @@ os.environ.setdefault("OSEASY_CACHE_DIR", tempfile.mkdtemp(prefix="oseasy_gui_ca
 
 from oseasy_toolkit.app.gui.app import ToolKitApp  # noqa: E402
 
-from gui import (advanced, agent_connect, agent_files, arp, basics,  # noqa: E402
+from gui import (advanced, agent_connect, agent_files, agent_remote, arp,  # noqa: E402
+                 basics,
                  capture, dpi, home, menu, mount, other, startup, tooltips, unlock)
 from gui._util import SAMPLE, pump, pump_until  # noqa: E402,F401
 
@@ -31,6 +32,7 @@ SCENES = (
     home.run,            # 首页：第一页签 / 后台回填 / 扫描教师机
     basics.run,          # 教师/学生、补丁树、9030 预览、内存 patch
     agent_connect.run,   # Agent 连接 + 1.26.0 布局 + PY 探测
+    agent_remote.run,    # 远端分流：页面动作发 CLI / 复杂参数走确认窗
     capture.run,         # 实时抓包
     advanced.run,        # 高级（崩溃载荷）
     dpi.run,             # DPI

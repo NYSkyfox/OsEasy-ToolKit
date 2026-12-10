@@ -72,6 +72,33 @@ class ToolKitApp(tk.Tk):
             self.__dict__["_executor"] = ex
         return ex
 
+    def run_remote(self, argv, on_log=None, on_done=None, label=""):
+        """页面用的一行分流：执行方是远端时把 argv 发过去并回日志，返回 True。
+
+        返回 False 表示「现在是本机模式，调用方继续走原有逻辑」——本机行为一点不变，
+        这是接远端时最重要的约束：不能为了远端功能改坏本机路径。
+        """
+        ex = self.executor
+        if not ex.remote:
+            return False
+        logger = on_log or (lambda text, tag="info": None)
+        if label:
+            logger("远端执行：%s" % label, "info")
+        ex.run_async(argv, on_log=logger, on_done=on_done)
+        return True
+
+    def remote_ask(self, title, argv_text, on_log=None):
+        """参数无法自动映射时的兜底：远端模式下弹出可编辑命令窗，返回 True。
+
+        本机模式返回 False（调用方继续走原来的本机逻辑）。这样「所有功能都能到远端」
+        与「本机行为一点不变」同时成立。
+        """
+        if not self.executor.remote:
+            return False
+        from oseasy_toolkit.app.gui.shell.remoteask import RemoteAskDialog
+        RemoteAskDialog(self, self, title, argv_text, on_log=on_log)
+        return True
+
     # ---- 按需建页签 ----------------------------------------------------
     def materialize(self, attr):
         """把某个占位页换成真页（已建则原样返回）。位置、标题、索引都不变。"""

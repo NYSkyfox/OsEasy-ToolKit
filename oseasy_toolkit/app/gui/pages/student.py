@@ -114,6 +114,8 @@ class StudentTab(ttk.Frame):
 
     # ---- 连接 ----------------------------------------------------------
     def connect(self):
+        if self.app.remote_ask('9003 学生端', 'student --server 127.0.0.1:9003'):
+            return
         if self.client or self._connecting:
             self.log.log("已连接" if self.client else "正在连接中…", "warn")
             return

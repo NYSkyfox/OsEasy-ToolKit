@@ -61,6 +61,34 @@ class Executor(object):
         res["where"] = self.describe()
         return res
 
+    def run_async(self, argv, on_done=None, on_log=None, timeout_s=None):
+        """后台执行（远端模式下的默认用法）：结果回主线程交给 on_done。
+
+        页面只关心「发出去了没有 + 远端说了什么」，不需要同步等待；
+        远端一次 CLI 可能跑几十秒，同步等会冻界面。
+        """
+        import threading
+
+        def work():
+            return self.run(argv, on_log=on_log, timeout_s=timeout_s)
+
+        def runner():
+            try:
+                res = work()
+            except Exception as exc:            # noqa: BLE001
+                res = {"rc": -99, "stdout": "", "stderr": str(exc),
+                       "elapsed_ms": 0, "where": self.describe()}
+            if on_done is not None:
+                try:
+                    on_done(res)
+                except Exception:               # noqa: BLE001
+                    pass
+            return res
+
+        threading.Thread(target=runner, name="remote-exec", daemon=True).start()
+        return True
+
+
     def _local(self, argv, say, timeout_s):
         timeout = int(timeout_s or TASK.DEFAULT_TIMEOUT_S)
         say("本机执行：main.py " + " ".join(argv), "info")

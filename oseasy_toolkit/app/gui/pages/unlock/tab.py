@@ -162,6 +162,9 @@ class UnlockTab(ttk.Frame):
 
     # ---------------------------------------------------------- 状态
     def refresh(self):
+        if self.app.run_remote(["unlock", "--status", "--json"], on_log=self._log,
+                               label="解锁状态体检"):
+            return
         if self._busy:
             return
         self._busy = True
@@ -205,6 +208,9 @@ class UnlockTab(ttk.Frame):
         if not keys:
             self._log('没有勾选可用的动作。', 'warn')
             return
+        if self.app.run_remote(["unlock", "--run", ",".join(keys), "--json"],
+                               on_log=self._log, label="解锁 %d 项" % len(keys)):
+            return
         self._run(keys)
 
     def run_all(self):
@@ -213,6 +219,9 @@ class UnlockTab(ttk.Frame):
             self._log('当前没有任何可用动作，先点「刷新状态」看原因。', 'warn')
             return
         self._log('一键解锁：本次可用 %d 项。' % len(known), 'info')
+        if self.app.run_remote(["unlock", "--run", ",".join(known), "--json"],
+                               on_log=self._log, label="一键解锁 %d 项" % len(known)):
+            return
         self._run(known)
 
     def _run(self, keys):
