@@ -142,7 +142,35 @@ class HubMixin(object):
         view.attach(agent)
         self.alog("已接入 %s（%s）" % (label, note), "done")
 
-    # ======================================================== 一键连接全部
+    # ========================================================== 批量连接
+    def batch_connect(self):
+        """批量连接：弹出扫描对话框勾选设备，再把选中的投出去。
+
+        为什么不再「一键全部」：扫到多少就连多少太不可控（现场 100+ 台里混着不该连的
+        机器），而且没有二次核对的机会。这里复用 9030 命令页的扫描对话框，勾选后才连。
+        """
+        if not self.v_auth.get():
+            self.log.log("批量连接需勾选「已获授权」", "err")
+            return
+        from oseasy_toolkit.app.gui.dialog.scan import ScanDialog
+        ScanDialog(self.winfo_toplevel(), self._connect_selected,
+                   title="批量连接：勾选要投放 Agent 的设备",
+                   defaults={"mode": "udp9030"},
+                   use_label="连接选中")
+
+    def _connect_selected(self, hosts):
+        """扫描对话框的回调：把勾选的 IP 交给批量投放。"""
+        hosts = [str(one).strip() for one in (hosts or []) if str(one).strip()]
+        if not hosts:
+            return
+        plan = self.form.profile()
+        plan["ip"] = self.app.local_ip()
+        self.form.remember()
+        shown = "、".join(hosts[:6]) + ("…" if len(hosts) > 6 else "")
+        self.log.log("批量连接：%d 台（%s）" % (len(hosts), shown), "info")
+        self._deploy_batch(hosts, plan)
+
+    # ---------------- 兼容旧入口：扫描并全部连接（不弹对话框，测试/脚本用）
     def deploy_all(self):
         """一键连接全部：扫当前局域网 9030 在线设备，逐台投放并等待回连。
 

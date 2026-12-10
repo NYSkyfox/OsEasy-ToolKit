@@ -1,11 +1,17 @@
 # -*- coding: utf-8 -*-
-"""局域网扫描对话框：结果表格 + 手动勾选，回调返回选中 IP。
+"""局域网扫描对话框：结果表格 + 批量勾选，回调返回选中 IP（1.31.0 重做界面）。
 
-特性：
-  * 扫描结果自动缓存（features/discovery/scan_cache），下次打开直接展示上次结果；
-  * 列含「判定 / 依据 / 详情」，详情为中文解释，不需要记命令字；
-  * 表头可点击排序，支持 CSV/JSON 导出、复制 IP、清空缓存；
-  * 扫描在后台线程 + 队列泵执行，绝不阻塞 Tk 主线程。
+对外契约（不要改）：ScanDialog(parent, on_use, title=..., defaults=...)；
+结果行 rec 与 features.discovery.facade 的 finalize 结构一致；SEL_ON/SEL_OFF 是
+勾选列的两个符号；load_demo()/列 _use() 供回归测试与截图脚本用。
+
+这一版的改动都在「看得见的地方」：
+  * 参数区收进 Labelframe，一行放得下，不再和按钮抢宽度；
+  * 新增搜索过滤（IP/MAC/判定/详情）、「仅 9030 在线」、反选、清空；
+  * 表格加斑马纹、勾选行高亮、表头排序箭头（▲/▼），一眼看得出当前排序；
+  * 状态栏拆三段：进度 / 统计 / 已选，互不覆盖；
+  * 快捷键：Ctrl+F 搜索、Ctrl+A 全选（可见项）、Delete 清空、Esc 关闭、回车=主操作；
+  * 主操作按钮文案可配（use_label）：9030 页用「使用选中」，批量连接用「连接选中」。
 """
 from __future__ import annotations
 
@@ -47,9 +53,7 @@ LEGEND = (
     "  · 扫描结果会自动缓存，下次打开直接显示；只有点「开始扫描」才会重新扫。"
 )
 
-#: 勾选列的显示符号（与补丁页一致：☑/☐）。
-#: 早先用的是方括号包一个字母 x 的写法，在列表里看着就是个叉，
-#: 容易被读成"未选中"或"已排除"，因此统一改成真正的勾选框符号。
+#: 勾选列的显示符号（与补丁页一致：☑/☐）
 SEL_ON = "☑"
 SEL_OFF = "☐"
 
@@ -60,23 +64,25 @@ COLUMNS = (
     ("rtt", "延迟ms", 66, "e"),
     ("label", "判定", 122, "w"),
     ("conf", "置信度", 62, "center"),
-    # 依据要能放下「ICMP、9030、9003、8045」这一整串：
-    # 原来 112px 只显示到「804」，看着就像判定依据不完整
-    ("evidence", "依据", 172, "w"),
+    ("evidence", "依据", 210, "w"),
     ("detail", "详情（中文解释）", 470, "w"),
 )
 
+#: 排序箭头：表头文字后面追加，看得出当前按哪列、哪个方向
+ARROW_UP = " ▲"
+ARROW_DOWN = " ▼"
 
-# 置信度排序权重：协议应答(高) > ICMP(中) > 仅 ARP(低)
+#: 置信度排序权重：协议应答(高) > ICMP(中) > 仅 ARP(低)
 CONF_RANK = {"高": 0, "中": 1, "低": 2}
+
+#: 斑马纹与勾选行高亮
+TAG_ODD = "odd"
+TAG_EVEN = "even"
+TAG_PICKED = "picked"
 
 
 def rtt_text(rtt):
-    """"延迟"列的文字。
-
-    同网段 ping 的原始输出是「<1ms」，解析出来是 0.0；直接印 0.0 会被当成
-    「没测到」。这里统一写成 "<1"，其余保留一位小数。
-    """
+    """"延迟"列的文字（同网段 "<1ms" 解析成 0.0，这里写 "<1"，不伪装成精确值）。"""
     if rtt is None:
         return "-"
     try:
@@ -89,17 +95,19 @@ def rtt_text(rtt):
 
 
 class ScanDialog(tk.Toplevel):
-    def __init__(self, parent, on_use, title="扫描局域网", defaults=None):
+    def __init__(self, parent, on_use, title="扫描局域网", defaults=None,
+                 use_label="使用选中"):
         tk.Toplevel.__init__(self, parent)
         self.title(title)
-        self.minsize(900, 520)
-        self._center(parent, 1080, 660)
+        self.minsize(960, 560)
+        self._center(parent, 1120, 700)
         self.transient(parent)
         self._grab_state = "held"
         self._parent_binds = []
         self.grab_set()
         self._guard_grab(parent)
         self.on_use = on_use
+        self.use_label = use_label
         self.q = queue.Queue()
         self.stop_event = None
         self.rows = {}
@@ -108,7 +116,6 @@ class ScanDialog(tk.Toplevel):
         self._poll_id = None
         self._help_win = None
         self._t0 = None
-        # 「停止」请求标志：原来靠 len(rows) < 1 猜，恒为假（R22）
         self._stop_req = False
         self._sort = ["rank", True]
         self._demo = (defaults or {}).get("demo_rows")
@@ -122,10 +129,16 @@ class ScanDialog(tk.Toplevel):
 
         self.v_cidr = tk.StringVar(value=cidr)
         self.v_mode = tk.StringVar(value=MODE_LABEL_BY_KEY[mode_key])
-        self.v_timeout = tk.StringVar(value=str((defaults or {}).get("timeout") or saved.get("timeout") or "0.5"))
-        self.v_workers = tk.StringVar(value=str((defaults or {}).get("workers") or saved.get("workers") or "64"))
+        self.v_timeout = tk.StringVar(
+            value=str((defaults or {}).get("timeout") or saved.get("timeout") or "0.5"))
+        self.v_workers = tk.StringVar(
+            value=str((defaults or {}).get("workers") or saved.get("workers") or "64"))
         self.v_auth = tk.BooleanVar(value=False)
         self.v_status = tk.StringVar(value="填写网段后开始扫描")
+        self.v_stat = tk.StringVar(value="尚未扫描")
+        self.v_sel = tk.StringVar(value="已选 0")
+        self.v_filter = tk.StringVar(value="")
+        self.v_only_mppc = tk.BooleanVar(value=False)
 
         self._build()
         self.protocol("WM_DELETE_WINDOW", self._close)
@@ -133,6 +146,7 @@ class ScanDialog(tk.Toplevel):
         if cached.get("rows"):
             self._restore(cached)
         self._update_mode_hint()
+        self._bind_keys()
 
     # ---- 构建 ----------------------------------------------------------
     def _center(self, parent, w, h):
@@ -144,11 +158,7 @@ class ScanDialog(tk.Toplevel):
         except Exception:
             self.geometry("%dx%d" % (w, h))
 
-    # ---- 模态 grab 的护栏 ----------------------------------------------
-    # 本对话框是 grab_set() 的应用内模态。Windows 上「父窗口被最小化」时，
-    # transient 子窗一起被隐藏，但 Tk 的本地 grab 仍然生效且没有任何窗口能
-    # 接收点击 —— 表现就是主窗口既还原不了、任务栏关闭也无效，只能杀进程。
-    # 所以父窗口 Unmap 时主动放掉 grab，Map 回来再补上。
+    # ---- 模态 grab 的护栏（父窗最小化时放掉 grab，否则主窗点不动也关不掉）----
     def _guard_grab(self, parent):
         try:
             self._parent_binds.append(
@@ -159,7 +169,6 @@ class ScanDialog(tk.Toplevel):
             pass
 
     def _release_grab_for_minimize(self):
-        """放掉 grab 并把自己一起最小化（父窗被最小化时调用）。"""
         if self._grab_state == "held":
             try:
                 self.grab_release()
@@ -172,7 +181,6 @@ class ScanDialog(tk.Toplevel):
             pass
 
     def _restore_grab(self):
-        """父窗还原：把自己叫回来并重新握住 grab。"""
         try:
             if not self.winfo_exists():
                 return
@@ -211,52 +219,83 @@ class ScanDialog(tk.Toplevel):
         self._parent_binds = []
 
     def _build(self):
-        top = ttk.Frame(self, padding=8)
-        top.pack(fill="x")
-        ttk.Label(top, text="网段").grid(row=0, column=0, sticky="w")
-        ttk.Entry(top, textvariable=self.v_cidr, width=20).grid(row=0, column=1, padx=4)
-        ttk.Button(top, text="本机网段", command=self._fill_local).grid(row=0, column=2, padx=2)
-        ttk.Label(top, text="扫描方式").grid(row=0, column=3, padx=(10, 0))
-        self.cb_mode = ttk.Combobox(top, textvariable=self.v_mode, width=18, state="readonly",
+        # ---- 参数区：一行放得下，收进 Labelframe，与按钮区分开 ----
+        box = ttk.Labelframe(self, text="扫描参数", padding=(8, 4))
+        box.pack(fill="x", padx=8, pady=(8, 4))
+        ttk.Label(box, text="网段").grid(row=0, column=0, sticky="w")
+        e_cidr = ttk.Entry(box, textvariable=self.v_cidr, width=20)
+        e_cidr.grid(row=0, column=1, padx=(4, 2), sticky="w")
+        e_cidr.bind("<Return>", lambda _e: self._start())
+        ttk.Button(box, text="本机网段", width=9,
+                   command=self._fill_local).grid(row=0, column=2, padx=2)
+        ttk.Label(box, text="方式").grid(row=0, column=3, padx=(12, 0))
+        self.cb_mode = ttk.Combobox(box, textvariable=self.v_mode, width=18,
+                                    state="readonly",
                                     values=[lbl for _k, lbl in D.MODE_LABELS])
         self.cb_mode.grid(row=0, column=4, padx=4)
         self.cb_mode.bind("<<ComboboxSelected>>", lambda _e: self._update_mode_hint())
-        ttk.Label(top, text="超时(s)").grid(row=0, column=5, padx=(10, 0))
-        ttk.Entry(top, textvariable=self.v_timeout, width=5).grid(row=0, column=6, padx=4)
-        ttk.Label(top, text="并发").grid(row=0, column=7, padx=(10, 0))
-        ttk.Entry(top, textvariable=self.v_workers, width=5).grid(row=0, column=8, padx=4)
-        ttk.Button(top, text="说明", command=self._show_help).grid(row=0, column=9, padx=(10, 0))
+        ttk.Label(box, text="超时(s)").grid(row=0, column=5, padx=(12, 0))
+        ttk.Entry(box, textvariable=self.v_timeout, width=5).grid(row=0, column=6, padx=4)
+        ttk.Label(box, text="并发").grid(row=0, column=7, padx=(8, 0))
+        ttk.Entry(box, textvariable=self.v_workers, width=5).grid(row=0, column=8, padx=4)
+        ttk.Checkbutton(box, text="仅扫描已授权网段",
+                        variable=self.v_auth).grid(row=0, column=9, padx=(14, 4))
+        ttk.Button(box, text="说明", width=6,
+                   command=self._show_help).grid(row=0, column=10, padx=(4, 0))
+        self.lbl_hint = ttk.Label(box, text="", foreground="#666666")
+        self.lbl_hint.grid(row=1, column=0, columnspan=10, sticky="w", pady=(2, 0))
+        box.columnconfigure(10, weight=1)
 
-        line2 = ttk.Frame(self, padding=(8, 0))
-        line2.pack(fill="x")
-        ttk.Checkbutton(line2, text="仅扫描已授权网段", variable=self.v_auth).pack(side="left")
-        self.lbl_hint = ttk.Label(line2, text="", foreground="#666666")
-        self.lbl_hint.pack(side="left", padx=8)
-
-        bar = ttk.Frame(self, padding=(8, 6))
+        # ---- 操作区：扫描 / 选择 / 输出 三段，各管各的 ----
+        bar = ttk.Frame(self, padding=(8, 2))
         bar.pack(fill="x")
-        self.btn_start = ttk.Button(bar, text="开始扫描", command=self._start)
+        self.btn_start = ttk.Button(bar, text="开始扫描", width=10, command=self._start)
         self.btn_start.pack(side="left")
-        self.btn_stop = ttk.Button(bar, text="停止", command=self._stop, state="disabled")
-        self.btn_stop.pack(side="left", padx=4)
-        for text, cmd in (("全选", lambda: self._select_all(True)),
-                          ("清空选择", lambda: self._select_all(False)),
-                          ("仅 Os-Easy", self._select_os_easy),
-                          ("复制 IP", self._copy_ips),
-                          ("导出…", self._export)):
-            ttk.Button(bar, text=text, command=cmd).pack(side="left", padx=2)
-        self.btn_use = ttk.Button(bar, text="使用选中 (0)", command=self._use, state="disabled")
-        self.btn_use.pack(side="right")
-        ttk.Button(bar, text="关闭", command=self._close).pack(side="right", padx=4)
-        ttk.Button(bar, text="清除缓存", command=self._clear_cache).pack(side="right", padx=2)
+        self.btn_stop = ttk.Button(bar, text="停止", width=6, command=self._stop,
+                                   state="disabled")
+        self.btn_stop.pack(side="left", padx=(4, 0))
 
-        mid = ttk.Frame(self, padding=(8, 0))
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8)
+        ttk.Label(bar, text="搜索").pack(side="left")
+        self.e_filter = ttk.Entry(bar, textvariable=self.v_filter, width=18)
+        self.e_filter.pack(side="left", padx=(4, 6))
+        self.v_filter.trace_add("write", lambda *_a: self._apply_filter())
+        ttk.Checkbutton(bar, text="仅 9030 在线", variable=self.v_only_mppc,
+                        command=self._apply_filter).pack(side="left")
+
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8)
+        for text, cmd, width in (("全选", lambda: self._select_all(True), 5),
+                                 ("反选", self._invert, 5),
+                                 ("清空", lambda: self._select_all(False), 5),
+                                 ("仅 9030", self._select_mppc, 7),
+                                 ("仅 Os-Easy", self._select_os_easy, 10)):
+            ttk.Button(bar, text=text, width=width, command=cmd).pack(side="left", padx=1)
+
+        self.btn_use = ttk.Button(bar, text="%s (0)" % self.use_label,
+                                  command=self._use, state="disabled")
+        self.btn_use.pack(side="right")
+        ttk.Button(bar, text="关闭", width=6, command=self._close).pack(
+            side="right", padx=(0, 4))
+        # 右侧这一组按钮文字要短：窗口 1120 宽时，长文案会把「使用选中」挤出可见区
+        for text, cmd, width in (("清缓存", self._clear_cache, 7),
+                                 ("导出", self._export, 6),
+                                 ("复制", self._copy_ips, 6)):
+            ttk.Button(bar, text=text, width=width,
+                       command=cmd).pack(side="right", padx=2)
+
+        # ---- 表格 ----
+        mid = ttk.Frame(self, padding=(8, 4))
         mid.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(mid, columns=[c[0] for c in COLUMNS], show="headings",
                                  selectmode="browse")
         for key, text, width, anchor in COLUMNS:
             self.tree.heading(key, text=text, command=lambda k=key: self._sort_by(k))
             self.tree.column(key, width=width, anchor=anchor, stretch=(key == "detail"))
+        # 注意顺序：Tk 里**先定义的 tag 优先**。勾选高亮必须先定义，
+        # 否则会被斑马纹的底色盖掉（看起来像没选中）。
+        self.tree.tag_configure(TAG_PICKED, background="#c9e0ff", foreground="#0b2e5c")
+        self.tree.tag_configure(TAG_ODD, background="#f7f9fb")
+        self.tree.tag_configure(TAG_EVEN, background="#ffffff")
         ysb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
         xsb = ttk.Scrollbar(mid, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=ysb.set, xscrollcommand=xsb.set)
@@ -267,13 +306,41 @@ class ScanDialog(tk.Toplevel):
         mid.columnconfigure(0, weight=1)
         self.tree.bind("<Button-1>", self._maybe_toggle)
         self.tree.bind("<Double-1>", lambda _e: self._toggle_selected())
-        self.tree.bind("<Control-a>", lambda _e: self._select_all(True))
 
-        bottom = ttk.Frame(self, padding=8)
+        # ---- 状态栏：进度 / 统计 / 已选 三段，互不覆盖 ----
+        bottom = ttk.Frame(self, padding=(8, 0, 8, 8))
         bottom.pack(fill="x")
-        self.progress = ttk.Progressbar(bottom, mode="determinate", maximum=100)
-        self.progress.pack(fill="x", side="left", expand=True)
-        ttk.Label(bottom, textvariable=self.v_status, foreground="#555555").pack(side="left", padx=8)
+        self.progress = ttk.Progressbar(bottom, mode="determinate", maximum=100,
+                                        length=200)
+        self.progress.pack(side="left")
+        ttk.Label(bottom, textvariable=self.v_status,
+                  foreground="#555555").pack(side="left", padx=(10, 0))
+        ttk.Label(bottom, textvariable=self.v_sel, foreground="#1f4e79",
+                  font=("Microsoft YaHei", 9, "bold")).pack(side="right")
+        ttk.Label(bottom, textvariable=self.v_stat,
+                  foreground="#555555").pack(side="right", padx=12)
+
+    def _bind_keys(self):
+        """快捷键：只绑不影响输入的组合（输入框里的按键照常工作）。"""
+        self.bind("<Control-a>", lambda _e: (self._select_all(True), "break")[1])
+        self.bind("<Control-f>", lambda _e: (self._focus_search(), "break")[1])
+        self.bind("<Escape>", lambda _e: self._close())
+        self.bind("<Delete>", lambda _e: (self._select_all(False), "break")[1])
+        self.bind("<Return>", lambda _e: self._on_return())
+
+    def _on_return(self):
+        """回车 = 主操作：有选中就直接用，没有就先扫描。"""
+        if self.selected:
+            self._use()
+        else:
+            self._start()
+
+    def _focus_search(self):
+        try:
+            self.e_filter.focus_set()
+            self.e_filter.select_range(0, "end")
+        except tk.TclError:
+            pass
 
     # ---- 说明 ----------------------------------------------------------
     def _show_help(self):
@@ -291,11 +358,31 @@ class ScanDialog(tk.Toplevel):
         self._help_win = win
 
     def _update_mode_hint(self):
-        key = self._mode()
-        self.lbl_hint.configure(text=D.MODE_HINTS.get(key, ""))
+        self.lbl_hint.configure(text=D.MODE_HINTS.get(self._mode(), ""))
 
     def _mode(self):
         return MODE_KEY_BY_LABEL.get(self.v_mode.get(), DEFAULT_MODE)
+
+    # ---- 过滤 ----------------------------------------------------------
+    def _hit_filter(self, rec):
+        """一行是否通过当前过滤条件（搜索串 + 仅 9030 在线）。"""
+        if self.v_only_mppc.get() and "mmpc" not in (rec.get("evidence") or []):
+            # 老缓存里可能没有 evidence 列表，退回看 mmpc 字段
+            if not rec.get("mmpc"):
+                return False
+        needle = (self.v_filter.get() or "").strip().lower()
+        if not needle:
+            return True
+        hay = " ".join([str(rec.get("ip") or ""), str(rec.get("mac") or ""),
+                        str(rec.get("label") or ""), str(rec.get("detail") or ""),
+                        D.evidence_text(rec) or ""]).lower()
+        return needle in hay
+
+    def _visible_ips(self):
+        return [ip for ip in self.order if self._hit_filter(self.rows[ip])]
+
+    def _apply_filter(self):
+        self._rebuild_tree()
 
     # ---- 缓存 ----------------------------------------------------------
     def _restore(self, data):
@@ -306,8 +393,8 @@ class ScanDialog(tk.Toplevel):
         self._sort_rows()
         self._rebuild_tree()
         summary = D.summarize(list(self.rows.values()))
-        self.v_status.set("已载入上次结果：%s ｜ %d 台（Os-Easy %d）｜ 点「开始扫描」重新扫描" % (
-            data.get("saved_at") or "?", summary["total"], summary["os-easy"]))
+        self.v_status.set("已载入上次结果｜点「开始扫描」重新扫描")
+        self.v_stat.set("共 %d 台｜Os-Easy %d" % (summary["total"], summary["os-easy"]))
         if data.get("cidr") and not self.v_cidr.get().strip():
             self.v_cidr.set(data["cidr"])
 
@@ -350,8 +437,10 @@ class ScanDialog(tk.Toplevel):
         self.progress.configure(maximum=len(targets), value=0)
         mode = self._mode()
         self.v_status.set("正在用「%s」扫描 %d 个地址…" % (self.v_mode.get(), len(targets)))
+        self.v_stat.set("扫描中…")
         self.btn_start.configure(state="disabled")
         self.btn_stop.configure(state="normal")
+        self.btn_use.configure(state="disabled")
         self.stop_event = threading.Event()
         self._stop_req = False
 
@@ -406,7 +495,6 @@ class ScanDialog(tk.Toplevel):
                 elif kind == "done":
                     self._finish(*msg[1], stopped=self._stop_req)
                 elif kind == "err":
-                    # 异常分支不写缓存：否则空结果会覆盖上次的好数据（R23）
                     self._finish([], self.v_cidr.get().strip(), self._mode(), 0, 0,
                                  ok=False)
                     messagebox.showerror("扫描失败", str(msg[1]), parent=self)
@@ -426,7 +514,8 @@ class ScanDialog(tk.Toplevel):
             speed = done / elapsed
             if speed > 0 and done < total:
                 rate = "，剩约 %.1f s" % ((total - done) / speed)
-        self.v_status.set("已扫描 %d/%d，命中 %d 台%s" % (done, total, len(self.order), rate))
+        self.v_status.set("已扫描 %d/%d%s" % (done, total, rate))
+        self.v_stat.set("命中 %d 台" % len(self.order))
 
     def _reset(self):
         self.rows.clear()
@@ -434,6 +523,7 @@ class ScanDialog(tk.Toplevel):
         self.selected.clear()
         self.tree.delete(*self.tree.get_children())
         self._refresh_use()
+        self.v_sel.set("已选 0")
 
     def _add_row(self, rec, pump=True):
         rec = D.finalize(dict(rec))
@@ -442,8 +532,15 @@ class ScanDialog(tk.Toplevel):
             return
         self.rows[ip] = rec
         self.order.append(ip)
-        if pump:
-            self.tree.insert("", "end", iid=ip, values=self._values(rec))
+        if pump and self._hit_filter(rec):
+            self.tree.insert("", "end", iid=ip, values=self._values(rec),
+                             tags=self._tags(ip, len(self.order)))
+        elif pump:
+            self._rebuild_tree()
+
+    def _tags(self, ip, index):
+        base = TAG_ODD if index % 2 else TAG_EVEN
+        return (TAG_PICKED,) if ip in self.selected else (base,)
 
     def _values(self, rec):
         return (SEL_ON if rec["ip"] in self.selected else SEL_OFF,
@@ -487,20 +584,29 @@ class ScanDialog(tk.Toplevel):
         recs.sort(key=self._sort_key, reverse=reverse)
         self.order = [r["ip"] for r in recs]
 
+    def _heading(self, key, text):
+        """表头文字 + 当前排序列的箭头（看不出排序方向时用户会反复点同一列）。"""
+        if self._sort[0] != key or key == "rank":
+            return text
+        return text + (ARROW_UP if self._sort[1] else ARROW_DOWN)
+
     def _rebuild_tree(self):
         self.tree.delete(*self.tree.get_children())
-        for ip in self.order:
+        for key, text, _w, _a in COLUMNS:
+            try:
+                self.tree.heading(key, text=self._heading(key, text))
+            except tk.TclError:
+                pass
+        visible = self._visible_ips()
+        for index, ip in enumerate(visible):
             rec = self.rows.get(ip)
             if rec is not None:
-                self.tree.insert("", "end", iid=ip, values=self._values(rec))
-        self._update_status()
+                self.tree.insert("", "end", iid=ip, values=self._values(rec),
+                                 tags=self._tags(ip, index))
+        self._update_status(len(visible))
 
     def _finish(self, rows, cidr, mode, timeout, workers, ok=True, stopped=False):
-        """收尾。
-
-        ok=False 表示扫描抛异常：只复位按钮与状态，不写缓存（R23）；
-        stopped 由 _stop() 置位后传进来，用于在状态栏标「已停止」（R22）。
-        """
+        """收尾：ok=False（扫描抛异常）时不写缓存，保留上次的好数据。"""
         self.btn_start.configure(state="normal")
         self.btn_stop.configure(state="disabled")
         self.stop_event = None
@@ -515,13 +621,14 @@ class ScanDialog(tk.Toplevel):
             return
         summary = D.summarize(list(self.rows.values()))
         tail = "（已停止）" if (stopped or stop_req) else ""
-        self.v_status.set("扫描完成：%d 台（Os-Easy %d，未识别 %d，仅 ARP %d）%s ｜ 结果已缓存" % (
-            summary["total"], summary["os-easy"], summary["online"], summary["arp"], tail))
+        self.v_status.set("扫描完成%s｜结果已缓存" % tail)
+        self.v_stat.set("共 %d 台｜Os-Easy %d｜未识别 %d｜仅 ARP %d" % (
+            summary["total"], summary["os-easy"], summary["online"], summary["arp"]))
         try:
             scan_cache.save(list(self.rows.values()), cidr=cidr, mode=mode,
                             timeout=timeout, workers=workers)
         except Exception:
-            self.v_status.set(self.v_status.get().replace("｜ 结果已缓存", "｜ 缓存写入失败"))
+            self.v_status.set(self.v_status.get().replace("｜结果已缓存", "｜缓存写入失败"))
 
     # ---- 勾选 ----------------------------------------------------------
     def _maybe_toggle(self, event):
@@ -542,34 +649,77 @@ class ScanDialog(tk.Toplevel):
             self.selected.discard(ip)
         else:
             self.selected.add(ip)
-        self.tree.item(ip, values=self._values(self.rows[ip]))
+        self._repaint_row(ip)
         self._update_status()
         self._refresh_use()
 
+    def _repaint_row(self, ip):
+        """只重画一行：整表重建会让滚动位置跳走。"""
+        try:
+            index = self._visible_ips().index(ip)
+        except ValueError:
+            return
+        try:
+            self.tree.item(ip, values=self._values(self.rows[ip]),
+                           tags=self._tags(ip, index))
+        except tk.TclError:
+            pass
+
+    def _repaint_all(self):
+        for index, ip in enumerate(self._visible_ips()):
+            try:
+                self.tree.item(ip, values=self._values(self.rows[ip]),
+                               tags=self._tags(ip, index))
+            except tk.TclError:
+                pass
+
     def _select_all(self, on):
-        self.selected = set(self.rows) if on else set()
-        for ip in self.rows:
-            self.tree.item(ip, values=self._values(self.rows[ip]))
+        """全选/清空**只作用于当前过滤后的可见项**：过滤了还全选整张表会很意外。"""
+        visible = set(self._visible_ips())
+        if on:
+            self.selected |= visible
+        else:
+            self.selected -= visible
+        self._repaint_all()
+        self._update_status()
+        self._refresh_use()
+
+    def _invert(self):
+        visible = set(self._visible_ips())
+        self.selected ^= visible
+        self._repaint_all()
+        self._update_status()
+        self._refresh_use()
+
+    def _select_mppc(self):
+        """只选「9030 有应答」的机器：投放 Agent 唯一真正可用的子集。"""
+        self.selected = set(ip for ip, r in self.rows.items()
+                            if "mmpc" in (r.get("evidence") or []) or r.get("mmpc"))
+        self._repaint_all()
         self._update_status()
         self._refresh_use()
 
     def _select_os_easy(self):
         self.selected = set(ip for ip, r in self.rows.items()
-                            if (r.get("kind") == "os-easy" or r.get("label") == "Os-Easy 终端"))
-        for ip in self.rows:
-            self.tree.item(ip, values=self._values(self.rows[ip]))
+                            if (r.get("kind") == "os-easy"
+                                or r.get("label") == "Os-Easy 终端"))
+        self._repaint_all()
         self._update_status()
         self._refresh_use()
 
-    def _update_status(self):
+    def _update_status(self, visible=None):
         summary = D.summarize(list(self.rows.values()))
-        self.v_status.set("共 %d 台 ｜ Os-Easy %d ｜ 未识别 %d ｜ 仅 ARP %d ｜ 已选 %d" % (
+        if visible is None:
+            visible = len(self._visible_ips())
+        shown = "" if visible == summary["total"] else "｜显示 %d" % visible
+        self.v_stat.set("共 %d 台｜Os-Easy %d｜未识别 %d｜仅 ARP %d%s" % (
             summary["total"], summary["os-easy"], summary["online"],
-            summary["arp"], len(self.selected)))
+            summary["arp"], shown))
+        self.v_sel.set("已选 %d" % len(self.selected))
 
     def _refresh_use(self):
         n = len(self.selected)
-        self.btn_use.configure(text="使用选中 (%d)" % n,
+        self.btn_use.configure(text="%s (%d)" % (self.use_label, n),
                                state="normal" if n else "disabled")
 
     # ---- 导出 / 复制 ---------------------------------------------------
@@ -636,3 +786,4 @@ def _ip_int(ip):
         return int(ipaddress.ip_address(ip))
     except Exception:
         return 0
+

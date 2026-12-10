@@ -98,9 +98,9 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         self.e_ahost.bind("<Return>", lambda _e: self.deploy())
         self.btn_deploy = ttk.Button(bar, text="投放 Agent", command=self.deploy)
         self.btn_deploy.grid(row=0, column=2, padx=(6, 0))
-        # 一键连接全部：扫 9030 在线设备 → 逐台投放（1.29.0）
-        self.btn_deploy_all = ttk.Button(bar, text="一键连接全部", width=12,
-                                         command=self.deploy_all)
+        # 批量连接：打开扫描对话框，勾选要连的设备（1.31.0，取代「一键全部」）
+        self.btn_deploy_all = ttk.Button(bar, text="批量连接", width=10,
+                                         command=self.batch_connect)
         self.btn_deploy_all.grid(row=0, column=3, padx=(4, 0))
         self.btn_cancel = ttk.Button(bar, text="取消", width=6,
                                      command=self.cancel_deploy, state="disabled")

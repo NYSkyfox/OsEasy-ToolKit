@@ -403,9 +403,63 @@ def run(app):
     assert app.patch._prog_visible is False, app.patch._prog_visible
     assert not app.patch.prog.winfo_ismapped(), "进度条收不回去"
 
+    # ---- 1.31.0 对话框交互：搜索过滤 / 仅 9030 在线 / 反选 / 排序箭头 / 按钮文案 ----
+    assert dlg.use_label == "使用选中", dlg.use_label
+    dlg.v_filter.set("10.0.0.2")
+    pump(app, 0.05)
+    assert dlg._visible_ips() == ["10.0.0.2"], dlg._visible_ips()
+    dlg.v_filter.set("")
+    dlg.v_only_mppc.set(True)
+    dlg._apply_filter()
+    pump(app, 0.05)
+    assert dlg._visible_ips() == ["10.0.0.2"], dlg._visible_ips()   # 只有它 9030 有应答
+    dlg.v_only_mppc.set(False)
+    dlg._apply_filter()
+    assert len(dlg._visible_ips()) == 3, dlg._visible_ips()
+    # 反选只作用于可见项
+    dlg.selected = set()
+    dlg._select_all(True)
+    assert len(dlg.selected) == 3, dlg.selected
+    dlg._invert()
+    assert dlg.selected == set(), dlg.selected
+    # 表头排序箭头：点一次 ip 列后应出现 ▲/▼
+    dlg._sort_by("ip")
+    assert dlg.tree.heading("ip", "text").endswith(("▲", "▼")), \
+        dlg.tree.heading("ip", "text")
+    dlg._select_os_easy()
+    assert dlg.selected == {"10.0.0.2"}, dlg.selected
+
     dlg._use()
     pump(app, 0.1)
     assert used == ["10.0.0.2"], used
+
+    # ---- 批量连接：按钮打开扫描对话框，选中项交给投放 ----
+    from oseasy_toolkit.app.gui.dialog import scan as _scanmod
+    _orig_dlg = _scanmod.ScanDialog
+    _cap = {}
+
+    class _FakeDialog(object):
+        def __init__(self, parent, on_use, title="", defaults=None, use_label=""):
+            _cap.update(on_use=on_use, title=title, defaults=defaults or {},
+                        use_label=use_label)
+
+    _scanmod.ScanDialog = _FakeDialog
+    _orig_batch = panel._deploy_batch
+    _batched = []
+    panel._deploy_batch = lambda hosts, plan: _batched.append(list(hosts))
+    try:
+        atab.v_auth.set(True)
+        panel.batch_connect()
+        pump(app, 0.1)
+        assert _cap.get("use_label") == "连接选中", _cap
+        assert "批量连接" in _cap.get("title", ""), _cap
+        assert _cap.get("defaults", {}).get("mode") == "udp9030", _cap
+        _cap["on_use"](["10.9.9.1", "10.9.9.2"])
+        pump(app, 0.1)
+        assert _batched == [["10.9.9.1", "10.9.9.2"]], _batched
+    finally:
+        _scanmod.ScanDialog = _orig_dlg
+        panel._deploy_batch = _orig_batch
 
     # 9030 页「安全探测」必须立刻返回：旧实现主线程连发 3 次、每次等满 1.5 s，
     # 界面会整段假死约 4.5 s（用户报告的"突然卡死几秒"）。
