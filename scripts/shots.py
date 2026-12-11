@@ -102,7 +102,7 @@ GROUP_PAGES = {
     "shot_advanced.py": ("advanced.py",),
     "shot_unlock.py": ("unlock",),
     "shot_mount.py": ("mount",),
-    "shot_other.py": ("other.py",),
+    "shot_other.py": ("other",),
     "shot_scan.py": (),          # 扫描对话框由页面打开，靠公共部分兜住
 }
 

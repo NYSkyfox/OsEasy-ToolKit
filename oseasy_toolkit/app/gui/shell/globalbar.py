@@ -24,6 +24,7 @@ class GlobalBar(ttk.Frame):
         ttk.Frame.__init__(self, parent, padding=(6, 3))
         self.app = app
         self._map = {}
+        self._labels = []
         self.v_mode = tk.StringVar(value="local")
         self.v_dev = tk.StringVar(value="")
         self._build()
@@ -67,9 +68,14 @@ class GlobalBar(ttk.Frame):
             labels.append(name)
             mapping[name] = view
         self._map = mapping
+        same = labels == self._labels
+        self._labels = labels
         try:
-            self.cb.configure(values=labels,
-                              state="readonly" if labels else "disabled")
+            if not same:
+                # 列表没变就别每 3 秒重配一次下拉：重建 values 会打断用户正在展开
+                # 的选择框，100 台时还要每次拼一遍字符串（1.34.0）。
+                self.cb.configure(values=labels,
+                                  state="readonly" if labels else "disabled")
             if labels and self.v_dev.get() not in mapping:
                 self.v_dev.set(labels[0])
             elif not labels:
@@ -80,9 +86,12 @@ class GlobalBar(ttk.Frame):
         return labels
 
     def _tick(self):
-        if not self.winfo_exists():
-            return
-        self.refresh()
+        try:
+            if not self.winfo_exists():
+                return
+            self.refresh()
+        except tk.TclError:
+            return                      # 窗口已销毁：安静停掉，不再每 3 秒报错
         self.after(TICK_MS, self._tick)
 
     # ------------------------------------------------------------------ 切换

@@ -508,6 +508,7 @@ class ScanDialog(tk.Toplevel):
                     messagebox.showerror("扫描失败", str(msg[1]), parent=self)
         except queue.Empty:
             pass
+        self._flush_tree()
         try:
             from oseasy_toolkit.features.preferences import timing
             self._poll_id = self.after(timing.get_int("scan.ui_poll_ms"), self._poll)
@@ -526,6 +527,7 @@ class ScanDialog(tk.Toplevel):
         self.v_stat.set("命中 %d 台" % len(self.order))
 
     def _reset(self):
+        self._tree_dirty = False
         self.rows.clear()
         self.order = []
         self.selected.clear()
@@ -544,7 +546,10 @@ class ScanDialog(tk.Toplevel):
             self.tree.insert("", "end", iid=ip, values=self._values(rec),
                              tags=self._tags(ip, len(self.order)))
         elif pump:
-            self._rebuild_tree()
+            # 有一条没过过滤（开着搜索框 / 勾了「仅 9030 在线」）就要重排整表；
+            # 原来每条记录都重建一次 = O(n²)，/16 网段下界面直接无响应。
+            # 改成打标记，由 _poll 每轮最多重建一次（1.34.0）。
+            self._tree_dirty = True
 
     def _tags(self, ip, index):
         base = TAG_ODD if index % 2 else TAG_EVEN
@@ -598,7 +603,15 @@ class ScanDialog(tk.Toplevel):
             return text
         return text + (ARROW_UP if self._sort[1] else ARROW_DOWN)
 
+    def _flush_tree(self):
+        """把本轮攒下的「需要重排」一次性做掉（每轮最多一次）。"""
+        if not getattr(self, "_tree_dirty", False):
+            return
+        self._tree_dirty = False
+        self._rebuild_tree()
+
     def _rebuild_tree(self):
+        self._tree_dirty = False
         self.tree.delete(*self.tree.get_children())
         for key, text, _w, _a in COLUMNS:
             try:
