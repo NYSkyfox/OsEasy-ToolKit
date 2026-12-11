@@ -9,6 +9,8 @@ from oseasy_toolkit.app.cli.arp import cmd_arp
 from oseasy_toolkit.app.cli.common import cmd_gui, cmd_regress, cmd_selftest
 from oseasy_toolkit.app.cli.net import cmd_liss, cmd_mmpc, cmd_scan
 from oseasy_toolkit.app.cli.netcfg import cmd_netcfg
+from oseasy_toolkit.app.cli.mount import cmd_mount
+from oseasy_toolkit.app.cli.osconfig import cmd_osconfig
 from oseasy_toolkit.app.cli.patch import cmd_patch
 from oseasy_toolkit.app.cli.capture import cmd_capture
 from oseasy_toolkit.app.cli.teacher9003 import cmd_student, cmd_teacher, cmd_zero
@@ -99,6 +101,10 @@ def build_parser():
     ls.add_argument("--type", default="check-liss-sdk")
     ls.add_argument("--probe", action="store_true")
     ls.add_argument("--outdir", default="probe8045_output")
+    ls.add_argument("--workers", type=int, default=16,
+                    help="批量并发目标数（界面远端批量会带这个参数）")
+    ls.add_argument("--reply", action="store_true",
+                    help="等回包（界面远端「等回复」会带这个参数）")
     ls.set_defaults(func=cmd_liss)
 
     # 二层：体检 / 扫网段 / 投毒 / 恢复 / netns 实验。
@@ -299,6 +305,26 @@ def build_parser():
     nc.add_argument("--dry-run", action="store_true", help="只预览命令，不执行")
     nc.add_argument("--yes", action="store_true", help="确认真正应用")
     nc.set_defaults(func=cmd_netcfg)
+
+    oc = sub.add_parser("osconfig", help="读写 OsEasy 的 core.conf（远端配置落地端）")
+    oc.add_argument("--dir", default="", help="安装目录（含 core.conf）；空=自动探测")
+    oc.add_argument("--set", action="append", default=[], metavar="K=V",
+                    help="要写入的键值，可重复：--set 频道=1")
+    oc.add_argument("--teaside", action="store_true", help="同时写 TeaSide.ini")
+    oc.add_argument("--dry-run", action="store_true", help="只报要改什么，不写盘")
+    oc.add_argument("--json", action="store_true", help="追加一行 JSON 结果")
+    oc.set_defaults(func=cmd_osconfig)
+
+    mt = sub.add_parser("mount", help="挂载网络驱动器（管理共享；远端挂载落地端）")
+    mt.add_argument("--method", default="admin_share",
+                    choices=["admin_share", "smb_share", "webdav"])
+    mt.add_argument("--target", default="", help="目标机地址，如 10.13.0.5")
+    mt.add_argument("--drive", default="Z:", help="盘符，如 Z:")
+    mt.add_argument("--user", default="", help="用户名（可选）")
+    mt.add_argument("--password", default="", help="口令（可选）")
+    mt.add_argument("--unmount", action="store_true", help="卸载当前挂载")
+    mt.add_argument("--json", action="store_true", help="追加一行 JSON 结果")
+    mt.set_defaults(func=cmd_mount)
 
     ul = sub.add_parser("unlock", help="解锁：键盘/桌面/网络/USB/服务（只改运行时状态）")
     ul.add_argument("--list", action="store_true", help="列出全部解锁动作")

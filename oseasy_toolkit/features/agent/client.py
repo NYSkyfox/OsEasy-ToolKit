@@ -29,6 +29,21 @@ def _remove_quiet(path):
         pass
 
 
+def safe_local_name(name):
+    """对端给的文件名 → 只取末段，杜绝「下载」变成在母机任意位置写文件。
+
+    entry["name"] 来自目标机的 LS 应答（对端可控）：写成 C:/Windows/x.exe、
+    ../../Startup/x.bat 或带盘符路径时，os.path.join 会把目标目录整个丢掉，
+    于是递归下载变成 zip-slip 同类的任意写。这里只保留最后一段，
+    "."、".." 与空名一律拒绝。
+    """
+    text = str(name or "").strip().replace(chr(92), "/")
+    text = text.rsplit("/", 1)[-1]
+    if text in ("", ".", ".."):
+        raise AgentError("远端文件名不合法：%r" % (name,))
+    return text
+
+
 # --------------------------------------------------------------------------
 # 客户端：行协议（HELLO/INFO/PWD/STAT/LS/GETB/PUTB/SHOT/EXEC/*/BYE）
 # --------------------------------------------------------------------------
@@ -395,7 +410,7 @@ class Agent(object):
                 continue
             for entry in entries:
                 rpath = remote_join(rdir, entry["name"])
-                lpath = os.path.join(ldir, entry["name"])
+                lpath = os.path.join(ldir, safe_local_name(entry["name"]))
                 if entry["dir"]:
                     stack.append((rpath, lpath, depth + 1))
                 else:

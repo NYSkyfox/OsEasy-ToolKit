@@ -47,12 +47,37 @@ def _targets_of(args, net):
     return targets
 
 
-def _send_to_targets(send_one, targets, obj, port, timeout, want_reply, label):
-    """批量发送同一报文并打印结果；mmpc 与 liss 共用（原先两处逐行重复）。"""
+def _send_to_targets(send_one, targets, obj, port, timeout, want_reply, label,
+                     workers=1):
+    """批量发送同一报文并打印结果；mmpc 与 liss 共用（原先两处逐行重复）。
+
+    workers 大于 1 时按主机并发（同一主机内仍严格串行）。此前这里是纯串行循环，
+    界面与 --workers 参数一路传下来都被丢掉了：100 台目标每台等满 timeout，最坏
+    要几百秒（1.33.0 修）。
+    """
+    targets = list(targets)
+    total = len(targets)
+    workers = max(1, int(workers or 1))
+    results = [None] * total
+
+    def one(index):
+        host = targets[index]
+        return index, send_one(host, port, obj, timeout=timeout,
+                               want_reply=want_reply)
+
+    if workers > 1 and total > 1:
+        import concurrent.futures
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            for index, res in pool.map(one, range(total)):
+                results[index] = res
+    else:
+        for index in range(total):
+            results[index] = one(index)[1]
+
     sent = failed = replies = 0
     for idx, host in enumerate(targets, 1):
-        prefix = "[%d/%d] " % (idx, len(targets)) if len(targets) > 1 else ""
-        res = send_one(host, port, obj, timeout=timeout, want_reply=want_reply)
+        prefix = "[%d/%d] " % (idx, total) if total > 1 else ""
+        res = results[idx - 1]
         if res["error"]:
             failed += 1
             _log("%s%s 失败: %s" % (prefix, host, res["error"]), "err")
@@ -66,7 +91,7 @@ def _send_to_targets(send_one, targets, obj, port, timeout, want_reply, label):
                  else "    <- %r" % rep["text"])
         if want_reply and not res["replies"]:
             _log("    <- 无回包（超时）", "warn")
-    if len(targets) > 1:
+    if total > 1:
         _log("汇总: %d 个目标，成功 %d，失败 %d，回包 %d"
-             % (len(targets), sent, failed, replies))
+             % (total, sent, failed, replies))
     return 0 if sent else 1

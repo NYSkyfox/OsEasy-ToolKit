@@ -96,6 +96,14 @@ class HubMixin(object):
         note = info.get("note") or getattr(agent, "greeting", "") or ""
         view = self._find_view_for(agent)
         if view is not None and view.online:
+            if not getattr(agent, "authenticated", True):
+                # 同 IP/同名但握手没带通道口令：可能是冒充，也可能是 1.33 之前的老脚本。
+                # 两种都不能静默顶掉在线连接——否则对面一句 HELLO 就能接管会话。
+                self.alog("%s 想接替在线连接，但握手没有通道口令（老脚本或冒充），"
+                          "已拒绝并让它退出；确认是本人设备就手动断开后重新投放" % label,
+                          "err")
+                self.app.bg.submit(lambda: agent.bye())
+                return
             # 同一目标又来一条（重复投放 / 脚本重连得很快）：静默替换，不打扰用户
             view.attach(agent)
             self.alog("%s 建立了新连接，已替换旧连接" % label, "info")
@@ -239,4 +247,3 @@ class HubMixin(object):
                     pass
         self.log.log("投放指令已全部发出：%d 台%s，等待回连…"
                      % (sent, "（%d 台失败）" % failed if failed else ""), "info")
-

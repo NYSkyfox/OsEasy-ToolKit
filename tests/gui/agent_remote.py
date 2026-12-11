@@ -7,7 +7,8 @@
 覆盖三件事：
   1. 9030 单发 → mmpc --host … --type …
   2. 解锁执行 → unlock --run …
-  3. 参数复杂的页面（ARP 投毒）→ 必须弹远端命令确认窗
+  3. ARP 投毒 → 直接用**计划生成的精确 argv** 下发（1.33.0 起不再手改模板）
+  4. 挂载（管理共享）→ 仍走远端命令确认窗（参数取自表单，方案要人确认）
 """
 from __future__ import annotations
 
@@ -62,13 +63,49 @@ def run(app):
         assert _fake.calls and _fake.calls[0][0] == "unlock", _fake.calls
         assert "--run" in _fake.calls[0] and _key in _fake.calls[0], _fake.calls
         unlock.vars[_key].set(False)      # 还原默认勾选，别影响后面的解锁场景
-        # 参数复杂的页面：远端模式下必须弹确认窗，而不是直接在本机执行
+        # ARP 投毒：远端模式下下发精确 argv（场景/受害机/网卡全部取自计划）
+        arp = app.arp
+        _saved_ctx, _saved_iface = arp.target.context, arp.target.iface
+        arp.target.context = lambda: {"gateway_ip": "10.5.5.1",
+                                      "gateway_mac": "aa:bb:cc:dd:ee:ff"}
+        arp.target.iface = lambda: {"device": "eth0",
+                                    "mac": "aa:bb:cc:dd:ee:00"}
+        try:
+            _plan = {"ok": True, "dirs": [{"victim_ip": "10.5.5.9",
+                                           "victim_mac": "aa:bb:cc:00:00:01",
+                                           "spoof_ip": "10.5.5.1",
+                                           "real_mac": "aa:bb:cc:dd:ee:ff",
+                                           "role": "forward"}]}
+            _argv = arp._remote_poison_argv(_plan)
+            assert _argv[:3] == ["arp", "poison", "--scene"], _argv
+            assert "--victim" in _argv and "10.5.5.9" in _argv, _argv
+            assert "--iface" in _argv and "eth0" in _argv, _argv
+            assert _argv[-1] == "--yes", _argv
+            _fake.calls.clear()
+            _saved_confirm = app.confirm
+            app.confirm = lambda *_a, **_k: True
+            arp._plan = _plan
+            try:
+                arp.start()
+            finally:
+                app.confirm = _saved_confirm
+            pump(app, 0.1)
+            assert _fake.calls and _fake.calls[0][:2] == ["arp", "poison"], \
+                _fake.calls
+        finally:
+            arp.target.context, arp.target.iface = _saved_ctx, _saved_iface
+        # 挂载（管理共享）：远端模式下仍弹确认窗，命令来自表单
         _asked = []
         _saved_ask = app.remote_ask
-        app.remote_ask = lambda title, argv, on_log=None: (_asked.append(title) or True)
+        app.remote_ask = lambda title, argv, on_log=None: (_asked.append(argv) or True)
         try:
-            app.arp.start()
-            assert _asked, "远端模式下 ARP 投毒没有走确认窗"
+            mt = app.mount
+            mt.v_method.set("admin_share")
+            mt.v_target.set("10.5.5.5")
+            mt.mount()
+            assert _asked, "远端模式下挂载没有走确认窗"
+            assert _asked[0].startswith("mount "), _asked
+            assert "--target 10.5.5.5" in _asked[0], _asked
         finally:
             app.remote_ask = _saved_ask
     finally:
@@ -76,4 +113,3 @@ def run(app):
             app.__dict__.pop("_executor", None)
         else:
             app.__dict__["_executor"] = _saved_ex
-

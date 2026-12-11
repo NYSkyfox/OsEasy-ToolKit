@@ -87,6 +87,33 @@ class CoreConfigPage(ttk.Frame):
         out.update(self.network.values())
         return out
 
+    def remote_argv(self):
+        """把「和盘上不一样的键」翻成 osconfig 参数（远端执行用）；没有改动返回 []。"""
+        if self.conf is None:
+            self.log.log("没有可写的 core.conf，先点「读取」", "err")
+            return []
+        current = dict(self.conf.items())
+        pairs, errors = APPLY.collect(self.field_values(), current)
+        if errors:
+            for _key, msg in errors:
+                self.log.log("校验失败: %s" % msg, "err")
+            return []
+        argv = ["osconfig"]
+        folder = str(self.v_dir.get() or "").strip()
+        if folder:
+            argv += ["--dir", folder]
+        wrote = 0
+        for key, val in pairs:
+            if current.get(key) == val:
+                continue
+            argv += ["--set", "%s=%s" % (key, val)]
+            wrote += 1
+        if not wrote:
+            return []
+        if self.v_teaside.get():
+            argv.append("--teaside")
+        return argv
+
     def load(self, silent=False):
         """从磁盘读一遍并回填控件。返回 (状态文字, 颜色) 供外层显示在安装目录行。"""
         path = self.conf_path()

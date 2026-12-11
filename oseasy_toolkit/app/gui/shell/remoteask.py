@@ -5,8 +5,10 @@
 网关、抓包要网卡与过滤条件、教师端要端口与频道）。与其猜错参数在别人机器上执行，
 不如预填一条建议命令让操作者确认/修改——**远端模式下绝不静默在本机执行**。
 
-调用方只需要一行：
-    if self.app.remote_ask("ARP 投毒", "arp poison --targets 10.0.0.9", self.log.log):
+调用方只需要一行（命令必须是真的、CLI 认得出来的，否则用户只会拿到 argparse 报错）：
+    if self.app.remote_ask("ARP 投毒",
+                           "arp poison --scene gateway --victim 10.0.0.9 "
+                           "--gateway 10.0.0.1 --yes", self.log.log):
         return
 """
 from __future__ import annotations
@@ -79,19 +81,32 @@ class RemoteAskDialog(tk.Toplevel):
         self.btn_run.configure(state="disabled")
         self._append("[%s] main.py %s%s" % (ex.describe(), " ".join(argv), chr(10)))
 
+        # 执行在后台线程：回调和日志都必须 post 回主线程再画。直接在后台线程碰 Tk
+        # 会 abort 进程（gui/common/widgets.py 头部那条规矩），或者让按钮永久卡死。
         def done(res):
-            self.btn_run.configure(state="normal")
-            self._append("rc=%s · %s ms%s" % (res.get("rc"), res.get("elapsed_ms"),
-                                              chr(10)))
-            out = (res.get("stdout") or "").strip()
-            err = (res.get("stderr") or "").strip()
-            if out:
-                self._append(out + chr(10))
-            if err:
-                self._append("[stderr] " + err + chr(10))
+            self.app.bg.post(lambda: self._show_result(res))
 
-        ex.run_async(argv, on_log=self.on_log, on_done=done)
+        def say(text, tag="info"):
+            cb = self.on_log
+            self.app.bg.post(lambda: cb(text, tag))
+
+        ex.run_async(argv, on_log=say, on_done=done)
+
+    def _show_result(self, res):
+        try:
+            if not self.winfo_exists():
+                return
+            self.btn_run.configure(state="normal")
+        except tk.TclError:
+            return
+        self._append("rc=%s · %s ms%s" % (res.get("rc"), res.get("elapsed_ms"),
+                                          chr(10)))
+        out = (res.get("stdout") or "").strip()
+        err = (res.get("stderr") or "").strip()
+        if out:
+            self._append(out + chr(10))
+        if err:
+            self._append("[stderr] " + err + chr(10))
 
 
 __all__ = ["RemoteAskDialog", "TITLE"]
-

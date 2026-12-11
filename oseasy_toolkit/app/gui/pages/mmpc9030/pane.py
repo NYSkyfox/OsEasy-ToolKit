@@ -53,14 +53,6 @@ class _Mmpc9030Pane(UdpBatchTab):
 
     # ---- 预设组合 ------------------------------------------------------
     def run_preset(self, key):
-        # 远端模式：预设组合在目标机上跑同一份 CLI（1.32.0）
-        if getattr(self.app, "executor", None) is not None and self.app.executor.remote:
-            targets = self._targets()
-            if targets and self.app.run_remote(
-                    ["mmpc", "--targets", ",".join(targets), "--preset", key,
-                     "--yes"], on_log=self.log.log,
-                    label="预设组合 %s → %d 台" % (key, len(targets))):
-                return
         preset = M.preset(key)
         if preset is None:
             self.log.log("未知预设: %s" % key, "err")
@@ -75,6 +67,13 @@ class _Mmpc9030Pane(UdpBatchTab):
         targets = self._batch_targets()
         if not targets:
             self.log.log("没有目标（填写上方目标或批量）", "err")
+            return
+        # 远端：预设组合在目标机上跑同一份 CLI。**放在全部保护之后**——
+        # 风险确认、预设确认、重入保护在远端与本机必须一模一样（1.33.0）。
+        if self.app.run_remote(
+                ["mmpc", "--targets", ",".join(targets), "--preset", key,
+                 "--yes"], on_log=self.log.log,
+                label="预设组合 %s → %d 台" % (key, len(targets))):
             return
         self._preset_busy = True
         self._preset_stop.clear()
@@ -147,6 +146,5 @@ class _Mmpc9030Pane(UdpBatchTab):
     def stop_preset(self):
         self._preset_stop.set()
         self.log.log("已请求停止预设…", "warn")
-
 
 

@@ -111,13 +111,13 @@ def parse_greeting(raw):
     """
     text = raw.decode("utf-8", "replace").strip()
     out = {"raw": text, "version": LEGACY_VERSION, "user": "", "sid": "",
-           "host": "", "note": text}
+           "host": "", "token": "", "note": text}
     if not text:
         out["note"] = "（没有握手）"
         return out
     head, _, rest = text.partition(" ")
     rest = rest.strip()
-    if head == "HELLO3" and rest:
+    if head in ("HELLO3", "HELLO4") and rest:
         try:
             plain = base64.b64decode(rest).decode("utf-8", "replace")
         except Exception:
@@ -129,6 +129,9 @@ def parse_greeting(raw):
         elif len(parts) == 3:
             out["version"] = 3
             out["user"], out["sid"], out["host"] = parts[0], parts[1], parts[2]
+        if len(parts) >= 5:
+            # 1.33.0：HELLO4 多带一个通道口令，用来区分"这台机器"和"冒充这台机器"。
+            out["token"] = parts[4]
         if out["host"]:
             out["note"] = "%s|%s|%s" % (out["user"], out["sid"], out["host"])
         return out
@@ -178,7 +181,7 @@ class AgentListener(object):
     """
 
     def __init__(self, bind="0.0.0.0", port=4444, on_agent=None, on_log=None,
-                 accept_timeout=120, loop=False, on_error=None):
+                 accept_timeout=120, loop=False, on_error=None, token=""):
         self.bind = bind
         self.port = int(port)
         self.on_agent = on_agent or (lambda agent: None)
@@ -186,6 +189,8 @@ class AgentListener(object):
         self.accept_timeout = float(accept_timeout)
         self.loop = bool(loop)
         self.on_error = on_error or (lambda exc: None)
+        #: 通道口令：非空时只认带同一个口令的 HELLO4（1.33.0）
+        self.token = str(token or "")
         self._srv = None
         self._accepted = threading.Event()
         self._stop = threading.Event()
@@ -275,6 +280,11 @@ class AgentListener(object):
         agent.peer = peer
         agent.host = info.get("host") or ""
         agent.version = info.get("version") or LEGACY_VERSION
+        agent.token = info.get("token") or ""
+        # 没配口令（测试/单机调试）时按认证通过处理，保持旧行为；
+        # 配了口令就只有握手带同一个口令才算认证过 —— 认证与否决定它能不能
+        # 顶掉一条已在线的连接（见 hubui._route_agent）。
+        agent.authenticated = (not self.token) or (agent.token == self.token)
         self.agents.append(agent)
         self.agent = agent
         self.peer = peer
@@ -300,4 +310,3 @@ class AgentListener(object):
 
 __all__ = ["AgentListener", "LEGACY_VERSION", "bind_flags", "free_port",
            "parse_greeting", "pick_ports", "probe_socket", "_decode_greeting"]
-

@@ -123,7 +123,7 @@ class TeacherTab(ttk.Frame):
 
     # ---- 控制 ----------------------------------------------------------
     def start(self):
-        if self.app.remote_ask('9003 教师端', 'teacher --port 9003'):
+        if self.app.remote_ask('9003 教师端', 'teacher --listen 0.0.0.0:9003'):
             return
         if self.server and self.server.running:
             self.log.log("已在运行", "warn")
@@ -229,5 +229,4 @@ class TeacherTab(ttk.Frame):
             self.server.send(cmd, f1, f2, f3, payload)
         except Exception as exc:
             self.log.log("自定义帧失败: %s" % exc, "err")
-
 

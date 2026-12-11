@@ -193,7 +193,7 @@ class AdvancedTab(ttk.Frame):
         return opts.validated()
 
     def start(self):
-        if self.app.remote_ask('高级：崩溃载荷', 'zero --host 127.0.0.1 --port 9003'):
+        if self.app.remote_ask('高级：崩溃载荷', 'zero --listen 0.0.0.0:9003'):
             return
         if self._running:
             return

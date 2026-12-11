@@ -16,6 +16,8 @@
 """
 from __future__ import annotations
 
+import uuid
+
 from oseasy_toolkit.features.agent.listener import AgentListener
 from oseasy_toolkit.features.agent.script_server import ScriptServer
 from oseasy_toolkit.features.agent.templates import build_agent_cmd3, build_agent_script
@@ -42,6 +44,8 @@ class AgentHub(object):
         self.http_port = 0
         self.rev_port = 0
         self.error = ""
+        #: 通道口令：写进两份脚本的握手里，拒绝"知道主机名就能顶替会话"（1.33.0）
+        self.token = uuid.uuid4().hex[:16]
 
     # ------------------------------------------------------------------ 状态
     @property
@@ -69,12 +73,15 @@ class AgentHub(object):
         # 先把监听绑上，拿到真实端口后再生成脚本（脚本里的端口必须是真的）
         self.listener = self._listen(self.want_rev)
         self.rev_port = self.listener.port
-        ps_script = build_agent_script(self.srv_ip, self.rev_port)
-        py_script = build_py_script(self.srv_ip, self.rev_port)
+        ps_script = build_agent_script(self.srv_ip, self.rev_port,
+                                       token=self.token)
+        py_script = build_py_script(self.srv_ip, self.rev_port,
+                                    token=self.token)
         self.script_srv = self._serve(self.want_http, ps_script, py_script)
         self.http_port = self.script_srv.port
         self.on_log("共享通道就绪：脚本 HTTP %d / 反连 %d（断线后保持监听，"
-                    "等待目标机自己回来）" % (self.http_port, self.rev_port), "info")
+                    "等待目标机自己回来；通道口令 %s…）"
+                    % (self.http_port, self.rev_port, self.token[:6]), "info")
         return self.ports()
 
     def _listen(self, want):
@@ -82,7 +89,8 @@ class AgentHub(object):
             return AgentListener(self.bind, want, on_agent=self.on_agent,
                                  on_log=self.on_log,
                                  accept_timeout=self.accept_timeout,
-                                 loop=self.loop, on_error=self.on_error).start()
+                                 loop=self.loop, on_error=self.on_error,
+                                 token=self.token).start()
         except OSError:
             if not want:
                 raise
@@ -90,7 +98,8 @@ class AgentHub(object):
             return AgentListener(self.bind, 0, on_agent=self.on_agent,
                                  on_log=self.on_log,
                                  accept_timeout=self.accept_timeout,
-                                 loop=self.loop, on_error=self.on_error).start()
+                                 loop=self.loop, on_error=self.on_error,
+                                 token=self.token).start()
 
     def _serve(self, want, ps_script, py_script):
         extra = {"/agent.py": py_script, "/agent.ps1": ps_script}
@@ -131,4 +140,3 @@ class AgentHub(object):
 
 
 __all__ = ["AgentHub"]
-

@@ -110,7 +110,8 @@ def cmd_liss(args):
     if not targets:
         return 2
     return _send_to_targets(LS.send_one, targets, obj, args.port, args.timeout,
-                            bool(cmd.get("replies")), cmd["type"])
+                            bool(cmd.get("replies")), cmd["type"],
+                            workers=getattr(args, "workers", 1))
 
 
 def cmd_scan(args):

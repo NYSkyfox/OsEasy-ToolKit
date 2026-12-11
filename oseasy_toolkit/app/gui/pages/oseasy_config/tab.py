@@ -119,9 +119,15 @@ class OsConfigTab(ttk.Frame):
         self.service.refresh()
 
     def save(self):
-        if self.app.remote_ask('写 OsEasy 配置', 'osconfig --set channel=2'):
+        """转发到配置子页保存；远端模式下改成把「改了哪些键」下发给 osconfig。"""
+        ex = getattr(self.app, "executor", None)
+        if ex is not None and ex.remote:
+            argv = self.core.remote_argv()
+            if not argv:
+                self.log.log("没有改动（或校验未通过），远端未下发", "warn")
+                return
+            self.app.remote_ask("写 OsEasy 配置", " ".join(argv), self.log.log)
             return
-        """转发到配置子页保存；成功后刷新状态与服务信息。"""
         state = self.core.save()
         if state:
             self.lbl_state.config(text=state[0], foreground=state[1])

@@ -12,6 +12,7 @@ OsEasy-ToolKit 的逐版本改动记录。README 保留「是什么、怎么用�
 
 | 版本 | 节 | 标题 |
 | --- | --- | --- |
+| 1.33.0 | §116 | 远端可信：命令能真跑、界面不说谎、通道要口令（1.33.0） |
 | 1.32.0 | §115 | 所有页面接入远端执行（12 文件 / 18 处钩子）（1.32.0） |
 | 1.31.0 | §114 | 批量连接 + 扫描对话框重做（1.31.0） |
 | 1.30.2 | §113 | 一键连接全部：首次回连静默、不再只投 8 台（1.30.2） |
@@ -5988,3 +5989,78 @@ GitHub Actions 新增 `win-toolkit-check`，windows-latest × Python 3.8 / 3.11�
 
 - 远端执行 `patch --apply` / `unlock --run` 对真实 Windows 目标机的实际效果（参数链路已通，效果取决于目标机状态）。
 - 确认窗里预填的 `arp poison` / `capture` 建议命令只是模板，字段名以 `--help` 为准；操作者需要按现场改。
+
+## 116. 远端可信：命令能真跑、界面不说谎、通道要口令（1.33.0）
+
+上一版把 12 个页面都接上了远端执行，但接得「看着通」：有几条预填命令 CLI 根本不认识、
+目标掉线后界面还写着远端、反连口谁都能顶替会话。这一版只做三件事——**让点下去真的能跑**、
+**让界面说的和实际做的一致**、**让通道认得出谁是谁**。
+
+### 一、远端预填命令：7 处不成立 → 全部成立
+
+用真实 `build_parser()` 跑 `parse_args` 逐条验证：11 处 `remote_ask` 建议命令里有 7 处会被
+argparse 直接拒（exit 2），也就是说那一页的远端入口本来是不可用的。
+
+| 页面 | 原来（不可用） | 现在 |
+| --- | --- | --- |
+| OsEasy 配置 | `osconfig --set channel=2`（没有这个子命令） | 新增 `osconfig` 子命令，按「改了哪些键」下发 |
+| 挂载 | `mount --host … --drive Z:`（没有这个子命令） | 新增 `mount` 子命令（管理共享；另两方案明确说清做不到） |
+| ARP 投毒 | `arp poison --targets …`（要 `--victim`） | 由页面**已算好的计划**生成：场景/受害机/网卡/MAC/节奏全部照搬 |
+| ARP 试运行 | `arp scan --cidr …`（语义不同） | `arp poison --dry-run`，与本地「只构造不发」等价 |
+| 9003 教师端 | `teacher --port 9003` | `teacher --listen 0.0.0.0:9003` |
+| 抓包 | `capture --iface 1 --seconds 30` | `capture --mode <当前模式> --time 30` |
+| 高级（崩溃载荷） | `zero --host … --port 9003` | `zero --listen 0.0.0.0:9003` |
+| ARP 恢复 | **没有远端分支**（毒在远端投、恢复从本机发） | 每个被冒充地址一条 `arp restore`，受害机列表取自计划 |
+| 其余 4 处 | 写死示例 IP / 端口，页面填的值被丢弃 | 用表单真实值拼 argv |
+
+新增 CLI（都是「远端落地端」，与界面走同一份 features 实现）：
+
+- `osconfig --dir … --set 键=值 … [--teaside] [--dry-run] [--json]`：schema 校验、联动、
+  重算 `/MD5/`、备份 `core.conf.bak`、可选写 `TeaSide.ini`。
+- `mount --method admin_share --target … --drive Z: [--user --password] [--unmount] [--json]`：
+  `smb_share` / `webdav` 要本机 Agent 建临时共享、起 WebDAV 端点、动 WebClient 注册表，
+  是一整套本机流程，远端明说不支持，不再假装能跑。
+
+### 二、界面不再说谎
+
+| 位置 | 原来 | 现在 |
+| --- | --- | --- |
+| 顶部执行方栏 | 目标掉线后 executor 已回落本机，界面仍显示「远端」，页面动作静默打到本机 | 掉线即把单选框切回「本机」并红字说明；不再有「回落但不说」的分支 |
+| 9030 预设组合（远端） | 目标为空 → 继续走本地；且绕过风险确认/预设确认/重入保护，无条件 `--yes` | 保护顺序与本机一致；目标取自批量列表；远端在保护之后分流 |
+| 远端命令窗 | 结果回调在后台线程 `configure`/`insert`，按钮永久 disabled、输出不显示 | `bg.post` 回主线程再画；窗口已销毁时静默返回 |
+
+### 三、通道要口令（HELLO4）
+
+反连口原来只读一行 `HELLO3` 就认人：任何能到 4444 的机器发一条带主机名（或同 IP）的握手，
+就能在目标「已在线」时**静默顶替**这条会话，此后截图、GETB/PUTB、EXEC 全对着它。现在：
+
+- `AgentHub` 生成 16 字节口令写进两份脚本，握手升级为 `HELLO4 <b64 版本|用户|sid|主机|口令>`。
+- `parse_greeting` 同时认得 `HELLO` / `HELLO64` / `HELLO3` / `HELLO4`；认证结果记在 `agent.authenticated`。
+- 目标已在线时，**未认证**的回连一律拒绝（记一条 err 并让它 `BYE` 退出），不再静默替换；
+  离线目标的首次接入与恢复不受影响，1.33 之前的老脚本仍然连得回来，只是不能顶掉在线连接。
+
+### 四、下载不再能写到任意位置
+
+递归下载的本地路径原来直接 `os.path.join(ldir, entry["name"])`，而名字来自目标机的 LS 应答
+（对端可控）：写成 `C:/Windows/x.exe` 或 `../../Startup/x.bat` 时 `os.path.join` 会把目标目录
+整个丢掉——与 zip-slip 同类。现在统一过 `safe_local_name()`：只取末段，`.`、`..`、空名直接拒绝。
+
+### 五、顺带修的并发
+
+`--workers` 之前一路传到底层就被丢掉了：`_send_to_targets` 是纯串行循环，100 台目标每台等满
+timeout，最坏要几百秒。现在按主机并发（同一主机内仍严格串行）；`liss` 也补上了 `--reply` /
+`--workers`——此前 8045 页在远端的「等回复 / 批量」必然 argparse 报错。
+
+### 六、回归
+
+- `tests/smoke.py` 全绿（含 Agent 协议、生命周期、共享通道、远端全链路等 12 项）。
+- `tools/arch_check.py --strict`：254 模块 0 违规；`check_undefined` 0；`--selftest` OK。
+- GUI 冒烟通过，25 张截图按页重拍（本次改的是全局执行方栏，属于全局外壳变更）。
+- `tests/win_check.py` OK（Windows CI 另行跑 3.8 / 3.11）。
+
+### 七、未在本环境验证
+
+- 真实 Windows 目标机上 `HELLO4` 口令链路的端到端（PowerShell 版用 `$tk` 拼握手，本机只校验了生成结果）。
+- `mount --method admin_share` 在真实 Windows 上的 `net use` 行为（本机无 Windows）。
+- `osconfig` 对真实厂家 `core.conf` 的写盘与重签（本机用样本目录验证了解析、校验与 `--dry-run`）。
+- ARP 远端恢复对真实网关缓存的实际效果。

@@ -222,10 +222,11 @@ class MountTab(ttk.Frame):
         self.log("已复制 %d 行日志到剪贴板" % (text.count(chr(10)) + 1), "done")
 
     def mount(self):
-        if self.app.remote_ask('挂载网络驱动器', 'mount --host 10.13.0.5 --drive Z:'):
-            return
         key = self.v_method.get()
         target = self.v_target.get().strip()
+        if self.app.executor.remote:
+            self._mount_remote(key, target)
+            return
         self.service.agent = self._agent()
         if key in ("smb_share", "webdav") and self.service.agent is None:
             self.log("方案「%s」需要 Agent：先到 9030 页投放" % key, "err")
@@ -240,6 +241,25 @@ class MountTab(ttk.Frame):
             return self.service.mount(key, **args)
 
         self.app.bg.submit(work, on_done=self._mounted, on_error=self._mount_failed)
+
+    def _mount_remote(self, key, target):
+        """远端挂载：只有「管理共享」能在目标机上独立完成（不需要 Agent 通道）。"""
+        if not target:
+            self.log("先填目标机地址（或点「填入当前 Agent」）", "err")
+            return
+        if key != "admin_share":
+            self.log("方案「%s」要本机 Agent 建临时共享 / 起 WebDAV 端点，是一整套"
+                     "本机流程，远端模式下做不了；这一种请在目标机上直接跑工具箱"
+                     % key, "err")
+            return
+        argv = ["mount", "--method", key, "--target", target,
+                "--drive", self.v_drive.get()]
+        if self.v_user.get().strip():
+            argv += ["--user", self.v_user.get().strip()]
+        if self.v_pass.get():
+            # 口令会出现在命令窗与本地日志里：明确写出来，别让人以为它是隐藏的。
+            argv += ["--password", self.v_pass.get()]
+        self.app.remote_ask("挂载管理共享", " ".join(argv), self.log)
 
     def _mounted(self, payload):
         ok, note = payload
@@ -290,6 +310,9 @@ class MountTab(ttk.Frame):
                            on_error=lambda err: self.log("解除失败：%s" % err, "err"))
 
     def unmount(self):
+        if self.app.executor.remote:
+            self.app.remote_ask("卸载网络驱动器", "mount --unmount", self.log)
+            return
         def work():
             return self.service.unmount()
 
@@ -323,4 +346,3 @@ class MountTab(ttk.Frame):
 
 
 __all__ = ["MountTab"]
-

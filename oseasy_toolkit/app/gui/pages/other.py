@@ -492,8 +492,6 @@ class OtherTab(ttk.Frame):
             self._log("  " + line, "info")
 
     def _apply_static(self):
-        if self.app.remote_ask('改静态 IP', 'netcfg --adapter 以太网 --set 192.168.1.20 --yes'):
-            return
         try:
             plan = NETPLAN.plan(self.v_ip.get(), mask=self.v_mask.get(),
                                 gateway=self.v_gateway.get() or None,
@@ -511,14 +509,28 @@ class OtherTab(ttk.Frame):
                                "应用后网络会短暂中断，确定继续？"
                                % (self.v_adapter.get(), NETPLAN.describe(plan))):
             return
+        # 远端：把表单里的真实值翻成 netcfg 参数（写死示例 IP 会让远端改错地址）
+        argv = ["netcfg", "--adapter", self.v_adapter.get().strip(),
+                "--set", self.v_ip.get().strip(),
+                "--mask", self.v_mask.get().strip()]
+        if self.v_gateway.get().strip():
+            argv += ["--gateway", self.v_gateway.get().strip()]
+        if self.v_dns.get().strip():
+            argv += ["--dns", self.v_dns.get().strip()]
+        argv.append("--yes")
+        if self.app.remote_ask("改静态 IP（%s）" % self.v_adapter.get(),
+                               " ".join(argv), self._log):
+            return
         self._run_commands(self._current_commands())
 
     def _apply_dhcp(self):
-        if self.app.remote_ask('恢复 DHCP', 'netcfg --adapter 以太网 --dhcp --yes'):
-            return
         if not self.app.confirm("将把「%s」恢复为自动获取 IP (DHCP)？\n\n"
                                "机房机器如果要求固定 IP，恢复自动后可能上不了网。确定继续？"
                                % self.v_adapter.get()):
+            return
+        argv = ["netcfg", "--adapter", self.v_adapter.get().strip(), "--dhcp", "--yes"]
+        if self.app.remote_ask("恢复 DHCP（%s）" % self.v_adapter.get(),
+                               " ".join(argv), self._log):
             return
         self._run_commands(self._current_commands(dhcp=True))
 

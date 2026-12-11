@@ -93,12 +93,16 @@ class GlobalBar(ttk.Frame):
         if remote and view is not None:
             ex.set_remote(view.agent, view.host)
             self._say("之后的动作在 %s 上执行" % (view.host or "远端"), "#b26a00")
+            return ex.describe()
+        ex.clear()
+        if remote:
+            # 选了「远端」却没有可用目标（掉线 / 还没连）：绝不能停在「远端」这个假象上。
+            # 否则 executor 已经回落本机、界面还写着远端，下一次页面动作会静默打在本机
+            # 上——补丁/解锁/投毒这类操作就是打到操作者自己的机器（1.33.0）。
+            self.v_mode.set("local")
+            self._say("目标已不在线：已切回「本机」执行", "#b00020")
         else:
-            ex.clear()
-            if remote and not quiet:
-                self._say("还没有已连接的目标：先在「远程控制」页投放 Agent", "#b00020")
-            else:
-                self._say("", "#666666")
+            self._say("", "#666666")
         return ex.describe()
 
     def _say(self, text, colour):
@@ -109,4 +113,3 @@ class GlobalBar(ttk.Frame):
 
 
 __all__ = ["GlobalBar", "TICK_MS"]
-

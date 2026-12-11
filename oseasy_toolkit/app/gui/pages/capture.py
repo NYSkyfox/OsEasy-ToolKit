@@ -180,12 +180,12 @@ class CaptureTab(ttk.Frame):
 
     # ---------------------------------------------------------------- 抓包控制
     def _start(self):
-        if self.app.remote_ask('抓包', 'capture --iface 1 --seconds 30'):
+        mode = dict(MODE_LABELS).get(self.v_mode.get(), "auto")
+        if self.app.remote_ask('抓包', 'capture --mode %s --time 30' % mode):
             return
         if self.cap is not None and self.cap.running:
             self.log.log("抓包已经在运行", "warn")
             return
-        mode = dict(MODE_LABELS).get(self.v_mode.get(), "auto")
         out = self.v_out.get().strip()
         if out and not os.path.isabs(out):
             out = os.path.abspath(out)
