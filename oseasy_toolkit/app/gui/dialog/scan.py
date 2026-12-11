@@ -417,6 +417,12 @@ class ScanDialog(tk.Toplevel):
         if not self.v_auth.get():
             messagebox.showwarning("授权确认", "请先勾选「仅扫描已授权网段」。", parent=self)
             return
+        # 重入保护：上一轮还在跑就拒绝开新的一轮。否则旧 worker 仍在往队列里塞
+        # 命中行与 done，新表里会混进上一轮的机器，_finish 还会按旧统计写缓存。
+        if self.stop_event is not None and not self.stop_event.is_set():
+            messagebox.showinfo("提示", "扫描还在进行：先点「停止」再开始新的扫描。",
+                                parent=self)
+            return
         try:
             timeout = float(self.v_timeout.get())
             workers = int(self.v_workers.get())
@@ -443,16 +449,18 @@ class ScanDialog(tk.Toplevel):
         self.btn_use.configure(state="disabled")
         self.stop_event = threading.Event()
         self._stop_req = False
+        # 每轮一个新队列：旧 worker 闭包里抓的是旧队列，消息不会串到新表里
+        q = self.q = queue.Queue()
 
         def worker():
             try:
                 rows = D.scan(targets=targets, mode=mode, timeout=timeout,
                               workers=workers, stop_event=self.stop_event,
-                              on_progress=lambda d, t: self.q.put(("p", d, t)),
-                              on_host=lambda r: self.q.put(("h", r)))
-                self.q.put(("done", (rows, cidr, mode, timeout, workers)))
+                              on_progress=lambda d, t: q.put(("p", d, t)),
+                              on_host=lambda r: q.put(("h", r)))
+                q.put(("done", (rows, cidr, mode, timeout, workers)))
             except Exception as exc:
-                self.q.put(("err", exc))
+                q.put(("err", exc))
         threading.Thread(target=worker, daemon=True).start()
 
     def _stop(self):

@@ -24,6 +24,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.cmd import CmdPage
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.heartbeat import start as watch_start
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import FilesPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.log import LogPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.overview import OverviewPage
@@ -548,6 +549,8 @@ class TargetView(XferMixin, ttk.Frame):
         threading.Thread(target=loop, name="agent-countdown", daemon=True).start()
 
     def _deploy_timeout(self):
+        if self.agent is not None:
+            return                       # 最后一刻连上了：这条超时是迟到回调
         self._deploying = False
         self._expect_agent = False
         self._set_state(STATE_TIMEOUT, "● 反连超时", COLOUR_BAD)
@@ -594,30 +597,20 @@ class TargetView(XferMixin, ttk.Frame):
         self.panel._refresh_buttons()
 
     def _start_watch(self):
-        """心跳线程：5 秒一次 PING，失败即判定掉线（每目标一条，互不影响）。"""
+        """心跳：每目标一条线程，5 秒 PING 一次（实现见 agent/heartbeat.py）。"""
         self._watch_stop.clear()
+        watch_start(self, self._watch_stop)
 
-        def loop():
-            while not self._watch_stop.wait(5.0):
-                agent = self.agent
-                if agent is None:
-                    return
-                if getattr(self, "_busy_ops", 0):
-                    # 代理正忙（EXEC 长命令 / 大文件传输）：PS 版 EXEC 没有目标端
-                    # 超时，这时发 PING 只会排在它后面，等成超时就被误判成掉线。
-                    # 跳过这一轮，下一轮（5 秒后）再探。
-                    continue
-                if not agent.ping(3.0):
-                    self.app.bg.post(self._on_lost)
-                    return
-        threading.Thread(target=loop, name="agent-watch", daemon=True).start()
-
-    def _on_lost(self):
+    def _on_lost(self, agent=None, gen=None):
         """心跳失败：**不撤监听、不发 BYE**，目标端脚本会自己重连回来。
 
         这是「异常断开」与「主动断开」的分界：异常断开时脚本必须继续活着，
         否则目标关机/工具箱闪退之后就再也没有人能发起恢复。
         """
+        if gen is not None and gen != getattr(self, "_watch_gen", gen):
+            return                       # 旧心跳线程的迟到回调，忽略
+        if agent is not None and self.agent is not None and agent is not self.agent:
+            return                       # 判死的不是当前这条连接
         self._set_state(STATE_LOST, "● 已断开（等待脚本重连）", COLOUR_BAD)
         self.overview_page.set_offline("已断开（等待重连）")
         self._expect_agent = False

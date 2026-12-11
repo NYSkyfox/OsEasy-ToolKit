@@ -50,7 +50,8 @@ class AgentHub(object):
     # ------------------------------------------------------------------ 状态
     @property
     def running(self):
-        return self.listener is not None and self.script_srv is not None
+        return (self.listener is not None and self.listener.listening
+                and self.script_srv is not None)
 
     def ports(self):
         return {"http": self.http_port, "rev": self.rev_port}

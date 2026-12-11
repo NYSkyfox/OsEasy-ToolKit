@@ -75,6 +75,15 @@ while ($true) {
     $reader = New-Object IO.StreamReader($stream, [Text.Encoding]::ASCII)
     $writer = New-Object IO.StreamWriter($stream, [Text.Encoding]::ASCII)
     $writer.AutoFlush = $true
+    # 开 TCP keepalive：母机断电/拔网线不发 FIN，不开的话 ReadLine 永远阻塞，
+    # 脚本既不退出也不重连（Windows 默认 2 小时才探一次）。
+    try {
+        $client.Client.SetSocketOption([Net.Sockets.SocketOptionLevel]::Socket,
+            [Net.Sockets.SocketOptionName]::KeepAlive, $true)
+        $client.Client.IOControl([Net.Sockets.IOControlCode]::KeepAliveValues,
+            ([BitConverter]::GetBytes([int]1) + [BitConverter]::GetBytes([int]10000) +
+             [BitConverter]::GetBytes([int]3000)), $null)
+    } catch { }
     if ($tk) {
         Send ('HELLO4 ' + (B64S ($ver + '|' + (whoami) + '|' + $sid + '|' + $hostname + '|' + $tk)))
     } else {
@@ -83,7 +92,10 @@ while ($true) {
     $bye = $false
 
     while ($true) {
-        $line = $reader.ReadLine()
+        # 断线有两种：对端发 FIN（ReadLine 返回 $null）和静默消失（抛 IOException）。
+        # 后者以前会把整个脚本带走、再也不重连 —— 必须一起按「断线」处理。
+        $line = $null
+        try { $line = $reader.ReadLine() } catch { $line = $null }
         if ($line -eq $null) { break }        # 连接断了：交给外层判断是恢复还是退出
         if ($line.Trim() -eq '') { continue }
         $sp = $line.Split(' ')

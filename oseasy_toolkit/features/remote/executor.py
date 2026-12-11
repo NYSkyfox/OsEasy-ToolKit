@@ -14,10 +14,25 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 import uuid
 
 from oseasy_toolkit.features.remote import deploy as DEPLOY
 from oseasy_toolkit.features.remote import task as TASK
+
+
+#: 按目标串行：任务/结果文件都是固定名（oe_task.json / oe_result.json），
+#: 同一目标并发跑两条必然串台（A 读到 B 的结果）
+_LOCKS = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _target_lock(key):
+    with _LOCKS_GUARD:
+        lock = _LOCKS.get(key)
+        if lock is None:
+            lock = _LOCKS[key] = threading.Lock()
+        return lock
 
 
 class Executor(object):
@@ -96,6 +111,19 @@ class Executor(object):
         return TASK.run_task(task, on_log=say)
 
     def _remote(self, argv, say, timeout_s):
+        """远端执行：同一目标按串行，避免任务/结果文件互相覆盖。"""
+        key = self.label or (getattr(self.agent, "host", "") or "remote")
+        lock = _target_lock(key)
+        if not lock.acquire(blocking=False):
+            return {"rc": -5, "stdout": "",
+                    "stderr": "该目标上还有一条远端命令在跑（同一目标串行执行），稍后重试",
+                    "elapsed_ms": 0}
+        try:
+            return self._remote_once(argv, say, timeout_s)
+        finally:
+            lock.release()
+
+    def _remote_once(self, argv, say, timeout_s):
         agent = self.agent
         version = self._version()
         prepared = DEPLOY.ensure(agent, version=version, on_log=say)
@@ -111,6 +139,12 @@ class Executor(object):
         TASK.write_json(local_task, task)
         remote_task = base + "\\" + TASK.TASK_FILE
         remote_out = base + "\\" + TASK.RESULT_FILE
+        # 结果文件是固定名：先删掉上一次的。否则本次若在写结果前崩掉，
+        # 取回的就是上一轮的旧文件（nonce 校验是事后补救，读到的已经是错的那份）。
+        try:
+            agent.op("RM", remote_out)
+        except Exception:                   # noqa: BLE001 - 老脚本可能没有 RM
+            pass
         agent.put_file(local_task, remote_task)
         py = self._python_exe(agent)
         cmd = ('%s "%s" remote-run "%s" --out "%s"'
@@ -127,7 +161,7 @@ class Executor(object):
         except Exception as exc:            # noqa: BLE001
             return {"rc": -3, "stdout": (out or ""),
                     "stderr": "取回结果失败：%s" % exc, "elapsed_ms": 0}
-        if result.get("nonce") and result["nonce"] != nonce:
+        if result.get("nonce") != nonce:
             return {"rc": -4, "stdout": "", "stderr": "结果 nonce 不匹配（可能被串话）",
                     "elapsed_ms": 0}
         say("远端返回 rc=%s，用时 %s ms"
@@ -157,4 +191,3 @@ class Executor(object):
 
 
 __all__ = ["Executor"]
-

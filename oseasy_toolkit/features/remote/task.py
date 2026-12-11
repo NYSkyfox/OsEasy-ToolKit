@@ -42,10 +42,15 @@ def make_task(argv, nonce="", version="", cwd="", timeout_s=DEFAULT_TIMEOUT_S):
 
 
 def _decode(raw):
-    """目标机输出多为 GBK：先按系统首选编码解，再退回 UTF-8。"""
+    """目标机输出解码：UTF-8 先试，再退回系统首选编码（多为 cp936）。
+
+    原先顺序是「系统首选 → gbk → utf-8」，而 cp936 几乎能"成功"解任何字节序列：
+    目标是 UTF-8 输出（工具箱自己的 CLI 会 reconfigure 成 utf-8）时必然乱码，
+    而那个 utf-8 回退分支永远轮不到。
+    """
     if not raw:
         return ""
-    for enc in (locale.getpreferredencoding(False), "gbk", "utf-8"):
+    for enc in ("utf-8", locale.getpreferredencoding(False), "gbk"):
         if not enc:
             continue
         try:

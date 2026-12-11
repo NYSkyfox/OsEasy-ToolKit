@@ -200,6 +200,11 @@ class AgentListener(object):
         self.greeting = {}
         self.error = None
 
+    @property
+    def listening(self):
+        """监听 socket 还在、且没人叫停（accept 线程异常退出后会变 False）。"""
+        return self._srv is not None and not self._stop.is_set()
+
     def start(self):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         bind_flags(srv)          # Windows 独占：第二个监听不会抢同一个端口
@@ -230,6 +235,14 @@ class AgentListener(object):
                     self.on_error(exc)
                 except Exception:                        # noqa: BLE001
                     pass
+                # accept 线程死了就别再假装在听：关掉 socket 让 listening 变 False，
+                # 上层下次投放会重建通道（否则目标连得上 TCP 却永远收不到 greeting）
+                try:
+                    if self._srv is not None:
+                        self._srv.close()
+                except OSError:
+                    pass
+                self._srv = None
                 return
             if self._stop.is_set():
                 try:
@@ -262,8 +275,14 @@ class AgentListener(object):
         try:
             # 首包只需要读一行 HELLO：2 秒足够。上百台同时回连时 accept 线程是串行
             # 读首包的，5 秒会让后面的机器排队几十秒（1.30.2）。
+            # 必须读到换行：TCP 不保证一次 recv 就是完整一行，拆包时 handshake
+            # 会解成空主机名，随后所有按版本分支的逻辑都按"老脚本"处理。
             conn.settimeout(2.0)
-            greeting = conn.recv(4096)
+            while b"\n" not in greeting and len(greeting) < 4096:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    break
+                greeting += chunk
         except OSError:
             pass
         try:
@@ -285,6 +304,9 @@ class AgentListener(object):
         # 配了口令就只有握手带同一个口令才算认证过 —— 认证与否决定它能不能
         # 顶掉一条已在线的连接（见 hubui._route_agent）。
         agent.authenticated = (not self.token) or (agent.token == self.token)
+        # 只留还活着的：反复重连时旧 Agent 的 socket 不会自己消失（fd/线程泄漏）
+        self.agents = [one for one in self.agents
+                       if getattr(one, "alive", False)]
         self.agents.append(agent)
         self.agent = agent
         self.peer = peer
@@ -306,6 +328,15 @@ class AgentListener(object):
                 self._srv.close()
             except OSError:
                 pass
+        self._srv = None
+        # 已接受的连接也要关：只关监听 socket 会把每条 Agent 的 fd 留在进程里
+        for one in list(self.agents):
+            try:
+                one.close()
+            except Exception:                # noqa: BLE001 - 关闭失败只影响复用
+                pass
+        self.agents = []
+        self.agent = None
 
 
 __all__ = ["AgentListener", "LEGACY_VERSION", "bind_flags", "free_port",

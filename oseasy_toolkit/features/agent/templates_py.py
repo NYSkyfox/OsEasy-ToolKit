@@ -44,6 +44,22 @@ VER = "__OE_VER__"
 RECONNECT = __OE_RECONNECT__
 
 
+def _keepalive(sock):
+    """开 TCP keepalive：母机断电/拔网线不发 FIN，不开的话 readline 永远阻塞，
+    脚本既不退出也不重连（Windows 默认要 2 小时才探一次）。
+    """
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        if hasattr(socket, "ioctl") and hasattr(socket, "SIO_KEEPALIVE_VALS"):
+            sock.ioctl(socket.SIO_KEEPALIVE_VALS, (1, 10000, 3000))
+        elif hasattr(socket, "TCP_KEEPIDLE"):
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 30)
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 5)
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)
+    except OSError:
+        pass
+
+
 def _send(sock, line):
     sock.sendall((line + "\n").encode("utf-8"))
 
@@ -526,6 +542,7 @@ def main():
             time.sleep(RECONNECT)
             continue
         sock.settimeout(None)
+        _keepalive(sock)
         reader = sock.makefile("rb")
         # HELLO 必须走 base64：中文用户名/机器名用 ASCII 编码会抛 UnicodeEncodeError，
         # 被兜底吞掉后表现为「投放成功但等不到反连」

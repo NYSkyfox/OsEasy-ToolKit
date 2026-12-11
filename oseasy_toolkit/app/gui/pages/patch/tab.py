@@ -343,6 +343,11 @@ class PatchTab(ttk.Frame):
             return
         self._apply_report(rep)
 
+        if _pending and not self._closing:
+            # 检测进行中有人要求过刷新：补一次。原先只把标志清零、从不重跑，
+            # 批量应用/还原后表格会停在应用前的状态（1.33.0）。
+            self.refresh()
+
     def _refresh_error(self, exc):
         self._refreshing = False
         self._refresh_pending = False

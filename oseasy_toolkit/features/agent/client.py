@@ -19,6 +19,10 @@ MAX_BLOB_CHARS = 512 * 1024 * 1024
 #: 递归下载的最大目录深度：给 junction / 符号链接兜底，避免远端配出环时无限展开
 MAX_DEPTH = 64
 
+#: 首次探测 STAT 的等待秒数：老脚本对未知命令一个字节都不回，
+#: 用会话默认的 30 秒会让人「每次操作都像卡死」
+STAT_PROBE_S = 2.0
+
 
 
 def _remove_quiet(path):
@@ -99,7 +103,14 @@ class Agent(object):
         if reader is None:
             # 连接已关闭：抛语义错误，而不是让 AttributeError 漏出去
             raise AgentError("agent 已断开")
-        data = reader.readline()
+        try:
+            data = reader.readline()
+        except ValueError as exc:      # 另一个线程刚 close() 掉这个 reader
+            self.alive = False
+            raise AgentError("连接已关闭：%s" % exc)
+        except OSError as exc:
+            self.alive = False
+            raise AgentError("读取失败：%s" % exc)
         if not data:
             self.alive = False
             raise AgentError("agent 已断开")
@@ -195,22 +206,24 @@ class Agent(object):
         （stat_supported=False）只允许发生在首次探测，之后拿到非 STAT 应答
         一律按协议异常处理，避免一次偶发应答把 STAT 永久关掉。"""
         if self.stat_supported:
-            with self.lock:
-                self._send("STAT " + self._b64(path))
-                line = self._line()
-            if line.startswith("STAT "):
-                self._stat_probed = True
-                full, size, ticks, typ = line[5:].split("|")
-                return {"path": base64.b64decode(full).decode("utf-8", "replace"),
-                        "size": int(size or 0), "ticks": int(ticks or 0),
-                        "dir": typ == "D"}
-            self._err(line)                        # 远端明确报错：不降级
             if not self._stat_probed:
-                # 未知命令（老脚本）：仅首次探测时静默降级
+                line = self._probe_stat(path)
                 self._stat_probed = True
-                self.stat_supported = False
+                if line is None:
+                    # 老脚本（PS 版对未知命令不回字节）或明确 ERR：静默降级一次
+                    self.stat_supported = False
+                elif line.startswith("STAT "):
+                    return self._parse_stat(line)
+                else:
+                    self.stat_supported = False
+                    self._err(line)
             else:
-                raise AgentError("STAT 应答异常: %r" % line)
+                with self.lock:
+                    self._send("STAT " + self._b64(path))
+                    line = self._err(self._line())
+                if not line.startswith("STAT "):
+                    raise AgentError("STAT 应答异常: %r" % line)
+                return self._parse_stat(line)
         parent, name = split_path(path)
         for entry in self.ls(parent or "\\"):
             if entry["name"].lower() == (name or "").lower():
@@ -218,6 +231,38 @@ class Agent(object):
                         "size": entry["size"], "ticks": entry["ticks"],
                         "dir": entry["dir"]}
         raise AgentError("not found: %s" % path)
+
+    def _probe_stat(self, path):
+        """首次探测 STAT：短超时 + 宽异常。
+
+        老脚本收到未知命令要么什么都不回（PS 版 if 链没有 else），要么回 ERR
+        （PY 版）。什么都不回时原来会阻塞满会话超时（30s）再抛 socket.timeout，
+        调用方把这次超时当成"目标机缺 python"，诊断全错。
+        """
+        if self.sock is None:
+            return None
+        saved = None
+        with self.lock:
+            try:
+                saved = self.sock.gettimeout()
+                self.sock.settimeout(STAT_PROBE_S)
+                self._send("STAT " + self._b64(path))
+                return self._line()
+            except (OSError, AgentError):
+                return None
+            finally:
+                try:
+                    if self.sock is not None:
+                        self.sock.settimeout(saved)
+                except OSError:
+                    pass
+
+    @staticmethod
+    def _parse_stat(line):
+        full, size, ticks, typ = line[5:].split("|")
+        return {"path": base64.b64decode(full).decode("utf-8", "replace"),
+                "size": int(size or 0), "ticks": int(ticks or 0),
+                "dir": typ == "D"}
 
     def size_of(self, path):
         return self.stat(path)["size"]
@@ -269,8 +314,12 @@ class Agent(object):
         parent = os.path.dirname(os.path.abspath(local_path))
         if parent and not os.path.isdir(parent):
             os.makedirs(parent, exist_ok=True)
+        # 两阶段写：先写 .oe_part，全部校验通过再 os.replace。
+        # 直接 open(local_path,"wb") 会先把用户已有的文件截断，失败时再删掉它
+        # ——覆盖下载失败 = 原文件永久丢失。
+        part = local_path + ".oe_part"
         try:
-            with open(local_path, "wb") as fh:
+            with open(part, "wb") as fh:
                 while done < size:
                     if cancel is not None and cancel.is_set():
                         raise AgentError("已取消")
@@ -283,17 +332,22 @@ class Agent(object):
                     if progress:
                         progress(done, size)
         except BaseException:
-            _remove_quiet(local_path)
+            _remove_quiet(part)
             raise
         if done != size:
-            _remove_quiet(local_path)
+            _remove_quiet(part)
             raise AgentError("下载不完整：%d / %d 字节" % (done, size))
         if verify and snap is not None:
             real = self.size_of(remote_path)
             if real != done:
-                _remove_quiet(local_path)
+                _remove_quiet(part)
                 raise AgentError("远端文件在下载期间发生变化（%d → %d 字节），"
                                  "已丢弃这份不完整的副本，请重试" % (done, real))
+        try:
+            os.replace(part, local_path)
+        except OSError as exc:
+            _remove_quiet(part)
+            raise AgentError("无法写入 %s：%s" % (local_path, exc))
         return done
 
     def put_file(self, local_path, remote_path, progress=None, cancel=None):
