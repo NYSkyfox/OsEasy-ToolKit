@@ -135,9 +135,11 @@ class OsConfigTab(ttk.Frame):
 
     # ---- 日志 ----------------------------------------------------------
     def _build_log(self):
+        # 高度压到 5 行：配置页平时就一两条「已读取」，但子页（配置/服务/密码）
+        # 都会往这里写、且可能来自后台线程，所以保持常驻可见，只压小高度（1.40.0）
         logf = ttk.LabelFrame(self, text="日志", padding=4)
         logf.grid(row=2, column=0, sticky="nsew", pady=(4, 0))
-        self.log = LogPanel(logf, height=7)
+        self.log = LogPanel(logf, height=5)
         self.log.pack(fill="both", expand=True)
         bar = ttk.Frame(logf)
         bar.pack(side="bottom", fill="x")

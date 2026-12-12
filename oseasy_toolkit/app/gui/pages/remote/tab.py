@@ -73,11 +73,32 @@ class RemoteTab(ttk.Frame):
         self.btn_run.pack(side="left")
         self.lbl_where = ttk.Label(line, text="", foreground="#666666")
         self.lbl_where.pack(side="left", padx=(8, 0))
+        # 输出区默认收起：平时是空的一块黑框，占掉页面底部 100 多像素；
+        # 执行时自动展开（1.40.0）
+        self.v_out_open = tk.BooleanVar(value=False)
+        self.btn_out = ttk.Checkbutton(box, text="查看输出",
+                                       variable=self.v_out_open,
+                                       command=self._toggle_out)
+        self.btn_out.pack(anchor="w", pady=(4, 0))
         self.out = tk.Text(box, height=6, wrap="none", font=("Consolas", 9),
                            background="#0c0c0c", foreground="#d4d4d4",
                            insertbackground="#ffffff", bd=0)
         self.out.pack(fill="both", expand=True, pady=(4, 0))
+        self.out.pack_forget()
         self._sync_where()
+
+    def _toggle_out(self):
+        if self.v_out_open.get():
+            self.out.pack(fill="both", expand=True, pady=(4, 0))
+            self.btn_out.configure(text="收起输出")
+        else:
+            self.out.pack_forget()
+            self.btn_out.configure(text="查看输出")
+
+    def _open_out(self):
+        if not self.v_out_open.get():
+            self.v_out_open.set(True)
+            self._toggle_out()
 
     def _sync_where(self):
         ex = getattr(self.app, "executor", None)
@@ -121,6 +142,7 @@ class RemoteTab(ttk.Frame):
 
     def _append(self, text):
         try:
+            self._open_out()          # 有输出就自动展开（等价于用户点「查看输出」）
             self.out.insert("end", text)
             self.out.see("end")
         except tk.TclError:
