@@ -85,6 +85,7 @@ def main():
     check("Agent 握手·三形态解析", test_greeting_three_shapes)
     check("Agent 共享通道·单端口多目标", test_hub_shares_one_port)
     check("Agent 主动断开·BYEOK 回执", test_bye_handshake_and_cleanup)
+    check("Agent 协议契约(两份模板+客户端对账)", test_agent_protocol_contract)
     check("共享通道·并发启动幂等", test_hub_start_is_idempotent)
     check("远端任务·执行与结果", test_remote_task_roundtrip)
     check("远端部署·精简包内容", test_remote_bundle_contents)

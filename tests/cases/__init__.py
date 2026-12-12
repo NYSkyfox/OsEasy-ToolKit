@@ -32,6 +32,7 @@ from cases.shots import *  # noqa: F401,F403
 from cases.agent import *  # noqa: F401,F403
 from cases.agent_files import *  # noqa: F401,F403
 from cases.agent_deploy import *  # noqa: F401,F403
+from cases.agent_contract import *  # noqa: F401,F403
 from cases.agent_lifecycle import *  # noqa: F401,F403
 from cases.remote_exec import *  # noqa: F401,F403
 from cases.scanning import *  # noqa: F401,F403
