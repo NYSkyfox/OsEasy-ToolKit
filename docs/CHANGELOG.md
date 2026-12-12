@@ -6293,6 +6293,6 @@ timeout，最坏要几百秒。现在按主机并发（同一主机内仍严格�
 
 | 项 | 为什么先放着 |
 | --- | --- |
-| `features/discovery/arp.py` 的 Win32 解析下沉到 `platform/win/` | 纯分层整理、零行为变化，但要连带搬 `_read/_run/_hex_ip/parse_ip_addr`（后两者是公开 API），需要一整轮验证 |
-| 14 个页签抽公共基类 | 各页 `_save_log/_build/busy` 形态差异不小，强行统一会把差异藏进参数；应分两步：先统一 shutdown 与日志保存，再逐页迁移 |
+| ~~`arp.py` 的 Win32 解析下沉~~ | **复核后取消**：`parse_win_arp`(7 行) / `_win_ifaces`(17 行) / `_win_neighbors`(16 行) / `_win_backend`(7 行) 都只是薄封装，实际调用的是 `parse_arp_a` / `adapters` / `run` 等平台原语，本身没有正则也没有 Win32 调用 —— 分层已经就位，不需要再搬 |
+| 14 个页签抽公共基类 | **复核后缩小范围**：`_save_log` 全仓只有 2 处重复，`shutdown` 已由 `selftest` 对 14 个页签强制检查，只有 `_build` 是各页布局的天然差异 —— 抽基类省不下多少行，改为「需要时再加公共 helper」 |
 | Agent 协议三份实现（PS / PY / 母机）收敛 | 动的是下发脚本的生成方式，风险最高，需要先补契约测试 |
