@@ -32,7 +32,7 @@ def run(app):
     _other = getattr(app, "other", None)
     assert _other is not None, "缺少「其他」页"
     _titles = [app.nb.tab(t, "text") for t in app.nb.tabs()]
-    assert "其他" in _titles, _titles
+    assert "投屏 / 本机 IP" in _titles, _titles
     # 冒烟里没有真实网卡（Linux），直接指定名字；命令预览不依赖系统
     _other.v_adapter.set("以太网")
     _other.v_base.set("192.168.1")

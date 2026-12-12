@@ -27,7 +27,7 @@ TAB_SPECS = (
     ("student", "StudentTab", "9003 学生"),
     ("mmpc", "Mmpc9030Tab", "9030 命令"),
     ("remote", "RemoteTab", "远程控制"),
-    ("liss", "Liss8045Tab", "8045 LissHelper"),
+    ("liss", "Liss8045Tab", "8045 命令"),
     ("arp", "ArpTab", "ARP 二层"),
     ("patch", "PatchTab", "补丁"),
     ("oseasy_config", "OsConfigTab", "OsEasy 配置"),
@@ -35,7 +35,7 @@ TAB_SPECS = (
     ("advanced", "AdvancedTab", "高级"),
     ("unlock", "UnlockTab", "解锁"),
     ("mount", "MountTab", "挂载"),
-    ("other", "OtherTab", "其他"),
+    ("other", "OtherTab", "投屏 / 本机 IP"),
 )
 
 #: 快捷键一览（「帮助 → 快捷键一览」直接读这张表，别再另写一份）

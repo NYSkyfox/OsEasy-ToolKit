@@ -68,7 +68,9 @@ class UdpBatchTab(ttk.Frame):
         ttk.Label(left, text="批量并发").grid(row=1, column=0, sticky="w", padx=(0, 6), pady=2)
         self.e_workers = ttk.Entry(left, textvariable=self.v_workers, width=6)
         self.e_workers.grid(row=1, column=1, sticky="w", pady=2)
-        ttk.Checkbutton(left, text="已获授权", variable=self.v_auth).grid(
+        # 授权是全局姿态（与「远程控制」页共用同一个变量）：标题里写清楚，
+        # 免得用户以为只是本页的开关
+        ttk.Checkbutton(left, text="已获授权（全局）", variable=self.v_auth).grid(
             row=1, column=2, sticky="w", padx=(4, 0))
 
         self.lbl_batch = ttk.Label(left, text="", foreground="#666666")
