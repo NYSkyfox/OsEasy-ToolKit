@@ -303,6 +303,10 @@ class PatchTab(ttk.Frame):
             self.lbl_summary.config(text="目录不存在", foreground="#b00020")
             return
         if sync:
+            if self._refreshing:
+                # 已经有一次异步检测在跑（页面构建时起的）：那份报告马上就会渲染，
+                # 这里再同步跑一遍只会产生第二条「状态检测完成」（1.37.0）
+                return
             try:
                 self._apply_report(verify.report(d))
             except Exception as exc:
@@ -366,8 +370,13 @@ class PatchTab(ttk.Frame):
                  % (stat["total"], stat["apply"], stat["applied"],
                     stat["missing"], stat["bad"]),
             foreground="#666666")
-        self.log.log("状态检测完成：%d 项（可应用 %d）"
-                     % (stat["total"], stat["apply"]), "info")
+        # 同样的结果不重复刷日志：启动时两次检测、或连点「检测状态」都会出现
+        # 两行一模一样的「状态检测完成」，看着像出了两回事。
+        stamp = "%d/%d/%d" % (stat["total"], stat["apply"], stat["applied"])
+        if stamp != getattr(self, "_last_stat", None):
+            self._last_stat = stamp
+            self.log.log("状态检测完成：%d 项（可应用 %d）"
+                         % (stat["total"], stat["apply"]), "info")
         self.memory.fill(rep)
         self.backup.refresh(silent=True)
 

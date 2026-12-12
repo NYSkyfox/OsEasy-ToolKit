@@ -39,9 +39,10 @@ from oseasy_toolkit.app.gui.pages.other.common import _brief, _cast_timing, _exe
 class NetMixin(object):
     """本机 IP 配置：网卡/座位号/静态与 DHCP，命令预览与应用。"""
 
-    def _build_net(self, parent):
+    def _build_net(self, parent, row=1):
         net = ttk.LabelFrame(parent, text="本机 IP", padding=6)
-        net.grid(row=1, column=0, sticky="we", pady=(6, 0), padx=(0, 6))
+        net.grid(row=row, column=0, sticky="nsew",
+                 pady=(6, 0) if row else 0, padx=(0, 6))
 
         r0 = ttk.Frame(net)
         r0.grid(row=0, column=0, sticky="we")

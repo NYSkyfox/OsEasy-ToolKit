@@ -66,11 +66,22 @@ class OtherTab(CastMixin, NetMixin, ttk.Frame):
                 lambda: self._log(text, tag)))
         self.after(600, self._arm_if_enabled)
     def _build(self):
-        self._build_cast(self)
-        self._build_net(self)
+        # 两件互不相干的事（投屏 / 改本机 IP）原来竖排堆在同一列，
+        # 一屏塞两套表单再加右侧日志，谁也看不全。改成子页签（1.37.0）。
+        self.sub = ttk.Notebook(self)
+        self.sub.grid(row=0, column=0, sticky="nsew")
+        cast_tab = ttk.Frame(self.sub, padding=(4, 6))
+        net_tab = ttk.Frame(self.sub, padding=(4, 6))
+        for holder in (cast_tab, net_tab):
+            holder.columnconfigure(0, weight=1)
+            holder.rowconfigure(0, weight=1)
+        self._build_cast(cast_tab)
+        self._build_net(net_tab, row=0)
+        self.sub.add(cast_tab, text="投屏")
+        self.sub.add(net_tab, text="本机 IP")
 
         right = ttk.LabelFrame(self, text="日志", padding=4)
-        right.grid(row=0, column=1, rowspan=2, sticky="nsew")
+        right.grid(row=0, column=1, sticky="nsew")
         self.log = LogPanel(right, height=20)
         self.log.pack(fill="both", expand=True)
         bar = ttk.Frame(right)

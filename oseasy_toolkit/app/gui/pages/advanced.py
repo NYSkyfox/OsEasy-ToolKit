@@ -62,12 +62,21 @@ class AdvancedTab(ttk.Frame):
         self.v_auto_ip = tk.BooleanVar(value=True)
         ttk.Checkbutton(target, text="临时 IP：开始前加、结束后删（需管理员）",
                         variable=self.v_auto_ip).grid(row=3, column=0, sticky="w", pady=(4, 0))
-        ttk.Label(target,
-                  text="教师端按「对端 IP」登记会话：同 IP 再来一条连接，它会先向旧会话告别（0x56）\n"
-                       "再处理新连接——崩溃后不再重连，于是那台真学生会显示掉线。\n"
-                       "所以默认勾着「临时 IP」：开始前自动挑一个空闲地址加上，发完删掉，\n"
-                       "教师端看到的是另一台「学生」。只有取消勾选且「发送自」留空时才用本机地址。",
-                  foreground="#666666", justify="left").grid(row=4, column=0, sticky="w")
+        # 四行原理说明默认收起：只有第一次配置时才需要读，常驻会把这个区块顶高
+        self.v_why_open = tk.BooleanVar(value=False)
+        self.btn_why = ttk.Checkbutton(target, text="为什么要「临时 IP」（4 条说明）",
+                                       variable=self.v_why_open,
+                                       command=self._toggle_why)
+        self.btn_why.grid(row=4, column=0, sticky="w", pady=(4, 0))
+        self.lbl_why = ttk.Label(
+            target,
+            text="教师端按「对端 IP」登记会话：同 IP 再来一条连接，它会先向旧会话告别（0x56）\n"
+                 "再处理新连接——崩溃后不再重连，于是那台真学生会显示掉线。\n"
+                 "所以默认勾着「临时 IP」：开始前自动挑一个空闲地址加上，发完删掉，\n"
+                 "教师端看到的是另一台「学生」。只有取消勾选且「发送自」留空时才用本机地址。",
+            foreground="#666666", justify="left")
+        self.lbl_why.grid(row=5, column=0, sticky="w", pady=(4, 0))
+        self.lbl_why.grid_remove()
 
         # ---------------- 参数
         params = ttk.LabelFrame(left, text="参数", padding=6)
@@ -139,6 +148,15 @@ class AdvancedTab(ttk.Frame):
         self.log.log("就绪。目标 IP 可以手填，也可以点「自动获取」听 7777 广播。", "info")
 
     # ------------------------------------------------------------ 日志
+    def _toggle_why(self):
+        """原理说明展开/收起（默认收起，省出 4 行高度）。"""
+        if self.v_why_open.get():
+            self.lbl_why.grid()
+            self.btn_why.configure(text="为什么要「临时 IP」")
+        else:
+            self.lbl_why.grid_remove()
+            self.btn_why.configure(text="为什么要「临时 IP」（4 条说明）")
+
     def _log(self, text, tag="info"):
         try:
             self.log.log(text, tag)

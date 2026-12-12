@@ -102,14 +102,21 @@ class HomeTab(ttk.Frame):
         self._card(4, 0, "toolkit")
         self._hint(4, 1)
 
-        logbox = ttk.LabelFrame(self, text="日志", padding=4)
-        logbox.grid(row=5, column=0, columnspan=2, sticky="nsew", pady=(6, 0))
-        logbox.rowconfigure(0, weight=1)
-        logbox.columnconfigure(0, weight=1)
+        # 日志默认收起：这一页是只读总览，正常用的时候日志一直是空的，
+        # 却固定占掉底部 150 像素；任何一条消息进来会自动展开（1.37.0）
+        self.logbox = ttk.LabelFrame(self, text="日志", padding=4)
+        self.logbox.grid(row=5, column=0, columnspan=2, sticky="nsew", pady=(6, 0))
+        self.logbox.columnconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(5, weight=1)
-        self.panel = LogPanel(logbox, height=7)
-        self.panel.grid(row=0, column=0, sticky="nsew")
+        self.rowconfigure(5, weight=0)
+        self.v_log_open = tk.BooleanVar(value=False)
+        self.btn_log = ttk.Checkbutton(self.logbox, text="展开日志",
+                                      variable=self.v_log_open,
+                                      command=self._toggle_log)
+        self.btn_log.grid(row=0, column=0, sticky="w")
+        self.panel = LogPanel(self.logbox, height=7)
+        self.panel.grid(row=1, column=0, sticky="nsew")
+        self.panel.grid_remove()
 
     def _card(self, row, column, key):
         frame = ttk.LabelFrame(self, text=CARD_TITLES[key], padding=6)
@@ -143,7 +150,29 @@ class HomeTab(ttk.Frame):
 
     # ---- 取值 ----
     def log(self, text, tag="info"):
-        self.app.bg.post(lambda: self.panel.log(text, tag))
+        def show():
+            self._auto_open_log()          # 有消息才展开：收起时也不吞消息
+            self.panel.log(text, tag)
+        self.app.bg.post(show)
+
+    def _toggle_log(self):
+        """日志展开/收起：收起时把第 5 行的伸缩权重让给上面的卡片。"""
+        opened = bool(self.v_log_open.get())
+        if opened:
+            self.panel.grid()
+            self.logbox.rowconfigure(1, weight=1)
+            self.rowconfigure(5, weight=1)
+            self.btn_log.configure(text="收起日志")
+        else:
+            self.panel.grid_remove()
+            self.logbox.rowconfigure(1, weight=0)
+            self.rowconfigure(5, weight=0)
+            self.btn_log.configure(text="展开日志")
+
+    def _auto_open_log(self):
+        if not self.v_log_open.get():
+            self.v_log_open.set(True)
+            self._toggle_log()
 
     def _set(self, card, field, text):
         label = self._labels.get((card, field))

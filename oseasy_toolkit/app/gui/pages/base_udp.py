@@ -94,11 +94,19 @@ class UdpBatchTab(ttk.Frame):
 
         body_box = ttk.LabelFrame(mid, text="报文正文", padding=4)
         body_box.grid(row=form_row + 1, column=0, sticky="nsew", pady=(6, 0))
-        body_box.rowconfigure(0, weight=1)
         body_box.columnconfigure(0, weight=1)
+        self.form_box = body_box
         mid.rowconfigure(form_row + 1, weight=1)
+        # 报文 JSON 平时没人手改，却占掉中间一大块；默认收起，
+        # 需要看/改原文时再展开（1.37.0）
+        self.v_body_open = tk.BooleanVar(value=False)
+        self.btn_body = ttk.Checkbutton(
+            body_box, text="高级：查看/编辑报文正文",
+            variable=self.v_body_open, command=self._toggle_body)
+        self.btn_body.grid(row=0, column=0, sticky="w")
         self.preview = tk.Text(body_box, height=10, wrap="word", font=("Consolas", 9))
-        self.preview.grid(row=0, column=0, sticky="nsew")
+        self.preview.grid(row=1, column=0, sticky="nsew")
+        self.preview.grid_remove()
         # 9030 页历史上叫 v_preview（gui_smoke 依赖），两个名字指向同一个控件
         self.v_preview = self.preview
         self.lbl_size = ttk.Label(mid, text="", foreground="#666666")
@@ -229,6 +237,15 @@ class UdpBatchTab(ttk.Frame):
             raise ValueError("未选择命令")
         return self.api.build_payload(self.current, self.form.get())
 
+    def _toggle_body(self):
+        """报文正文展开/收起：收起时让出中间区域，参数区仍完整可见。"""
+        if self.v_body_open.get():
+            self.preview.grid()
+            self.form_box.rowconfigure(1, weight=1)
+        else:
+            self.preview.grid_remove()
+            self.form_box.rowconfigure(1, weight=0)
+
     def _refresh_preview(self):
         try:
             obj = self._current_obj()
@@ -239,7 +256,7 @@ class UdpBatchTab(ttk.Frame):
             # 不再像旧代码那样退化成 "N / 0 字节" 这种自相矛盾的提示。
             limit = getattr(self.api, "MAX_PAYLOAD", None)
             head = ("%d / %d 字节" % (size, limit)) if limit else ("%d 字节" % size)
-            self.lbl_size.config(text="%s %s" % (head, "" if ok else msg),
+            self.lbl_size.config(text="报文大小：%s %s" % (head, "" if ok else msg),
                                  foreground="#1e7b34" if ok else "#b00020")
         except Exception as exc:
             self.lbl_size.config(text=str(exc), foreground="#b00020")
