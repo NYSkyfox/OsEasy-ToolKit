@@ -58,7 +58,9 @@ class UdpBatchTab(ttk.Frame):
         self.v_want = tk.BooleanVar(value=True)
 
         left = ttk.Frame(self)
-        left.grid(row=0, column=0, sticky="nsw", padx=(0, 6))
+        # sticky="nsew"（原来是 "nsw"）：左栏现在按列权重拿宽度，而不是被命令表
+        # 的写死列宽撑开。窄了以后表头两列还能用横向滚动看全（1.41.0）。
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
         ttk.Label(left, text="目标/批量").grid(row=0, column=0, sticky="w", padx=(0, 6), pady=2)
         self.e_target = ttk.Entry(left, textvariable=self.v_target, width=24)
         self.e_target.grid(row=0, column=1, sticky="we", pady=2)
@@ -89,14 +91,18 @@ class UdpBatchTab(ttk.Frame):
         form_row = self._build_center_extra(mid, 0) or 0
 
         self.form_holder = ttk.LabelFrame(mid, text="参数", padding=6)
-        self.form_holder.grid(row=form_row, column=0, sticky="we",
+        # sticky 带 n/s：多余高度只给参数框（上面的预设组合保持自然高度，
+        # 否则它也会被拉高、出现一大片空白）
+        self.form_holder.grid(row=form_row, column=0, sticky="nsew",
                               pady=(6, 0) if form_row else 0)
 
         body_box = ttk.LabelFrame(mid, text="报文正文", padding=4)
         body_box.grid(row=form_row + 1, column=0, sticky="nsew", pady=(6, 0))
         body_box.columnconfigure(0, weight=1)
         self.form_box = body_box
-        mid.rowconfigure(form_row + 1, weight=1)
+        # 多余高度给「参数」（展开报文正文时才转给正文）：原来固定给正文框，
+        # 收起状态下中间列下半截是一片空白（1.41.0）
+        mid.rowconfigure(form_row, weight=1)
         # 报文 JSON 平时没人手改，却占掉中间一大块；默认收起，
         # 需要看/改原文时再展开（1.37.0）
         self.v_body_open = tk.BooleanVar(value=False)
@@ -136,8 +142,12 @@ class UdpBatchTab(ttk.Frame):
             row=1, column=0, sticky="e", pady=(2, 0))
 
         self.rowconfigure(0, weight=1)
-        self.columnconfigure(1, weight=1)
-        self.columnconfigure(2, weight=1)
+        # 中列是干活的地方（预设组合 + 参数 + 报文正文）。原来只有中/右两列各
+        # weight=1，而实际宽度由内容请求宽度决定：17 行命令表把左列顶宽，中列
+        # 就只剩一条（参数说明被反复折行）。现在中列拿最大权重。
+        self.columnconfigure(0, weight=2)
+        self.columnconfigure(1, weight=3)
+        self.columnconfigure(2, weight=2)
         self._select_cmd(self.catalog.COMMANDS[0]["type"])
         self._update_batch_hint()
 
@@ -215,7 +225,7 @@ class UdpBatchTab(ttk.Frame):
         # 发送方一行一个 —— 拼成一句会被窄面板折行拆断 exe 名（试过，很难看）。
         if cmd.get("trigger"):
             ttk.Label(self.form_holder, text="触发: " + cmd["trigger"],
-                      foreground="#666666", wraplength=320,
+                      foreground="#666666", wraplength=400,
                       justify="left").pack(fill="x", pady=(6, 0))
         if cmd.get("senders"):
             ttk.Label(self.form_holder, text="发送方:",
@@ -239,12 +249,17 @@ class UdpBatchTab(ttk.Frame):
 
     def _toggle_body(self):
         """报文正文展开/收起：收起时让出中间区域，参数区仍完整可见。"""
+        parent = self.form_box.master
         if self.v_body_open.get():
             self.preview.grid()
             self.form_box.rowconfigure(1, weight=1)
+            parent.rowconfigure(int(self.form_box.grid_info()["row"]),
+                                weight=0)
         else:
             self.preview.grid_remove()
             self.form_box.rowconfigure(1, weight=0)
+            parent.rowconfigure(int(self.form_box.grid_info()["row"]) - 1,
+                                weight=1)
 
     def _refresh_preview(self):
         try:

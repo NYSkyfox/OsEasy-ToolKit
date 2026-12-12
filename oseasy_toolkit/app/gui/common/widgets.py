@@ -46,7 +46,11 @@ def trim_text(widget, max_lines=limits.LOG_MAX_LINES, cut=limits.LOG_TRIM_CHUNK)
 class LogPanel(ttk.Frame):
     def __init__(self, parent, height=limits.LOG_PANEL_HEIGHT, **kw):
         ttk.Frame.__init__(self, parent, **kw)
-        self.text = tk.Text(self, height=height, wrap="word", state="disabled",
+        # width 必须给：tk.Text 默认 80 字符 ≈ 646px 的**请求宽度**，会把所在的栏
+        # 顶到这么宽；三栏合计超过窗口时 columnconfigure 的 weight 失效，中间
+        # （干活的那一栏）就被压窄。日志实际宽度由网格的 weight 决定（1.41.0）。
+        self.text = tk.Text(self, height=height, width=24, wrap="word",
+                            state="disabled",
                             font=(ui.MONO_FAMILIES[0], ui.BASE_FONT_SIZE),
                             background=ui.LOG_BACKGROUND)
         bar = ttk.Scrollbar(self, orient="vertical", command=self.text.yview)
@@ -221,10 +225,19 @@ class CommandTable(ttk.Frame):
         self.filter_var.trace_add("write", lambda *a: self._refill())
         ttk.Entry(top, textvariable=self.filter_var, width=18).pack(side="left", padx=4, fill="x", expand=True)
         self.tree = ttk.Treeview(self, columns=columns, show="headings", selectmode="browse", height=14)
-        widths = {"type": 170, "desc": 330, "risk": 50}
+        # 请求宽度要小：Treeview 的「请求宽度」= 各列 width 之和，而它会把整栏撑到
+        # 这个宽度以上——三栏合计超过窗口时，columnconfigure 的 weight 就失效，
+        # 中间（干活的那一栏）被压到 200 多像素。多出来的宽度由 stretch 分配。
+        widths = {"type": 120, "desc": 180, "risk": 44}
+        # 列宽按比例给，并允许自行拉宽：写死宽度会让这个表成为左栏的"最小宽度来源"
+        # （三栏加起来超过窗口，中栏就被压成一条）。stretch=True 之后多出来的宽度
+        # 分给各列，而不是留在表尾（1.41.0）。
+        weights = {"type": 34, "desc": 56, "risk": 10}
         for col in columns:
             self.tree.heading(col, text=col)
-            self.tree.column(col, width=widths.get(col, 100), anchor="w")
+            self.tree.column(col, width=widths.get(col, 100), minwidth=60,
+                             stretch=True)
+        self._col_weights = weights
         self.tree.grid(row=1, column=0, sticky="nsew")
         bar = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
