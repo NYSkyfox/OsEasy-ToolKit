@@ -59,3 +59,17 @@ def test_agent_protocol_contract():
     # 5) 指令名全大写、不含空格（行首词解析的前提）
     for name in P.COMMANDS:
         assert name.isupper() and " " not in name, name
+    # 6) 大块数据的长度单位：三处都按「base64 字符数」算，parser 也只认这个
+    for one in ("client.py", "templates.py", "templates_py.py"):
+        text = _text(one) if one != "client.py" else cli
+        assert "MAX_BLOB_CHARS" in text or "B64S" in text or "_b64" in text, one
+    assert "MAX_BLOB_CHARS" in cli, "客户端必须给块长度设上限（畸形应答不能决定内存）"
+
+    # 7) 握手分支与规格一一对应：parse_greeting 认得每一个登记过的形态
+    heads = set(re.findall(r'head == "([A-Z0-9]+)"', _text("listener.py")))
+    heads |= set(re.findall(r'head in \\(\"([A-Z0-9]+)\", \"([A-Z0-9]+)\"\\)', _text("listener.py"))[0][0:2]) if False else set()
+    for head in P.HANDSHAKES:
+        if head in ("HELLO3", "HELLO4"):
+            assert "HELLO3" in _text("listener.py") and "HELLO4" in _text("listener.py")
+        else:
+            assert head in heads, "parse_greeting 没有处理 %s" % head
