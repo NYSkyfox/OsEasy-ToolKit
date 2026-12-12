@@ -27,6 +27,7 @@ from oseasy_toolkit.features.screencast import player as PLAYER
 from oseasy_toolkit.features.screencast import view as CASTVIEW
 from oseasy_toolkit.features.screencast import watchdog as WATCHDOG
 from oseasy_toolkit.features.patch import ffmpeg_sdl as FFPATCH
+from oseasy_toolkit.app.gui.common.collapse import CollapsibleNotes
 from oseasy_toolkit.app.gui.common import notice as NOTICE
 from oseasy_toolkit.platform.win import netcfg as NETCFG
 
@@ -150,23 +151,11 @@ class CastMixin(object):
             "画面方案选「自带窗口」时窗口可自由拉伸：画面等比居中，多出来的地方补黑边。",
             "只解决「画面」——键鼠被锁、桌面被切发生在 MultiClient 侧，与本功能无关。",
         )
-        # 说明默认收起：这五条常驻会吃掉 200 多像素，而它们只在"第一次用"时有用
-        helpbox = ttk.Frame(cast)
-        helpbox.grid(row=8, column=0, sticky="we", pady=(6, 0))
-        self.v_help_open = tk.BooleanVar(value=False)
-        inner = ttk.Frame(helpbox)
-        self.btn_help = ttk.Checkbutton(helpbox, text="", variable=self.v_help_open,
-                                        command=self._toggle_help)
-        self.btn_help.grid(row=0, column=0, sticky="w")
-        for offset, text in enumerate(notes):
-            # wraplength 兜底：窗口变窄时说明换行，而不是被右边缘切掉
-            ttk.Label(inner, text=text, justify="left", foreground="#666666",
-                      wraplength=660).grid(
-                row=offset, column=0, sticky="w",
-                pady=(4, 0) if offset == 0 else (0, 0))
-        self._help_inner = inner
-        self._help_count = len(notes)
-        self._toggle_help()
+        # 说明默认收起：这五条常驻会吃掉 200 多像素，只在第一次用时有用
+        self.help = CollapsibleNotes(
+            cast, "说明：两条收流方案怎么选、延迟差异、组播地址", notes,
+            wraplength=660)
+        self.help.grid(row=8, column=0, sticky="we", pady=(6, 0))
         # 剩余空间做成实时状态卡片（免得留一大片空白）
         live = ttk.LabelFrame(cast, text="运行状态", padding=8)
         live.grid(row=9, column=0, sticky="nsew", pady=(8, 0))
@@ -187,17 +176,6 @@ class CastMixin(object):
         live.columnconfigure(1, weight=1)
         cast.rowconfigure(7 + len(notes), weight=1)
         return cast
-    def _toggle_help(self):
-        """说明区展开/收起：收起时只留一行提示（默认收起，省 200+ 像素）。"""
-        opened = bool(self.v_help_open.get())
-        if opened:
-            self._help_inner.grid(row=1, column=0, sticky="we")
-            self.btn_help.configure(text="收起说明")
-        else:
-            self._help_inner.grid_remove()
-            self.btn_help.configure(
-                text="说明：两条收流方案怎么选、延迟差异、组播地址（%d 条，点击展开）"
-                     % getattr(self, "_help_count", 0))
 
     def _refresh_player_hint(self):
         kind = self._cast_kind()

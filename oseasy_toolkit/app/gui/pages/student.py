@@ -105,6 +105,8 @@ class StudentTab(ttk.Frame):
         ttk.Button(right, text="清空", command=self.log.clear).pack(anchor="e", pady=2)
 
         self.rowconfigure(0, weight=1)
+        # 状态表（已收命令）比日志重要：原来只有日志列拉伸，空日志占了 40% 宽度
+        self.columnconfigure(1, weight=2)
         self.columnconfigure(2, weight=1)
 
     def _pick_jpeg(self):

@@ -108,16 +108,39 @@ class MountTab(ttk.Frame):
         self.btn_copy = ttk.Button(btns, text="复制报告", command=self.copy_report)
         self.btn_copy.pack(side="left", padx=(6, 0))
 
-        logbox = ttk.LabelFrame(self, text="日志", padding=4)
-        logbox.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
-        logbox.rowconfigure(0, weight=1)
-        logbox.columnconfigure(0, weight=1)
-        self.panel = LogPanel(logbox, height=12)
-        self.panel.grid(row=0, column=0, sticky="nsew")
+        # 日志默认收起：挂载成功前它一直是空的，却占掉整页剩下的高度；
+        # 有任何一条消息就自动展开（1.39.0）
+        self.logbox = ttk.LabelFrame(self, text="日志", padding=4)
+        self.logbox.grid(row=3, column=0, sticky="nsew", pady=(6, 0))
+        self.logbox.columnconfigure(0, weight=1)
+        self.v_log_open = tk.BooleanVar(value=False)
+        self.btn_log = ttk.Checkbutton(self.logbox, text="展开日志",
+                                      variable=self.v_log_open,
+                                      command=self._toggle_log)
+        self.btn_log.grid(row=0, column=0, sticky="w")
+        self.panel = LogPanel(self.logbox, height=12)
+        self.panel.grid(row=1, column=0, sticky="nsew")
+        self.panel.grid_remove()
 
     # ---- 状态 ----
     def log(self, text, tag="info"):
-        self.app.bg.post(lambda: self.panel.log(text, tag))
+        def show():
+            if not self.v_log_open.get():
+                self.v_log_open.set(True)
+                self._toggle_log()      # 有消息就展开，收起不吞消息
+            self.panel.log(text, tag)
+        self.app.bg.post(show)
+
+    def _toggle_log(self):
+        """日志展开/收起：收起时把剩余高度还给上面的参数区。"""
+        if self.v_log_open.get():
+            self.panel.grid()
+            self.logbox.rowconfigure(1, weight=1)
+            self.btn_log.configure(text="收起日志")
+        else:
+            self.panel.grid_remove()
+            self.logbox.rowconfigure(1, weight=0)
+            self.btn_log.configure(text="展开日志")
 
     def _refresh_drives(self):
         letters = netuse.free_letters() or list(netdrive.DRIVE_LETTERS)
