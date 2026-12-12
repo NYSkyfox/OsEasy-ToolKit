@@ -23,6 +23,7 @@ import socket
 import struct
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 import time
 
 from oseasy_toolkit import config as _config_pkg  # noqa: F401  (确保包已定位)
@@ -34,6 +35,9 @@ from oseasy_toolkit.features.oseasy_config import service as MMPC_SVC
 
 #: 角色：厂商 GetPrivateProfileInt 语义，1 = 教师端，其余按学生端
 ROLE_TEXT = {0: "学生端", 1: "教师端"}
+
+#: 采集并发数：9 项互不依赖，但好几项要起子进程
+COLLECT_WORKERS = 4
 
 #: 缓存有效期（秒）：文件类短、版本号长、广播单独算
 TTL_FAST = 5.0
@@ -405,21 +409,30 @@ def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
             pass
         return value
 
-    one("install", lambda: install_of(base), TTL_FAST)
-    one("version", lambda: version_of(base), TTL_VERSION)
-    one("mode", lambda: mode_of(base), TTL_FAST)
-    one("channel", lambda: channel_of(base), TTL_FAST)
-    one("device", lambda: device_of(ifaces=ifaces), TTL_FAST)
-    one("disk", lambda: disk_of(base if os.path.isdir(base) else os.path.abspath(os.sep)))
-    one("services", services_of)
-    one("processes", processes_of)
-    one("toolkit", toolkit_of)
+    jobs = [
+        ("install", lambda: install_of(base), TTL_FAST),
+        ("version", lambda: version_of(base), TTL_VERSION),
+        ("mode", lambda: mode_of(base), TTL_FAST),
+        ("channel", lambda: channel_of(base), TTL_FAST),
+        ("device", lambda: device_of(ifaces=ifaces), TTL_FAST),
+        ("disk", lambda: disk_of(base if os.path.isdir(base)
+                                else os.path.abspath(os.sep)), TTL_FAST),
+        ("services", services_of, TTL_FAST),
+        ("processes", processes_of, TTL_FAST),
+        ("toolkit", toolkit_of, TTL_FAST),
+    ]
     if teacher_scan:
-        one("teachers", lambda: teachers_of(timeout=teacher_timeout,
-                                            channel_mask=(cache_get("channel", TTL_FAST)
-                                                          or {}).get("mask")),
-            TTL_TEACHER)
-    else:
+        jobs.append(("teachers", lambda: teachers_of(
+            timeout=teacher_timeout,
+            channel_mask=(cache_get("channel", TTL_FAST) or {}).get("mask")),
+            TTL_TEACHER))
+    # 并行采集：这些项互不依赖，其中好几项要起子进程（tasklist / sc query），
+    # 串行最坏要等 9 个 8 秒超时。界面按 key 回填，不要求顺序（1.34.1）。
+    with ThreadPoolExecutor(max_workers=COLLECT_WORKERS) as pool:
+        futures = [pool.submit(one, key, fn, ttl) for key, fn, ttl in jobs]
+        for future in futures:
+            future.result()
+    if not teacher_scan:
         cached = cache_get("teachers", TTL_TEACHER)
         if cached is not None:
             report("teachers", cached, 0.0)

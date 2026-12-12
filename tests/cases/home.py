@@ -128,7 +128,11 @@ def test_home_processes_and_teachers():
 
 
 def test_home_collect_and_cache():
-    """collect 逐项回调、可跳过网络、缓存能过期。"""
+    """collect 逐项回调、可跳过网络、缓存能过期。
+
+    1.34.1 起九项**并行**采集（tasklist / sc query 说不定哪项先回来），所以这里只
+    断言「九项齐全、每项都回调过一次」，不再假定固定顺序。
+    """
     from oseasy_toolkit.features.home import status
 
     status.cache_clear()
@@ -136,7 +140,9 @@ def test_home_collect_and_cache():
     base = status.collect(lambda key, value, ms: keys.append(key),
                           install_dir="", teacher_scan=False)
     assert base, base
-    assert keys[:4] == ["install", "version", "mode", "channel"], keys
+    assert len(keys) == len(set(keys)) == 9, keys
+    assert set(keys) == {"install", "version", "mode", "channel", "device",
+                        "disk", "services", "processes", "toolkit"}, keys
     assert "teachers" not in keys, keys        # 默认不扫网络
 
     # 有缓存时把广播结果补上（不再绑端口）

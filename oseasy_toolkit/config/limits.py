@@ -32,10 +32,16 @@ CMD_HISTORY_MAX = 200
 DIAGNOSE_LABEL_WIDTH = 22
 
 #: SYSTEM Agent 同时保持的目标数上限。
-#: 为什么要有上限：每个目标各占一个反连监听 + 一个脚本 HTTP 服务 + 一条心跳
-#: 线程，端口与线程都不便宜；机房排障一次看三五台就够，再多是误操作。
+#: **只管「手工一台台加」这条路**：1.30.2 起「批量连接 / 一键连接全部」不受它约束
+#: （共享通道只有一个监听 + 一个脚本服务，每台只多一条连接和一条心跳线程）。
+#: 留着它是为了拦住"手抖连了十几台"这种误操作，不是通道容量限制。
 AGENT_MAX_TARGETS = 8
+
+#: 退出时并发关目标的**总**等待预算（秒）：每台的 shutdown() 内部要等 BYE 回执
+#: （上限 2s），串行关 100 台就是 200 秒冻结；并发后只等这一个总预算。
+SHUTDOWN_BUDGET_S = 3.0
 
 __all__ = ["LOG_MAX_LINES", "LOG_TRIM_CHUNK", "LOG_PANEL_HEIGHT", "LOG_SUB_HEIGHT",
            "HINT_MAX_CHARS", "HINT_RESTORE_MS", "SHOT_DELAY_MS", "SHOT_EXIT_MS",
-           "CMD_HISTORY_MAX", "DIAGNOSE_LABEL_WIDTH", "AGENT_MAX_TARGETS"]
+           "CMD_HISTORY_MAX", "DIAGNOSE_LABEL_WIDTH", "AGENT_MAX_TARGETS",
+           "SHUTDOWN_BUDGET_S"]

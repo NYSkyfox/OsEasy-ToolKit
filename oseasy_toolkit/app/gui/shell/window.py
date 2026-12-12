@@ -110,7 +110,13 @@ class ToolKitApp(tk.Tk):
         index = self.nb.index(holder)
         was_selected = self.nb.select() == str(holder)
         started = time.perf_counter()
-        page = notebook.tab_class(cls_name)(self.nb, self)
+        try:
+            page = notebook.tab_class(cls_name)(self.nb, self)
+        except Exception:
+            # 建页失败：占位页留在原地，下次还能重试。以前 pop 掉的条目
+            # 直接丢了，这个页签会永久空白并让 app.<attr> 抛 AttributeError。
+            pending[attr] = item
+            raise
         self.nb.insert(index, page, text=title)
         self.nb.forget(holder)
         holder.destroy()

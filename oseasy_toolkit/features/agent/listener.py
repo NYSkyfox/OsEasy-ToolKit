@@ -19,12 +19,17 @@ import base64
 import os
 import socket
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 
 from oseasy_toolkit.features.agent.client import Agent
 
 #: 老脚本没有版本字段：按 1 处理（只保证最早那批命令）
 LEGACY_VERSION = 1
+
+#: 握手并发数：读首包最长等 2 秒，100 台同时回连时必须并行读，
+#: 否则后面的机器只能排队，超时后还会被当成「看不懂的旧握手」降级处理（1.34.1）
+HANDSHAKE_WORKERS = 8
 
 
 def bind_flags(sock):
@@ -191,6 +196,9 @@ class AgentListener(object):
         self.on_error = on_error or (lambda exc: None)
         #: 通道口令：非空时只认带同一个口令的 HELLO4（1.33.0）
         self.token = str(token or "")
+        #: 握手线程池：accept 循环只负责 accept，读首包交给它（1.34.1）
+        self._pool = None
+        self._agents_lock = threading.Lock()
         self._srv = None
         self._accepted = threading.Event()
         self._stop = threading.Event()
@@ -213,6 +221,7 @@ class AgentListener(object):
         srv.settimeout(0.5)
         self.port = srv.getsockname()[1]
         self._srv = srv
+        self._pool = ThreadPoolExecutor(max_workers=HANDSHAKE_WORKERS)
         threading.Thread(target=self._accept, name="agent-accept",
                          daemon=True).start()
         return self
@@ -250,24 +259,40 @@ class AgentListener(object):
                 except OSError:
                     pass
                 break
-            agent = self._handshake(conn, peer)
-            if agent is None:
-                continue
-            # 先回调、再开闸：wait() 一旦返回 True，调用方就应当能安全地读 agent。
-            # 反过来的话（先 set 再回调）存在一个窗口：wait() 返回了但 on_agent
-            # 还没跑，调用方看到 agent 仍是 None——CI 上就是这样炸的。
-            try:
-                self.on_agent(agent)
-            except Exception as exc:                     # noqa: BLE001
+            # 握手交给线程池：每台最多 2 秒的读首包互不相关，串行做就是排队。
+            if self._pool is not None:
                 try:
-                    self.on_log("处理回连时出错：%s" % exc, "err")
-                except Exception:
-                    pass
-            self._accepted.set()
+                    self._pool.submit(self._handshake_task, conn, peer)
+                except RuntimeError:          # 池已关（stop 与 accept 竞态）
+                    try:
+                        conn.close()
+                    except OSError:
+                        pass
+                    break
+            else:
+                self._handshake_task(conn, peer)
             if not self.loop:
                 return
         if not self._stop.is_set() and not self.loop:
             self.error = "等待反连超时（%.0fs）" % self.accept_timeout
+
+    def _handshake_task(self, conn, peer):
+        """读首包 → 建 Agent → 回调；跑在手握手线程池里（accept 循环不等它）。"""
+        agent = self._handshake(conn, peer)
+        if agent is None:
+            return False
+        # 先回调、再开闸：wait() 一旦返回 True，调用方就应当能安全地读 agent。
+        # 反过来的话（先 set 再回调）存在一个窗口：wait() 返回了但 on_agent
+        # 还没跑，调用方看到 agent 仍是 None——CI 上就是这样炸的。
+        try:
+            self.on_agent(agent)
+        except Exception as exc:                     # noqa: BLE001
+            try:
+                self.on_log("处理回连时出错：%s" % exc, "err")
+            except Exception:
+                pass
+        self._accepted.set()
+        return True
 
     def _handshake(self, conn, peer):
         """读首包、造 Agent；畸形握手也只记一句日志，不丢连接。"""
@@ -305,9 +330,11 @@ class AgentListener(object):
         # 顶掉一条已在线的连接（见 hubui._route_agent）。
         agent.authenticated = (not self.token) or (agent.token == self.token)
         # 只留还活着的：反复重连时旧 Agent 的 socket 不会自己消失（fd/线程泄漏）
-        self.agents = [one for one in self.agents
-                       if getattr(one, "alive", False)]
-        self.agents.append(agent)
+        # 握手现在跑在线程池里，列表必须加锁
+        with self._agents_lock:
+            self.agents = [one for one in self.agents
+                           if getattr(one, "alive", False)]
+            self.agents.append(agent)
         self.agent = agent
         self.peer = peer
         self.greeting = info
@@ -329,6 +356,12 @@ class AgentListener(object):
             except OSError:
                 pass
         self._srv = None
+        pool, self._pool = self._pool, None
+        if pool is not None:
+            try:
+                pool.shutdown(wait=False)
+            except Exception:                # noqa: BLE001
+                pass
         # 已接受的连接也要关：只关监听 socket 会把每条 Agent 的 fd 留在进程里
         for one in list(self.agents):
             try:

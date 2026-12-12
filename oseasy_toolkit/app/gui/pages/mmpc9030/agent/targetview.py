@@ -323,6 +323,13 @@ class TargetView(XferMixin, ttk.Frame):
             self.alog("「%s」是固定页签，不能关闭" % entry["title"], "warn")
             return False
         idx = self._pages.index(entry)
+        # 先让页面自己收尾（文件页要摘拖放钩子：挂钩按顶层窗口共用）
+        closer = getattr(page, "shutdown", None)
+        if callable(closer):
+            try:
+                closer()
+            except Exception:        # noqa: BLE001 - 关页失败不该挡住关闭
+                pass
         self.page_tabs.forget(page)
         try:
             page.destroy()

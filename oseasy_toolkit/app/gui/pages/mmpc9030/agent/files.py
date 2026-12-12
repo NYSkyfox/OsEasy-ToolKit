@@ -289,6 +289,10 @@ class FilesPage(ttk.Frame):
             done_bytes = 0
             files = 0
             failed = []
+            # 分母 = 这批文件的总字节（目录要下完才知道大小）。以前传的是
+            # progress(done, done)，进度条永远 100%，看不出还剩多少（1.34.1）。
+            planned = sum(int(entry.get("size") or 0) for entry in entries
+                          if not entry["dir"])
             for entry in entries:
                 remote = S.remote_join(base, entry["name"])
                 local = os.path.join(target, entry["name"])
@@ -301,7 +305,7 @@ class FilesPage(ttk.Frame):
                         done_bytes += agent.download(remote, local,
                                                      size=entry["size"])
                         files += 1
-                    self.host.progress(done_bytes, done_bytes)
+                    self.host.progress(done_bytes, max(planned, done_bytes))
                 except Exception as exc:      # noqa: BLE001 - 单个失败不拖垮整批
                     failed.append("%s（%s）" % (entry["name"], exc))
             return files, done_bytes, failed
@@ -603,6 +607,20 @@ class FilesPage(ttk.Frame):
         if not self.drop_ready:
             # 非 Windows / 挂钩失败：把提示写进那行灰字，用户点「上传」照样能用
             self._drop_hint = "拖入不可用（需 Windows），用「上传」按钮"
+
+    def shutdown(self):
+        """页签关闭/退出：把拖放钩子摘掉。
+
+        拖放挂钩是**按顶层窗口共用**的（dropfiles._HOOKS[hwnd]），不摘的话
+        关掉一个文件页会让其它页的拖入静默失效（1.34.1）。
+        """
+        try:
+            if getattr(self, "drop_ready", False):
+                from oseasy_toolkit.platform.win import dropfiles
+                dropfiles.disable(self)
+        except Exception:                # noqa: BLE001 - 退出流程不抛
+            pass
+        self.drop_ready = False
 
     def _on_files_dropped(self, paths):
         """窗口收到拖放：全部上传到当前目录（可多选，一次拖多个也行）。

@@ -34,6 +34,7 @@ from oseasy_toolkit.app.gui.pages.mmpc9030.agent.elevui import ElevMixin
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.hubui import HubMixin
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.facade import CurrentTargetFacade
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.probeui import ProbeMixin
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.shutdownall import shutdown_targets
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetlist import TargetList
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetview import (
     STATE_CANCELLED, STATE_TEXT, TargetView)
@@ -393,11 +394,8 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         异常退出（任务管理器结束/闪退）根本走不到这里，脚本保活并继续重连，
         下次打开工具箱时由它主动敲门。
         """
-        for one in list(self._targets):
-            try:
-                one.shutdown()
-            except Exception:          # noqa: BLE001 - 退出流程不因单点失败中断
-                pass
+        # 并发关闭：串行关 100 台要等 100×2 秒（实现见 shutdownall.py）
+        shutdown_targets(self._targets, self.alog, limits.SHUTDOWN_BUDGET_S)
         if self.hub is not None:
             try:
                 self.hub.stop()
