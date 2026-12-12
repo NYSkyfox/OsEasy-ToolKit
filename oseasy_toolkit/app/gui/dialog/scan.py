@@ -117,7 +117,9 @@ class ScanDialog(tk.Toplevel):
         self._help_win = None
         self._t0 = None
         self._stop_req = False
-        self._sort = ["rank", True]
+        #: 默认排序 = 先 Os-Easy 后其它、IP 升序。原来是 ["rank", True]：
+        #: 加上 reverse 之后变成「IP 倒序 + Os-Easy 排最后」，与意图正好相反
+        self._sort = ["rank", False]
         self._demo = (defaults or {}).get("demo_rows")
 
         cached = scan_cache.load() or {}
@@ -133,7 +135,14 @@ class ScanDialog(tk.Toplevel):
             value=str((defaults or {}).get("timeout") or saved.get("timeout") or "0.5"))
         self.v_workers = tk.StringVar(
             value=str((defaults or {}).get("workers") or saved.get("workers") or "64"))
-        self.v_auth = tk.BooleanVar(value=False)
+        # 授权是全局姿态（9030 页 / 远程控制页绑定同一个变量）：对话框不再自建一个，
+        # 否则页面上勾过授权，点「批量连接」还会被要求再勾一次（1.34.2）
+        try:
+            from oseasy_toolkit.app.gui.pages.shared import auth_var
+            owner = getattr(parent, "app", None) or parent
+            self.v_auth = auth_var(owner)
+        except Exception:            # noqa: BLE001 - 取不到就退回本地变量
+            self.v_auth = tk.BooleanVar(value=False)
         self.v_status = tk.StringVar(value="填写网段后开始扫描")
         self.v_stat = tk.StringVar(value="尚未扫描")
         self.v_sel = tk.StringVar(value="已选 0")
@@ -599,9 +608,13 @@ class ScanDialog(tk.Toplevel):
 
     def _heading(self, key, text):
         """表头文字 + 当前排序列的箭头（看不出排序方向时用户会反复点同一列）。"""
-        if self._sort[0] != key or key == "rank":
+        # rank 没有独立表头（次键是 IP 升序），把箭头画在 IP 列上，
+        # 否则默认排序在界面上完全没有提示
+        column = "ip" if self._sort[0] == "rank" else self._sort[0]
+        if column != key:
             return text
-        return text + (ARROW_UP if self._sort[1] else ARROW_DOWN)
+        # _sort[1]=True 表示 reverse（降序），箭头必须跟它一致；原来写反了
+        return text + (ARROW_DOWN if self._sort[1] else ARROW_UP)
 
     def _flush_tree(self):
         """把本轮攒下的「需要重排」一次性做掉（每轮最多一次）。"""
