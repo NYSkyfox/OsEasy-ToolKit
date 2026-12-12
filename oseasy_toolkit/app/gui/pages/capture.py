@@ -10,6 +10,7 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.features.capture import live
 from oseasy_toolkit.features.capture.uploader import DEFAULT_UPLOAD_URL
+from oseasy_toolkit.app.gui.common.collapse import CollapsibleNotes
 from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
 
 #: 实时表格最多保留多少行（再多就丢最旧的，避免长时间抓包把界面拖死）
@@ -101,13 +102,15 @@ class CaptureTab(ttk.Frame):
         self.lbl_state.grid(row=11, column=0, columnspan=3, sticky="w")
         self.lbl_count = ttk.Label(left, text="已抓 0 包 / 0 B", foreground="#666666")
         self.lbl_count.grid(row=12, column=0, columnspan=3, sticky="w")
-        ttk.Label(left,
-                  text="raw：Windows 管理员，抓本机进出全部 IP 包并写标准 pcap；\n"
-                       "listen：免管理员，只能收广播/组播/发给本机的 UDP。\n"
-                       "任何单机方案都抓不到『教师发给别的学生机』的单播（需镜像口）。\n"
-                       "上传：填了接收端地址才外发（POST ?name=会话名，纯文本）；留空只存本地。",
-                  foreground="#666666", justify="left").grid(
-            row=13, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        # 四行原理说明默认收起：抓包时真正要盯的是表格和日志（1.38.0）
+        self.notes = CollapsibleNotes(
+            left, "说明", (
+                "raw：Windows 管理员，抓本机进出全部 IP 包并写标准 pcap；",
+                "listen：免管理员，只能收广播/组播/发给本机的 UDP。",
+                "任何单机方案都抓不到『教师发给别的学生机』的单播（需镜像口）。",
+                "上传：填了接收端地址才外发（POST ?name=会话名，纯文本）；留空只存本地。",
+            ), wraplength=360)
+        self.notes.grid(row=13, column=0, columnspan=3, sticky="we", pady=(6, 0))
 
         right = ttk.Frame(self)
         right.grid(row=0, column=1, sticky="nsew")

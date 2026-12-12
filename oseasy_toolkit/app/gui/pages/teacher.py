@@ -92,7 +92,7 @@ class TeacherTab(ttk.Frame):
         self.v_para = tk.StringVar(value="echo test")
         labeled_entry(mid, "文本", self.v_text, width=26, row=1)
         labeled_entry(mid, "路径", self.v_path, width=26, row=2)
-        labeled_entry(mid, "命令 Para", self.v_para, width=26, row=3)
+        labeled_entry(mid, "命令参数", self.v_para, width=26, row=3)
         ttk.Button(mid, text="发送快捷帧", command=self.send_quick).grid(row=4, column=0, columnspan=2, sticky="we", pady=4)
 
         custom = ttk.LabelFrame(mid, text="自定义帧", padding=6)
@@ -119,7 +119,9 @@ class TeacherTab(ttk.Frame):
         ttk.Button(right, text="清空", command=self.log.clear).pack(anchor="e", pady=2)
 
         self.rowconfigure(0, weight=1)
-        self.columnconfigure(2, weight=1)
+        # 中间列也给权重：原来只有日志列拉伸，日志独占一半宽度、两张表单被挤在左侧
+        self.columnconfigure(1, weight=1)
+        self.columnconfigure(2, weight=2)
 
     # ---- 控制 ----------------------------------------------------------
     def start(self):
