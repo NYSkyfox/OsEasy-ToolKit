@@ -74,16 +74,36 @@ class GlobalBar(ttk.Frame):
             if not same:
                 # 列表没变就别每 3 秒重配一次下拉：重建 values 会打断用户正在展开
                 # 的选择框，100 台时还要每次拼一遍字符串（1.34.0）。
-                self.cb.configure(values=labels,
-                                  state="readonly" if labels else "disabled")
+                self.cb.configure(values=labels)
             if labels and self.v_dev.get() not in mapping:
                 self.v_dev.set(labels[0])
             elif not labels:
                 self.v_dev.set("")
         except tk.TclError:
             return
+        self._sync_dev()
         self._changed(quiet=True)
         return labels
+
+    # -------------------------------------------------------------- 控件状态
+    def _dev_state(self):
+        """下拉框的可用性：执行方为「远端」且确有在线目标时才可操作。"""
+        if self.v_mode.get() != "remote":
+            return "disabled"
+        return "readonly" if self._labels else "disabled"
+
+    def _sync_dev(self):
+        """执行方决定远端控件的可用性：选「本机」时下拉与刷新一并置灰。
+
+        两件控件都只对远端有意义：本机模式下留着可点的下拉与刷新，会让人以为
+        「选一下设备就能远端执行」，而实际执行方仍是本机（1.42.2）。
+        """
+        remote = self.v_mode.get() == "remote"
+        try:
+            self.cb.configure(state=self._dev_state())
+            self.btn_refresh.configure(state="normal" if remote else "disabled")
+        except tk.TclError:
+            pass
 
     def _tick(self):
         try:
@@ -98,6 +118,7 @@ class GlobalBar(ttk.Frame):
     def _changed(self, quiet=False):
         ex = self.app.executor
         remote = self.v_mode.get() == "remote"
+        self._sync_dev()
         view = self._map.get(self.v_dev.get())
         if remote and view is not None:
             ex.set_remote(view.agent, view.host)
@@ -109,6 +130,7 @@ class GlobalBar(ttk.Frame):
             # 否则 executor 已经回落本机、界面还写着远端，下一次页面动作会静默打在本机
             # 上——补丁/解锁/投毒这类操作就是打到操作者自己的机器（1.33.0）。
             self.v_mode.set("local")
+            self._sync_dev()
             self._say("目标已不在线：已切回「本机」执行", "#b00020")
         else:
             self._say("", "#666666")

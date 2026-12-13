@@ -18,6 +18,38 @@ from gui._util import pump  # noqa: F401
 def run(app):
     """见模块说明。"""
     atab = app.mmpc
+
+    # ---- 执行方决定远端控件可用性（1.42.2）----
+    bar = getattr(app, "globalbar", None)
+    assert bar is not None, "缺少顶部执行方栏"
+    _saved_labels = bar._labels
+    _saved_map = bar._map
+    # 本机模式：远端设备下拉与刷新按钮都不可用
+    bar.v_mode.set("local")
+    bar._changed()
+    assert str(bar.cb.cget("state")) == "disabled", bar.cb.cget("state")
+    assert str(bar.btn_refresh.cget("state")) == "disabled", \
+        bar.btn_refresh.cget("state")
+    # 选了远端却没有在线目标：回落本机，控件同样置灰（不能停在假的远端态）
+    bar._labels = []
+    bar._map = {}
+    bar.v_mode.set("remote")
+    bar._changed()
+    assert bar.v_mode.get() == "local", bar.v_mode.get()
+    assert str(bar.cb.cget("state")) == "disabled", bar.cb.cget("state")
+    # 有在线目标时：下拉可选、刷新可用
+    bar._labels = ["10.9.9.9（8080/4444）"]
+    bar.v_mode.set("remote")
+    bar._sync_dev()
+    assert str(bar.cb.cget("state")) == "readonly", bar.cb.cget("state")
+    assert str(bar.btn_refresh.cget("state")) == "normal", \
+        bar.btn_refresh.cget("state")
+    # 还原，免得影响后面的分流断言
+    bar._labels = _saved_labels
+    bar._map = _saved_map
+    bar.v_mode.set("local")
+    bar._changed()
+
     # ---- 远端模式：页面动作必须发 CLI，绝不静默在本机执行（1.32.0）----
     class _FakeEx(object):
         remote = True
