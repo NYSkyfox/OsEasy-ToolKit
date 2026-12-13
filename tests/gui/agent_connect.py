@@ -364,6 +364,25 @@ def run(app):
     assert dlg.tree.item("10.0.0.3", "values")[3] == "<1", \
         dlg.tree.item("10.0.0.3", "values")
 
+    # 「不显示教师机」：结果表里隐藏，扫描目标里也先跳过（1.44.2）
+    from oseasy_toolkit.features.home import status as _hs
+    _hs.cache_put("teachers", {"count": 1, "ips": ["10.0.0.2"], "channels": [2],
+                               "masks": [4], "reason": "ok", "text": "1 台",
+                               "at": 1.0, "error": ""})
+    try:
+        dlg.v_hide_teacher.set(True)
+        dlg._apply_filter()
+        assert "10.0.0.2" not in dlg.tree.get_children(), dlg.tree.get_children()
+        assert "10.0.0.1" in dlg.tree.get_children(), "非教师机不该被隐藏"
+        assert dlg._skip_teachers(["10.0.0.2", "10.0.0.3"]) == ["10.0.0.3"]
+        dlg.v_hide_teacher.set(False)
+        dlg._apply_filter()
+        assert "10.0.0.2" in dlg.tree.get_children(), "取消勾选应恢复显示"
+        # 没勾选时不改目标列表
+        assert dlg._skip_teachers(["10.0.0.2"]) == ["10.0.0.2"]
+    finally:
+        _hs.cache_clear()
+
     # 模态 grab 护栏：父窗最小化必须放掉 grab，否则主窗点不动也关不掉
     assert dlg._grab_state == "held", dlg._grab_state
     dlg._release_grab_for_minimize()

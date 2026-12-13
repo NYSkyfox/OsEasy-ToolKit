@@ -50,7 +50,8 @@ LEGEND = (
     "  依据 = 这次是靠哪几种证据认出它的；置信度：协议应答=高，ICMP=中，仅 ARP=低。\n"
     "\n【两个提醒】\n"
     "  · 9003 探测已自动跳过本机 IP（避免把自己踢下线）；对其它机器走 9030 寻呼最稳妥。\n"
-    "  · 扫描结果会自动缓存，下次打开直接显示；只有点「开始扫描」才会重新扫。"
+    "  · 扫描结果会自动缓存，下次打开直接显示；只有点「开始扫描」才会重新扫。\n"
+    "  · 勾选「不显示教师机」后，已知的教师机地址不参与扫描，也不出现在结果表里。"
 )
 
 #: 勾选列的显示符号（与补丁页一致：☑/☐）
@@ -148,7 +149,10 @@ class ScanDialog(tk.Toplevel):
         self.v_sel = tk.StringVar(value="已选 0")
         self.v_filter = tk.StringVar(value="")
         self.v_only_mppc = tk.BooleanVar(value=False)
-
+        #: 不显示教师机：勾上后扫描跳过已知教师机地址，结果表里也隐藏它们（1.44.2）
+        self.v_hide_teacher = tk.BooleanVar(value=False)
+        self._teachers = set()
+        self._refresh_teachers()       # 打开就取一次，勾上过滤时立刻生效
         self._build()
         self.protocol("WM_DELETE_WINDOW", self._close)
         self._poll()
@@ -271,6 +275,8 @@ class ScanDialog(tk.Toplevel):
         self.v_filter.trace_add("write", lambda *_a: self._apply_filter())
         ttk.Checkbutton(bar, text="仅 9030 在线", variable=self.v_only_mppc,
                         command=self._apply_filter).pack(side="left")
+        ttk.Checkbutton(bar, text="不显示教师机", variable=self.v_hide_teacher,
+                        command=self._apply_filter).pack(side="left", padx=(6, 0))
 
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8)
         for text, cmd, width in (("全选", lambda: self._select_all(True), 5),
@@ -373,8 +379,37 @@ class ScanDialog(tk.Toplevel):
         return MODE_KEY_BY_LABEL.get(self.v_mode.get(), DEFAULT_MODE)
 
     # ---- 过滤 ----------------------------------------------------------
+    def _teacher_ips(self):
+        """已知的教师机地址：取自首页扫描缓存，不在这里重新扫 7777。"""
+        try:
+            from oseasy_toolkit.features.home import status
+            cached = status.teachers_cached() or {}
+        except Exception:                # noqa: BLE001 - 取不到就当没有教师机
+            return set()
+        return set(str(one).strip() for one in (cached.get("ips") or []) if one)
+
+    def _refresh_teachers(self):
+        """刷新教师机集合；返回它（缓存过期了就自动变空，不做额外探测）。"""
+        self._teachers = self._teacher_ips()
+        return self._teachers
+
+    def _skip_teachers(self, targets):
+        """把教师机地址从扫描目标里去掉；没勾选时原样返回。
+
+        为什么在目标层跳过而不是扫描后丢弃：三重指纹会向 9003 发探测，而对教师机
+        做 9003 探测会顶掉它已有的会话 —— 干脆不碰它（与「9003 跳过本机」同一考虑）。
+        """
+        if not self.v_hide_teacher.get():
+            return list(targets)
+        skip = self._refresh_teachers()
+        if not skip:
+            return list(targets)
+        return [ip for ip in targets if str(ip) not in skip]
+
     def _hit_filter(self, rec):
-        """一行是否通过当前过滤条件（搜索串 + 仅 9030 在线）。"""
+        """一行是否通过当前过滤条件（搜索串 + 仅 9030 在线 + 不显示教师机）。"""
+        if self.v_hide_teacher.get() and str(rec.get("ip")) in self._teachers:
+            return False
         if self.v_only_mppc.get() and "mmpc" not in (rec.get("evidence") or []):
             # 老缓存里可能没有 evidence 列表，退回看 mmpc 字段
             if not rec.get("mmpc"):
@@ -391,6 +426,7 @@ class ScanDialog(tk.Toplevel):
         return [ip for ip in self.order if self._hit_filter(self.rows[ip])]
 
     def _apply_filter(self):
+        self._refresh_teachers()
         self._rebuild_tree()
 
     # ---- 缓存 ----------------------------------------------------------
@@ -444,6 +480,9 @@ class ScanDialog(tk.Toplevel):
         cidr = self.v_cidr.get().strip()
         try:
             targets = D.scan_targets(cidr=cidr)
+            raw_total = len(targets)
+            targets = self._skip_teachers(targets)
+            skipped = raw_total - len(targets)
         except Exception as exc:
             messagebox.showerror("网段错误", str(exc), parent=self)
             return
@@ -451,7 +490,9 @@ class ScanDialog(tk.Toplevel):
         self._t0 = time.time()
         self.progress.configure(maximum=len(targets), value=0)
         mode = self._mode()
-        self.v_status.set("正在用「%s」扫描 %d 个地址…" % (self.v_mode.get(), len(targets)))
+        note = "，已跳过 %d 个教师机地址" % skipped if skipped else ""
+        self.v_status.set("正在用「%s」扫描 %d 个地址…%s"
+                          % (self.v_mode.get(), len(targets), note))
         self.v_stat.set("扫描中…")
         self.btn_start.configure(state="disabled")
         self.btn_stop.configure(state="normal")
