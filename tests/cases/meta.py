@@ -233,36 +233,29 @@ def test_package_scope():
 
 
 
-def test_doc_section_links():
-    """README 与 CHANGELOG 的 §编号引用必须落在存在的那一节（1.28.14 拆分后）。"""
+def test_doc_structure():
+    """文档结构：README 主章节连续、引用的截图存在、当前版本有记录。
+
+    1.42.1 起取消内部的 § 编号：README 使用连通的主章节号，CHANGELOG 使用版本号。
+    因此不再要求两份文档的编号互相引用，只守住三条可机械校验的事实。
+    """
     import io
     import re
 
     readme = io.open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
     chan = io.open(os.path.join(ROOT, "docs", "CHANGELOG.md"), encoding="utf-8").read()
 
-    def nums(text):
-        return set(int(n) for n in re.findall(r"^## (\d+)\. ", text, re.M))
+    heads = [int(n) for n in re.findall(r"^## (\d+)\. ", readme, re.M)]
+    assert heads == list(range(1, len(heads) + 1)), heads
+    assert "§" not in readme, "README 不应再出现 § 编号"
 
-    rn, cn = nums(readme), nums(chan)
-    assert rn == set(range(1, 18)), sorted(rn)
-    assert cn and min(cn) == 18, sorted(cn)[:3]
-    assert len(cn) == max(cn) - 17, (len(cn), max(cn))
+    shots = re.findall(r"\]\((docs/screenshot-[^)\s]+\.png)\)", readme)
+    assert len(shots) >= 20, len(shots)
+    for name in shots:
+        assert os.path.isfile(os.path.join(ROOT, name)), name
 
-    broken = []
-    for n in re.findall(r"(?<!CHANGELOG )§(\d+)", readme):
-        if int(n) not in rn:
-            broken.append("README 裸 §" + n)
-    for n in re.findall(r"CHANGELOG §(\d+)", readme):
-        if int(n) not in cn:
-            broken.append("README→CHANGELOG §" + n)
-    for n in re.findall(r"README §(\d+)", chan):
-        if int(n) not in rn:
-            broken.append("CHANGELOG→README §" + n)
-    for n in re.findall(r"(?<!README )§(\d+)", chan):
-        if int(n) not in cn:
-            broken.append("CHANGELOG 裸 §" + n)
-    assert not broken, broken
+    from oseasy_toolkit.config.version_info import VERSION
+    assert VERSION in chan, "当前版本 %s 未写入变更日志" % VERSION
 
 
 def test_ci_assets():

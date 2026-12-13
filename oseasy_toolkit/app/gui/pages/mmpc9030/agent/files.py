@@ -670,7 +670,7 @@ class FilesPage(ttk.Frame):
             self._drag_out_ready = True
 
     def _drag_release(self, event):
-        """拖出控件后松手 = 下载到指定目录（ttk 没有 OLE 拖出，见 docs/CHANGELOG.md §72）。"""
+        """拖出控件后松手 = 下载到指定目录（ttk 没有 OLE 拖出，见 docs/CHANGELOG.md 的 1.27.0 条目）。"""
         if not getattr(self, "_drag_out_ready", False):
             return
         self._drag_out_ready = False

@@ -137,7 +137,7 @@ def main():
     check("诊断报告自动回传", test_py_probe_roundtrip)
     check("诊断判读表(七种情形)", test_probe_interpret)
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
-    check("README/CHANGELOG 的 §引用都落在存在的节", test_doc_section_links)
+    check("文档结构(章节连续/截图存在/版本有记录)", test_doc_structure)
     check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
     check("core.conf 定位(skin/ 优先)", test_core_conf_path)
     check("PE32 ImageBase 偏移(VA 映射)", test_pe_image_base)
