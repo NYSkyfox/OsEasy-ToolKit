@@ -27,6 +27,7 @@ import socket
 import time
 
 from oseasy_toolkit.core import ospaths as OSPATHS
+from oseasy_toolkit.core import channel as CHANNEL
 
 PORT = 7777
 MSG_ID = "teacherip"
@@ -87,6 +88,10 @@ def parse_teacherip(data, expected_channel=None):
 
     expected_channel 是**掩码值**（core.conf 里 /channel/N/ 对应 1<<N）。
     报文里没有 channel 字段时不过滤。
+
+    返回里的 `channel` 是报文原值（掩码），`channel_no` 是换算出的频道号
+    （掩码不是单一一位时给 None），`channel_text` 是可直接显示的文本 ——
+    界面别再把掩码当频道号念（1.42.0）。
     """
     if isinstance(data, bytes):
         try:
@@ -117,6 +122,8 @@ def parse_teacherip(data, expected_channel=None):
         return None
     return {"teacher_ip": tip.strip(),
             "channel": channel,
+            "channel_no": CHANNEL.channel_of(channel),
+            "channel_text": CHANNEL.describe(channel),
             "raw": obj}
 
 
@@ -178,7 +185,7 @@ class FindResult(object):
         if self.ok:
             text = "教师机 %s" % self.ip
             if self.channel is not None:
-                text += "（频道 %s）" % self.channel
+                text += "（%s）" % CHANNEL.describe(self.channel)
             if self.source:
                 text += "，广播来自 %s" % self.source
             return "%s，耗时 %.1f 秒" % (text, self.elapsed)
@@ -188,7 +195,7 @@ class FindResult(object):
         if self.seen:
             chans = []
             for item in self.seen:
-                tag = "channel=%s" % item.get("channel")
+                tag = CHANNEL.describe(item.get("channel"), with_mask=False)
                 if tag not in chans:
                     chans.append(tag)
             lines.append("  共听到 %d 条广播，来自 %s；频道 %s"
@@ -282,23 +289,31 @@ def find_teacher(timeout=8.0, port=PORT, expected_channel=None, stop_evt=None,
 
 
 def resolve_channel(mode="auto", manual=None, student_dir=None):
-    """把界面上的"频道选择"翻译成 expected_channel。
+    """把界面上的"频道选择"翻译成 expected_channel（**一律是掩码**）。
 
-    mode: auto=读 core.conf；off=不过滤；mask=用 manual（掩码值）。
+    mode: auto=读 core.conf；off=不过滤；channel=manual 是**频道号**；
+          mask=manual 是掩码原值（只给调试、对抓包用）。
     返回 (expected_channel|None, 说明文本)。
+
+    1.42.0 起界面入口改成填频道号：用户面对的是「频道 2」，不是「掩码 4」。
     """
     if mode == "off":
         return None, "不按频道过滤（接受任意频道的广播）"
+    if mode == "channel":
+        channel = CHANNEL.parse_channel(manual)
+        mask = CHANNEL.mask_of(channel)
+        return mask, "只接受频道 %d（掩码 %d）的广播（手动指定）" % (channel, mask)
     if mode == "mask":
         try:
             value = int(manual)
         except (TypeError, ValueError):
-            raise ValueError("频道掩码必须是整数（如 8 表示 /channel/3/）")
+            raise ValueError("频道掩码必须是整数（如 8 对应频道 3）")
         if value <= 0:
             raise ValueError("频道掩码必须大于 0")
-        return value, "只接受 channel=%d 的广播（手动指定）" % value
+        return value, "只接受掩码 %d 的广播（%s，手动指定）" % (
+            value, CHANNEL.describe(value, with_mask=False))
     found = read_channel(student_dir)
     if found is None:
         return None, "没读到 core.conf，不按频道过滤"
-    return found["mask"], "本机频道 %d（=1<<%d），只接受 channel=%d 的广播" % (
-        found["mask"], found["n"], found["mask"])
+    return found["mask"], "本机频道 %d（掩码 %d），只接受它的广播" % (
+        found["n"], found["mask"])

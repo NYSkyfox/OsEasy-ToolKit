@@ -68,13 +68,13 @@ def run(app):
     _adv.v_rounds.set("3")
     assert _adv._crash_options().max_rounds == 3
     _adv.v_rounds.set("0")
-    # 频道控件：手动掩码模式下输入框才可用
-    _adv.picker.v_channel.set("手动指定掩码")
-    _adv.picker._sync_mask_entry()
-    assert str(_adv.picker.e_mask.cget("state")) == "normal"
+    # 频道控件：手动指定频道时输入框才可用（填的是频道号，不再是掩码）
+    _adv.picker.v_channel.set("手动指定频道")
+    _adv.picker._sync_chan_entry()
+    assert str(_adv.picker.e_chan.cget("state")) == "normal"
     _adv.picker.v_channel.set("不过滤")
-    _adv.picker._sync_mask_entry()
-    assert str(_adv.picker.e_mask.cget("state")) == "disabled"
+    _adv.picker._sync_chan_entry()
+    assert str(_adv.picker.e_chan.cget("state")) == "disabled"
     # 教师机 IP 控件可被其他页面复用：取值/赋值对称
     _adv.picker.set_ip("10.1.2.3")
     assert _adv.picker.get() == "10.1.2.3"

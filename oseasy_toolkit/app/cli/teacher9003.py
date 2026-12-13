@@ -6,19 +6,24 @@ from oseasy_toolkit.app.cli.shared import _log
 
 
 def cmd_teacher(args):
+    from oseasy_toolkit.core import channel as CHANNEL
     from oseasy_toolkit.core.protocol import frame_line
     from oseasy_toolkit.features.proto9003 import teacher as T
 
     def on_frame(direction, cmd, f1, f2, f3, payload, note=""):
         _log(frame_line(">>" if direction == "out" else "<<", cmd, f1, f2, f3, payload))
 
+    # --broadcast-channel 是频道号，报文里要发掩码；显式给 --broadcast-mask 时以掩码为准
+    mask = args.broadcast_mask
+    if mask is None and args.broadcast_channel:
+        mask = CHANNEL.mask_of(args.broadcast_channel)
     opts = T.TeacherOptions(
         listen=args.listen, handshake=args.handshake, teacher_ip=args.teacher_ip,
         student_ip=args.student_ip, student_name=args.student_name,
         controller_port=args.controller_port, policy=args.policy,
         script=args.script, replay=args.replay, heartbeat=args.heartbeat,
         duration=args.duration, once=args.once,
-        broadcast_channel=args.broadcast_channel,
+        broadcast_channel=mask or 0,
         broadcast_interval=args.broadcast_interval)
     srv = T.TeacherServer(opts, on_log=_log, on_frame=on_frame)
     srv.start()

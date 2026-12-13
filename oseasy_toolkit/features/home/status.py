@@ -28,6 +28,7 @@ import time
 
 from oseasy_toolkit import config as _config_pkg  # noqa: F401  (确保包已定位)
 from oseasy_toolkit.config import oseasy as CONF
+from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.core import ospaths as OSPATHS
 from oseasy_toolkit.features.discovery import teacher_finder as TF
 from oseasy_toolkit.features.oseasy_config import apply as APPLY
@@ -365,14 +366,18 @@ def teachers_of(timeout=3.0, channel_mask=None, listener=None):
                 "text": "扫描失败：%s" % exc}
     seen = getattr(result, "seen", None) or []
     ips = []
-    channels = set()
+    channels = set()          # 频道号（掩码换算后）—— 界面显示这个
+    masks = set()             # 报文原值（掩码）—— 留着给对抓包
     for item in seen:
         ip = (item.get("teacher_ip") or item.get("src") or "").strip()
         if ip and ip not in ips:
             ips.append(ip)
         chan = item.get("channel")
         if chan is not None:
-            channels.add(chan)
+            masks.add(chan)
+            # 7777 的 channel 是掩码（1<<N），不是频道号；多位掩码会拆出多个频道
+            for one in CHANNEL.channels_of(chan):
+                channels.add(one)
     reason = getattr(result, "reason", "")
     text = ""
     if ips:
@@ -382,7 +387,7 @@ def teachers_of(timeout=3.0, channel_mask=None, listener=None):
     else:
         text = TF.REASON_TEXT.get(reason, "没有收到广播") or "没有收到广播"
     return {"count": len(ips), "ips": ips, "channels": sorted(channels),
-            "reason": reason, "text": text,
+            "masks": sorted(masks), "reason": reason, "text": text,
             "error": getattr(result, "error", "") or ""}
 
 

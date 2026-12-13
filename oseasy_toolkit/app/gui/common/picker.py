@@ -20,13 +20,14 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
+from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.features.discovery import teacher_finder as FINDER
 
-CHANNEL_CHOICES = ("自动（读 core.conf）", "不过滤", "手动指定掩码")
+CHANNEL_CHOICES = ("自动（读 core.conf）", "不过滤", "手动指定频道")
 _CHANNEL_MODES = {
     "自动（读 core.conf）": "auto",
     "不过滤": "off",
-    "手动指定掩码": "mask",
+    "手动指定频道": "channel",
 }
 
 
@@ -56,12 +57,13 @@ class TeacherIpPicker(ttk.Frame):
                                        values=list(CHANNEL_CHOICES), state="readonly",
                                        width=16)
         self.cb_channel.grid(row=1, column=1, sticky="we", pady=(4, 0))
-        self.v_mask = tk.StringVar(value="")
-        self.e_mask = ttk.Entry(self, textvariable=self.v_mask, width=10)
-        self.e_mask.grid(row=1, column=2, sticky="we", padx=(6, 0), pady=(4, 0))
-        self.e_mask.configure(state="disabled")
-        self.cb_channel.bind("<<ComboboxSelected>>", lambda _e: self._sync_mask_entry())
-        self._sync_mask_entry()
+        # 手动填的是**频道号**（1-30），掩码由 core.channel 换算：用户面对的是「频道 3」
+        self.v_chan = tk.StringVar(value="")
+        self.e_chan = ttk.Entry(self, textvariable=self.v_chan, width=6)
+        self.e_chan.grid(row=1, column=2, sticky="we", padx=(6, 0), pady=(4, 0))
+        self.e_chan.configure(state="disabled")
+        self.cb_channel.bind("<<ComboboxSelected>>", lambda _e: self._sync_chan_entry())
+        self._sync_chan_entry()
 
         self.lbl_status = ttk.Label(self, text="（未获取）", foreground="#666666",
                                     wraplength=260, justify="left")
@@ -85,20 +87,20 @@ class TeacherIpPicker(ttk.Frame):
             except Exception:
                 pass
 
-    def _sync_mask_entry(self):
-        """掩码输入框只在「手动指定掩码」时出现，否则收起来（别留个空框让人以为漏填）。"""
+    def _sync_chan_entry(self):
+        """频道号输入框只在「手动指定频道」时出现，否则收起来（别留个空框让人以为漏填）。"""
         mode = _CHANNEL_MODES.get(self.v_channel.get(), "auto")
-        manual = mode == "mask"
-        self.e_mask.configure(state="normal" if manual else "disabled")
+        manual = mode == "channel"
+        self.e_chan.configure(state="normal" if manual else "disabled")
         try:
             if manual:
-                self.e_mask.grid()
+                self.e_chan.grid()
             else:
-                self.e_mask.grid_remove()
+                self.e_chan.grid_remove()
         except tk.TclError:
             pass
         if not manual:
-            self.v_mask.set("")
+            self.v_chan.set("")
 
     # ---- 自动获取 ------------------------------------------------------
     def find(self):
@@ -107,7 +109,7 @@ class TeacherIpPicker(ttk.Frame):
             return
         try:
             mode = _CHANNEL_MODES.get(self.v_channel.get(), "auto")
-            expected, explain = FINDER.resolve_channel(mode, self.v_mask.get().strip())
+            expected, explain = FINDER.resolve_channel(mode, self.v_chan.get().strip())
         except ValueError as exc:
             self.on_log(str(exc), "err")
             return
@@ -133,8 +135,10 @@ class TeacherIpPicker(ttk.Frame):
 
     def _on_event(self, kind, data):
         if kind == "heard":
-            self.on_log("[自动获取] 听到广播：teacher_ip=%s channel=%s 来自 %s"
-                        % (data.get("teacher_ip"), data.get("channel"), data.get("src")),
+            # 报文里是掩码；日志里给频道号，掩码留作括注便于对抓包
+            self.on_log("[自动获取] 听到广播：teacher_ip=%s %s 来自 %s"
+                        % (data.get("teacher_ip"), CHANNEL.describe(data.get("channel")),
+                           data.get("src")),
                         "info")
         elif kind == "skip":
             self.on_log("[自动获取] 忽略 %s：%s" % (data.get("src"), data.get("why")), "dim")

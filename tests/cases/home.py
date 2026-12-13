@@ -116,7 +116,9 @@ def test_home_processes_and_teachers():
     info = status.teachers_of(timeout=0.1, channel_mask=4, listener=fake_listener)
     assert info["count"] == 2, info          # 同一台重复广播只算一台
     assert info["ips"] == ["10.13.0.57", "10.13.0.58"], info
-    assert info["channels"] == [4], info
+    # 报文 channel=4 是掩码，换算成频道号 2；原值留在 masks 里
+    assert info["channels"] == [2], info
+    assert info["masks"] == [4], info
     # 统计必须用「收满窗口」模式，否则永远只数到 1
     assert seen_kwargs.get("match_first") is False, seen_kwargs
 
@@ -146,8 +148,9 @@ def test_home_collect_and_cache():
     assert "teachers" not in keys, keys        # 默认不扫网络
 
     # 有缓存时把广播结果补上（不再绑端口）
-    status.cache_put("teachers", {"count": 1, "ips": ["10.0.0.9"], "channels": [8],
-                                  "reason": "ok", "text": "1 台", "error": ""})
+    status.cache_put("teachers", {"count": 1, "ips": ["10.0.0.9"], "channels": [3],
+                                  "masks": [8], "reason": "ok", "text": "1 台",
+                                  "error": ""})
     keys2 = []
     status.collect(lambda key, value, ms: keys2.append(key), install_dir="",
                    teacher_scan=False)

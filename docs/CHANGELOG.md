@@ -12,6 +12,7 @@ OsEasy-ToolKit 的逐版本改动记录。README 保留「是什么、怎么用�
 
 | 版本 | 节 | 标题 |
 | --- | --- | --- |
+| 1.42.0 | §129 | 频道归一：7777 的 channel 是掩码，界面按频道号显示（1.42.0） |
 | 1.41.0 | §128 | 三栏配平：中间列不再被挤窄（1.41.0） |
 | 1.40.0 | §127 | 留白收起：远程控制输出框与配置页日志（1.40.0） |
 | 1.39.0 | §126 | 布局收口：共用折叠组件 + 三页宽度重排（1.39.0） |
@@ -6563,3 +6564,90 @@ Agent 的行协议有三个实现：PowerShell 模板、Python 模板、母机 `
 ### 五、未在本环境验证
 
 - 1180（最小窗口宽度）下的三栏比例：权重会继续按 2:3:2 分配，但命令表两列会有横向滚动。
+
+## 129. 频道归一：7777 的 channel 是掩码，不是频道号（1.42.0）
+
+用户反馈：首页「教师机（7777 广播）」里那一格「听到的频道」显示的是 4，可实际频道是 2 ——
+7777 报文里的 `channel` 是**频道掩码**（2 的频道次方），频道 2 的掩码才是 4。
+
+### 一、根因：掩码一路原样透传到界面
+
+`teacher_finder.parse_teacherip()` 把报文里的 `channel` 原样放进结果，之后每一手都当作
+「频道」用，谁也没换算：
+
+| 位置 | 原来的显示 | 收到 channel=4 时 |
+| --- | --- | --- |
+| 首页「听到的频道」 | `'，'.join(channels)` | `4`（看着像频道 4，实际频道 2） |
+| 自动获取的状态行 | `text += "（频道 %s）"` | `（频道 4）` |
+| 未命中时的「共听到…」 | `channel=%s` 原值 | `频道 channel=4` |
+| 抓包解码 | `channel=%s` 原值 | `channel=4`（这条本来就该是原值） |
+| 假教师广播日志 | `channel=%d` | `channel=4` |
+
+输入侧是同一个误会的反面：`resolve_channel("mask", …)` 要求用户**手填掩码**，
+界面上写「手动指定掩码」。用户脑子里的频道号是 3，手里要填 8。
+
+### 二、换算收口到一个纯函数模块
+
+新增 `core/channel.py`（分层 0，无 IO、无 tkinter）：
+
+| 函数 | 作用 |
+| --- | --- |
+| `mask_of(n)` | 频道号 → 掩码 `1<<n`，越界抛 `ValueError`（1–30） |
+| `channels_of(mask)` | 掩码 → 频道号列表，多位掩码拆开（12 → `[2, 3]`） |
+| `channel_of(mask)` | 只有一位时给频道号，否则 `None` |
+| `describe(mask, with_mask=True)` | `频道 2（掩码 4）`；`with_mask=False` 时只给 `频道 2` |
+| `parse_channel(text)` | 用户输入 → 频道号，容忍 `频道 3` / `channel=3` / 空格 |
+
+界面文案一律走 `describe()`，不再有第二处 `1 << n`。
+
+### 三、改动清单
+
+| 文件 | 改动 |
+| --- | --- |
+| `core/channel.py` | 新增（见上表） |
+| `features/discovery/teacher_finder.py` | `parse_teacherip` 增加 `channel_no` / `channel_text`（`channel` 仍是报文原值）；`describe()` 与「共听到」列表改用 `describe()` |
+| `features/home/status.py` | `teachers_of()` 的 `channels` 改成**频道号**，新增 `masks` 保留原值 |
+| `app/gui/pages/home/tab.py` | 「听到的频道」显示 `2（掩码 4）` |
+| `features/capture/decoders.py` | `channel=4（频道 2）`：原值照抄，后面补换算 |
+| `features/proto9003/teacher.py` | 广播日志 `channel=4（频道 2）` |
+| `app/gui/common/picker.py` | 选项「手动指定掩码」→「手动指定频道」，输入框只填频道号（属性顺带改名 `v_chan` / `e_chan` / `_sync_chan_entry`） |
+| `app/gui/pages/teacher.py` | 「广播频道」填频道号，构造 `TeacherOptions` 时换算；删掉文件顶部重复的两段 `import` |
+| `app/cli/teacher9003.py` / `parser.py` | `--broadcast-channel` 改频道号，新增 `--broadcast-mask` 给原值；`find-teacher --channel` 改频道号，新增 `--mask` |
+| `config/tooltips.py` | 5 条说明改口径（当前频道 / 听到的频道 / 广播频道 / 网络频道 / 频道） |
+
+### 四、输入侧：填频道号，掩码只作后门
+
+`resolve_channel()` 现在有三种模式，返回值**始终是掩码**（协议层不变）：
+
+| mode | manual 的含义 | 说明文本 |
+| --- | --- | --- |
+| `auto` | 读 `skin/core.conf` 的 `/channel/N/` | `本机频道 3（掩码 8），只接受它的广播` |
+| `off` | 忽略 | `不按频道过滤（接受任意频道的广播）` |
+| `channel` | **频道号**（1–30） | `只接受频道 3（掩码 8）的广播（手动指定）` |
+| `mask` | 掩码原值（调试/对抓包） | `只接受掩码 8 的广播（频道 3，手动指定）` |
+
+假教师广播同理：界面/`--broadcast-channel` 填频道号，报文里发 `1<<n`；
+**填 0 仍表示不发广播**（不能被换算成 `1<<0 = 1`，否则关不掉）。
+
+### 五、顺带修掉的两个旧错
+
+1. `resolve_channel(auto)` 的说明文本把掩码当频道号打印：`本机频道 8（=1<<8）` ——
+   `found["mask"]` 被塞进了「本机频道」的位置，应为 `found["n"]`；
+2. `app/gui/pages/teacher.py` 顶部同一批 `import`（`protocol` / `teacher` / `widgets`）写了两次，
+   删掉重复那段。
+
+### 六、回归
+
+- 新增断言：`mask_of(2)==4`、`channels_of(12)==[2,3]`、`describe(4)=="频道 2（掩码 4）"`、
+  `resolve_channel("channel","3")==8`、非法频道号（`abc`/空/`31`/`-1`）抛 `ValueError`、
+  `parse_teacherip` 给出 `channel_no=3`、首页 `channels==[2] and masks==[4]`、
+  解码串含「频道 1」。
+- `smoke` ALL PASS；`arch_check --strict` 264/0（新增 1 个 core 模块）；`check_undefined` 0；
+  `--selftest` OK；GUI 冒烟通过；截图重拍一致；`win_check` OK。
+
+### 七、未在本环境验证
+
+- 真实教师端的 `channel` 是否恒为**单一一位**。当前实现按位拆分（掩码 12 → 频道 2、3；
+  掩码 0 → 「未指定频道（掩码 0）」），如果现场出现多位掩码，首页会显示多个频道号 ——
+  这一条要靠教室里的实际广播核对。
+- 假教师改成发 `1<<n` 之后，官方学生端能否发现它（本机只有协议侧回环，没有真实学生端）。

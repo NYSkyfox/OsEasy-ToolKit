@@ -10,6 +10,7 @@ import binascii
 import json
 import struct
 
+from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.core import ports as PORTS
 from oseasy_toolkit.core import protocol as PROTO
 
@@ -54,8 +55,11 @@ def decode_7777(payload):
     except Exception:
         return "7777 JSON 解析失败 前缀=%s" % _preview_text(payload, 60)
     if isinstance(obj, dict) and obj.get("msg_id") == "teacherip":
-        return "7777 频道广播 channel=%s teacher_ip=%s" % (
-            obj.get("channel"), obj.get("teacher_ip"))
+        # channel 是掩码不是频道号：原值照抄（对抓包），后面补换算结果
+        return "7777 频道广播 channel=%s（%s） teacher_ip=%s" % (
+            obj.get("channel"),
+            CHANNEL.describe(obj.get("channel"), with_mask=False),
+            obj.get("teacher_ip"))
     return "7777 JSON=%s" % json.dumps(obj, ensure_ascii=False)[:160]
 
 

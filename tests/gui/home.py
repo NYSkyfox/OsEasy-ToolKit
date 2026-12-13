@@ -35,7 +35,7 @@ def run(app):
     from oseasy_toolkit.features.home import status as st
     original = st.teachers_of
     st.teachers_of = lambda **kw: {"count": 2, "ips": ["10.13.0.57", "10.13.0.58"],
-                                   "channels": [4], "reason": "ok",
+                                   "channels": [2], "masks": [4], "reason": "ok",
                                    "text": "2 台教师机", "error": ""}
     try:
         home.scan_teachers()
@@ -43,6 +43,10 @@ def run(app):
                           .cget("text") == "2 台"), \
             home._labels[("teacher", "count")].cget("text")
         assert "10.13.0.57" in home._labels[("teacher", "ips")].cget("text")
+        # 「听到的频道」显示频道号 2（掩码 4 在括号里），不是把掩码当频道念
+        chans = home._labels[("teacher", "channels")].cget("text")
+        assert chans.startswith("2"), chans
+        assert "掩码 4" in chans, chans
     finally:
         st.teachers_of = original
         st.cache_clear()

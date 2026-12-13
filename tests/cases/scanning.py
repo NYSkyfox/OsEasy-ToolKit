@@ -162,6 +162,8 @@ def test_capture_decoders():
 
     note = D.decode_7777(b'{"msg_id":"teacherip","channel":2,"teacher_ip":"10.0.0.5"}')
     assert "channel=2" in note and "teacher_ip=10.0.0.5" in note, note
+    # 掩码 2 = 频道 1：解码串带上换算结果，别让人把掩码当频道念
+    assert "频道 1" in note, note
     assert D.decode_7771(b"teacher 229.9.1.1") .startswith("7771")
     body = b'{"cmd":1}'
     note = D.decode_8040(struct.pack("<IIII", 500, 7, 8, len(body)) + body)

@@ -120,6 +120,10 @@ def test_teacher_finder():
     assert F.parse_teacherip(
         '{"msg_id":"teacherip","teacher_ip":"1.2.3.4"}', expected_channel=8
     )["teacher_ip"] == "1.2.3.4"      # 报文没有 channel 字段时不过滤
+    # 报文里的 channel 是掩码：8 -> 频道 3（1.42.0 起解析结果一并给出频道号）
+    parsed = F.parse_teacherip(ok)
+    assert parsed["channel"] == 8 and parsed["channel_no"] == 3, parsed
+    assert "频道 3" in parsed["channel_text"], parsed
 
     assert F.is_lan_ip("192.168.1.5") and F.is_lan_ip("10.1.2.3")
     assert F.is_lan_ip("172.20.1.1") and F.is_lan_ip("169.254.1.1")
@@ -135,7 +139,33 @@ def test_teacher_finder():
     expected, text = F.resolve_channel("auto", student_dir=tmp)
     assert expected == 8 and "8" in text, (expected, text)
     assert F.resolve_channel("off")[0] is None
-    assert F.resolve_channel("mask", "4")[0] == 4
+    assert F.resolve_channel("mask", "4")[0] == 4            # 掩码原值（调试用）
+    assert F.resolve_channel("channel", "3")[0] == 8         # 界面填的是频道号
+    assert "频道 3" in F.resolve_channel("channel", "3")[1]
+    for bad in ("abc", "", "31", "-1"):
+        try:
+            F.resolve_channel("channel", bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("非法频道号未被拒：%r" % (bad,))
+
+    # 掩码 ⇄ 频道号：7777 报文里的 channel 是 2 的频道次方（频道 2 就是 4）
+    from oseasy_toolkit.core import channel as CH
+    assert [CH.mask_of(n) for n in (1, 2, 3, 4)] == [2, 4, 8, 16]
+    assert CH.channels_of(4) == [2] and CH.channels_of(12) == [2, 3]
+    assert CH.channels_of(0) == [] and CH.channels_of(None) == []
+    assert CH.channel_of(8) == 3 and CH.channel_of(12) is None
+    assert CH.describe(4) == "频道 2（掩码 4）"
+    assert CH.describe(4, with_mask=False) == "频道 2"
+    assert CH.describe(0).startswith("未指定") and CH.describe(None) == "未知频道"
+    assert CH.parse_channel(" 频道 3 ") == 3 and CH.parse_channel("3") == 3
+    try:
+        CH.mask_of(31)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("频道号 31 越界未被拒")
     try:
         F.resolve_channel("mask", "abc")
     except ValueError:

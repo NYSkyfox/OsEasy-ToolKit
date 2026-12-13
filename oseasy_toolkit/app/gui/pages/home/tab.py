@@ -299,8 +299,12 @@ class HomeTab(ttk.Frame):
         self._set("teacher", "count", "%d 台" % (value.get("count") or 0))
         self._set("teacher", "ips", "，".join(value.get("ips") or []) or "-")
         channels = value.get("channels") or []
-        self._set("teacher", "channels",
-                  "，".join(str(one) for one in channels) if channels else "-")
+        masks = value.get("masks") or []
+        # 7777 报文里的 channel 是掩码（1<<N）：这里显示频道号，原值放进括号
+        text = "，".join(str(one) for one in channels) if channels else "-"
+        if channels and masks:
+            text += "（掩码 %s）" % "，".join(str(one) for one in masks)
+        self._set("teacher", "channels", text)
         self._set("teacher", "scan",
                   "%s（%s）" % (value.get("text") or "-",
                                 time.strftime("%H:%M:%S")))

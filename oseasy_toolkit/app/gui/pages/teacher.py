@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.domain.commands import commands9003 as Q
+from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.core import protocol as P
 from oseasy_toolkit.features.proto9003 import teacher as T
 from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
@@ -28,9 +29,15 @@ def _num(var, cast, default, name):
             name, "整数" if cast is int else "数字", raw))
 
 
-from oseasy_toolkit.core import protocol as P
-from oseasy_toolkit.features.proto9003 import teacher as T
-from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+def _broadcast_mask(var):
+    """「广播频道」填的是**频道号**（0=关）；7777 报文里的 channel 是掩码 1<<N。"""
+    channel = _num(var, int, 0, "广播频道")
+    if channel <= 0:
+        return 0                    # 0 = 不发广播，别换算成 1<<0 = 1
+    try:
+        return CHANNEL.mask_of(channel)
+    except ValueError as exc:
+        raise ValueError("广播频道：%s" % exc)
 
 
 class TeacherTab(ttk.Frame):
@@ -143,7 +150,7 @@ class TeacherTab(ttk.Frame):
                 heartbeat=_num(self.v_hb, float, 0, "心跳秒"),
                 duration=_num(self.v_dur, float, 0, "持续秒"),
                 once=bool(self.v_once.get()),
-                broadcast_channel=_num(self.v_bch, int, 0, "广播频道"),
+                broadcast_channel=_broadcast_mask(self.v_bch),
                 broadcast_interval=_num(self.v_bint, float, 3, "广播间隔"),
             )
             # 记成默认值：下次打开这一页还是同样的周期

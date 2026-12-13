@@ -303,7 +303,7 @@ OsEasy 配置 → 抓包 → 高级 → 解锁 → 其他，最后附扫描对�
 | 本机 | 计算机名、当前用户、系统与架构、CPU 型号与核数、内存、本机 IP、网卡 MAC、Python |
 | OsEasy 安装与版本 | 安装目录、目录状态、`version` 文件里的版本号、TeaSide.ini 的角色、skin/core.conf 的频道、core.conf 实际路径、缺失文件、安装盘剩余 |
 | OsEasy 运行状态 | MMPC 服务状态、在建的厂商进程（MMPC / Teacher / Student / ScreenRender / MultiClient） |
-| 教师机（7777 广播） | 本机频道、窗口内听到的教师机数量与地址、报文里出现的频道、上次扫描时间 |
+| 教师机（7777 广播） | 本机频道、窗口内听到的教师机数量与地址、报文里的频道（报文里是掩码 `1<<N`，这里换算成频道号，括号内附原值）、上次扫描时间 |
 | 工具箱 | 自身版本、Python、位数、本次启动耗时、页签数量 |
 
 按钮：**刷新** / **扫描教师机（3 秒）** / **打开 OsEasy 安装目录** / **复制报告**（把这一屏事实整段复制走）。
@@ -1370,7 +1370,7 @@ delta 的求法最终采用"内存值 − 文件值"反推，而不是读 PE 头
 
 抓到的包会即时识别成一句话，例如：
 
-    7777 频道广播 channel=2 teacher_ip=10.0.0.5
+    7777 频道广播 channel=2（频道 1） teacher_ip=10.0.0.5
     8040 cmdType=500(行为管控) f1=1 f2=2 JSON={"apps": [...]}
     7778 屏幕帧 magic=aabb 分片=0/3 1920x1080 帧号=42 NAL=5
     9003 cmd=0x0E(enable) f1=1 f2=2 len=32
@@ -1528,13 +1528,18 @@ delta 的求法最终采用"内存值 − 文件值"反推，而不是读 PE 头
 「自动获取」监听 7777 的 `teacherip` 广播，按 `skin/core.conf` 里的 `/channel/N/`
 （掩码 `1<<N`）过滤。这套能力不绑在崩溃功能上，分三处提供：
 
-- 逻辑层：`platform/teacher_finder.py` —— `parse_teacherip` / `read_channel` /
+- 逻辑层：`features/discovery/teacher_finder.py` —— `parse_teacherip` / `read_channel` /
   `resolve_channel` / `find_teacher`
-- 控件层：`app/gui/teacher_picker.py` 的 `TeacherIpPicker`。哪个页面要教师机 IP，直接
+- 控件层：`app/gui/common/picker.py` 的 `TeacherIpPicker`。哪个页面要教师机 IP，直接
   `TeacherIpPicker(parent, app, on_log=self._log)` 嵌进去，`shutdown()` 会叫停监听。
-- CLI：`python3 -m oseasy_toolkit find-teacher --timeout 8 --channel auto --json`
+- CLI：`python3 -m oseasy_toolkit find-teacher --timeout 8 --channel 3 --json`
+  （`--channel` 收**频道号**；要按报文原值过滤用 `--mask 8`）
 
-行为要点：频道不匹配时报 `channel_mismatch` 并列出实际听到的频道（"没收到"与"频道不对"分开）；
+**掩码还是频道号**：7777 报文里的 `channel` 是掩码（第 n 个频道 → 掩码 `1<<n`，
+频道 2 就是 4）。界面、日志、CLI 一律说频道号，换算集中在 `core/channel.py`；
+`parse_teacherip()` 返回的 `channel` 仍是报文原值，`channel_no` / `channel_text` 是换好的。
+
+行为要点：频道不匹配时报 `channel_mismatch` 并列出实际听到的频道（“没收到”与“频道不对”分开）；
 可提前取消；绑定失败会把系统异常原文带回来。
 
 ### 实现位置
@@ -1813,10 +1818,19 @@ H.264，之后有**两条交法**（顶部「收流方案」下拉二选一）�
 编号是两边共用的一套：本文档是 §1…§17，CHANGELOG 从第 18 节起接上。文中出现的
 `CHANGELOG §N` 指 `docs/CHANGELOG.md` 的第 N 节，裸 `§N` 指本文档自己的节。
 
-最近六个版本：
+按版本倒序（新到旧）：
 
 | 版本 | 位置 | 内容 |
 | --- | --- | --- |
+| 1.42.0 | CHANGELOG §129 | 频道归一：7777 报文里的 `channel` 是掩码，首页/控件/抓包一律改成显示频道号 |
+| 1.41.0 | CHANGELOG §128 | 三栏配平：日志框默认宽度撑爆窗口，9030/8045 中间列被挤到 227px |
+| 1.40.0 | CHANGELOG §127 | 留白收起：远程控制输出框可收起、配置页日志压到 5 行 |
+| 1.39.0 | CHANGELOG §126 | 布局收口：共用折叠组件 + 三页宽度重排 |
+| 1.38.0 | CHANGELOG §125 | 说明归位：统一折叠组件 + 教师页布局 |
+| 1.37.0 | CHANGELOG §124 | 界面减负：折叠默认收起 + 投屏页分子页签 |
+| 1.36.0 | CHANGELOG §123 | 界面复位：页签名、授权标注、说明折叠 |
+| 1.35.1 | CHANGELOG §122 | 契约测试加固：分帧单位与握手分支对账 |
+| 1.35.0 | CHANGELOG §121 | 协议对账：一份规格 + 契约测试（收敛第一步） |
 | 1.34.2 | CHANGELOG §120 | 细节归位：扫描默认排序与箭头修正、授权变量全局统一 |
 | 1.34.1 | CHANGELOG §119 | 并发收口：退出/握手/首页采集三处串行改并行，另修 3 个 P3 |
 | 1.34.0 | CHANGELOG §118 | 结构收敛：「其他」页拆成包（common/cast/net/tab）、转发层独立、扫描结果表重建去抖 |

@@ -49,7 +49,10 @@ def build_parser():
     t.add_argument("--heartbeat", type=float, default=5.0)
     t.add_argument("--duration", type=float, default=0)
     t.add_argument("--once", action="store_true")
-    t.add_argument("--broadcast-channel", type=int, default=0)
+    t.add_argument("--broadcast-channel", type=int, default=0,
+                   help="7777 广播的频道号（1–30，0=不发）；报文里发的是掩码 2^n")
+    t.add_argument("--broadcast-mask", type=int, default=None,
+                   help="直接给掩码原值（4=频道2）；给了就忽略 --broadcast-channel")
     t.add_argument("--broadcast-interval", type=float, default=3.0)
     t.set_defaults(func=cmd_teacher)
 
@@ -281,7 +284,9 @@ def build_parser():
     ft.add_argument("--timeout", type=float, default=8.0, help="监听秒数（默认 8）")
     ft.add_argument("--port", type=int, default=7777, help="广播端口（默认 7777）")
     ft.add_argument("--channel", default="auto",
-                    help="auto=读 core.conf 的频道；off=不过滤；也可直接给掩码值（如 8）")
+                    help="auto=读 core.conf 的频道；off=不过滤；也可直接给频道号（如 3）")
+    ft.add_argument("--mask", type=int, default=None,
+                    help="直接按掩码过滤（如 8 对应频道 3）；给了就忽略 --channel")
     ft.add_argument("--student-dir", default=None, help="学生端安装目录（找 skin/core.conf）")
     ft.add_argument("--allow-loopback", action="store_true",
                     help="也接受 127.0.0.1 的广播（本机自测用）")
