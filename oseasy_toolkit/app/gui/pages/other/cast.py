@@ -26,6 +26,7 @@ from oseasy_toolkit.features.screencast import live as LIVECAST
 from oseasy_toolkit.features.screencast import player as PLAYER
 from oseasy_toolkit.features.screencast import view as CASTVIEW
 from oseasy_toolkit.features.screencast import watchdog as WATCHDOG
+from oseasy_toolkit.features.home import status as HOME_STATUS
 from oseasy_toolkit.features.patch import ffmpeg_sdl as FFPATCH
 from oseasy_toolkit.app.gui.common.collapse import CollapsibleNotes
 from oseasy_toolkit.app.gui.common import notice as NOTICE
@@ -512,6 +513,13 @@ class CastMixin(object):
         if self.cast is not None and self.cast.running:
             return                      # 已经在收流，不用再探测
         teacher = self.picker.get() or self.v_cast_teacher.get().strip()
+        if not teacher:
+            # 首页启动时已扫过一次 7777，结果在缓存里：先用它，别为同一件事再绑一次端口
+            cached = HOME_STATUS.teacher_ip()
+            if cached:
+                self.picker.set_ip(cached)      # on_change 会顺带刷新配置快照
+                self._log("沿用首页扫描到的教师机 %s" % cached, "info")
+                teacher = cached
         if not teacher:
             self._auto_pending = True
             self._log("还没有教师机 IP：先在 7777 上听一下，听到就自动武装", "info")

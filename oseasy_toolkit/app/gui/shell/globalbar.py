@@ -27,8 +27,10 @@ class GlobalBar(ttk.Frame):
         self._labels = []
         self.v_mode = tk.StringVar(value="local")
         self.v_dev = tk.StringVar(value="")
+        self._info_text = ""
         self._build()
         self.refresh()
+        self.sync_info()
         self.after(TICK_MS, self._tick)
 
     def _build(self):
@@ -48,6 +50,9 @@ class GlobalBar(ttk.Frame):
         self.btn_refresh.pack(side="left")
         self.lbl = ttk.Label(self, text="", foreground="#666666")
         self.lbl.pack(side="left", padx=(10, 0))
+        # 右侧常驻摘要：当前设备（本机地址、当前教师机、频道）。只读缓存，不扫端口。
+        self.lbl_info = ttk.Label(self, text="", foreground="#1f4e79")
+        self.lbl_info.pack(side="right")
 
     # ------------------------------------------------------------------ 设备
     def devices(self):
@@ -85,6 +90,31 @@ class GlobalBar(ttk.Frame):
         self._changed(quiet=True)
         return labels
 
+    # -------------------------------------------------------------- 顶部摘要
+    def sync_info(self):
+        """刷新右侧摘要：本机地址、当前教师机、频道。
+
+        数据全部来自首页采集写入的缓存（启动时自动扫一次教师机），这里既不读盘
+        也不绑 7777：顶部栏每 3 秒刷一次，扫一次端口就够全局用（1.43.0）。
+        """
+        from oseasy_toolkit.features.home import status as HOME
+        try:
+            local = HOME.current_local_ip()
+            teacher = HOME.current_teacher()
+        except Exception:                # noqa: BLE001 - 摘要失败不该影响操作
+            return
+        channel = teacher.get("channel")
+        text = "本机 %s · 教师机 %s · 频道 %s" % (
+            local or "-", teacher.get("ip") or "未发现",
+            channel if channel is not None else "未读到")
+        if text == self._info_text:
+            return
+        self._info_text = text
+        try:
+            self.lbl_info.config(text=text)
+        except tk.TclError:
+            pass
+
     # -------------------------------------------------------------- 控件状态
     def _dev_state(self):
         """下拉框的可用性：执行方为「远端」且确有在线目标时才可操作。"""
@@ -110,6 +140,7 @@ class GlobalBar(ttk.Frame):
             if not self.winfo_exists():
                 return
             self.refresh()
+            self.sync_info()
         except tk.TclError:
             return                      # 窗口已销毁：安静停掉，不再每 3 秒报错
         self.after(TICK_MS, self._tick)

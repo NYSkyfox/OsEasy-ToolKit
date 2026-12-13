@@ -28,15 +28,18 @@ def run(app):
     assert home._labels[("device", "system")].cget("text") not in ("", "读取中…")
     assert home._labels[("toolkit", "version")].cget("text") not in ("", "-")
 
-    # ⑤ 没扫描教师机时明确写「未扫描」，而不是永远「读取中」
-    assert home._labels[("teacher", "count")].cget("text") == "未扫描"
+    # ⑤ 启动即自动扫描教师机：不点按钮也要有结果（无教师端时为 0 台）
+    assert "teachers" in home._values, sorted(home._values)
+    count_text = home._labels[("teacher", "count")].cget("text")
+    assert count_text.endswith("台"), count_text
+    assert count_text != "读取中…", count_text
 
     # ⑥ 扫描：打桩成「听到 2 台」，点按钮后标签要跟着变（不真的绑 7777）
     from oseasy_toolkit.features.home import status as st
     original = st.teachers_of
     st.teachers_of = lambda **kw: {"count": 2, "ips": ["10.13.0.57", "10.13.0.58"],
                                    "channels": [2], "masks": [4], "reason": "ok",
-                                   "text": "2 台教师机", "error": ""}
+                                   "text": "2 台教师机", "at": 1.0, "error": ""}
     try:
         home.scan_teachers()
         assert pump_until(app, lambda: home._labels[("teacher", "count")]
@@ -47,6 +50,14 @@ def run(app):
         chans = home._labels[("teacher", "channels")].cget("text")
         assert chans.startswith("2"), chans
         assert "掩码 4" in chans, chans
+        # 顶部栏读同一份缓存：本机地址、当前教师机、频道一起显示（1.43.0）
+        bar = getattr(app, "globalbar", None)
+        if bar is not None:
+            bar.sync_info()
+            info = bar.lbl_info.cget("text")
+            assert "10.13.0.57" in info, info
+            assert info.startswith("本机 "), info
+            assert "频道" in info, info
     finally:
         st.teachers_of = original
         st.cache_clear()

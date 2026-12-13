@@ -161,3 +161,38 @@ def test_home_collect_and_cache():
     status.cache_put("x", 1)
     assert status.cache_get("x", 60) == 1
     assert status.cache_get("x", 0) is None
+
+
+def test_teacher_cache_shared():
+    """教师机结果进缓存供全局复用；主动扫描必须真扫（1.43.0）。"""
+    from oseasy_toolkit.features.home import status
+
+    status.cache_clear()
+    assert status.teacher_ip() == "", "空缓存不该编出教师机"
+    assert status.current_teacher()["channel_text"] in ("未读到", "未知频道")
+
+    status.cache_put("channel", {"n": 3, "mask": 8, "text": "频道 3（掩码 8）"})
+    status.cache_put("device", {"ip": "10.1.2.3"})
+    status.cache_put("teachers", {"count": 1, "ips": ["10.0.0.9"], "channels": [2],
+                                  "masks": [4], "reason": "ok", "text": "1 台",
+                                  "at": 123.0, "error": ""})
+    now = status.current_teacher()
+    assert now["ip"] == "10.0.0.9", now
+    assert now["channel"] == 3, now            # 本机频道优先
+    assert now["count"] == 1, now
+    assert status.teacher_ip() == "10.0.0.9"
+    assert status.current_local_ip() == "10.1.2.3"
+
+    # 主动扫描：缓存里已有结果也要真扫一次，不能把旧结果当刚扫完
+    calls = []
+    original = status.teachers_of
+    status.teachers_of = lambda **kw: calls.append(kw) or {
+        "count": 0, "ips": [], "channels": [], "masks": [], "reason": "timeout",
+        "text": "", "at": 1.0, "error": ""}
+    try:
+        status.collect(lambda key, value, ms: None, install_dir="",
+                       teacher_scan=True)
+    finally:
+        status.teachers_of = original
+        status.cache_clear()
+    assert calls, "teacher_scan=True 必须真正扫描"

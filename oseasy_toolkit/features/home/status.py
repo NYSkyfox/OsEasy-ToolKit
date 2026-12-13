@@ -40,10 +40,12 @@ ROLE_TEXT = {0: "学生端", 1: "教师端"}
 #: 采集并发数：9 项互不依赖，但好几项要起子进程
 COLLECT_WORKERS = 4
 
-#: 缓存有效期（秒）：文件类短、版本号长、广播单独算
+#: 缓存有效期（秒）：文件类短、版本号长、广播结果供全局复用
 TTL_FAST = 5.0
 TTL_VERSION = 60.0
-TTL_TEACHER = 20.0
+TTL_TEACHER = 120.0
+#: 顶部摘要等「展示用」读取的期限：只在读，不再触发采集，过期宁可不显示
+TTL_DISPLAY = 3600.0
 
 #: 进程与服务要在意的厂商程序（顺序即展示顺序）
 WATCH_PROCESSES = (CONF.EXE_MMPC, CONF.EXE_TEACHER, CONF.EXE_STUDENT,
@@ -388,7 +390,54 @@ def teachers_of(timeout=3.0, channel_mask=None, listener=None):
         text = TF.REASON_TEXT.get(reason, "没有收到广播") or "没有收到广播"
     return {"count": len(ips), "ips": ips, "channels": sorted(channels),
             "masks": sorted(masks), "reason": reason, "text": text,
+            "at": time.time(),
             "error": getattr(result, "error", "") or ""}
+
+
+def teachers_cached(ttl=None):
+    """上一次教师机扫描的结果；没有或已过期时返回 None（不会触发扫描）。"""
+    return cache_get("teachers", TTL_TEACHER if ttl is None else ttl)
+
+
+def current_teacher(device=None, channel=None):
+    """当前教师机：给顶部栏与其它页面直接读缓存，不绑定 7777。
+
+    只回答一台 —— 扫描结果可能有多台，但「当前」在这个工具里就是同频道的
+    那一台，多台并列放不进一行；完整列表仍在首页卡片里。
+    频道优先取本机 skin/core.conf 的值，读不到时退回扫描里听到的频道。
+    """
+    cached = teachers_cached(TTL_DISPLAY) or {}
+    ips = [one for one in (cached.get("ips") or []) if one]
+    chan = channel if channel is not None else cache_get("channel", TTL_DISPLAY)
+    number = (chan or {}).get("n")
+    mask = (chan or {}).get("mask")
+    heard = cached.get("channels") or []
+    if number is None and heard:
+        number = heard[0]
+        mask = CHANNEL.mask_of(number)
+    return {"ip": ips[0] if ips else "",
+            "count": cached.get("count") or 0,
+            "channel": number,
+            "mask": mask,
+            "channel_text": CHANNEL.describe(mask) if mask else "未读到",
+            "at": cached.get("at")}
+
+
+def teacher_ip():
+    """当前教师机地址（无则空串）。需要教师机的功能直接用它，不必再扫 7777。"""
+    return current_teacher()["ip"]
+
+
+def current_local_ip():
+    """本机地址（只读缓存，不触发采集、也不写回）。
+
+    1.43.0 的教训：这里曾用 `device_of()` 兜底并把结果写进缓存 —— 但枚举网卡需要
+    传入 ifaces，裸调用在 Linux 上取不到地址，于是首页采集读到这份空值，整页显示
+    「未取到」。展示层只读不写，值由首页采集负责。
+    """
+    value = cache_get("device", TTL_DISPLAY) or {}
+    ip = value.get("ip") or ""
+    return "" if ip in ("未取到", "-") else ip
 
 
 # ---------------------------------------------------------------- 汇总
@@ -427,10 +476,11 @@ def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
         ("toolkit", toolkit_of, TTL_FAST),
     ]
     if teacher_scan:
+        # ttl=0：既然要求扫描就真扫，不能把 120 秒内的旧结果当成"刚扫完"
         jobs.append(("teachers", lambda: teachers_of(
             timeout=teacher_timeout,
             channel_mask=(cache_get("channel", TTL_FAST) or {}).get("mask")),
-            TTL_TEACHER))
+            0.0))
     # 并行采集：这些项互不依赖，其中好几项要起子进程（tasklist / sc query），
     # 串行最坏要等 9 个 8 秒超时。界面按 key 回填，不要求顺序（1.34.1）。
     with ThreadPoolExecutor(max_workers=COLLECT_WORKERS) as pool:
@@ -447,4 +497,6 @@ def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
 __all__ = ["ROLE_TEXT", "TTL_FAST", "TTL_VERSION", "TTL_TEACHER", "WATCH_PROCESSES",
            "cache_get", "cache_put", "cache_clear", "read_text", "install_of",
            "version_of", "mode_of", "channel_of", "services_of", "processes_of",
-           "device_of", "disk_of", "toolkit_of", "teachers_of", "collect"]
+           "device_of", "disk_of", "toolkit_of", "teachers_of", "teachers_cached",
+           "current_teacher", "teacher_ip", "current_local_ip", "TTL_DISPLAY",
+           "collect"]

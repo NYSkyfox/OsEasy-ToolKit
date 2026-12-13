@@ -25,10 +25,13 @@ def main():
         app.nb.select(app.home)
         tab = app.home
         tab.set_install_dir(SAMPLE)
-        tab.refresh(force=True)
-        for _ in range(80):
+        # 1.43.0 起首页启动即扫教师机（最长 3 秒），截图要等它落定，否则拍到「读取中…」
+        for _ in range(400):
             app.update()
             time.sleep(0.02)
+            if tab.lbl_state.cget("text") == "完成" and \
+                    tab._labels[("teacher", "count")].cget("text") not in ("", "读取中…"):
+                break
         print("home page ready（%s）" % tab.lbl_state.cget("text"))
         from PIL import ImageGrab  # noqa: F401  （shot_util.grab 内部用）
         from shot_util import grab

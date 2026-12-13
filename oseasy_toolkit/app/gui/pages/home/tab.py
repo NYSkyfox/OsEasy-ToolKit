@@ -6,8 +6,8 @@
   * **骨架先画**：构造函数里只有 LabelFrame 与「读取中…」，**不读盘、不起进程**；
   * **after_idle 再读**：窗口先出来，然后后台线程逐项回填 —— 本机信息（毫秒级）
     先出现，不会为了等 7777 广播把整页拖住；
-  * **7777 广播不自动扫**：绑端口等几秒属于主动动作，只在「扫描教师机」按钮里做，
-    结果进 20 秒缓存，连点也不会把端口反复占用；
+  * **教师机扫描在启动后自动跑一次**（1.43.0）：它同样在后台线程里进行，窗口该画的
+    先画完；结果进缓存供其它功能直接复用，按钮只用来强制重扫；
   * **刷新走 TTL 缓存**：文件类 5 秒、版本号 60 秒，切页签回来不会重新读一遍。
 """
 from __future__ import annotations
@@ -64,8 +64,8 @@ class HomeTab(ttk.Frame):
         self._loading = False
         self._install_override = ""
         self._build()
-        # 先把窗口让出来，再去读各项状态（不阻塞启动）
-        self.app.after_idle(lambda: self.refresh())
+        # 先把窗口让出来，再去读各项状态（不阻塞启动）；教师机随首次刷新一起扫
+        self.app.after_idle(lambda: self.refresh(teacher_scan=True))
 
     # ---- 装配 ----
     def _build(self):
@@ -83,7 +83,7 @@ class HomeTab(ttk.Frame):
         bar.grid(row=1, column=0, columnspan=2, sticky="we", pady=(6, 0))
         self.btn_refresh = ttk.Button(bar, text="刷新", command=self.refresh)
         self.btn_refresh.pack(side="left")
-        self.btn_scan = ttk.Button(bar, text="扫描教师机（3 秒）",
+        self.btn_scan = ttk.Button(bar, text="重新扫描教师机（3 秒）",
                                    command=self.scan_teachers)
         self.btn_scan.pack(side="left", padx=(6, 0))
         self.btn_open = ttk.Button(bar, text="打开 OsEasy 安装目录",
@@ -222,12 +222,8 @@ class HomeTab(ttk.Frame):
 
     def _done(self, _result=None):
         self._loading = False
-        if "teachers" not in self._values:
-            # 没扫描过就别一直显示「读取中」：明确写出要用户点按钮
-            self._set("teacher", "count", "未扫描")
-            self._set("teacher", "ips", "（未扫描）")
-            self._set("teacher", "channels", "-")
-            self._set("teacher", "scan", "尚未扫描")
+        # 教师机一格不在这里兜底：结果由 _show_teachers 写入，而回填是排队执行的，
+        # 在这里写会把它覆盖成「未取到」（1.43.0 实测到过这个顺序问题）。
         stamp = time.strftime("%H:%M:%S")
         self.lbl_time.config(text="上次刷新 %s" % stamp)
         self.lbl_state.config(text="完成", foreground="#1e7b34")
@@ -243,6 +239,11 @@ class HomeTab(ttk.Frame):
         show = getattr(self, "_show_" + key, None)
         if show is not None:
             show(value)
+        if key in ("teachers", "device", "channel"):
+            # 顶部栏显示的是同一份缓存的摘要，扫完立刻同步，不必等它的 3 秒轮询
+            bar = getattr(self.app, "globalbar", None)
+            if bar is not None:
+                bar.sync_info()
 
     def _show_install(self, value):
         self._set("oseasy", "dir", value.get("dir") or "未找到")
