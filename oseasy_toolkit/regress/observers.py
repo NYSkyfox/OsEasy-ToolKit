@@ -11,8 +11,6 @@ import time
 
 from ctypes import wintypes
 
-from oseasy_toolkit.platform.win import process as WINP
-
 # 观测窗口（秒）：集中命名，避免散落的魔法数字
 POLL_INTERVAL = 0.2            # wait_until 的轮询间隔
 PROC_WATCH_SECONDS = 3.0       # 杀进程后等它消失 / 出现
@@ -67,8 +65,9 @@ def wait_until(pred, timeout, interval=POLL_INTERVAL):
 # 进程 / 文件 / 注册表 / 时间 观察器
 # --------------------------------------------------------------------------- #
 def procs():
-    """name(lower) -> [pid, ...]（Toolhelp32 绑定与结构体在 platform/win/process.py）。"""
-    return WINP.list_processes()
+    """name(lower) -> [pid, ...]（内置 psutil 优先，否则 Toolhelp32）。"""
+    from oseasy_toolkit.platform import psapi
+    return psapi.process_map()
 
 
 def diff_procs(before, after):
@@ -103,8 +102,9 @@ def notepad_alive():
 
 
 def image_paths():
-    """pid -> 完整镜像路径（psapi+QueryFullProcessImageNameW 在平台层实现）。"""
-    return WINP.process_image_paths()
+    """pid -> 完整镜像路径（内置 psutil 优先，否则 QueryFullProcessImageNameW）。"""
+    from oseasy_toolkit.platform import psapi
+    return psapi.exe_map()
 
 
 _INSTALL_DIR = ""     # MMPC 安装目录（run_regress 探测成功后设置）

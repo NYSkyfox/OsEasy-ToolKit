@@ -253,6 +253,68 @@ def test_vendor_psutil():
         assert psapi.process_rows() == [], psapi.process_rows()
 
 
+def test_psutil_preferred():
+    """有内置 psutil 时优先走它，没有时回落 ctypes（1.44.1）。"""
+    from oseasy_toolkit.platform import psapi
+
+    class _Proc(object):
+        def __init__(self, pid, name):
+            self.info = {"pid": pid, "name": name, "exe": "C:/oe/" + name}
+            self.killed = False
+
+        def kill(self):
+            self.killed = True
+
+    class _Svc(object):
+        def __init__(self, name, status, path):
+            self._name, self._status, self._path = name, status, path
+
+        def name(self):
+            return self._name
+
+        def status(self):
+            return self._status
+
+        def binpath(self):
+            return self._path
+
+    class _Fake(object):
+        def __init__(self):
+            self.procs = [_Proc(11, "MMPC.exe"), _Proc(12, "Student.exe")]
+
+        def process_iter(self, attrs=None):
+            return list(self.procs)
+
+        def win_service_get(self, name):
+            return _Svc(name, "running", "C:/oe/MMPC.exe")
+
+        def win_service_iter(self):
+            return iter([_Svc("MMPC", "running", "C:/oe/MMPC.exe")])
+
+        def virtual_memory(self):
+            return type("M", (), {"total": 8 * 1024 ** 3})()
+
+    fake = _Fake()
+    psapi.use(fake)
+    try:
+        assert psapi.process_map() == {"mmpc.exe": [11], "student.exe": [12]}
+        assert psapi.exe_map()[11] == "C:/oe/MMPC.exe"
+        assert psapi.names() == {"mmpc.exe", "student.exe"}
+        ok, detail = psapi.terminate("MMPC.exe")
+        assert ok and fake.procs[0].killed, detail
+        row = psapi.service("MMPC")
+        assert row["running"] and row["binpath"].endswith("MMPC.exe"), row
+        assert "MMPC" in psapi.services()
+        assert psapi.memory_total() == 8 * 1024 ** 3
+        # 服务查询整体改走 psutil：ok=True、msg 为空，说明没起 sc 子进程
+        from oseasy_toolkit.platform.win import scm
+        ok2, info, msg = scm.query("MMPC")
+        assert ok2 and info["running"] and msg == "", (ok2, info, msg)
+        assert scm.binary_path("MMPC").endswith("MMPC.exe")
+    finally:
+        psapi.use(None)
+
+
 def test_doc_structure():
     """文档结构：README 主章节连续、引用的截图存在、当前版本有记录。
 

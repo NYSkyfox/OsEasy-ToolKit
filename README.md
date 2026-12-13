@@ -6,7 +6,7 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 1.44.0 |
+| 当前版本 | 1.44.1 |
 | 运行环境 | Python 3.8 及以上；Windows 为主要目标平台，Linux 可运行除 Win32 原语外的功能 |
 | 依赖 | 仅标准库；Windows 64 位内置 psutil（随包分发，无需安装）；可选 Pillow（真实截屏）、root 权限（二层帧、netns 实验） |
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
@@ -76,7 +76,7 @@ Os-Easy 教学系统由教师端、学生端与若干常驻服务组成，通信
 | 图形界面 | `tkinter`（Windows 自带；Linux 需发行版提供的 `python3-tk`） |
 | 操作系统 | Windows 7 及以上（主要目标）；Linux 可运行协议、抓包与扫描功能 |
 | 权限 | 一般功能无需管理员；raw 抓包、二层帧发送、补丁写入、SYSTEM 代理需管理员 |
-| 内置依赖 | psutil 5.9.8（BSD-3-Clause），随包分发，位于 `oseasy_toolkit/vendor/psutil`；Windows 64 位生效，其它场合自动回落到内置 ctypes 实现 |
+| 内置依赖 | psutil 5.9.8（BSD-3-Clause），随包分发，位于 `oseasy_toolkit/vendor/psutil`；进程表、镜像路径、结束进程、服务状态与路径、内存总量优先用它，Windows 64 位生效，其它场合自动回落到内置 ctypes 实现 |
 | 可选依赖 | Pillow（真实截屏）、`root` 权限（二层帧、netns 实验）、Npcap（Windows 发送二层帧） |
 
 抓包与协议分析不需要 Wireshark、tshark 或 Npcap；raw 模式产出的 pcap 可用 Wireshark 复核。

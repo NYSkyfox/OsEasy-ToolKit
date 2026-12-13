@@ -271,7 +271,11 @@ def _cpu_text():
 
 
 def _mem_total():
-    """物理内存字节数；拿不到返回 0。"""
+    """物理内存字节数；拿不到返回 0。内置 psutil 可用时先问它（1.44.1）。"""
+    from oseasy_toolkit.platform import psapi
+    fast = psapi.memory_total()
+    if fast:
+        return fast
     if os.name == "nt":
         try:
             import ctypes

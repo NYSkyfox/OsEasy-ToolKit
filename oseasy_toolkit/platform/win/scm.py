@@ -82,8 +82,21 @@ def parse_sc_query(text):
     return info
 
 
+def _from_psutil(name):
+    """用内置 psutil 查服务；不可用或查不到返回 None（回落 sc）。"""
+    from oseasy_toolkit.platform import psapi
+    row = psapi.service(name)
+    if not row:
+        return None
+    return {"state": row.get("state") or "", "state_code": None,
+            "running": bool(row.get("running")), "exists": True}
+
+
 def query(name):
     """查询一个服务/驱动。返回 (ok, info, msg)。"""
+    fast = _from_psutil(name)
+    if fast is not None:
+        return True, fast, ""
     code, out = _run(["sc", "query", name])
     info = parse_sc_query(out)
     if code != 0 and not info.get("state"):
@@ -97,6 +110,10 @@ def binary_path(name):
     返回值保留原文（可能带引号或启动参数），由调用方决定怎么解析 —— 这里只负责
     把「服务的真实落地位置」拿出来，安装目录定位靠它（1.43.1）。
     """
+    from oseasy_toolkit.platform import psapi
+    row = psapi.service(name)
+    if row and row.get("binpath"):
+        return row["binpath"]
     code, out = _run(["sc", "qc", name])
     if "FAILED 1060" in (out or "").upper() or "指定的服务未安装" in (out or ""):
         return ""

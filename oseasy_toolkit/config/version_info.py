@@ -9,10 +9,10 @@
 它们会显示在状态栏与关于框里，必须继续参与指纹。
 """
 
-VERSION = "1.44.0"
+VERSION = "1.44.1"
 
-VERSION_DATE = "2026-12-13"
+VERSION_DATE = "2026-12-14"
 
-VERSION_CODENAME = "内置依赖"
+VERSION_CODENAME = "psutil 接管"
 
 __all__ = ["VERSION", "VERSION_DATE", "VERSION_CODENAME"]

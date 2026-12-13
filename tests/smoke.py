@@ -139,6 +139,7 @@ def main():
     check("打包脚本收录范围(latest 只含运行代码)", test_package_scope)
     check("文档结构(章节连续/截图存在/版本有记录)", test_doc_structure)
     check("内置 psutil(文件齐全/非Windows回落)", test_vendor_psutil)
+    check("内置 psutil 优先(进程/服务/内存)", test_psutil_preferred)
     check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
     check("core.conf 定位(skin/ 优先)", test_core_conf_path)
     check("PE32 ImageBase 偏移(VA 映射)", test_pe_image_base)

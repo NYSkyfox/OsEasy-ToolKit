@@ -12,6 +12,17 @@
 
 无。
 
+## [1.44.1] - 2026-12-14
+
+### 变更
+- 进程信息统一走 `platform/psapi`：进程表、镜像路径与按名结束进程优先使用内置 psutil，取不到时回落 ctypes。受影响处：补丁页进程快照与「结束进程」、回归观测、首页进程状态、安装目录定位。
+- 服务状态与二进制路径优先使用 psutil（`scm.query` / `scm.binary_path`），取不到时回落 `sc query` / `sc qc`；ARP 驱动检查、解锁动作与配置页服务状态随之受益。
+- 内存总量优先取 `psutil.virtual_memory().total`，回落 `GlobalMemoryStatusEx`。
+
+### 验证
+- 已通过：`tests/smoke.py`（新增用例注入模拟 psutil，断言进程表、镜像路径、结束进程、服务状态与路径、内存总量以及 `scm.query` 均走 psutil，且在不启动 `sc` 子进程的情况下返回）、分层检查（266 模块，0 违规）、`tools/check_undefined.py`、`main.py --selftest`、`tests/win_check.py`、界面冒烟；界面未改动，截图保持一致。
+- 未验证：Windows 上真实 psutil 调用与服务枚举（本机为 Linux，仅验证回落分支与注入分支）。
+
 ## [1.44.0] - 2026-12-13
 
 ### 新增

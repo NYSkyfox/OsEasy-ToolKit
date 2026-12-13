@@ -37,8 +37,9 @@ def snapshot():
     if sys.platform != "win32":
         return {}
     try:
-        from oseasy_toolkit.platform.win.process import list_processes
-        return list_processes() or {}
+        # 内置 psutil 优先，取不到时 psapi 自己回落 ctypes（1.44.1）
+        from oseasy_toolkit.platform import psapi
+        return psapi.process_map() or {}
     except Exception:
         return {}
 
@@ -100,6 +101,16 @@ def kill(proc_name, log=None):
     """taskkill /F /IM。返回 (ok, 说明)；非 Windows 直接返回 False。"""
     if sys.platform != "win32":
         return False, "仅支持 Windows"
+    from oseasy_toolkit.platform import psapi
+    fast = psapi.terminate(proc_name)
+    if fast is not None:
+        ok, detail = fast
+        if log:
+            try:
+                log("%s: %s" % (proc_name, detail))
+            except Exception:                  # noqa: BLE001
+                pass
+        return ok, detail
     try:
         p = subprocess.run(["taskkill", "/F", "/IM", proc_name],
                            capture_output=True, text=True, timeout=20)

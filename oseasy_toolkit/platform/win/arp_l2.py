@@ -170,15 +170,14 @@ def driver_state():
         return False, "驱动文件不在：%s（跑一次 x64\\npcapSetup.exe，或用「解包并使用」）" % (
             os.path.join(drv_dir, NPCAP_SERVICE + ".sys"))
     notes = []
+    from oseasy_toolkit.platform.win import scm as SCM
     for name in present:
         try:
-            proc = subprocess.run(["sc", "query", name], capture_output=True,
-                                  text=True, timeout=8, errors="replace")
+            ok, info, _msg = SCM.query(name)
         except Exception:                              # noqa: BLE001 - 探测性质
             notes.append("%s 查询失败" % name)
             continue
-        out = ((proc.stdout or "") + (proc.stderr or "")).upper()
-        if "RUNNING" in out:
+        if ok and info.get("running"):
             return True, "%s 驱动已加载" % name
         notes.append("%s 未运行" % name)
     return False, "%s（可能要先 sc start，或用「解包并使用」）" % "；".join(notes)
