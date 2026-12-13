@@ -96,7 +96,8 @@ def main(argv=None):
     bad = 0
     checked = 0
     for base, dirs, files in os.walk(PACKAGE):
-        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        # 内置第三方（vendor）不参与本仓库的未定义名检查
+        dirs[:] = sorted(d for d in dirs if d not in ("__pycache__", "vendor"))
         for name in sorted(files):
             if not name.endswith(".py"):
                 continue

@@ -231,6 +231,15 @@ def processes_of(names=WATCH_PROCESSES, runner=None):
     if os.name != "nt":
         return {"supported": False, "running": [], "missing": list(names),
                 "text": "非 Windows：进程状态只在目标机上有效"}
+    if runner is None:
+        # 内置 psutil 可用就不必起 tasklist 子进程（1.44.0）
+        from oseasy_toolkit.platform import psapi
+        seen = psapi.names()
+        if seen:
+            running = [name for name in names if name.lower() in seen]
+            missing = [name for name in names if name.lower() not in seen]
+            return {"supported": True, "running": running, "missing": missing,
+                    "source": "psutil", "text": ""}
     out = runner(["tasklist", "/FO", "CSV", "/NH"]) if runner else \
         _run(["tasklist", "/FO", "CSV", "/NH"])
     seen = set()

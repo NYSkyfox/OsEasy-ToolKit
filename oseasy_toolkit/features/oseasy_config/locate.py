@@ -18,7 +18,7 @@ import os
 import re
 
 from oseasy_toolkit.config import oseasy as CONF
-from oseasy_toolkit.platform.win import process as PROC
+from oseasy_toolkit.platform import psapi as PSAPI
 from oseasy_toolkit.platform.win import scm as SCM
 
 #: 先问这些服务的落地位置（顺序即优先级）
@@ -59,7 +59,8 @@ def from_services(names=SERVICES, query=None):
 
 def from_processes(names=PROCESSES, image_paths=None):
     """按名字顺序在进程镜像路径里找同名 exe，取所在目录。"""
-    table = image_paths() if image_paths is not None else PROC.process_image_paths()
+    # 内置 psutil 可用时不必再走 ctypes；两者给的形状一致（{pid: 路径}）
+    table = image_paths() if image_paths is not None else PSAPI.exe_map()
     paths = [path for path in (table or {}).values() if path]
     for name in names:
         for path in paths:

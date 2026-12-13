@@ -6,9 +6,9 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 1.43.1 |
+| 当前版本 | 1.44.0 |
 | 运行环境 | Python 3.8 及以上；Windows 为主要目标平台，Linux 可运行除 Win32 原语外的功能 |
-| 依赖 | 仅标准库；可选 Pillow（真实截屏）、root 权限（二层帧、netns 实验） |
+| 依赖 | 仅标准库；Windows 64 位内置 psutil（随包分发，无需安装）；可选 Pillow（真实截屏）、root 权限（二层帧、netns 实验） |
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
 | 许可证 | 见文末「许可」一节 |
 
@@ -76,6 +76,7 @@ Os-Easy 教学系统由教师端、学生端与若干常驻服务组成，通信
 | 图形界面 | `tkinter`（Windows 自带；Linux 需发行版提供的 `python3-tk`） |
 | 操作系统 | Windows 7 及以上（主要目标）；Linux 可运行协议、抓包与扫描功能 |
 | 权限 | 一般功能无需管理员；raw 抓包、二层帧发送、补丁写入、SYSTEM 代理需管理员 |
+| 内置依赖 | psutil 5.9.8（BSD-3-Clause），随包分发，位于 `oseasy_toolkit/vendor/psutil`；Windows 64 位生效，其它场合自动回落到内置 ctypes 实现 |
 | 可选依赖 | Pillow（真实截屏）、`root` 权限（二层帧、netns 实验）、Npcap（Windows 发送二层帧） |
 
 抓包与协议分析不需要 Wireshark、tshark 或 Npcap；raw 模式产出的 pcap 可用 Wireshark 复核。
@@ -633,6 +634,7 @@ OsEasy-ToolKit/
 │   ├── domain/             # 业务模型：命令目录、报文构造、计划推导
 │   ├── platform/win/       # Windows 原语：进程、网络配置、驱动控制
 │   ├── features/           # 功能域：会话对象与流程，不引用界面
+│   ├── vendor/             # 内置第三方依赖（psutil，原样保留）
 │   ├── reporting/          # 日志与表格渲染
 │   ├── regress/            # 回归编排与观测
 │   └── app/                # 装配层：图形界面与命令行
@@ -762,5 +764,7 @@ Windows 侧的补丁校验通过 GitHub Actions 工作流执行，分静态、�
 后果由使用者自负。
 
 仓库未附带开源许可证文件；如需再分发或用于商业场景，请先与作者确认授权范围。
+
+内置的 psutil 遵循 BSD-3-Clause 许可证，原文见 `oseasy_toolkit/vendor/psutil/LICENSE`。
 
 作者：NYskyfox　项目主页：https://github.com/NYskyfox/Os-Easy

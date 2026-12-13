@@ -206,6 +206,10 @@ def test_package_scope():
         assert name not in core, "%s 不应进精简包" % name
     assert not [p for p in core if p.lower().endswith((".png", ".jpg", ".zip"))], \
         "精简包里不该有图片/压缩包"
+    # 内置 psutil 的二进制必须进包，否则 Windows 上只剩回落路径（1.44.0）
+    pyd = "oseasy_toolkit/vendor/psutil/_psutil_windows.pyd"
+    assert pyd in full, pyd
+    assert pyd in core, pyd
 
     # 完整包应覆盖精简包
     assert set(core) <= set(full), set(core) - set(full)
@@ -231,6 +235,22 @@ def test_package_scope():
     info = mod.build_info("9.9.9", ["a"], False).decode("utf-8")
     assert "版本: 9.9.9" in info and "文件数: 1" in info, info[:120]
 
+
+
+def test_vendor_psutil():
+    """内置 psutil：文件齐全、非 Windows 上明确回落（1.44.0）。"""
+    import io
+
+    base = os.path.join(ROOT, "oseasy_toolkit", "vendor", "psutil")
+    for name in ("__init__.py", "_psutil_windows.pyd", "_pswindows.py", "LICENSE"):
+        assert os.path.isfile(os.path.join(base, name)), name
+    text = io.open(os.path.join(base, "LICENSE"), encoding="utf-8").read()
+    assert "BSD 3-Clause" in text, text[:60]
+
+    from oseasy_toolkit.platform import psapi
+    if os.name != "nt":
+        assert psapi.psutil() is None, "非 Windows 上不该加载 Windows 扩展"
+        assert psapi.process_rows() == [], psapi.process_rows()
 
 
 def test_doc_structure():

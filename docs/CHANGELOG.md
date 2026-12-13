@@ -12,6 +12,21 @@
 
 无。
 
+## [1.44.0] - 2026-12-13
+
+### 新增
+- 内置 psutil 5.9.8（BSD-3-Clause）：源码置于 `oseasy_toolkit/vendor/psutil`，Windows 轮子为 cp37-abi3，一个二进制覆盖 Python 3.7 以上，随包分发，用户无需安装。
+- `platform/psapi.py`：进程信息的统一入口，提供 `process_rows`、`exe_map`、`names`；内置 psutil 可用时走它，否则回落本仓库的 ctypes 实现。
+
+### 变更
+- 安装目录定位的进程一级改用 `psapi`，可用时不再自行枚举镜像路径。
+- 首页进程状态在 psutil 可用时不再启动 `tasklist` 子进程。
+- `tools/arch_check.py` 与 `tools/check_undefined.py` 跳过 `vendor`：原样第三方代码不按本仓库规则评判。
+
+### 验证
+- 已通过：`tests/smoke.py`（新增内置文件齐全与非 Windows 回落的用例；打包范围断言 pyd 进入完整包与精简包）、分层检查（266 模块，0 违规）、`tools/check_undefined.py`、`main.py --selftest`、`tests/win_check.py`；界面未改动，截图保持一致。
+- 未验证：Windows 上 psutil 的实际调用路径（本机为 Linux，仅验证了回落分支与打包内容）。
+
 ## [1.43.1] - 2026-12-13
 
 ### 新增

@@ -52,7 +52,8 @@ KNOWN_OFFENDERS = set()   # 存量违规已清零（结构重排后）。新增�
 
 def py_files(base=PKG):
     for dp, dns, fns in os.walk(base):
-        dns[:] = [d for d in dns if d != "__pycache__"]
+        # vendor 是原样第三方代码（psutil），不按本仓库的分层规则评判
+        dns[:] = [d for d in dns if d not in ("__pycache__", "vendor")]
         for fn in sorted(fns):
             if fn.endswith(".py"):
                 yield os.path.join(dp, fn)
