@@ -12,6 +12,25 @@
 
 无。
 
+## [1.43.1] - 2026-12-13
+
+### 新增
+- `features/oseasy_config/locate.py`：安装目录三级定位 —— 先查服务（`sc qc` 的 `BINARY_PATH_NAME`，MMPC 优先），再查进程镜像路径（MMPC / Student / Teacher / MultiClient / ScreenRender），都没有才返回未知。
+- `platform/win/scm.binary_path()`、`platform/win/elevate.privilege()`（普通用户 / 管理员 / SYSTEM / TrustedInstaller）、`features/home/status.broadcast_of()`（按当前教师机地址探测 7778 组播）。
+
+### 变更
+- 首页「本机」移除 Python 一行（与「工具箱」重复），末尾新增「权限」一行。
+- 首页「安装与版本」移除「目录状态」一行；安装目录检测不到时直接显示「未知」，找到时在括号内注明来源（服务或进程）。
+- 首页「运行状态」新增「屏幕广播」一行，显示当前教师机频道下是否收到广播流。
+
+### 修复
+- 启动扫描进行中点击「刷新」或「重新扫描教师机」会被静默丢弃：改为排队，扫描结束后补跑一次。
+
+### 验证
+- 已通过：`tests/smoke.py`（新增安装目录定位、权限标签、屏幕广播探测用例）、界面冒烟、分层检查、`tools/check_undefined.py`、`tests/win_check.py`。
+- 截图随界面重拍。
+- 未验证：真实 Windows 上 `sc qc` 与进程镜像路径的实际返回（本机为 Linux）；无教师端时的广播探测只覆盖「无地址不探测」与打桩路径。
+
 ## [1.43.0] - 2026-12-13
 
 ### 新增

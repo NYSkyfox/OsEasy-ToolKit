@@ -196,3 +196,53 @@ def test_teacher_cache_shared():
         status.teachers_of = original
         status.cache_clear()
     assert calls, "teacher_scan=True 必须真正扫描"
+
+
+def test_install_locate_and_broadcast():
+    """安装目录三级定位、权限标签、屏幕广播探测（1.43.1）。"""
+    from oseasy_toolkit.features.oseasy_config import locate as L
+    from oseasy_toolkit.features.home import status
+
+    # 可执行文件路径解析：引号、\\??\\ 前缀、启动参数都要能剥掉
+    assert L.dir_of_exe('"C:/oe/bin/MMPC.exe" -k run') == "C:/oe/bin"
+    assert L.dir_of_exe("C:/oe/bin/Student.exe") == "C:/oe/bin"
+    assert L.dir_of_exe("") == ""
+
+    # 服务优先：MMPC 查得到就用它，不再看进程
+    assert L.locate(sc_query=lambda name: "C:/a/MMPC.exe",
+                    image_paths=lambda: {1: "C:/b/Student.exe"})["source"] == "服务 MMPC"
+    # 服务全查不到才退到进程
+    got = L.locate(sc_query=lambda name: "",
+                   image_paths=lambda: {7: "C:/b/Student.exe"})
+    assert got["dir"] == "C:/b" and got["source"] == "进程 Student.exe", got
+    # 两样都没有 = 未知
+    assert L.locate(sc_query=lambda name: "", image_paths=lambda: {}) == {
+        "dir": "", "source": L.UNKNOWN}
+
+    # 权限标签：SYSTEM / TrustedInstaller / 管理员 / 普通用户
+    from oseasy_toolkit.platform.win import elevate as E
+    assert E.privilege(whoami="nt authority\\system", admin=False, windows=True) == E.PRIV_SYSTEM
+    assert E.privilege(whoami="nt service\\trustedinstaller", admin=False,
+                       windows=True) == E.PRIV_TI
+    assert E.privilege(whoami="corp\\stu", admin=True, windows=True) == E.PRIV_ADMIN
+    assert E.privilege(whoami="corp\\stu", admin=False, windows=True) == E.PRIV_PLAIN
+
+    # 安装目录：固定目录不存在时按服务/进程定位；都没有就写未知
+    status.cache_clear()
+    base = status.collect(lambda key, value, ms: None, install_dir="/nonexistent-oe",
+                          locate=lambda: {"dir": "/tmp", "source": "服务 MMPC"})
+    assert base == "/tmp", base
+    base = status.collect(lambda key, value, ms: None, install_dir="/nonexistent-oe",
+                          locate=lambda: {"dir": "", "source": L.UNKNOWN})
+    assert base and not os.path.isdir(base), base
+
+    # 屏幕广播：没有教师机地址就不猜；有地址但收不到 = 无；收到 = 有
+    status.cache_clear()
+    assert "未探测" in status.broadcast_of(teacher="")["text"]
+    none = status.broadcast_of(teacher="10.0.0.5", timeout=0.1,
+                               prober=lambda group, port, timeout=0: None)
+    assert none["found"] is False and none["group"] == "229.1.0.5", none
+    hit = status.broadcast_of(teacher="10.0.0.5", prober=lambda g, p, timeout=0: (b"x" * 32, ("10.0.0.5", 7778)))
+    assert hit["found"] is True and hit["bytes"] == 32, hit
+    assert hit["group"] == "229.1.0.5" and hit["port"] == 7778, hit
+    status.cache_clear()

@@ -28,13 +28,14 @@ CARD_FIELDS = {
                ("system", "系统"), ("arch", "架构"),
                ("cpu", "处理器"), ("mem", "内存"),
                ("ip", "本机地址"), ("mac", "网卡 MAC"),
-               ("python", "Python")),
-    "oseasy": (("dir", "安装目录"), ("exists", "目录状态"),
+               ("priv", "权限")),
+    "oseasy": (("dir", "安装目录"),
                ("version", "OsEasy 版本"), ("mode", "本机角色"),
                ("channel", "当前频道"), ("core", "core.conf"),
                ("missing", "缺失文件"), ("disk", "安装盘")),
     "runtime": (("service", "MMPC 服务"), ("running", "在跑的进程"),
-                ("stopped", "没在跑的进程"), ("note", "说明")),
+                ("stopped", "没在跑的进程"), ("broadcast", "屏幕广播"),
+                ("note", "说明")),
     "teacher": (("channel", "本机频道"), ("count", "教师机数量"),
                 ("ips", "教师机地址"), ("channels", "听到的频道"),
                 ("scan", "上次扫描")),
@@ -62,6 +63,7 @@ class HomeTab(ttk.Frame):
         self._values = {}
         self._labels = {}
         self._loading = False
+        self._pending = None          # 扫描期间点的刷新：完成后补跑一次
         self._install_override = ""
         self._build()
         # 先把窗口让出来，再去读各项状态（不阻塞启动）；教师机随首次刷新一起扫
@@ -198,6 +200,8 @@ class HomeTab(ttk.Frame):
     def refresh(self, teacher_scan=False, force=False):
         """读一遍状态：后台线程采集、主线程逐项填（不阻塞界面）。"""
         if self._loading:
+            # 启动扫描（最长 3 秒）期间的点击不能静默丢掉：记下来，跑完补一次
+            self._pending = (teacher_scan, force)
             return
         if force:
             status.cache_clear()
@@ -227,6 +231,9 @@ class HomeTab(ttk.Frame):
         stamp = time.strftime("%H:%M:%S")
         self.lbl_time.config(text="上次刷新 %s" % stamp)
         self.lbl_state.config(text="完成", foreground="#1e7b34")
+        pending, self._pending = self._pending, None
+        if pending is not None:
+            self.refresh(teacher_scan=pending[0], force=pending[1])
 
     def _failed(self, exc):
         self._loading = False
@@ -246,9 +253,14 @@ class HomeTab(ttk.Frame):
                 bar.sync_info()
 
     def _show_install(self, value):
-        self._set("oseasy", "dir", value.get("dir") or "未找到")
-        self._set("oseasy", "exists",
-                  "存在" if value.get("exists") else "目录不存在")
+        path = value.get("dir") or ""
+        source = value.get("source") or ""
+        if value.get("exists"):
+            # 找到就只写路径；来源（服务/进程）附在括号里，方便判断是不是默认安装
+            text = path + ("（%s）" % source if source else "")
+        else:
+            text = "未知"
+        self._set("oseasy", "dir", text)
         self._set("oseasy", "core", value.get("core_conf") or "未找到")
         missing = value.get("missing") or []
         self._set("oseasy", "missing", "，".join(missing) if missing else "无")
@@ -279,7 +291,10 @@ class HomeTab(ttk.Frame):
         self._set("device", "mem", value.get("mem") or "-")
         self._set("device", "ip", value.get("ip") or "-")
         self._set("device", "mac", value.get("mac") or "-")
-        self._set("device", "python", value.get("python") or "-")
+        self._set("device", "priv", value.get("priv") or "-")
+
+    def _show_broadcast(self, value):
+        self._set("runtime", "broadcast", value.get("text") or "-")
 
     def _show_services(self, value):
         items = value.get("items") or []

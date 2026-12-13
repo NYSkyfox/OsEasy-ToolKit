@@ -1,8 +1,8 @@
 {
  "version": 2,
- "fingerprint": "ab95cf2c3796975ae6185286bc1174bdc2526f75178cb4c8d4559e4ef1bcc8cb",
+ "fingerprint": "af285f8aa12ad412dffa648969a0bb522e1460bcdcfe0d82c012cd203a57a4c6",
  "groups": {
-  "shot_home.py": "5940c24dcadf6d59a179034443176d7c9bd5e7f7baaf76f84e511e06c8064715",
+  "shot_home.py": "ba79078763d671c45d23703f7b36df237ce1406cc77d6da0b005b3f7b54bba99",
   "shot_pages.py": "e8ac835ae3e36634cf18dd24729ee40cfe2b598e878d4b8caff92f73d2a501e9",
   "shot_student.py": "aa4b4b0a1473e61ee7b6d522fe6c338efa9853b41fad11d873adb9142fa41b6d",
   "shot_agent.py": "a434db76bd08c0f119bd3260639d92307337be6d614b6b0e4435812a53a75ac1",

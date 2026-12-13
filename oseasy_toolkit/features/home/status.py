@@ -31,6 +31,8 @@ from oseasy_toolkit.config import oseasy as CONF
 from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.core import ospaths as OSPATHS
 from oseasy_toolkit.features.discovery import teacher_finder as TF
+from oseasy_toolkit.features.oseasy_config import locate as LOCATE
+from oseasy_toolkit.platform.win import elevate as IDENT
 from oseasy_toolkit.features.oseasy_config import apply as APPLY
 from oseasy_toolkit.features.oseasy_config import service as MMPC_SVC
 
@@ -121,8 +123,8 @@ def _mb(value):
 
 
 # ---------------------------------------------------------------- 安装与版本
-def install_of(install_dir, isdir=None, isfile=None):
-    """安装目录在不在、关键文件在不在。"""
+def install_of(install_dir, isdir=None, isfile=None, source=""):
+    """安装目录在不在、关键文件在不在。source 说明这个目录是怎么找到的。"""
     probe_dir = os.path.isdir if isdir is None else isdir
     probe_file = os.path.isfile if isfile is None else isfile
     base = (install_dir or "").rstrip("\\/")
@@ -132,6 +134,7 @@ def install_of(install_dir, isdir=None, isfile=None):
             CONF.EXE_SCREENRENDER]
     info = {
         "dir": base,
+        "source": source or "",
         "exists": bool(base) and probe_dir(base),
         "core_conf": core if core and probe_file(core) else "",
         # core.conf 的正式位置是 skin/ 下，根目录那份只是后备候选
@@ -287,7 +290,7 @@ def _mem_total():
     return int(hit.group(1)) * 1024 if hit else 0
 
 
-def device_of(ifaces=None):
+def device_of(ifaces=None, privilege=None):
     """本机一屏信息。ifaces 可注入（网卡枚举在 Windows 上不便宜，走 arp 的缓存）。"""
     host = ""
     try:
@@ -325,6 +328,7 @@ def device_of(ifaces=None):
                                    8 * struct.calcsize("P")),
         "ip": ip or "未取到",
         "mac": mac or "未取到",
+        "priv": (privilege() if callable(privilege) else IDENT.privilege()),
     }
 
 
@@ -440,16 +444,62 @@ def current_local_ip():
     return "" if ip in ("未取到", "-") else ip
 
 
+# ---------------------------------------------------------------- 屏幕广播
+#: 屏幕广播组播端口（229.1.x.y）；1.5 秒足够收到 30fps 的首包
+BROADCAST_PORT = 7778
+BROADCAST_TIMEOUT = 1.5
+
+
+def broadcast_of(timeout=BROADCAST_TIMEOUT, teacher=None, prober=None,
+                 port=BROADCAST_PORT, group=None):
+    """当前教师机频道下有没有屏幕广播流：join 一次 229.1.x.y:7778 收一个包。
+
+    组播组按教师机 IP 末两段推导（与收流同一套规则），没有教师机地址就不猜；
+    prober 可注入，测试不真的绑端口。
+    """
+    ip = (teacher_ip() if teacher is None else teacher) or ""
+    ip = str(ip).strip()
+    if not ip:
+        return {"found": False, "group": "", "port": port, "bytes": 0,
+                "text": "无教师机地址，未探测"}
+    from oseasy_toolkit.features.screencast import live as LIVE
+    from oseasy_toolkit.features.screencast import watchdog as WATCH
+    try:
+        target = group or LIVE.group_for_teacher(ip)
+    except ValueError:
+        return {"found": False, "group": "", "port": port, "bytes": 0,
+                "text": "教师机地址不合法，未探测"}
+    probe = prober or WATCH.probe_once
+    got = probe(target, port, timeout=timeout)
+    if not got:
+        return {"found": False, "group": target, "port": port, "bytes": 0,
+                "text": "无（%.0f 秒内未收到 %s:%d）" % (timeout, target, port)}
+    data = got[0] if isinstance(got, tuple) else got
+    size = len(data or b"")
+    return {"found": True, "group": target, "port": port, "bytes": size,
+            "text": "有（%s:%d，首包 %d 字节）" % (target, port, size)}
+
+
 # ---------------------------------------------------------------- 汇总
 def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
-            use_cache=True, ifaces=None):
+            use_cache=True, ifaces=None, locate=None, broadcast=None):
     """按项跑一遍，每完成一项就 report(key, value, ms)。
 
     为什么逐项回调：首页有七八项，其中「教师机」要几秒。逐项填的话用户先看到本机
     信息，再看 OsEasy 版本……而不是盯着空表等最后一格。
     """
+    located = {"dir": "", "source": ""}
     base = install_dir or OSPATHS.existing_install_dir() or \
         OSPATHS.default_install_dir()
+    if not os.path.isdir(base):
+        # 固定目录与注册表都没命中：按「服务 -> 进程 -> 未知」再找一次（1.43.1）
+        finder = locate or LOCATE.locate
+        try:
+            located = finder() or {}
+        except Exception:            # noqa: BLE001 - 定位失败只影响来源说明
+            located = {"dir": "", "source": LOCATE.UNKNOWN}
+        if located.get("dir") and os.path.isdir(located["dir"]):
+            base = located["dir"]
 
     def one(key, fn, ttl=TTL_FAST):
         started = time.perf_counter()
@@ -464,7 +514,8 @@ def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
         return value
 
     jobs = [
-        ("install", lambda: install_of(base), TTL_FAST),
+        ("install", lambda: install_of(base, source=located.get("source", "")),
+         TTL_FAST),
         ("version", lambda: version_of(base), TTL_VERSION),
         ("mode", lambda: mode_of(base), TTL_FAST),
         ("channel", lambda: channel_of(base), TTL_FAST),
@@ -491,6 +542,23 @@ def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
         cached = cache_get("teachers", TTL_TEACHER)
         if cached is not None:
             report("teachers", cached, 0.0)
+        seen = cache_get("broadcast", TTL_TEACHER)
+        if seen is not None:
+            report("broadcast", seen, 0.0)
+    else:
+        # 广播检测要用刚扫到的教师机地址：放在教师机扫描之后顺序执行，仍在后台线程
+        started = time.perf_counter()
+        probe = broadcast or broadcast_of
+        try:
+            value = probe()
+        except Exception as exc:     # noqa: BLE001 - 探测失败不该中断整页
+            value = {"found": False, "group": "", "port": BROADCAST_PORT,
+                     "bytes": 0, "text": "探测失败：%s" % exc}
+        cache_put("broadcast", value)
+        try:
+            report("broadcast", value, (time.perf_counter() - started) * 1000.0)
+        except Exception:            # noqa: BLE001
+            pass
     return base
 
 
@@ -498,5 +566,6 @@ __all__ = ["ROLE_TEXT", "TTL_FAST", "TTL_VERSION", "TTL_TEACHER", "WATCH_PROCESS
            "cache_get", "cache_put", "cache_clear", "read_text", "install_of",
            "version_of", "mode_of", "channel_of", "services_of", "processes_of",
            "device_of", "disk_of", "toolkit_of", "teachers_of", "teachers_cached",
+           "broadcast_of", "BROADCAST_PORT", "BROADCAST_TIMEOUT",
            "current_teacher", "teacher_ip", "current_local_ip", "TTL_DISPLAY",
            "collect"]

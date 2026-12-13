@@ -71,7 +71,9 @@ def run(app):
     home.set_install_dir(os.environ.get("OSESAMPLE",
                                         "/opt/dockers/ghidra/ghidra/samples/os-easy"))
     home.refresh(force=True)
-    assert pump_until(app, lambda: home._values.get("version", {}).get("found")), \
+    # 启动扫描期间点刷新会排队，等它补跑（扫描 3 秒 + 广播 1.5 秒 + 回填）
+    assert pump_until(app, lambda: home._values.get("version", {}).get("found"),
+                      timeout=12), \
         home._values.get("version")
     text = home._labels[("oseasy", "version")].cget("text")
     assert text.startswith("V"), text

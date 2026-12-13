@@ -162,6 +162,36 @@ def is_admin():
         return False
 
 
+#: 权限标签（由弱到强）；非 Windows 上只可能出现「普通用户」与「root」
+PRIV_PLAIN = "普通用户"
+PRIV_ADMIN = "管理员"
+PRIV_SYSTEM = "SYSTEM"
+PRIV_TI = "TrustedInstaller"
+
+
+def privilege(whoami=None, admin=None, windows=None):
+    """当前进程的权限标签：普通用户 / 管理员 / SYSTEM / TrustedInstaller。
+
+    为什么不看启动参数而看身份：同一个 exe 可能是用户双击、可能是计划任务以 SYSTEM
+    拉起、也可能是 TrustedInstaller 令牌 —— 只有 whoami 的输出能区分后两者。
+    `whoami` 与 `IsUserAnAdmin` 都可注入，便于非 Windows 上做确定性测试。
+    """
+    win = (os.name == "nt") if windows is None else bool(windows)
+    if not win:
+        try:
+            return "root" if os.geteuid() == 0 else PRIV_PLAIN
+        except AttributeError:          # 没有 geteuid 的平台（理论上不会到这）
+            return PRIV_PLAIN
+    text = current_identity() if whoami is None else whoami
+    low = (text or "").lower()
+    if "trustedinstaller" in low:
+        return PRIV_TI
+    if is_system_identity(text):
+        return PRIV_SYSTEM
+    is_admin_flag = is_admin() if admin is None else admin
+    return PRIV_ADMIN if is_admin_flag else PRIV_PLAIN
+
+
 def current_identity():
     """whoami 的输出；取不到返回空串。"""
     try:
@@ -278,7 +308,8 @@ def run_stage2(target=TARGET_SYSTEM, probe=False, log=print):
         token.close(handle)
 
 
-__all__ = ["TASK_NAME", "TASK_NAME_TI", "STAGE2_FLAG", "TARGET_SYSTEM", "TARGET_TI",
+__all__ = ["PRIV_PLAIN", "PRIV_ADMIN", "PRIV_SYSTEM", "PRIV_TI", "privilege",
+           "TASK_NAME", "TASK_NAME_TI", "STAGE2_FLAG", "TARGET_SYSTEM", "TARGET_TI",
            "normalize_target", "target_label", "task_name_for", "pythonw",
            "task_create_argv", "task_run_argv", "task_delete_argv", "stage2_argv",
            "is_system_identity", "describe", "is_admin", "current_identity",

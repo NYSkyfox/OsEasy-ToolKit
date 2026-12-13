@@ -209,6 +209,7 @@ def main():
     check("首页·进程与教师机(tasklist/收满窗口计数)", test_home_processes_and_teachers)
     check("首页·汇总与缓存(逐项回调/不扫网络/TTL)", test_home_collect_and_cache)
     check("首页·教师机缓存复用(全局读取/主动扫描真扫)", test_teacher_cache_shared)
+    check("首页·安装目录定位/权限标签/屏幕广播", test_install_locate_and_broadcast)
     check("启动日志(阶段/耗时/显示宽度/开关/导入账本)", test_startup_log)
     check("启动只导入当前页(窗口模块不拉页面/包惰性)", test_startup_lazy_imports)
     check("无未定义全局名(漏 import)", test_no_undefined_globals)

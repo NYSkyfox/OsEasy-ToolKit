@@ -91,6 +91,21 @@ def query(name):
     return True, info, ""
 
 
+def binary_path(name):
+    """服务的可执行文件路径（`sc qc` 的 BINARY_PATH_NAME）；查不到返回空串。
+
+    返回值保留原文（可能带引号或启动参数），由调用方决定怎么解析 —— 这里只负责
+    把「服务的真实落地位置」拿出来，安装目录定位靠它（1.43.1）。
+    """
+    code, out = _run(["sc", "qc", name])
+    if "FAILED 1060" in (out or "").upper() or "指定的服务未安装" in (out or ""):
+        return ""
+    match = re.search(r"BINARY_PATH_NAME\s*:\s*(.+)", out or "")
+    if not match:
+        return ""
+    return match.group(1).strip()
+
+
 def stop(name):
     """停止一个服务/驱动。返回 (ok, msg)。"""
     code, out = _run(["sc", "stop", name])
