@@ -71,6 +71,8 @@ class Agent(object):
         self.peer = None
         self.alive = True
         self.last_ping = 0.0
+        #: 最后一次收发时刻（monotonic）：心跳据此只探测真正空闲的会话（1.44.3）
+        self.last_io = time.monotonic()
         self.stat_supported = True
         self._stat_probed = False      # STAT 能力是否已探测过（只降级一次）
         #: 上一次 download_dir 因权限/占用而跳过的目录 [(远端路径, 原因)]
@@ -97,6 +99,7 @@ class Agent(object):
         if not self.alive or self.sock is None:
             raise AgentError("agent 已断开")
         self.sock.sendall((text + "\n").encode("ascii"))
+        self.last_io = time.monotonic()
 
     def _line(self):
         reader = self.reader
@@ -105,6 +108,7 @@ class Agent(object):
             raise AgentError("agent 已断开")
         try:
             data = reader.readline()
+            self.last_io = time.monotonic()
         except ValueError as exc:      # 另一个线程刚 close() 掉这个 reader
             self.alive = False
             raise AgentError("连接已关闭：%s" % exc)

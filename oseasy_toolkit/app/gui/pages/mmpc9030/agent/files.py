@@ -150,6 +150,19 @@ class FilesPage(ttk.Frame):
 
         self.host.run(work, on_done=self._fill)
 
+    def restore_after_reconnect(self):
+        """断线重连后回到断开前所在目录。
+
+        默认的 initial=True 会以 Agent 当前目录（通常是 system32）为起点，等于把用户
+        正在看的目录丢掉 —— 掉一次线就「跳回 system32」正是这么来的（1.44.3）。
+        """
+        path = (getattr(self, "_cur_path", "") or "").strip()
+        if not path or not self.host.need():
+            return False
+        self.v_remote_path.set(path)
+        self.refresh()
+        return True
+
     def _fill(self, payload):
         path, entries = payload
         path = norm_remote(path)

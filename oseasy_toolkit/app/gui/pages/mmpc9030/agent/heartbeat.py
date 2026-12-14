@@ -13,13 +13,18 @@
 from __future__ import annotations
 
 import threading
+import time
 
 #: 心跳间隔与单次 PING 超时（秒）
 INTERVAL_S = 5.0
-PING_TIMEOUT_S = 3.0
+#: 超时从 3 秒放宽到 8 秒：目标端一次 Get-ChildItem / 抓屏就可能超过 3 秒
+PING_TIMEOUT_S = 8.0
+#: 最近这么多秒内有过收发就认为会话活跃，不发 PING（1.44.3）
+QUIET_S = 20.0
 
 
-def start(view, stop_event, interval=INTERVAL_S, timeout=PING_TIMEOUT_S):
+def start(view, stop_event, interval=INTERVAL_S, timeout=PING_TIMEOUT_S,
+          quiet=QUIET_S):
     """起一条心跳线程；已有存活的那条就什么都不做（代号不变）。
 
     view 需要提供：agent、_busy_ops、app.bg.post、_on_lost(agent, gen)、_watch_gen。
@@ -41,6 +46,12 @@ def start(view, stop_event, interval=INTERVAL_S, timeout=PING_TIMEOUT_S):
                 # 代理正忙（EXEC 长命令 / 大文件传输）：PS 版 EXEC 没有目标端超时，
                 # 这时发 PING 只会排在它后面，等成超时就被误判成掉线。下一轮再探。
                 continue
+            # 只探测真正空闲的会话：刚连上要抓图/取 INFO，浏览 C 盘根目录要
+            # Get-ChildItem，这些都会把 PING 排在后面。之前 3 秒超时正是这样
+            # 把刚连上的会话判死，于是「连上 → 掉线 → 重连」反复（1.44.3）。
+            last = getattr(agent, "last_io", 0.0) or 0.0
+            if last and (time.monotonic() - last) < quiet:
+                continue
             if not agent.ping(timeout):
                 view.app.bg.post(lambda a=agent, g=gen: view._on_lost(a, g))
                 return
@@ -51,4 +62,4 @@ def start(view, stop_event, interval=INTERVAL_S, timeout=PING_TIMEOUT_S):
     return thread
 
 
-__all__ = ["INTERVAL_S", "PING_TIMEOUT_S", "start"]
+__all__ = ["INTERVAL_S", "PING_TIMEOUT_S", "QUIET_S", "start"]

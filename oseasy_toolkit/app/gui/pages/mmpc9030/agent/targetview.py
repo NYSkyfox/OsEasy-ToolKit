@@ -591,6 +591,7 @@ class TargetView(XferMixin, ttk.Frame):
         self.overview_page.grab_shot()
         # 已经开着的终端/文件页也要跟着这次上线动：终端补一行握手记录，
         # 文件页标记成「未列过」——重连后目录内容可能变了。
+        restore_files = []
         for one in self._pages:
             if one["kind"] == "cmd":
                 try:
@@ -598,8 +599,13 @@ class TargetView(XferMixin, ttk.Frame):
                 except tk.TclError:
                     pass
             elif one["kind"] == "files":
-                self._loaded_files.discard(one["page"])
+                page = one["page"]
+                if page in self._loaded_files and getattr(page, "_cur_path", ""):
+                    restore_files.append(page)   # 重连后回到原目录，不重置成 system32
+                self._loaded_files.discard(page)
         self._on_page_selected(self.page_tabs.current_page())
+        for page in restore_files:
+            self.app.bg.post(lambda p=page: p.restore_after_reconnect())
         self._start_watch()
         self.panel._refresh_buttons()
 
