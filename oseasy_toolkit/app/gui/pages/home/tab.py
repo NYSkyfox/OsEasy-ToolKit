@@ -31,6 +31,7 @@ CARD_FIELDS = {
                ("priv", "权限")),
     "oseasy": (("dir", "安装目录"),
                ("version", "OsEasy 版本"), ("mode", "本机角色"),
+               ("voi", "VOI 还原模式"),
                ("channel", "当前频道"), ("core", "core.conf"),
                ("missing", "缺失文件"), ("disk", "安装盘")),
     "runtime": (("service", "MMPC 服务"), ("running", "在跑的进程"),
@@ -143,6 +144,7 @@ class HomeTab(ttk.Frame):
             "角色只在 MMPC 服务启动时读一次 —— 改了 TeaSide.ini 不重启服务不生效。",
             "教师机：7777 的 teacherip 广播，频道不匹配的会被过滤。",
             "本页只在点「扫描教师机」时监听几秒，避免与学生端抢 7777。",
+            "VOI 还原模式来自 VOI 内核驱动的 OS 记录；要看明细或修改，去「VOI 还原」页。",
             "服务/进程两项只在 Windows 上有效，其它平台会写明原因。",
         )
         for index, text in enumerate(lines):
@@ -272,6 +274,14 @@ class HomeTab(ttk.Frame):
     def _show_mode(self, value):
         self._set("oseasy", "mode", "%s（Flag=%s）" % (value.get("role"),
                                                       value.get("flag")))
+
+    def _show_voi(self, value):
+        """VOI 还原模式（两段：短标签 + 详情），读不到就照实写原因。"""
+        text = value.get("text") or "-"
+        mode = value.get("mode") or ""
+        if value.get("ok") and mode:
+            text = "%s · %s" % (text, mode)
+        self._set("oseasy", "voi", text)
 
     def _show_channel(self, value):
         self._set("oseasy", "channel", value.get("text") or "-")

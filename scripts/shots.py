@@ -65,6 +65,9 @@ SHOTS = (
     ("patch-fakescreen", "shot_patch_fakescreen.py", "screenshot-patch-fakescreen.png"),
     ("patch-broadcast", "shot_broadcast.py", "screenshot-patch-broadcast.png"),
     ("patch-ffmpeg", "shot_patch_ffmpeg.py", "screenshot-patch-ffmpeg.png"),
+    # ---- VOI 还原 ----
+    ("voi", "shot_voi.py", "screenshot-voi.png"),
+    ("voi-mode", "shot_voi.py", "screenshot-voi-mode.png"),
     # ---- 抓包 / 高级 / 解锁 / 其他 ----
     ("capture", "shot_capture.py", "screenshot-capture.png"),
     ("advanced", "shot_advanced.py", "screenshot-advanced.png"),
@@ -98,6 +101,7 @@ GROUP_PAGES = {
     "shot_patch_ffmpeg.py": ("patch",),
     "shot_oseasy_config.py": ("oseasy_config",),
     "shot_oseasy_config_service.py": ("oseasy_config",),
+    "shot_voi.py": ("voi",),
     "shot_capture.py": ("capture.py",),
     "shot_advanced.py": ("advanced.py",),
     "shot_unlock.py": ("unlock",),

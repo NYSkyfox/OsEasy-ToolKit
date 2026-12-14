@@ -22,6 +22,7 @@ _MODULES = {
     "ArpTab": "arp",
     "PatchTab": "patch",
     "OsConfigTab": "oseasy_config",
+    "VoiTab": "voi",
     "CaptureTab": "capture",
     "AdvancedTab": "advanced",
     "UnlockTab": "unlock",
@@ -44,5 +45,5 @@ def __dir__():
 
 
 __all__ = ["TeacherTab", "StudentTab", "Mmpc9030Tab", "Liss8045Tab", "ArpTab",
-           "PatchTab", "OsConfigTab", "CaptureTab", "AdvancedTab", "UnlockTab",
-           "MountTab", "OtherTab"]
+           "PatchTab", "OsConfigTab", "VoiTab", "CaptureTab", "AdvancedTab",
+           "UnlockTab", "MountTab", "OtherTab"]

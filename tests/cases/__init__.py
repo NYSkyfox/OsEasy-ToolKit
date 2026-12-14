@@ -39,4 +39,5 @@ from cases.remote_exec import *  # noqa: F401,F403
 from cases.scanning import *  # noqa: F401,F403
 from cases.gui import *  # noqa: F401,F403
 from cases.home import *  # noqa: F401,F403
+from cases.voi import *  # noqa: F401,F403
 from cases.meta import *  # noqa: F401,F403

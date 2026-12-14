@@ -142,9 +142,9 @@ def test_home_collect_and_cache():
     base = status.collect(lambda key, value, ms: keys.append(key),
                           install_dir="", teacher_scan=False)
     assert base, base
-    assert len(keys) == len(set(keys)) == 9, keys
+    assert len(keys) == len(set(keys)) == 10, keys
     assert set(keys) == {"install", "version", "mode", "channel", "device",
-                        "disk", "services", "processes", "toolkit"}, keys
+                        "disk", "services", "processes", "toolkit", "voi"}, keys
     assert "teachers" not in keys, keys        # 默认不扫网络
 
     # 有缓存时把广播结果补上（不再绑端口）

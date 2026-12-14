@@ -24,6 +24,7 @@ TAB_MODULES = {
     "ArpTab": "oseasy_toolkit.app.gui.pages.arp",
     "PatchTab": "oseasy_toolkit.app.gui.pages.patch",
     "OsConfigTab": "oseasy_toolkit.app.gui.pages.oseasy_config",
+    "VoiTab": "oseasy_toolkit.app.gui.pages.voi",
     "CaptureTab": "oseasy_toolkit.app.gui.pages.capture",
     "AdvancedTab": "oseasy_toolkit.app.gui.pages.advanced",
     "UnlockTab": "oseasy_toolkit.app.gui.pages.unlock",

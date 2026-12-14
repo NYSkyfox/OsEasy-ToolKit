@@ -18,7 +18,7 @@ MIN_SIZE = ui.MIN_SIZE
 #: 退出契约（R36）：页签属性名 → 每个页签都必须实现 shutdown()，停掉自己持有的
 #: 服务/线程/定时器。新增页签时同步加进这个元组即可，不要再写 hasattr 探测。
 TAB_ATTRS = ("home", "teacher", "student", "mmpc", "remote", "liss", "arp", "patch",
-             "oseasy_config", "capture", "advanced", "unlock", "mount", "other")
+             "oseasy_config", "voi", "capture", "advanced", "unlock", "mount", "other")
 
 #: 页签构造顺序与标题：属性名 → (类, 显示名)
 TAB_SPECS = (
@@ -31,6 +31,7 @@ TAB_SPECS = (
     ("arp", "ArpTab", "ARP 二层"),
     ("patch", "PatchTab", "补丁"),
     ("oseasy_config", "OsConfigTab", "OsEasy 配置"),
+    ("voi", "VoiTab", "VOI 还原"),
     ("capture", "CaptureTab", "抓包"),
     ("advanced", "AdvancedTab", "高级"),
     ("unlock", "UnlockTab", "解锁"),

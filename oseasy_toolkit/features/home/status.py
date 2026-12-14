@@ -494,6 +494,28 @@ def broadcast_of(timeout=BROADCAST_TIMEOUT, teacher=None, prober=None,
 
 
 # ---------------------------------------------------------------- 汇总
+def voi_of(reader=None):
+    """VOI 还原模式摘要：{"text": 一行, "ok": 是否读到, "mode": 键名}。
+
+    只在装了 VOI 客户端的机器上有内容；其它机器返回「未安装 VOI 客户端」。导入放在函数
+    内部：不装 VOI 的机器连 features.voi 都不需要拉起，首页启动更快。
+    """
+    probe = reader
+    if probe is None:
+        try:
+            from oseasy_toolkit.features.voi import state as VOISTATE
+        except Exception as exc:                      # noqa: BLE001 - 缺模块按未安装处理
+            return {"text": "不可用（%s）" % exc, "ok": False, "mode": ""}
+        probe = VOISTATE.summary
+    try:
+        info = probe() or {}
+    except Exception as exc:                          # noqa: BLE001 - 驱动异常不拖垮首页
+        return {"text": "读取失败（%s: %s）" % (type(exc).__name__, exc),
+                "ok": False, "mode": ""}
+    return {"text": info.get("text") or "-", "ok": bool(info.get("ok")),
+            "mode": info.get("mode") or ""}
+
+
 def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
             use_cache=True, ifaces=None, locate=None, broadcast=None):
     """按项跑一遍，每完成一项就 report(key, value, ms)。
@@ -529,6 +551,8 @@ def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
     jobs = [
         ("install", lambda: install_of(base, source=located.get("source", "")),
          TTL_FAST),
+        # VOI 还原模式：驱动读不到就返回「未安装 VOI 客户端」，不抛异常（1.45.0）
+        ("voi", voi_of, TTL_FAST),
         ("version", lambda: version_of(base), TTL_VERSION),
         ("mode", lambda: mode_of(base), TTL_FAST),
         ("channel", lambda: channel_of(base), TTL_FAST),
