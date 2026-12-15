@@ -104,9 +104,9 @@ class HubMixin(object):
                           "err")
                 self.app.bg.submit(lambda: agent.bye())
                 return
-            # 同一目标又来一条（重复投放 / 脚本重连得很快）：静默替换，不打扰用户
-            view.attach(agent)
-            self.alog("%s 建立了新连接，已替换旧连接" % label, "info")
+            # 同一目标又来一条（重复投放 / 旧脚本重连）：先探当前连接是否还活着，
+            # 别像以前那样直接顶掉——两个脚本会互相顶来顶去，日志刷屏（1.45.3）
+            self._dedupe_online(view, agent, label)
             return
         if view is not None and view.accepts_first_contact:
             # 我们刚投出去的机器第一次连回来：这是**正常握手**，不是恢复请求。
@@ -149,6 +149,45 @@ class HubMixin(object):
         self._select_target(view.iid, force=True)
         view.attach(agent)
         self.alog("已接入 %s（%s）" % (label, note), "done")
+
+    def _dedupe_online(self, view, agent, label):
+        """在线时又来一条已认证回连：先探当前连接，活着就让新来者退出。
+
+        直接替换会关掉当前连接；对端脚本 10 秒后又会重连回来，于是两个脚本互相顶掉，
+        日志里只剩「断开 / 连接成功」来回刷屏。只有当前连接真的不回 PONG 时才换人。
+        """
+        old = view.agent
+        if old is None or old is agent:
+            view.attach(agent)
+            return
+
+        def work():
+            alive = False
+            try:
+                alive = bool(old.ping(2.0))
+            except Exception:                     # noqa: BLE001 - 探测失败按已死处理
+                alive = False
+            if alive:
+                try:
+                    agent.bye()
+                except Exception:                 # noqa: BLE001 - 退出通知失败不影响主线
+                    pass
+                self.app.bg.post(lambda: self.alog(
+                    "%s 再次连入：现有连接正常，已让新连接退出（重复脚本）" % label,
+                    "warn"))
+                return
+            self.app.bg.post(lambda: self._attach_recovered(view, agent, label))
+
+        self.app.bg.submit(work)
+
+    def _attach_recovered(self, view, agent, label):
+        """探测确认旧连接已死：接上新的；若期间已有别的连接接上，把这条也辞退。"""
+        current = getattr(view, "agent", None)
+        if current is not None and current is not agent and getattr(current, "alive", True):
+            self.app.bg.submit(lambda: agent.bye())
+            return
+        view.attach(agent)
+        self.alog("%s 建立了新连接，已替换旧连接" % label, "info")
 
     # ========================================================== 批量连接
     def batch_connect(self):

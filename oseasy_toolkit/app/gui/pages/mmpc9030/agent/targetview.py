@@ -29,6 +29,7 @@ from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import FilesPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.log import LogPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.overview import OverviewPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.pagetabs import BG_BAR, PageTabs
+from oseasy_toolkit.app.gui.pages.mmpc9030.agent.shutdownall import stop_with_timeout
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.xfer import XferMixin
 from oseasy_toolkit.config import ui
 from oseasy_toolkit.features.agent.templates import RECONNECT_S
@@ -74,34 +75,6 @@ STATE_COLOUR = {
     STATE_CANCELLED: COLOUR_GREY,
     STATE_FAILED: COLOUR_BAD,
 }
-
-
-def stop_with_timeout(label, fn, log, timeout=2.0):
-    """在子线程里关服务并限时等待，结果写日志（R36）。
-
-    退出时既不能冻结界面，也要尽量把 listener / HTTP 服务端关干净；
-    session.stop() 内部按 0.5s 轮询，多目标串行关会明显变慢。
-    """
-    err = []
-
-    def run():
-        try:
-            fn()
-        except Exception as exc:      # noqa: BLE001 - 关闭失败只记录
-            err.append(exc)
-
-    thread = threading.Thread(target=run, name="shutdown-" + label, daemon=True)
-    thread.start()
-    thread.join(timeout)
-    if thread.is_alive():
-        if log is not None:
-            log("%s 超过 %.1fs 未关闭，已放弃等待" % (label, timeout), "warn")
-        return False
-    if err:
-        if log is not None:
-            log("%s 关闭失败: %s" % (label, err[0]), "err")
-        return False
-    return True
 
 
 class TargetView(XferMixin, ttk.Frame):
@@ -445,6 +418,12 @@ class TargetView(XferMixin, ttk.Frame):
         if self._deploying:
             self.alog("正在投放中，请等待或点「取消」", "warn")
             return False
+        if self.online:
+            # 同一台机器已经在线：再投一次只会多跑一个脚本（两个脚本互相顶掉连接、
+            # 日志刷屏）。要重连请先断开，或直接对当前连接继续操作（1.45.3）。
+            self.alog("目标 %s 已在线，无需重复投放；要重连请先断开再投放"
+                      % (plan.get("host") or self.host), "warn")
+            return False
         self.host = plan["host"]
         self._local_ip = plan["ip"]
         self._deploying = True
@@ -507,9 +486,19 @@ class TargetView(XferMixin, ttk.Frame):
             return
         self._deploying = False
         self.panel._sync_row(self)
-        self.overview_page.set_pending("等待反连…")
         self.overview_page.set_link(target=self.host, ports=self.ports_text(),
                                     local=self._local_ip)
+        if self.online:
+            # 目标机抢在 UDP 调用返回前就连上了：_on_online 已把状态切到已连接，
+            # 这里不能再写「等待反连」——那正是「刚连上就跳回等待」的来源之一。
+            self.alog("killallproc 已发出（sent=%s）；目标机已回连"
+                      % (res.get("sent"),), "info")
+            self.overview_page.set_link(target=self.host, ports=self.ports_text(),
+                                        local=self._local_ip,
+                                        online_at=self._online_at)
+            self.panel._refresh_buttons()
+            return
+        self.overview_page.set_pending("等待反连…")
         self.alog("killallproc 已发出（sent=%s）；等待目标回连…"
                   % (res.get("sent"),), "info")
         self._set_state(STATE_WAITING, "● 等待反连…", COLOUR_WAIT)
@@ -544,9 +533,7 @@ class TargetView(XferMixin, ttk.Frame):
             for left in range(limit, 0, -1):
                 if self.agent is not None or self.session is None:
                     return
-                self.app.bg.post(lambda l=left: self._set_state(
-                    STATE_WAITING, "● 等待反连 %ds（端口 %d）" % (l, rev_port),
-                    COLOUR_WAIT))
+                self.app.bg.post(lambda l=left: self._tick_waiting(l, rev_port))
                 if self._watch_stop.wait(1.0):
                     return
             if self.agent is None:
@@ -555,9 +542,17 @@ class TargetView(XferMixin, ttk.Frame):
         self._watch_stop.clear()
         threading.Thread(target=loop, name="agent-countdown", daemon=True).start()
 
+    def _tick_waiting(self, left, rev_port):
+        """倒计时文案（主线程）：执行时再核对状态，排队期间已连上的就是过期回调。"""
+        if self.agent is not None or self.state != STATE_WAITING:
+            return
+        self._set_state(STATE_WAITING,
+                        "● 等待反连 %ds（端口 %d）" % (left, rev_port),
+                        COLOUR_WAIT)
+
     def _deploy_timeout(self):
-        if self.agent is not None:
-            return                       # 最后一刻连上了：这条超时是迟到回调
+        if self.agent is not None or self.state != STATE_WAITING:
+            return                       # 最后一刻连上了 / 已取消：这条超时是迟到回调
         self._deploying = False
         self._expect_agent = False
         self._set_state(STATE_TIMEOUT, "● 反连超时", COLOUR_BAD)
@@ -624,6 +619,8 @@ class TargetView(XferMixin, ttk.Frame):
             return                       # 旧心跳线程的迟到回调，忽略
         if agent is not None and self.agent is not None and agent is not self.agent:
             return                       # 判死的不是当前这条连接
+        if agent is not None and self.agent is None:
+            return                       # 已经掉线过了：重复的判死回调只处理一次
         self._set_state(STATE_LOST, "● 已断开（等待脚本重连）", COLOUR_BAD)
         self.overview_page.set_offline("已断开（等待重连）")
         self._expect_agent = False

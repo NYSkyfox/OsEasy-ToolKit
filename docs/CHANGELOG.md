@@ -12,6 +12,22 @@
 
 无。
 
+## [1.45.3] - 2026-12-16
+
+### 修复
+- PowerShell 模式投放后连不上任何主机：9030 的 kill3.bat 以 SYSTEM 身份执行，其 PATH 可能不含 WindowsPowerShell，裸 `powershell` 解析不到；改为 `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` 绝对路径。下载器同时清掉系统代理（`$w.Proxy=$null`）并按 UTF-8 解码（`[Text.Encoding]::UTF8`），避免 WebClient 默认走代理或按系统 ANSI 解码 UTF-8 脚本。
+- 首次连接后状态立刻跳回「等待回连」但仍能执行命令：倒计时线程每秒通过 bg.post 排队的 `_set_state(STATE_WAITING, …)` 在回连成功后仍会执行并覆盖 ONLINE；另一个来源是 `_deploy_sent` 晚于 `_on_online` 执行时再次写等待状态并起倒计时。现在倒计时回调、超时处理都在执行时复查状态，`_deploy_sent` 发现已在线时不再改状态。
+- 频繁掉线重连、日志刷屏：重复投放会多起一个目标端脚本或多建一个同地址目标视图；新连接到达时服务端直接顶掉旧连接（不发 BYE），旧脚本 10 秒后重连又顶回去，两个脚本无限互踢。现在：两版目标端脚本新增同机同端口单实例互斥量（Python `CreateMutexW`、PowerShell `System.Threading.Mutex`），重复投放的新脚本直接退出；在线目标收到回连时先 ping 现有连接（2 秒），正常就给新连接发 BYE 令其退出、失败才替换；同一地址复用已有目标视图，已在线时拒绝重复投放并提示先断开。
+- `_on_lost` 的重复判死回调只处理一次。
+
+### 变更
+- `stop_with_timeout` 从 targetview.py 移到 shutdownall.py（targetview.py 到达 760 行结构上限）。
+
+### 验证
+- 已通过：新增 tests/cases/agent_resilience.py 4 个用例（模板单实例与 PowerShell cmd3 加固、在线去重探活、同地址复用/在线拒绝重复投放、倒计时/超时/部署回调状态竞态）；smoke ALL PASS、arch 282/0、undefined 0、selftest OK、win_check OK、界面冒烟、截图重拍一致。
+- 已通过：本地用 PowerShell 7.4.6 实际运行生成的 PowerShell 脚本与新的 cmd3 下载器（连接、HELLO4、PING/PWD、BYE；Linux 下替换了 SHOT 分支的 Windows.Forms 引用与 -WindowStyle）。
+- 未验证：真实 Windows 上 SYSTEM PATH 缺 WindowsPowerShell 的机器是否由此解决（本机为 Linux）；PowerShell 5.1 与 7 的差异（-WindowStyle、KeepAliveValues 等）；真实环境多脚本/多视图互踢的复现（用替身覆盖判定逻辑）。
+
 ## [1.45.2] - 2026-12-15
 
 ### 移除

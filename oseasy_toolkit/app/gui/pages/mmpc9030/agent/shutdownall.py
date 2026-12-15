@@ -19,6 +19,34 @@ def _quiet(view):
         pass
 
 
+def stop_with_timeout(label, fn, log, timeout=2.0):
+    """在子线程里关服务并限时等待，结果写日志（R36）。
+
+    退出时既不能冻结界面，也要尽量把 listener / HTTP 服务端关干净；
+    session.stop() 内部按 0.5s 轮询，多目标串行关会明显变慢。
+    """
+    err = []
+
+    def run():
+        try:
+            fn()
+        except Exception as exc:      # noqa: BLE001 - 关闭失败只记录
+            err.append(exc)
+
+    thread = threading.Thread(target=run, name="shutdown-" + label, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    if thread.is_alive():
+        if log is not None:
+            log("%s 超过 %.1fs 未关闭，已放弃等待" % (label, timeout), "warn")
+        return False
+    if err:
+        if log is not None:
+            log("%s 关闭失败: %s" % (label, err[0]), "err")
+        return False
+    return True
+
+
 def shutdown_targets(views, log=None, budget=3.0):
     """并发关闭 views；返回 [(view, 是否按时关完)]，超时的也写一条日志。"""
     views = list(views or [])
@@ -45,4 +73,4 @@ def shutdown_targets(views, log=None, budget=3.0):
     return out
 
 
-__all__ = ["shutdown_targets"]
+__all__ = ["shutdown_targets", "stop_with_timeout"]

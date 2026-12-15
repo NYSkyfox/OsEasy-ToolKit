@@ -43,6 +43,33 @@ TOK = __OE_TOKEN__
 VER = "__OE_VER__"
 RECONNECT = __OE_RECONNECT__
 
+_MUTEX = None
+
+
+def _claim_single():
+    """同机同端口只允许一个 Agent 脚本：重复投放时新脚本直接退出。
+
+    否则两个脚本会轮流连上来：服务端接待新连接时关掉旧连接（旧脚本 10 秒后又重连
+    回来），两边互相顶掉，日志里全是「断开 / 连接成功」，永远停不下来。
+    """
+    global _MUTEX
+    if os.name != "nt":
+        return True
+    try:
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        k32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
+        handle = k32.CreateMutexW(None, False, "Global\\OsEasyAgent_%d" % PORT)
+        if not handle:
+            return True
+        if ctypes.get_last_error() == 183:       # ERROR_ALREADY_EXISTS
+            return False
+        _MUTEX = handle
+        return True
+    except Exception:
+        return True
+
 
 def _keepalive(sock):
     """开 TCP keepalive：母机断电/拔网线不发 FIN，不开的话 readline 永远阻塞，
@@ -522,6 +549,8 @@ def _serve(sock, reader, user, sid, host):
 
 
 def main():
+    if not _claim_single():
+        return
     user = os.environ.get("USERNAME") or os.environ.get("USER") or "?"
     host = os.environ.get("COMPUTERNAME") or socket.gethostname()
     sid = "1"
