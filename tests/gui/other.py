@@ -270,6 +270,9 @@ def run(app):
     from oseasy_toolkit.app.gui import app as _appmod
     for _name in _appmod.TAB_ATTRS:
         _tab = getattr(app, _name, None)
+        if _tab is None:
+            # 页签是按需构建的：没被点过的页面此时还是占位，先把真页建出来再查契约
+            _tab = app.materialize(_name)
         assert _tab is not None, "页签缺失: %s" % _name
         assert callable(getattr(_tab, "shutdown", None)), "页签缺少 shutdown(): %s" % _name
 

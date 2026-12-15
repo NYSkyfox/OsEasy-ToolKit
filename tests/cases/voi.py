@@ -336,3 +336,115 @@ def test_voi_logs_keys():
     assert L.grep(text, L.RESTORE_KEYS) == ['a RestoreType[1]']
     assert L.grep(text, L.POLICY_KEYS) == ['c STRATEGY']
     assert L.log_files('/nonexistent') == []
+
+
+def test_voi_service_config():
+    """`sc qc` 解析与启动类型设置：1058 的根因就藏在这行 START_TYPE 里。"""
+    from oseasy_toolkit.platform.win import svc_cfg as C
+
+    quote = chr(34)
+    text = chr(10).join([
+        'SERVICE_NAME: VoiClient',
+        '        TYPE               : 10  WIN32_OWN_PROCESS',
+        '        START_TYPE         : 4   DISABLED',
+        '        BINARY_PATH_NAME   : ' + quote + 'C:' + chr(92) + 'voi' + chr(92)
+        + 'VoiClient.exe' + quote + ' -service',
+    ])
+    info = C.parse_sc_qc(text)
+    assert info['start_key'] == 'disabled', info
+    assert info['start_type'] == 'DISABLED'
+    assert 'VoiClient.exe' in info['binpath']
+    assert C.start_label('disabled') == '已禁用'
+    assert C.start_label('demand') == '手动'
+    assert C.parse_sc_qc('FAILED 1060:')[ 'exists'] is False
+
+    calls = []
+
+    def run(argv):
+        calls.append(argv)
+        return 0, '[SC] ChangeServiceConfig SUCCESS'
+
+    ok, msg = C.set_start_type('VoiClient', 'demand', run=run)
+    assert ok and calls[0][:4] == ['sc', 'config', 'VoiClient', 'start=']
+    assert calls[0][4] == 'demand'
+    assert C.set_start_type('VoiClient', 'weird', run=run)[0] is False
+
+
+def test_voi_process_helpers():
+    """1061/1058 要翻成「下一步做什么」；命令行要点拆得开。"""
+    from oseasy_toolkit.platform.win import voi_proc as P
+
+    assert '服务被禁用' in P.explain('StartService 失败 1058:')
+    assert '不接受停止控制' in P.explain('ControlService 失败 1061:')
+    assert P.explain('随便什么输出') == '随便什么输出'
+    quote = chr(34)
+    argv = P._split(quote + 'C:' + chr(92) + 'Program Files' + chr(92)
+                    + 'VOI' + chr(92) + 'VoiClient.exe' + quote + ' -service')
+    assert argv[0].endswith('VoiClient.exe'), argv
+    assert argv[1] == '-service'
+    out = P.restart('none')
+    assert out['ok'] and out['steps']
+    assert P.restart('bogus')['ok'] is False
+    state = P.state('')
+    assert set(('service', 'pids', 'connections')) <= set(state)
+
+
+def test_voi_grab_flows():
+    """抓包文件格式：按流拼接 + 索引可回流，策略回包在拼接后仍能找到。"""
+    from oseasy_toolkit.domain import voi_policy as VPP
+    from oseasy_toolkit.features.voi import grab
+    import tempfile as _tmp
+
+    payload = bytes(range(64))
+    blob, index = grab.flows_blob([('a', payload), ('b', b'')])
+    assert len(blob) == 64 and len(index) == 1 and index[0]['offset'] == 0
+
+    record = bytearray(VPP.STRATEGY_SIZE)
+    record[VPP.STRATEGY_TYPE_OFF] = 2
+    record[VPP.STRATEGY_DATE_OFF] = 3
+    reply = bytes([1]) + bytes(record)
+    framed, _idx = grab.flows_blob([('x', b'\x00' * 4 + reply)])
+    hits = grab.hits_of(framed)
+    assert hits and hits[0]['records'][0]['mode'] == '每周', hits
+
+    folder = _tmp.mkdtemp()
+    try:
+        path, side = grab.save_flows(folder, [('k', reply)])
+        assert os.path.isfile(path) and os.path.isfile(side)
+        back, idx = grab.load_flows(path)
+        assert back == reply and idx[0]['length'] == len(reply)
+        assert grab.file_paths(path)[1] == side
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_voi_grab_modes():
+    """体检文字要有四要素；非 Windows 上被动抓包必须明确拒绝。"""
+    import sys as _sys
+
+    from oseasy_toolkit.features.voi import grab
+
+    info = grab.audit('')
+    for word in ('策略地址', '服务', '进程', '连接'):
+        assert word in info['text'], info['text']
+    if not _sys.platform.startswith('win'):
+        out = grab.capture_passive(5)
+        assert out['ok'] is False
+        assert 'Windows' in out['error'], out['error']
+        relay = grab.capture_relay(5, base='')
+        assert relay['ok'] is False
+
+
+def test_voi_passive_direction():
+    """被动抓包两个方向都要留：策略回包是 sport=678，只留 dport 会永远解析不出策略。"""
+    from oseasy_toolkit.features.voi import grab
+
+    request = {'proto': 'TCP', 'src': '10.0.0.2', 'sport': 51234,
+               'dst': '10.0.0.9', 'dport': 678}
+    reply = {'proto': 'TCP', 'src': '10.0.0.9', 'sport': 678,
+             'dst': '10.0.0.2', 'dport': 51234}
+    assert grab.keep_packet(request, 678)
+    assert grab.keep_packet(reply, 678), '策略回包方向必须保留'
+    assert not grab.keep_packet({'proto': 'TCP', 'sport': 5000, 'dport': 80}, 678)
+    assert not grab.keep_packet({'proto': 'UDP', 'sport': 678, 'dport': 678}, 678)
+    assert not grab.keep_packet(None, 678)

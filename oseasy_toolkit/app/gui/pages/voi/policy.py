@@ -12,7 +12,15 @@ import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.features.voi import patch as VPATCH
+from oseasy_toolkit.features.voi import grab as VGRAB
 from oseasy_toolkit.features.voi import policy as VPOL
+
+#: 抓包方式：键 -> 界面文字。被动优先：不动客户端就能看到 678 的现有流量。
+MODES = (('passive', '被动抓包（推荐）'), ('relay', '本地转发'))
+
+#: 转发方式下的重连手段：键 -> 界面文字。现场 1061/1058 都出在重启服务上。
+RESTARTS = (('none', '不重启（等它自己重连）'), ('service', '重启服务'),
+            ('process', '结束进程并重启'))
 
 #: 补丁站点表列
 SITE_COLUMNS = (("label", "站点", 150), ("offset", "文件偏移", 90),
@@ -45,27 +53,50 @@ class PolicyPage(ttk.Frame):
         self.btn_restore.grid(row=0, column=2, padx=(6, 0))
         ttk.Button(addr, text="刷新", command=lambda: self.holder.refresh()).grid(
             row=0, column=3, padx=(6, 0))
+        self.lbl_state = ttk.Label(addr, text="", justify="left", wraplength=780,
+                                   foreground="#666666")
+        self.lbl_state.grid(row=1, column=0, columnspan=4, sticky="w", pady=(4, 0))
 
-        grab = ttk.LabelFrame(self, text="抓策略包（本地 ZMQ 转发）", padding=6)
-        grab.grid(row=1, column=0, sticky="we", pady=(6, 0))
-        ttk.Label(grab, text="抓取秒数").grid(row=0, column=0, sticky="w")
-        self.v_secs = tk.StringVar(value="20")
-        ttk.Spinbox(grab, from_=5, to=120, width=5, textvariable=self.v_secs).grid(
-            row=0, column=1, sticky="w", padx=(8, 0))
-        self.v_restart = tk.BooleanVar(value=True)
-        ttk.Checkbutton(grab, text="抓取时重启 VoiClient 服务（让它重新连）",
-                        variable=self.v_restart).grid(row=0, column=2, padx=(16, 0))
-        ttk.Button(grab, text="开始抓取", command=self.capture).grid(
-            row=0, column=3, padx=(16, 0))
-        ttk.Button(grab, text="打开抓包目录", command=self.open_captures).grid(
-            row=0, column=4, padx=(6, 0))
-        ttk.Label(grab,
-                  text="抓取期间会把 plugin.json 的 serveraddr 临时指向 127.0.0.1，",
-                  foreground="#666666").grid(row=1, column=0, columnspan=5, sticky="w",
-                                              pady=(4, 0))
-        ttk.Label(grab, text="无论成败都会还原；若中途异常退出，可点上面的「还原 plugin.json」。",
-                  foreground="#666666").grid(row=2, column=0, columnspan=5, sticky="w")
+        frame = ttk.LabelFrame(self, text='抓策略包', padding=6)
+        frame.grid(row=1, column=0, sticky='we', pady=(6, 0))
+        ttk.Label(frame, text='方式').grid(row=0, column=0, sticky='w')
+        self.v_mode = tk.StringVar(value=MODES[0][0])
+        for col, (key, label) in enumerate(MODES, start=1):
+            ttk.Radiobutton(frame, text=label, value=key, variable=self.v_mode,
+                            command=self._mode_changed).grid(row=0, column=col,
+                                                          sticky='w', padx=(8, 0))
+        ttk.Label(frame, text='抓取秒数').grid(row=0, column=4, sticky='w',
+                                                     padx=(16, 0))
+        self.v_secs = tk.StringVar(value='60')
+        ttk.Spinbox(frame, from_=5, to=300, width=5,
+                    textvariable=self.v_secs).grid(row=0, column=5, sticky='w',
+                                                padx=(8, 0))
+        self.btn_capture = ttk.Button(frame, text='开始抓取', command=self.capture)
+        self.btn_capture.grid(row=0, column=6, padx=(16, 0))
+        ttk.Button(frame, text='打开抓包目录', command=self.open_captures).grid(
+            row=0, column=7, padx=(6, 0))
 
+        ttk.Label(frame, text='转发时怎么让客户端重连').grid(row=1, column=0,
+                                                        sticky='w', pady=(6, 0))
+        self.v_restart = tk.StringVar(value=RESTARTS[0][0])
+        self.cb_restart = ttk.Combobox(frame, textvariable=self.v_restart,
+                                       state='readonly', width=26,
+                                       values=[one[1] for one in RESTARTS])
+        self.cb_restart.grid(row=1, column=1, columnspan=3, sticky='w',
+                            padx=(8, 0), pady=(6, 0))
+        self.v_config = tk.BooleanVar(value=False)
+        self.chk_config = ttk.Checkbutton(frame,
+                                       text='允许把被禁用的服务改成「手动」',
+                                       variable=self.v_config)
+        self.chk_config.grid(row=1, column=4, columnspan=3, sticky='w', pady=(6, 0))
+
+        ttk.Label(frame,
+                  text='被动抓包只需管理员权限，不动客户端；转发方式会临时改 plugin.json，',
+                  foreground='#666666').grid(row=2, column=0, columnspan=8,
+                                               sticky='w', pady=(6, 0))
+        ttk.Label(frame, text='无论成败都会还原；中途异常退出可点上面的「还原 plugin.json」。',
+                  foreground='#666666').grid(row=3, column=0, columnspan=8,
+                                               sticky='w')
         self.txt = tk.Text(self, height=7, wrap="none", state="disabled")
         self.txt.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
         self.rowconfigure(2, weight=1)
@@ -113,6 +144,8 @@ class PolicyPage(ttk.Frame):
         pending = VPOL.pending_restore(base)
         self.btn_restore.configure(state="normal" if pending else "disabled")
         self._update_patch(base)
+        self._mode_changed()
+        self._update_state(base)
         self.refresh_captures()
         return addr
 
@@ -169,51 +202,71 @@ class PolicyPage(ttk.Frame):
         self.txt.configure(state="disabled")
 
     def capture(self):
-        """起转发抓一轮；结果异步回填。返回 True 表示已下发。"""
+        """按所选方式抓一轮；结果异步回填。返回 True 表示已下发。"""
         try:
-            secs = max(5, min(120, int(self.v_secs.get())))
+            secs = max(5, min(300, int(self.v_secs.get())))
         except (TypeError, ValueError):
-            secs = 20
+            secs = 60
         base = self.holder.base()
-        restart = "VoiClient" if self.v_restart.get() else None
-        self.holder.log("开始抓策略包（%d 秒）…" % secs)
-        self._write_text("抓取中：已把 plugin.json 指向本机转发端口，等待客户端连上来。\n"
-                         "抓到后会立即还原 plugin.json，并把结果写在这里。")
+        mode = self.v_mode.get()
+        restart = self.v_restart.get()
+        allow = bool(self.v_config.get())
+        label = dict(MODES).get(mode, mode)
+        self.holder.log('开始抓策略包：%s（%d 秒）' % (label, secs))
+        self._write_text('抓取中…（%s）' % label)
 
         def work():
-            return VPOL.capture(seconds=secs, base=base, restart=restart)
+            if mode == 'relay':
+                return VGRAB.capture_relay(seconds=secs, base=base, restart=restart,
+                                           allow_config=allow)
+            return VGRAB.capture_passive(seconds=secs, base=base)
 
         def done(result):
-            lines = list(result.get("steps") or [])
-            if result.get("ok"):
-                summary = result.get("summary") or {}
-                lines.append("")
-                lines.append("抓到 %d 字节 / %d 个连接：%s" % (
-                    result.get("bytes", 0), result.get("connections", 0),
-                    summary.get("hint", "")))
-                zmq = summary.get("zmq") or {}
-                lines.append("ZMTP 帧：%d 个（%s）" % (len(zmq.get("frames") or []),
-                                                       "完整" if zmq.get("complete")
-                                                       else "结构未走完"))
-                for hit in summary.get("strategies") or []:
-                    lines.append("策略段 @0x%X：%d 条" % (hit["offset"], hit["count"]))
-                    for record in hit["records"]:
-                        lines.append("    #%d 还原方式=%s（%d） 日期=%d" % (
-                            record["index"], record["mode"], record["type"],
-                            record["date"]))
-                lines.append("文件：%s" % result.get("file"))
-                self.holder.log("抓包完成：%s" % result.get("file"), "ok")
+            lines = list(result.get('steps') or [])
+            summary = result.get('summary') or {}
+            if result.get('ok'):
+                hits = summary.get('strategies') or []
+                lines.append('')
+                lines.append('抓到 %d 字节 / %d 条流 / %d 条连接' % (
+                    result.get('bytes', 0), summary.get('flows', 0),
+                    result.get('connections', 0)))
+                lines.append('结论：%s' % ('找到 %d 段策略回包' % len(hits) if hits
+                                          else '未找到策略回包，原文已保存'))
+                for hit in hits:
+                    lines.append('策略段 @0x%X：%d 条' % (hit['offset'], hit['count']))
+                    for record in hit['records']:
+                        lines.append('    #%d 还原方式=%s（%d） 日期=%d' % (
+                            record['index'], record['mode'], record['type'],
+                            record['date']))
+                lines.append('文件：%s' % result.get('file'))
+                self.holder.log('抓包完成：%s' % result.get('file'), 'ok')
             else:
-                lines.append("")
-                lines.append("失败：%s" % result.get("error"))
-                self.holder.log("抓包失败：%s" % result.get("error"), "err")
-            self._write_text("\n".join(lines))
+                lines.append('')
+                lines.append('失败：%s' % result.get('error'))
+                self.holder.log('抓包失败：%s' % result.get('error'), 'err')
+            self._write_text(chr(10).join(lines))
             self.refresh_captures()
             self.refresh(self.holder.base())
 
         self.app.bg.submit(work, on_done=done,
-                           on_error=lambda exc: self.holder.log("抓包异常：%s" % exc, "err"))
+                           on_error=lambda exc: self.holder.log('抓包异常：%s' % exc, 'err'))
         return True
+
+    def _mode_changed(self):
+        """被动抓包不需要重连设置：切到被动时把重连控件置灰。"""
+        passive = self.v_mode.get() == 'passive'
+        self.cb_restart.configure(state='disabled' if passive else 'readonly')
+        self.chk_config.configure(state='disabled' if passive else 'normal')
+
+    def _update_state(self, base):
+        """把体检结论写进状态行（服务 / 启动类型 / 进程 / 连接）。"""
+        try:
+            info = VGRAB.audit(base)
+        except Exception as exc:                      # noqa: BLE001 - 体检失败不打断刷新
+            self.lbl_state.config(text='体检失败：%s' % exc)
+            return None
+        self.lbl_state.config(text=info.get('text') or '')
+        return info
 
     def parse_selected(self):
         """解析已选中（或最新）的抓包文件。"""

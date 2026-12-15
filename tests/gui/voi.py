@@ -15,6 +15,7 @@ import shutil
 import tempfile
 
 from gui._util import ROOT, SAMPLE, pump, pump_until  # noqa: F401
+from oseasy_toolkit.app.gui.pages.voi.policy import RESTARTS
 
 #: 真 VOI 样本（用于拷 DLL 与日志）
 VOI_SAMPLE = os.environ.get('OSEASY_VOI_SAMPLE',
@@ -158,6 +159,21 @@ def run(app):
     assert 'RestoreType' in text, text[:200]
     tab.tools.v_filter.set('全部')
     assert tab.tools.load_log()
+
+
+    # ---- 新增：抓包方式与重连选择 ----
+    assert tab.policy.v_mode.get() == 'passive'
+    assert str(tab.policy.cb_restart.cget('state')) == 'disabled'
+    assert str(tab.policy.chk_config.cget('state')) == 'disabled'
+    tab.policy.v_mode.set('relay')
+    tab.policy._mode_changed()
+    assert str(tab.policy.cb_restart.cget('state')) == 'readonly'
+    assert str(tab.policy.chk_config.cget('state')) == 'normal'
+    assert tab.policy.v_restart.get() in [one[0] for one in RESTARTS]
+    tab.policy.v_mode.set('passive')
+    tab.policy._mode_changed()
+    info = tab.policy._update_state(tab.base())
+    assert info is None or '连接' in (tab.policy.lbl_state.cget('text') or '')
 
     # ---- 退出契约 ----
     tab.shutdown()
