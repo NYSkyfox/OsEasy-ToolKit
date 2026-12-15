@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """VOI「组件与日志」子页：服务重启 + 日志查看。
 
-改完还原方式或打完补丁都需要重启 `VoiClient` 才生效，所以把服务表放在这一页最上面；
+改完还原方式或打完补丁后可能需要重启 `VoiClient`，所以把服务表与「重启 VOI 客户端」放在
+这一页最上面（现场 `sc stop` 报 1061、`sc start` 报 1058，重启走的是进程树方案）；
 日志是核对结果的唯一证据，尤其是 `VoiClient.log` 的
 `Image[i]: ImgType[..] RestoreType[..] RestoreDate[..]` 与 `ImageManage.log` 的
 `Request %s strategy from server`。默认只读尾部，避免几十 MB 的 `vp_log.log` 卡住界面。
@@ -36,6 +37,7 @@ class ToolsPage(ttk.Frame):
         self._build()
 
     def _build(self):
+        self.columnconfigure(0, weight=1)
         svc = ttk.LabelFrame(self, text="组件服务", padding=6)
         svc.grid(row=0, column=0, sticky="nsew")
         svc.columnconfigure(0, weight=1)
@@ -47,13 +49,15 @@ class ToolsPage(ttk.Frame):
         self.tree.grid(row=0, column=0, sticky="nsew")
         bar = ttk.Frame(svc)
         bar.grid(row=1, column=0, sticky="we", pady=(4, 0))
-        ttk.Button(bar, text="重启选中", command=self.restart_selected).pack(side="left")
-        ttk.Button(bar, text="重启 VoiClient",
-                   command=lambda: self.restart("VoiClient")).pack(side="left", padx=(6, 0))
+        self.btn_restart = ttk.Button(bar, text="重启 VOI 客户端",
+                                      command=self.restart_client)
+        self.btn_restart.pack(side="left")
+        self.v_config = tk.BooleanVar(value=False)
+        self.chk_config = ttk.Checkbutton(bar, text="服务被禁用时先改成「手动」",
+                                          variable=self.v_config)
+        self.chk_config.pack(side="left", padx=(8, 0))
         ttk.Button(bar, text="刷新", command=lambda: self.holder.refresh()).pack(
             side="left", padx=(6, 0))
-        self.lbl_state = ttk.Label(bar, text="", foreground="#666666")
-        self.lbl_state.pack(side="left", padx=(12, 0))
 
         log = ttk.LabelFrame(self, text="日志", padding=6)
         log.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
@@ -100,32 +104,10 @@ class ToolsPage(ttk.Frame):
             self.v_file.set(preferred)
         return states
 
-    # ---- 服务 ----
-    def restart_selected(self):
-        selection = self.tree.selection()
-        if not selection:
-            self.holder.log("没有选中服务", "warn")
-            return False
-        name = self.tree.item(selection[0], "values")[0]
-        return self.restart(name)
-
-    def restart(self, name):
-        """重启一个组件服务（后台执行，结果写日志）。"""
-
-        def work():
-            return voi_ctl.restart_service(name)
-
-        def done(result):
-            ok, msg = result
-            self.holder.log("重启 %s：%s" % (name, msg), "ok" if ok else "err")
-            self.lbl_state.config(text="%s %s" % (name, "已重启" if ok else "重启失败"),
-                                  foreground="#1e7b34" if ok else "#b00020")
-            self.holder.refresh()
-
-        self.holder.log("正在重启 %s…" % name)
-        self.app.bg.submit(work, on_done=done,
-                           on_error=lambda exc: self.holder.log("重启异常：%s" % exc, "err"))
-        return True
+    # ---- 重启客户端 ----
+    def restart_client(self):
+        """重启 VOI 客户端；勾选时允许把被禁用的服务改成手动启动。"""
+        return self.holder.restart_client(allow_config=bool(self.v_config.get()))
 
     # ---- 日志 ----
     def _write_text(self, text):

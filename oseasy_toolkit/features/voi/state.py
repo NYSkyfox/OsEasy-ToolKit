@@ -78,8 +78,7 @@ def snapshot(base=""):
     out["services"] = voi_ctl.service_states()
     addr = policy.server_addr(root)
     ports, ports_err = voi_ctl.read_json(voi_ctl.client_file("ports.json", root))
-    out["policy"] = {"addr": addr, "pending": policy.pending_restore(root),
-                     "ports": ports or {}, "ports_error": ports_err}
+    out["policy"] = {"addr": addr, "ports": ports or {}, "ports_error": ports_err}
     out["patch"] = patch.status(patch.default_path(root))
     out["logs"] = logs.log_files(root)
     return out

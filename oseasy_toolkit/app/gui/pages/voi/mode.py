@@ -35,6 +35,7 @@ class ModePage(ttk.Frame):
         self._build()
 
     def _build(self):
+        self.columnconfigure(0, weight=1)
         top = ttk.LabelFrame(self, text="目标", padding=6)
         top.grid(row=0, column=0, sticky="we")
         top.columnconfigure(4, weight=1)

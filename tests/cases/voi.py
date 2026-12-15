@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VOI 还原模式：偏移、结构改写、策略解析、DLL 补丁、备份回滚。
+"""VOI 还原模式：偏移、结构改写、DLL 补丁、备份回滚、重启客户端。
 
 这些用例只干一件事：把「偏移算错」挡在做任何写盘动作之前。驱动侧写坏是蓝屏，所以纯逻辑
 必须先在 Linux 上验证到位；真正调 SDK 的部分只在 Windows 上有意义，这里用环境变量
@@ -7,10 +7,8 @@
 """
 from __future__ import annotations
 
-import json
 import os
 import shutil
-import struct
 import tempfile
 
 #: VOI 客户端样本目录（没有就跳过依赖样本的用例）
@@ -95,44 +93,6 @@ def test_voi_mode_texts():
     assert V.mode_text(4).endswith('每天）')
     assert V.mode_text(9) == V.mode_text(1)
     assert V.mode_key(2) == 'everyweek'
-
-
-def test_voi_strategy_parse():
-    """策略回包：1 字节条数 + n*0xCA，+0x77 类型、+0x78 日期。"""
-    from oseasy_toolkit.domain import voi_policy as P
-
-    record = bytearray(P.STRATEGY_SIZE)
-    record[P.STRATEGY_TYPE_OFF] = 3
-    record[P.STRATEGY_DATE_OFF] = 15
-    payload = bytes([1]) + bytes(record)
-    hit = P.parse_reply(payload)
-    assert hit and hit['count'] == 1
-    assert hit['records'][0]['type'] == 3
-    assert hit['records'][0]['date'] == 15
-    assert hit['records'][0]['mode'] == '每月'
-    assert P.parse_reply(b'') is None
-    assert P.parse_reply(bytes([0]) + bytes(record)) is None
-
-    blob = b'\x00' * 5 + payload + b'\x00' * 3
-    hits = P.find_strategy(blob)
-    assert len(hits) == 1 and hits[0]['offset'] == 5
-    bad = bytearray(payload)
-    bad[1 + P.STRATEGY_TYPE_OFF] = 9
-    assert not P.find_strategy(b'\x00' * 5 + bytes(bad))
-
-
-def test_voi_zmq_frames():
-    """ZMTP 3.x 帧切分：greeting + flags/size/body；坏结构要如实报 incomplete。"""
-    from oseasy_toolkit.domain import voi_policy as P
-
-    greeting = b'\xff' + b'\x00' * 63
-    body = b'hello'
-    frame = bytes([0]) + struct.pack('>Q', len(body)) + body
-    cut = P.frames(greeting + frame)
-    assert cut['complete'] is True
-    assert len(cut['frames']) == 1 and cut['frames'][0]['body'] == body
-    broken = P.frames(greeting + bytes([0]) + struct.pack('>Q', 999) + body)
-    assert broken['complete'] is False
 
 
 def test_voi_patch_sites():
@@ -221,80 +181,6 @@ def test_voi_restore_roundtrip():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def test_voi_policy_config():
-    """plugin.json 的 serveraddr 解析、临时改写、还原与未还原检测。"""
-    from oseasy_toolkit.features.voi import policy as P
-
-    tmp = tempfile.mkdtemp()
-    path = os.path.join(tmp, 'plugin.json')
-    with open(path, 'w', encoding='utf-8') as handle:
-        json.dump({'serveraddr': '10.0.0.9:678', 'master': []}, handle)
-    try:
-        addr = P.server_addr(tmp)
-        assert addr['ok'] and addr['host'] == '10.0.0.9' and addr['port'] == 678
-        assert P.pending_restore(tmp) is False
-        ok, backup = P.set_server_addr('127.0.0.1:5555', tmp)
-        assert ok and os.path.isfile(backup)
-        assert P.server_addr(tmp)['host'] == '127.0.0.1'
-        assert P.pending_restore(tmp) is True
-        done, _msg = P.restore_server_addr(tmp)
-        assert done and P.server_addr(tmp)['host'] == '10.0.0.9'
-        assert P.pending_restore(tmp) is False
-        with open(path, 'w', encoding='utf-8') as handle:
-            json.dump({'serveraddr': 'tcp://192.168.1.5'}, handle)
-        addr = P.server_addr(tmp)
-        assert addr['ok'] and addr['host'] == '192.168.1.5'
-        assert addr['port'] == P.DEFAULT_PORT
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-
-def test_voi_relay_forwards():
-    """本地转发：把字节原样送到目标，同时落进抓包缓冲。"""
-    import socket
-    import threading
-    import time
-
-    from oseasy_toolkit.features.voi import policy as P
-
-    received = []
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(('127.0.0.1', 0))
-    server.listen(1)
-    target_port = server.getsockname()[1]
-
-    def serve():
-        try:
-            conn, _addr = server.accept()
-            data = conn.recv(64)
-            received.append(data)
-            conn.sendall(b'PONG' + data)
-            time.sleep(0.2)
-            conn.close()
-        except OSError:
-            pass
-    threading.Thread(target=serve, daemon=True).start()
-    relay = P.Relay('127.0.0.1', target_port)
-    ok, msg = relay.start()
-    assert ok, msg
-    try:
-        client = socket.create_connection(('127.0.0.1', relay.listen_port), timeout=5)
-        client.sendall(b'PING')
-        reply = client.recv(64)
-        client.close()
-        assert received and received[0] == b'PING'
-        assert reply == b'PONGPING'
-        deadline = time.time() + 3
-        while time.time() < deadline and len(relay.captured()) < 8:
-            time.sleep(0.05)
-        blob = relay.captured()
-        assert b'PING' in blob and b'PONGPING' in blob
-    finally:
-        relay.stop()
-        server.close()
-
-
 def test_voi_home_row():
     """首页那一行：读到就显示，读不到写原因；不抛异常。"""
     from oseasy_toolkit.features.home import status
@@ -371,80 +257,110 @@ def test_voi_service_config():
 
 
 def test_voi_process_helpers():
-    """1061/1058 要翻成「下一步做什么」；命令行要点拆得开。"""
+    """1061/1058 要翻成「下一步做什么」；BINARY_PATH_NAME 要点拆得开。"""
     from oseasy_toolkit.platform.win import voi_proc as P
 
     assert '服务被禁用' in P.explain('StartService 失败 1058:')
     assert '不接受停止控制' in P.explain('ControlService 失败 1061:')
     assert P.explain('随便什么输出') == '随便什么输出'
+    assert P.explain('') == ''
     quote = chr(34)
     argv = P._split(quote + 'C:' + chr(92) + 'Program Files' + chr(92)
                     + 'VOI' + chr(92) + 'VoiClient.exe' + quote + ' -service')
     assert argv[0].endswith('VoiClient.exe'), argv
     assert argv[1] == '-service'
-    out = P.restart('none')
-    assert out['ok'] and out['steps']
-    assert P.restart('bogus')['ok'] is False
-    state = P.state('')
-    assert set(('service', 'pids', 'connections')) <= set(state)
+    assert P._split('') == []
 
 
-def test_voi_grab_flows():
-    """抓包文件格式：按流拼接 + 索引可回流，策略回包在拼接后仍能找到。"""
-    from oseasy_toolkit.domain import voi_policy as VPP
-    from oseasy_toolkit.features.voi import grab
-    import tempfile as _tmp
+def test_voi_restart_client():
+    """重启客户端：杀进程树 -> sc start -> 回查；被禁用时按登记命令行直接拉起。"""
+    from oseasy_toolkit.platform.win import voi_proc as P
 
-    payload = bytes(range(64))
-    blob, index = grab.flows_blob([('a', payload), ('b', b'')])
-    assert len(blob) == 64 and len(index) == 1 and index[0]['offset'] == 0
+    state = {'pids': [11740, 3080, 11872], 'killed': [], 'started': [],
+             'launched': [], 'set_start': [], 'start_key': 'auto'}
 
-    record = bytearray(VPP.STRATEGY_SIZE)
-    record[VPP.STRATEGY_TYPE_OFF] = 2
-    record[VPP.STRATEGY_DATE_OFF] = 3
-    reply = bytes([1]) + bytes(record)
-    framed, _idx = grab.flows_blob([('x', b'\x00' * 4 + reply)])
-    hits = grab.hits_of(framed)
-    assert hits and hits[0]['records'][0]['mode'] == '每周', hits
+    def pids():
+        return list(state['pids'])
 
-    folder = _tmp.mkdtemp()
-    try:
-        path, side = grab.save_flows(folder, [('k', reply)])
-        assert os.path.isfile(path) and os.path.isfile(side)
-        back, idx = grab.load_flows(path)
-        assert back == reply and idx[0]['length'] == len(reply)
-        assert grab.file_paths(path)[1] == side
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
+    def kill():
+        state['killed'].append(1)
+        state['pids'] = []
+        return True, '已结束 3 个进程'
 
+    def cfg():
+        return True, {'start_key': state['start_key'],
+                      'binpath': 'C:/VOI/VoiClient.exe -service'}, ''
 
-def test_voi_grab_modes():
-    """体检文字要有四要素；非 Windows 上被动抓包必须明确拒绝。"""
-    import sys as _sys
+    def start():
+        state['started'].append(1)
+        state['pids'] = [5000]
+        return True, '[SC] StartService: 成功'
 
-    from oseasy_toolkit.features.voi import grab
+    def launch():
+        state['launched'].append(1)
+        state['pids'] = [6000]
+        return True, '已启动 PID 6000'
 
-    info = grab.audit('')
-    for word in ('策略地址', '服务', '进程', '连接'):
-        assert word in info['text'], info['text']
-    if not _sys.platform.startswith('win'):
-        out = grab.capture_passive(5)
-        assert out['ok'] is False
-        assert 'Windows' in out['error'], out['error']
-        relay = grab.capture_relay(5, base='')
-        assert relay['ok'] is False
+    def set_start(kind):
+        state['set_start'].append(kind)
+        state['start_key'] = 'demand'
+        return True, '已把服务改成手动'
 
+    common = {'pids': pids, 'kill': kill, 'cfg': cfg, 'sleep': lambda _s: None}
 
-def test_voi_passive_direction():
-    """被动抓包两个方向都要留：策略回包是 sport=678，只留 dport 会永远解析不出策略。"""
-    from oseasy_toolkit.features.voi import grab
+    # ① 正常路径：结束进程 -> sc start -> 看到新进程
+    out = P.restart_client('', start=start, launch=launch, set_start=set_start,
+                           **common)
+    assert out['ok'] and out['pids'] == [5000]
+    assert state['killed'] and state['started'] and not state['launched']
+    assert any('结束进程' in one for one in out['steps'])
 
-    request = {'proto': 'TCP', 'src': '10.0.0.2', 'sport': 51234,
-               'dst': '10.0.0.9', 'dport': 678}
-    reply = {'proto': 'TCP', 'src': '10.0.0.9', 'sport': 678,
-             'dst': '10.0.0.2', 'dport': 51234}
-    assert grab.keep_packet(request, 678)
-    assert grab.keep_packet(reply, 678), '策略回包方向必须保留'
-    assert not grab.keep_packet({'proto': 'TCP', 'sport': 5000, 'dport': 80}, 678)
-    assert not grab.keep_packet({'proto': 'UDP', 'sport': 678, 'dport': 678}, 678)
-    assert not grab.keep_packet(None, 678)
+    # ② 服务被禁用：不调用 sc start，按登记命令行直接拉起
+    state.update(pids=[1], killed=[], started=[], launched=[], set_start=[],
+                 start_key='disabled')
+    out = P.restart_client('', start=start, launch=launch, set_start=set_start,
+                           **common)
+    assert out['ok'] and out['pids'] == [6000]
+    assert state['launched'] and not state['started'] and not state['set_start']
+    assert any('被禁用' in one for one in out['steps'])
+
+    # ③ 勾选 allow_config：先把被禁用的服务改成手动，再 sc start
+    state.update(pids=[1], killed=[], started=[], launched=[], set_start=[],
+                 start_key='disabled')
+    out = P.restart_client('', allow_config=True, start=start, launch=launch,
+                           set_start=set_start, **common)
+    assert out['ok'] and out['pids'] == [5000]
+    assert state['set_start'] == ['demand'] and state['started'] and not state['launched']
+
+    # ④ sc start 失败：回落直接拉起
+    state.update(pids=[1], killed=[], started=[], launched=[], start_key='manual')
+
+    def bad_start():
+        state['started'].append(1)
+        return False, 'StartService 失败 1053: 服务没有及时响应'
+
+    out = P.restart_client('', start=bad_start, launch=launch, set_start=set_start,
+                           **common)
+    assert out['ok'] and out['pids'] == [6000] and state['launched']
+
+    # ⑤ 结束进程失败：直接报错，不继续启动
+    state.update(pids=[1], killed=[], started=[], launched=[], start_key='auto')
+
+    def bad_kill():
+        return False, '拒绝访问'
+
+    out = P.restart_client('', start=start, launch=launch, kill=bad_kill,
+                           pids=pids, cfg=cfg, sleep=lambda _s: None)
+    assert out['ok'] is False and '拒绝访问' in out['error']
+    assert not state['started'] and not state['launched']
+
+    # ⑥ 拉起后仍看不到进程：如实报错
+    state.update(pids=[1], killed=[], started=[], launched=[], start_key='disabled')
+
+    def dead_launch():
+        state['launched'].append(1)
+        return True, '已启动 PID 9999'
+
+    out = P.restart_client('', start=start, launch=dead_launch, set_start=set_start,
+                           **common)
+    assert out['ok'] is False and '没有看到' in out['error']

@@ -36,14 +36,16 @@ class VoiTab(ttk.Frame):
         self._build_dir()
         self._build_pages()
         self._build_log()
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(1, weight=5)
-        self.rowconfigure(2, weight=1)
+        # 双栏：左「子页」，右「日志」。子页内容只占左半屏，右侧原本是一大片空白，
+        # 而日志被挤在底部只剩五行 —— 空间用反了。
+        self.columnconfigure(0, weight=3)
+        self.columnconfigure(1, weight=1, minsize=300)
+        self.rowconfigure(1, weight=1)
         self.refresh(silent=True)
 
     def _build_dir(self):
         top = ttk.LabelFrame(self, text="VOI 客户端目录", padding=4)
-        top.grid(row=0, column=0, sticky="we")
+        top.grid(row=0, column=0, columnspan=2, sticky="we")
         self.v_dir = tk.StringVar(value=voi_ctl.client_dir())
         labeled_entry(top, "目录", self.v_dir, width=54, row=0)
         ttk.Button(top, text="浏览…", command=self._browse).grid(row=0, column=2, padx=4)
@@ -55,7 +57,7 @@ class VoiTab(ttk.Frame):
 
     def _build_pages(self):
         self.nb = ttk.Notebook(self)
-        self.nb.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        self.nb.grid(row=1, column=0, sticky="nsew", pady=(4, 0), padx=(0, 6))
         self.state = StatePage(self.nb, self.app, self.v_dir, self)
         self.mode = ModePage(self.nb, self.app, self.v_dir, self)
         self.policy = PolicyPage(self.nb, self.app, self.v_dir, self)
@@ -67,8 +69,8 @@ class VoiTab(ttk.Frame):
 
     def _build_log(self):
         box = ttk.LabelFrame(self, text="日志", padding=4)
-        box.grid(row=2, column=0, sticky="nsew", pady=(4, 0))
-        self.panel = LogPanel(box, height=5)
+        box.grid(row=1, column=1, sticky="nsew", pady=(4, 0))
+        self.panel = LogPanel(box, height=28)
         self.panel.pack(fill="both", expand=True)
         bar = ttk.Frame(box)
         bar.pack(side="bottom", fill="x")
@@ -128,6 +130,41 @@ class VoiTab(ttk.Frame):
         self.policy.refresh(base)
         self.tools.refresh(base)
         return text, color
+
+    # ---- 重启客户端 ----
+    def restart_client(self, allow_config=False):
+        """重启 VOI 客户端：结束进程树 -> 尝试起服务 -> 不行就按登记命令行拉起。
+
+        现场 `sc stop VoiClient` 返回 1061、`sc start` 可能返回 1058（服务被禁用），
+        所以不走 SCM 的停止/启动回合；勾选 allow_config 时才允许把被禁用的服务改成手动启动。
+        """
+        from oseasy_toolkit.app.gui.common import notice
+        from oseasy_toolkit.platform.win import voi_proc
+        text = ("将结束全部 VoiClient.exe 进程（含子进程），然后重新启动客户端。\n\n"
+                "这个服务 sc stop 会返回 1061、也可能被设为禁用（1058），"
+                "所以按「结束进程树 → 尝试启动服务 → 不行就按登记路径拉起」执行。\n\n"
+                "继续吗？")
+        if not notice.ask_yes_no(self.app, "重启 VOI 客户端", text):
+            return False
+        base = self.base()
+        self.log("正在重启 VOI 客户端…")
+
+        def work():
+            return voi_proc.restart_client(base=base, allow_config=allow_config)
+
+        def done(result):
+            for line in result.get("steps") or []:
+                self.log("  %s" % line)
+            if result.get("ok"):
+                pids = "、".join(str(one) for one in (result.get("pids") or []))
+                self.log("VOI 客户端已重启（PID %s）" % pids, "ok")
+            else:
+                self.log("重启 VOI 客户端失败：%s" % (result.get("error") or ""), "err")
+            self.refresh()
+
+        self.app.bg.submit(work, on_done=done,
+                           on_error=lambda exc: self.log("重启异常：%s" % exc, "err"))
+        return True
 
     def shutdown(self):
         self._closing = True

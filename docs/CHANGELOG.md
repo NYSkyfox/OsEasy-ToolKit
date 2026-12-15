@@ -12,6 +12,28 @@
 
 无。
 
+## [1.45.2] - 2026-12-15
+
+### 移除
+- 「VOI 还原」的抓策略包功能整体移除：被动抓包、本地 ZMQ 转发、ZMTP 帧切分、策略回包解析、`plugin.json` 临时改写与还原、抓包前体检与重连方式选择、已抓包文件解析（`features/voi/grab.py`、`domain/voi_policy.py`、`features/voi/policy.py` 的转发与解析部分、页面对应控件与悬停说明）。实测 1.45.0 的改还原方式本身已成功、抓包抓不到，抓包改用「抓包」页。
+- 「策略与补丁」子页的「还原 plugin.json」按钮移除（不再改写该配置）。
+
+### 新增
+- 重启 VOI 客户端：概览工具栏与「组件与日志」子页各有一个入口。按「结束全部 VoiClient.exe 进程（含子进程）→ 未被禁用时试 `sc start` → 禁用或启动失败时按服务登记的 BINARY_PATH_NAME 直接拉起 → 回查进程」执行，失败码翻成中文说明。
+- 「组件与日志」子页新增「服务被禁用时先改成「手动」」勾选：勾选后若服务启动类型为 DISABLED，重启前先把启动类型改成手动再起服务（一次系统改动，默认不勾）。
+
+### 变更
+- 「策略与补丁」子页仅保留 serveraddr 只读显示与 ImageManageHelper 补丁（打补丁 / 从备份还原 / 打开插件目录）。
+- `features/voi/policy.py` 只保留 `config_path` 与 `server_addr`；`state.snapshot()` 去掉 `pending` 字段。
+- `platform/win/voi_proc.py` 改为重启客户端专用：`restart_client` 取代原来的抓包用 `restart(state/process/none)`，去掉连接枚举与体检；保留 1058/1061/1056 等失败码翻译。
+- `platform/win/voi_ctl.py` 的 `restart_service` 不再被页面调用（SCM 停止/启动对 VoiClient 无效），保留为平台接口。
+- VOI 还原页改为双栏：左侧四个子页、右侧日志占满整列（原先日志挤在底部只有五行、右侧大面积空白）；四个子页补齐列权重，内容撑满左栏。
+
+### 验证
+- 已通过：`tests/smoke.py` 移除 7 个抓包相关用例、新增 `test_voi_restart_client`（正常路径、服务被禁用时直接拉起、勾选改手动后 sc start、sc start 失败回落拉起、杀进程失败报错、拉起后无进程报错）；界面冒烟新增重启按钮与「抓包控件已移除」断言。
+- 已通过：分层检查、未定义名检查、`main.py --selftest`、`tests/win_check.py`、截图重拍一致。
+- 未验证：真实 Windows 上结束 VoiClient 进程树后，`sc start` 或直接按 BINARY_PATH_NAME 拉起能否让它完整恢复运行；勾选改成手动启动类型后 `sc start` 是否成功。
+
 ## [1.45.1] - 2026-12-15
 
 ### 修复

@@ -52,6 +52,7 @@ class StatePage(ttk.Frame):
 
     # ---- 装配 ----
     def _build(self):
+        self.columnconfigure(0, weight=1)
         bar = ttk.Frame(self)
         bar.grid(row=0, column=0, sticky="we")
         ttk.Button(bar, text="刷新", command=lambda: self.holder.refresh()).pack(side="left")
@@ -60,6 +61,9 @@ class StatePage(ttk.Frame):
         self.btn_dump.pack(side="left", padx=(6, 0))
         self.btn_edit = ttk.Button(bar, text="退出编辑模式", command=self.cancel_edit)
         self.btn_edit.pack(side="left", padx=(6, 0))
+        self.btn_restart = ttk.Button(bar, text="重启 VOI 客户端",
+                                      command=lambda: self.holder.restart_client())
+        self.btn_restart.pack(side="left", padx=(6, 0))
         ttk.Button(bar, text="复制摘要", command=self.copy).pack(side="left", padx=(6, 0))
         self.lbl_time = ttk.Label(bar, text="尚未读取", foreground="#666666")
         self.lbl_time.pack(side="left", padx=(12, 0))
