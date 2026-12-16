@@ -157,6 +157,7 @@ def main():
     check("Agent 在线去重(先探活再换人)", test_agent_route_dedupe)
     check("Agent 防重复投放(同地址复用/在线拒绝)", test_agent_duplicate_deploy_guard)
     check("Agent 首连状态竞态(倒计时/超时/部署回调)", test_agent_first_contact_state_race)
+    check("Agent 会话0截图(用户会话 worker)", test_agent_user_session_shot)
     check("默认安装目录(Program Files x86 优先)", test_default_install_dir)
     check("core.conf 定位(skin/ 优先)", test_core_conf_path)
     check("PE32 ImageBase 偏移(VA 映射)", test_pe_image_base)

@@ -115,18 +115,6 @@ class ShotView(ttk.Labelframe):
         except tk.TclError:
             pass
 
-    def note_session_zero(self):
-        """Agent 在服务会话（会话 0）：那里没有桌面，实时抓只会反复拿黑图。
-
-        所以直接关掉「实时」并把原因写在信息行上，而不是每 3 秒报一次错。
-        """
-        try:
-            self.v_live.set(False)
-        except tk.TclError:
-            pass
-        self.stop()
-        self._msg("会话 0（无桌面）")
-
     def _set_buttons(self, able):
         """抓屏按钮跟着「是否在抓」走；保存按钮跟着「有没有帧」走。"""
         try:

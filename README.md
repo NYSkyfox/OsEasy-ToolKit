@@ -6,7 +6,7 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 1.45.3 |
+| 当前版本 | 1.46.0 |
 | 运行环境 | Python 3.8 及以上；Windows 为主要目标平台，Linux 可运行除 Win32 原语外的功能 |
 | 依赖 | 仅标准库；Windows 64 位内置 psutil（随包分发，无需安装）；可选 Pillow（真实截屏）、root 权限（二层帧、netns 实验） |
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
@@ -543,6 +543,14 @@ Python 模式的解释器可选 `auto`、`python`、`py -3`、`python3`。`auto`
 连接健康检查只在会话空闲时进行（最近 20 秒内有过收发、或正在执行后台操作时跳过），
 单次探测超时 8 秒；判为断开后会保留文件浏览的当前目录，重连回来仍停在该目录。
 所有目标共用一个脚本服务与一个反连端口。
+
+Agent 由 9030 投放到目标机后以 SYSTEM 身份运行在会话 0（服务会话），那里没有交互桌面。
+收到抓屏请求时，Agent 会启用 SeTcbPrivilege 等特权，用 `WTSGetActiveConsoleSessionId` /
+`WTSEnumerateSessions` 找活动用户会话（优先活动控制台会话），`WTSQueryUserToken` 取用户令牌，
+`DuplicateTokenEx` 转为主令牌，再以 `CreateProcessAsUser`（`lpDesktop=winsta0\default`，隐藏窗口）
+在该用户会话里启动一个同脚本的 worker 抓屏：Python 模式用同一个 `python.exe -c` 执行内嵌 worker，
+PowerShell 模式用 `powershell.exe -EncodedCommand`；worker 用 GDI `BitBlt` 抓整个虚拟桌面并生成 PNG
+回传。没有用户登录到桌面时截图会失败并给出原因。
 
 ```
 python3 -m oseasy_toolkit agent --help

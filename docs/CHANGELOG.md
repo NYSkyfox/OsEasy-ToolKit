@@ -12,6 +12,23 @@
 
 无。
 
+## [1.46.0] - 2026-12-16
+
+### 新增
+- 远程控制 Agent 在会话 0（SYSTEM / MMPC 服务会话）可以抓取当前登录用户桌面的截图：启用 SeTcbPrivilege（及 SeAssignPrimaryTokenPrivilege、SeIncreaseQuotaPrivilege），用 WTSGetActiveConsoleSessionId / WTSEnumerateSessions 找活动用户会话（优先活动控制台会话），WTSQueryUserToken 取用户令牌，DuplicateTokenEx 转主令牌，再以 CreateProcessAsUserW（lpDesktop=winsta0\default、隐藏窗口）在用户会话里启动 worker。
+- Python 模式：用同一个 sys.executable 以 `-c` 执行内嵌的 base64 worker 源码（同一套 GDI BitBlt + zlib PNG 编码写临时文件，父进程读回）。
+- PowerShell 模式：`powershell.exe -EncodedCommand` 运行 worker（System.Windows.Forms / System.Drawing CopyFromScreen 保存 PNG）；令牌/会话辅助用 Add-Type 内嵌 C#（OeUserShot），只在首次会话 0 截图时编译。
+- worker 输出走 `%SystemRoot%\Temp\oe_shot_*.png`（不存在时退回系统临时目录），父进程读后删除；worker 失败把原因写 `.err` 回传；20 秒超时终止并报错。
+
+### 变更
+- 界面：会话 0 不再关闭实时截图，也不再提示「只会得到黑图」；改为日志提示「截图会转到当前登录用户会话里执行；没有已登录用户时截图会失败」。
+- 删除 shotview.note_session_zero()（不再需要禁用实时截图）。
+
+### 验证
+- 已通过：tests/cases/agent_resilience.py 新增 test_agent_user_session_shot（两版模板都含 WTS 令牌 + 用户会话 worker 链路；Python worker 源码可解析且可执行定义）；smoke ALL PASS、arch、undefined、selftest、界面冒烟、截图重拍一致、win_check。
+- 已通过：本机用 PowerShell 7.4.6 解析生成的 PS 脚本（0 错误）、用 Add-Type 编译 OeUserShot C# 助手（编译通过）、运行去掉 Windows 专属 SHOT 分支的 PS 脚本连接本地监听器并完成 HELLO4/PING/PWD/BYE。
+- 未验证：真实 Windows 上 WTSQueryUserToken + CreateProcessAsUser 在用户会话启动 worker 的完整链路（本机为 Linux，无 Windows 会话/GDI）；用户会话下的 GDI 截图（含多显示器/锁屏/不同缩放）；非 SYSTEM 身份运行 Agent 时会因缺 SeTcbPrivilege 失败（会返回原因）。
+
 ## [1.45.3] - 2026-12-16
 
 ### 修复

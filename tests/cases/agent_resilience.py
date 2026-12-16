@@ -377,3 +377,43 @@ def test_agent_first_contact_state_race():
     count = len(view.calls)
     TargetView._on_lost(view, dead, None)
     assert len(view.calls) == count, view.calls
+
+
+def test_agent_user_session_shot():
+    """会话 0 截图：两版脚本都走「活动用户令牌 + 用户会话 worker」链路。"""
+    import ast
+
+    from oseasy_toolkit.features.agent import templates as PS
+    from oseasy_toolkit.features.agent import templates_py as AP
+
+    py = AP.build_py_script("127.0.0.1", 4444).decode("utf-8")
+    tree = ast.parse(py, feature_version=(3, 8))
+    for token in ("_shot_via_user_session", "WTSQueryUserToken",
+                  "WTSEnumerateSessionsW", "DuplicateTokenEx",
+                  "CreateProcessAsUserW", "SeTcbPrivilege",
+                  "SeAssignPrimaryTokenPrivilege", "winsta0",
+                  "_SHOT_WORKER_SRC", "_capture_desktop_png",
+                  "if _session_id() == 0:"):
+        assert token in py, "Python 模板缺用户会话截图链路：%s" % token
+    worker = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                getattr(t, "id", "") == "_SHOT_WORKER_SRC" for t in node.targets):
+            worker = ast.literal_eval(node.value)
+    assert worker, "找不到 _SHOT_WORKER_SRC"
+    ast.parse(worker)
+    ns = {}
+    exec(worker, ns)
+    assert callable(ns.get("_capture_desktop_png"))
+    for token in ("BitBlt", "GetDIBits", "SM_XVIRTUALSCREEN",
+                  "GetSystemMetrics(78)"):
+        assert token in worker, token
+
+    ps = PS.build_agent_script("127.0.0.1", 4444).decode("utf-8")
+    for token in ("OeUserShot", "WTSQueryUserToken", "CreateProcessAsUserW",
+                  "DuplicateTokenEx", "SeTcbPrivilege",
+                  "SeAssignPrimaryTokenPrivilege", "Get-UserSessionShot",
+                  "-EncodedCommand",
+                  "winsta0", "lpDesktop", "CopyFromScreen"):
+        assert token in ps, "PowerShell 模板缺用户会话截图链路：%s" % token
+    assert ps.count("{") == ps.count("}"), "PowerShell 脚本花括号不配对"

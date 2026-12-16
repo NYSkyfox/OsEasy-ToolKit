@@ -213,47 +213,27 @@ def _elev_info(user):
     return [user or "?", admin, is_system, "%d.%d" % (build, ubr)]
 
 
-def _shot_png():
-    """Windows 下用 GDI 抓**整个虚拟桌面**并存成 PNG（标准库 zlib + ctypes）。
+_SHOT_WORKER_SRC = r"""
+import ctypes
+import struct
+import zlib
+from ctypes import wintypes
 
-    三件事是踩过坑才写上的：
-      * 会话 0 没有交互桌面：在那里 GetDC/BitBlt 不报错，只会给一张全黑图，
-        所以先查会话号，直接抛人话；
-      * 不声明 argtypes/restype 时 ctypes 把句柄当 32 位 c_int，x64 上全靠
-        句柄值恰好很小才没出错；这里逐条声明；
-      * 多显示器要用 SM_*VIRTUALSCREEN（76~79），只按主屏抓会切掉负坐标那一块。
-    """
-    if os.name != "nt":
-        raise RuntimeError("shot unsupported on this platform")
-    import ctypes
-    import struct
-    import zlib
-    from ctypes import wintypes
 
+def _capture_desktop_png():
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-
-    sid = wintypes.DWORD(0)
-    kernel32.GetCurrentProcessId.restype = wintypes.DWORD
-    kernel32.ProcessIdToSessionId.restype = wintypes.BOOL
-    kernel32.ProcessIdToSessionId.argtypes = [wintypes.DWORD,
-                                             ctypes.POINTER(wintypes.DWORD)]
-    if (kernel32.ProcessIdToSessionId(kernel32.GetCurrentProcessId(),
-                                     ctypes.byref(sid)) and sid.value == 0):
-        raise RuntimeError("Agent 运行在会话 0（服务会话），该会话没有交互桌面，"
-                           "截不到图")
-
     user32.SetProcessDPIAware()
     user32.GetSystemMetrics.restype = ctypes.c_int
     user32.GetSystemMetrics.argtypes = [ctypes.c_int]
-    vx = user32.GetSystemMetrics(76)      # SM_XVIRTUALSCREEN
-    vy = user32.GetSystemMetrics(77)      # SM_YVIRTUALSCREEN
-    w = user32.GetSystemMetrics(78)       # SM_CXVIRTUALSCREEN
-    h = user32.GetSystemMetrics(79)       # SM_CYVIRTUALSCREEN
+    # 多显示器用虚拟桌面尺寸：SM_XVIRTUALSCREEN/SM_YVIRTUALSCREEN/
+    # SM_CXVIRTUALSCREEN/SM_CYVIRTUALSCREEN = 76..79
+    vx = user32.GetSystemMetrics(76)
+    vy = user32.GetSystemMetrics(77)
+    w = user32.GetSystemMetrics(78)
+    h = user32.GetSystemMetrics(79)
     if w <= 0 or h <= 0:
         raise RuntimeError("取不到虚拟桌面尺寸（当前会话没有可见桌面）")
-
     user32.GetDC.restype = wintypes.HDC
     user32.GetDC.argtypes = [wintypes.HWND]
     user32.ReleaseDC.restype = ctypes.c_int
@@ -261,8 +241,7 @@ def _shot_png():
     gdi32.CreateCompatibleDC.restype = wintypes.HDC
     gdi32.CreateCompatibleDC.argtypes = [wintypes.HDC]
     gdi32.CreateCompatibleBitmap.restype = wintypes.HBITMAP
-    gdi32.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int,
-                                             ctypes.c_int]
+    gdi32.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
     gdi32.SelectObject.restype = wintypes.HGDIOBJ
     gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
     gdi32.BitBlt.restype = wintypes.BOOL
@@ -277,7 +256,6 @@ def _shot_png():
     gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
     gdi32.DeleteDC.restype = wintypes.BOOL
     gdi32.DeleteDC.argtypes = [wintypes.HDC]
-
     hdesk = user32.GetDC(None)
     if not hdesk:
         raise RuntimeError("GetDC 失败：拿不到屏幕设备上下文")
@@ -308,7 +286,7 @@ def _shot_png():
         bi = BMIH()
         bi.biSize = ctypes.sizeof(BMIH)
         bi.biWidth = w
-        bi.biHeight = -h            # 负数 = 自顶向下，省一次翻转
+        bi.biHeight = -h
         bi.biPlanes = 1
         bi.biBitCount = 32
         bi.biCompression = 0
@@ -322,8 +300,8 @@ def _shot_png():
         user32.ReleaseDC(None, hdesk)
 
     raw = bytearray(buf.raw[:w * h * 4])
-    raw[0::4], raw[2::4] = raw[2::4], raw[0::4]      # BGRA -> RGBA
-    raw[3::4] = b"\xff" * (w * h)                   # GDI 的 alpha 恒 0，补成不透明
+    raw[0::4], raw[2::4] = raw[2::4], raw[0::4]
+    raw[3::4] = b"\xff" * (w * h)
     stride = w * 4
     payload = b"".join(b"\x00" + bytes(raw[y * stride:(y + 1) * stride])
                         for y in range(h))
@@ -335,6 +313,260 @@ def _shot_png():
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
             + chunk(b"IDAT", zlib.compress(payload, 6)) + chunk(b"IEND", b""))
+"""
+_shot_ns = {}
+exec(_SHOT_WORKER_SRC, _shot_ns)
+
+
+def _session_id():
+    # 当前进程所在会话号；非 Windows 返回 -1
+    if os.name != "nt":
+        return -1
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcessId.restype = wintypes.DWORD
+    k32.ProcessIdToSessionId.restype = wintypes.BOOL
+    k32.ProcessIdToSessionId.argtypes = [wintypes.DWORD,
+                                         ctypes.POINTER(wintypes.DWORD)]
+    sid = wintypes.DWORD(0)
+    if not k32.ProcessIdToSessionId(k32.GetCurrentProcessId(), ctypes.byref(sid)):
+        return -1
+    return int(sid.value)
+
+
+def _shot_via_user_session():
+    # 会话 0 的 SYSTEM Agent 截不到交互桌面：取活动用户的令牌，在用户会话里起一个
+    # 同脚本的 Python worker（winsta0\default + CreateProcessAsUser），由它抓屏写 PNG。
+    import base64
+    import ctypes
+    import tempfile
+    import uuid
+    from ctypes import wintypes
+
+    adv = ctypes.WinDLL("advapi32", use_last_error=True)
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    wts = ctypes.WinDLL("wtsapi32", use_last_error=True)
+
+    class LUID(ctypes.Structure):
+        _fields_ = [("LowPart", wintypes.DWORD), ("HighPart", ctypes.c_long)]
+
+    class LUID_AND_ATTRIBUTES(ctypes.Structure):
+        _fields_ = [("Luid", LUID), ("Attributes", wintypes.DWORD)]
+
+    class TOKEN_PRIVILEGES(ctypes.Structure):
+        _fields_ = [("PrivilegeCount", wintypes.DWORD),
+                    ("Privileges", LUID_AND_ATTRIBUTES * 1)]
+
+    class WTS_SESSION_INFO(ctypes.Structure):
+        _fields_ = [("SessionId", wintypes.DWORD),
+                    ("pWinStationName", wintypes.LPWSTR),
+                    ("State", ctypes.c_int)]
+
+    class STARTUPINFO(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD), ("lpReserved", wintypes.LPWSTR),
+            ("lpDesktop", wintypes.LPWSTR), ("lpTitle", wintypes.LPWSTR),
+            ("dwX", wintypes.DWORD), ("dwY", wintypes.DWORD),
+            ("dwXSize", wintypes.DWORD), ("dwYSize", wintypes.DWORD),
+            ("dwXCountChars", wintypes.DWORD),
+            ("dwYCountChars", wintypes.DWORD),
+            ("dwFillAttribute", wintypes.DWORD), ("dwFlags", wintypes.DWORD),
+            ("wShowWindow", wintypes.WORD), ("cbReserved2", wintypes.WORD),
+            ("lpReserved2", ctypes.c_void_p),
+            ("hStdInput", wintypes.HANDLE), ("hStdOutput", wintypes.HANDLE),
+            ("hStdError", wintypes.HANDLE)]
+
+    class PROCESS_INFORMATION(ctypes.Structure):
+        _fields_ = [("hProcess", wintypes.HANDLE),
+                    ("hThread", wintypes.HANDLE),
+                    ("dwProcessId", wintypes.DWORD),
+                    ("dwThreadId", wintypes.DWORD)]
+
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.CloseHandle.restype = wintypes.BOOL
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    adv.OpenProcessToken.restype = wintypes.BOOL
+    adv.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD,
+                                     ctypes.POINTER(wintypes.HANDLE)]
+    adv.LookupPrivilegeValueW.restype = wintypes.BOOL
+    adv.LookupPrivilegeValueW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR,
+                                          ctypes.POINTER(LUID)]
+    adv.AdjustTokenPrivileges.restype = wintypes.BOOL
+    adv.AdjustTokenPrivileges.argtypes = [wintypes.HANDLE, wintypes.BOOL,
+                                          ctypes.POINTER(TOKEN_PRIVILEGES),
+                                          wintypes.DWORD, ctypes.c_void_p,
+                                          ctypes.c_void_p]
+    h_self = wintypes.HANDLE()
+    if not adv.OpenProcessToken(k32.GetCurrentProcess(), 0x28,
+                                ctypes.byref(h_self)):
+        raise RuntimeError("OpenProcessToken 失败（%d）" % ctypes.get_last_error())
+    try:
+        for priv in ("SeTcbPrivilege", "SeAssignPrimaryTokenPrivilege",
+                     "SeIncreaseQuotaPrivilege"):
+            luid = LUID()
+            if not adv.LookupPrivilegeValueW(None, priv, ctypes.byref(luid)):
+                continue
+            tp = TOKEN_PRIVILEGES()
+            tp.PrivilegeCount = 1
+            tp.Privileges[0].Luid = luid
+            tp.Privileges[0].Attributes = 2
+            adv.AdjustTokenPrivileges(h_self, False, ctypes.byref(tp),
+                                      ctypes.sizeof(tp), None, None)
+    finally:
+        k32.CloseHandle(h_self)
+
+    k32.WTSGetActiveConsoleSessionId.restype = wintypes.DWORD
+    console = int(k32.WTSGetActiveConsoleSessionId())
+    candidates = []
+    if console > 0:
+        candidates.append(console)
+    wts.WTSEnumerateSessionsW.restype = wintypes.BOOL
+    wts.WTSEnumerateSessionsW.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD,
+        ctypes.POINTER(ctypes.POINTER(WTS_SESSION_INFO)),
+        ctypes.POINTER(wintypes.DWORD)]
+    wts.WTSFreeMemory.argtypes = [ctypes.c_void_p]
+    info_p = ctypes.POINTER(WTS_SESSION_INFO)()
+    count = wintypes.DWORD(0)
+    if wts.WTSEnumerateSessionsW(None, 0, 1, ctypes.byref(info_p),
+                                 ctypes.byref(count)):
+        try:
+            extra = []
+            for i in range(count.value):
+                item = info_p[i]
+                if item.State == 0 and item.SessionId > 0 \
+                        and item.SessionId not in candidates:
+                    extra.append(int(item.SessionId))
+            extra.sort()
+            candidates.extend(extra)
+        finally:
+            wts.WTSFreeMemory(info_p)
+
+    wts.WTSQueryUserToken.restype = wintypes.BOOL
+    wts.WTSQueryUserToken.argtypes = [wintypes.DWORD,
+                                      ctypes.POINTER(wintypes.HANDLE)]
+    adv.DuplicateTokenEx.restype = wintypes.BOOL
+    adv.DuplicateTokenEx.argtypes = [wintypes.HANDLE, wintypes.DWORD,
+                                     ctypes.c_void_p, ctypes.c_int,
+                                     ctypes.c_int,
+                                     ctypes.POINTER(wintypes.HANDLE)]
+    primary = None
+    last_err = 0
+    for session in candidates:
+        tok = wintypes.HANDLE()
+        if not wts.WTSQueryUserToken(session, ctypes.byref(tok)):
+            last_err = ctypes.get_last_error()
+            continue
+        dup = wintypes.HANDLE()
+        if not adv.DuplicateTokenEx(tok, 0x02000000, None, 2, 1,
+                                    ctypes.byref(dup)):
+            last_err = ctypes.get_last_error()
+            k32.CloseHandle(tok)
+            continue
+        k32.CloseHandle(tok)
+        primary = dup
+        break
+    if primary is None:
+        raise RuntimeError("WTSQueryUserToken 失败：没有可用的用户会话（%d）"
+                           % last_err)
+
+    root = os.environ.get("SystemRoot") or "C:\\Windows"
+    folder = os.path.join(root, "Temp")
+    if not os.path.isdir(folder):
+        folder = tempfile.gettempdir()
+    out_path = os.path.join(folder, "oe_shot_%d_%s.png"
+                            % (os.getpid(), uuid.uuid4().hex[:10]))
+    worker_src = _SHOT_WORKER_SRC + """
+import sys
+try:
+    open(sys.argv[1], "wb").write(_capture_desktop_png())
+except Exception:
+    import traceback
+    open(sys.argv[1] + ".err", "w").write(traceback.format_exc())
+    raise
+"""
+    boot = ("import base64;exec(base64.b64decode(%r))"
+            % base64.b64encode(worker_src.encode("utf-8")).decode("ascii"))
+    exe = sys.executable or ""
+    if not exe:
+        k32.CloseHandle(primary)
+        raise RuntimeError("拿不到当前 Python 解释器路径")
+    cmdline = subprocess.list2cmdline([exe, "-c", boot, out_path])
+
+    adv.CreateProcessAsUserW.restype = wintypes.BOOL
+    adv.CreateProcessAsUserW.argtypes = [
+        wintypes.HANDLE, wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p,
+        ctypes.c_void_p, wintypes.BOOL, wintypes.DWORD, ctypes.c_void_p,
+        wintypes.LPCWSTR, ctypes.POINTER(STARTUPINFO),
+        ctypes.POINTER(PROCESS_INFORMATION)]
+    si = STARTUPINFO()
+    si.cb = ctypes.sizeof(STARTUPINFO)
+    si.lpDesktop = "winsta0\\default"
+    si.dwFlags = 0x00000001
+    si.wShowWindow = 0
+    pi = PROCESS_INFORMATION()
+    cmd_buf = ctypes.create_unicode_buffer(cmdline)
+    ok = adv.CreateProcessAsUserW(primary, None, cmd_buf, None, None, False,
+                                  0x08000000, None, None, ctypes.byref(si),
+                                  ctypes.byref(pi))
+    err = ctypes.get_last_error()
+    k32.CloseHandle(primary)
+    if not ok:
+        raise RuntimeError("CreateProcessAsUser 失败（%d）" % err)
+
+    k32.WaitForSingleObject.restype = wintypes.DWORD
+    k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    k32.GetExitCodeProcess.restype = wintypes.BOOL
+    k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE,
+                                       ctypes.POINTER(wintypes.DWORD)]
+    k32.TerminateProcess.restype = wintypes.BOOL
+    k32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    try:
+        wait = k32.WaitForSingleObject(pi.hProcess, 20000)
+        timed_out = wait != 0
+        if timed_out:
+            k32.TerminateProcess(pi.hProcess, 1)
+        code = wintypes.DWORD(0)
+        k32.GetExitCodeProcess(pi.hProcess, ctypes.byref(code))
+    finally:
+        k32.CloseHandle(pi.hThread)
+        k32.CloseHandle(pi.hProcess)
+
+    err_file = out_path + ".err"
+    try:
+        if timed_out:
+            raise RuntimeError("用户会话截图进程超时（20 秒）")
+        if os.path.isfile(out_path) and os.path.getsize(out_path) > 8:
+            with open(out_path, "rb") as fh:
+                data = fh.read()
+            if data[:8] == b"\x89PNG\r\n\x1a\n":
+                return data
+        msg = ""
+        if os.path.isfile(err_file):
+            try:
+                with open(err_file, "r", encoding="utf-8", errors="replace") as fh:
+                    msg = fh.read().strip()
+            except OSError:
+                pass
+        detail = ("：" + msg[-300:]) if msg else ""
+        raise RuntimeError("用户会话截图失败（退出码 %d）%s"
+                           % (int(code.value), detail))
+    finally:
+        for path in (out_path, err_file):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+
+def _shot_png():
+    # 交互会话（非 0）：本地 GDI 直抓；会话 0：借用户会话里的 worker 抓
+    if os.name != "nt":
+        raise RuntimeError("shot unsupported on this platform")
+    if _session_id() == 0:
+        return _shot_via_user_session()
+    return _shot_ns["_capture_desktop_png"]()
 
 
 def _exec(cmd):
