@@ -60,6 +60,8 @@ def _prepare():
 _prepare()
 os.environ['OSEASY_VOI_DIR'] = VOI_DIR
 os.environ['OSEASY_VOI_OSINFO'] = VOI_OSINFO
+# 备份/dump 写临时目录，不污染仓库根的 outputs/
+os.environ['OSEASY_OUTPUT_DIR'] = tempfile.mkdtemp(prefix='voi_out_')
 
 
 def _dump_byte(offset):

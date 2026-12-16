@@ -13,7 +13,7 @@
   ● 完整包  dist/OsEasy-ToolKit-v<版本>-<时间>.zip
       源码 + 文档 + 测试 + 工具脚本，用于归档与交付留痕。
   ● 精简包  dist/OsEasy-ToolKit-latest.zip
-      只放运行所需的代码：oseasy_toolkit/ + main.py + run_gui.py
+      只放运行所需的代码：oseasy_toolkit/ + main.py
       + pyproject.toml + BUILD-INFO.txt。不含 docs（截图很占地方）、
       tests、tools、scripts、README。日常拷给别人跑就用这个，体积小得多。
 
@@ -41,7 +41,7 @@ EXCLUDE_FILES = {".DS_Store", "Thumbs.db", "BUILD-INFO.txt"}  # 包内这份由 
 
 # 精简包（latest）的收录白名单：只有跑起来需要的东西
 CORE_DIRS = ("oseasy_toolkit",)
-CORE_FILES = ("main.py", "run_gui.py", "pyproject.toml")
+CORE_FILES = ("main.py", "pyproject.toml")
 
 
 def project_version():
@@ -82,7 +82,7 @@ def build_info(ver, files, core=False):
              "文件数: %d" % len(files),
              "运行要求: Python 3.8+，GUI 需 tkinter",
              "入口: python3 main.py（无参=GUI）/ python3 main.py <子命令>（CLI）",
-             "兼容: python3 run_gui.py、python3 -m oseasy_toolkit 仍可用"]
+             "兼容: python3 -m oseasy_toolkit 仍可用"]
     if core:
         lines += ["包类型: 精简包（仅运行所需代码；文档/测试/工具脚本见带版本号的完整包）",
                   "自检: python3 main.py --selftest"]

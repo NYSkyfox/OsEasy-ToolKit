@@ -23,6 +23,9 @@ DIST_DIRNAME = "dist"
 #: 覆盖缓存目录的环境变量（开发/测试用来隔离，避免读到上一次的缓存）
 CACHE_ENV = "OSEASY_CACHE_DIR"
 
+#: 覆盖产物目录的环境变量（开发/测试用来隔离，避免把备份/导出写进仓库根）
+OUTPUT_ENV = "OSEASY_OUTPUT_DIR"
+
 #: 禁用 DPI 感知的环境变量（远程桌面/老显卡排障用）
 NO_DPI_ENV = "OSEASY_NO_DPI"
 
@@ -47,7 +50,11 @@ def log_dir(base=None):
 
 
 def output_dir(base=None):
-    """产物目录 <base>/outputs。"""
+    """产物目录 <base>/outputs；未指定 base 时可用 OSEASY_OUTPUT_DIR 覆盖。"""
+    if base is None:
+        env = os.environ.get(OUTPUT_ENV)
+        if env:
+            return env
     return os.path.join(base or base_dir(), OUTPUT_DIRNAME)
 
 
@@ -60,5 +67,5 @@ def cache_dir():
 
 
 __all__ = ["LOG_DIRNAME", "OUTPUT_DIRNAME", "CAPTURE_DIRNAME", "DIST_DIRNAME",
-           "CACHE_ENV", "NO_DPI_ENV", "SCREENSHOT_ENV", "CACHE_DIRNAME", "base_dir",
+           "CACHE_ENV", "OUTPUT_ENV", "NO_DPI_ENV", "SCREENSHOT_ENV", "CACHE_DIRNAME", "base_dir",
            "log_dir", "output_dir", "cache_dir"]

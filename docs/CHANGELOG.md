@@ -10,7 +10,8 @@
 
 ## [未发布]
 
-无。
+### 变更
+- 根目录整理：删除遗留日志文件 `bug` 与弃用兼容入口 `run_gui.py`（入口统一为 `main.py` / `python3 -m oseasy_toolkit`）；清理 `dist_ci/` 空目录；`outputs/`、`captures/`、`logs/` 加入 `.gitignore`；新增 `OSEASY_OUTPUT_DIR` 环境变量，测试改用临时目录，不再向仓库根写 VOI 备份；README 目录树与目录锚点同步。
 
 ## [1.46.0] - 2026-12-16
 

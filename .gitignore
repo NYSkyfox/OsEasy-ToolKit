@@ -10,3 +10,8 @@ pcap_out/
 rea_work/
 regress_out/
 *.log
+
+# 运行产物目录（应用自动生成，不入库）
+outputs/
+captures/
+logs/

@@ -156,7 +156,9 @@ def test_voi_restore_roundtrip():
     raw = _buffer()
     open(path, 'wb').write(raw)
     keep = os.environ.get('OSEASY_VOI_OSINFO')
+    keep_out = os.environ.get('OSEASY_OUTPUT_DIR')
     os.environ['OSEASY_VOI_OSINFO'] = path
+    os.environ['OSEASY_OUTPUT_DIR'] = tmp
     try:
         info = R.read('')
         assert info['ok'] and info['info']['count'] == 2
@@ -178,6 +180,10 @@ def test_voi_restore_roundtrip():
             os.environ.pop('OSEASY_VOI_OSINFO', None)
         else:
             os.environ['OSEASY_VOI_OSINFO'] = keep
+        if keep_out is None:
+            os.environ.pop('OSEASY_OUTPUT_DIR', None)
+        else:
+            os.environ['OSEASY_OUTPUT_DIR'] = keep_out
         shutil.rmtree(tmp, ignore_errors=True)
 
 

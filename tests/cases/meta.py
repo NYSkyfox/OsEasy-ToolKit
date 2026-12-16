@@ -194,7 +194,7 @@ def test_package_scope():
     full = list(mod.iter_files())
 
     # 入口文件必须在
-    for must in ("main.py", "run_gui.py", "pyproject.toml"):
+    for must in ("main.py", "pyproject.toml"):
         assert must in core, must
     assert any(p.startswith("oseasy_toolkit/") for p in core)
 
@@ -202,7 +202,7 @@ def test_package_scope():
     for banned in ("docs", "tests", "tools", "scripts"):
         offenders = [p for p in core if p == banned or p.startswith(banned + "/")]
         assert not offenders, "%s 不应进精简包：%r" % (banned, offenders[:5])
-    for name in ("README.md", ".gitignore", "bug"):
+    for name in ("README.md", ".gitignore"):
         assert name not in core, "%s 不应进精简包" % name
     assert not [p for p in core if p.lower().endswith((".png", ".jpg", ".zip"))], \
         "精简包里不该有图片/压缩包"

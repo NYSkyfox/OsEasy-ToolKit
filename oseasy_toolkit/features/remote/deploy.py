@@ -23,8 +23,7 @@ VER_NAME = "oe_ver.txt"
 #: 打进精简包的顶层条目
 INCLUDE_TOP = ("main.py", "oseasy_toolkit")
 #: 不打进去的（体积/无害化）
-SKIP_DIRS = {"__pycache__", ".git", "dist", "docs", "tests", "tools",
-             "captures", "outputs", "bug", "dist_ci"}
+SKIP_DIRS = {"__pycache__"}
 
 
 def _root():
