@@ -7,8 +7,8 @@
     拖住「本机内存多少」这种毫秒级的信息；
   * **读盘/起进程都能注入**（reader/runner/isdir）：所以 Linux 上也能确定性地测，
     不至于「只有 Windows 才敢改」；
-  * **网络默认不扫**：绑 7777 等一段时间是用户主动动作，不放在启动路径上 —— 首页
-    打开只读本地文件，要教师机信息请点「扫描教师机」。
+  * **网络默认不扫**：绑 7777 等一段时间是用户主动动作，不放在首页采集路径上 ——
+    启动时由首页后台扫描一次，之后要重扫请点顶部「刷新教师机列表」。
 
 这里只做「取事实」，不做排版；文案与布局在 app/gui/pages/home。
 """
@@ -416,6 +416,21 @@ def teachers_cached(ttl=None):
     return cache_get("teachers", TTL_TEACHER if ttl is None else ttl)
 
 
+def refresh_teachers(timeout=3.0, channel_mask=None):
+    """清掉教师机列表缓存，立即重新监听 7777 并把新结果写回缓存。"""
+    _cache.pop("teachers", None)
+    if channel_mask is None:
+        channel_mask = (cache_get("channel", TTL_DISPLAY) or {}).get("mask")
+        if channel_mask is None:
+            base = OSPATHS.existing_install_dir() or OSPATHS.default_install_dir()
+            try:
+                channel_mask = channel_of(base).get("mask")
+            except Exception:            # noqa: BLE001 - 读不到频道就不过滤
+                channel_mask = None
+    value = teachers_of(timeout=timeout, channel_mask=channel_mask)
+    return cache_put("teachers", value)
+
+
 def current_teacher(device=None, channel=None):
     """当前教师机：给顶部栏与其它页面直接读缓存，不绑定 7777。
 
@@ -605,4 +620,4 @@ __all__ = ["ROLE_TEXT", "TTL_FAST", "TTL_VERSION", "TTL_TEACHER", "WATCH_PROCESS
            "device_of", "disk_of", "toolkit_of", "teachers_of", "teachers_cached",
            "broadcast_of", "BROADCAST_PORT", "BROADCAST_TIMEOUT",
            "current_teacher", "teacher_ip", "current_local_ip", "TTL_DISPLAY",
-           "collect"]
+           "collect", "refresh_teachers"]

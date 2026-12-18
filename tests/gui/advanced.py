@@ -28,6 +28,14 @@ def run(app):
     assert _adv is not None, "缺少「高级」页"
     _titles = [app.nb.tab(t, "text") for t in app.nb.tabs()]
     assert "高级" in _titles, _titles
+    # 高级页不再放独立「自动获取」按钮与频道行：启动已扫描缓存，顶部统一刷新
+    assert getattr(_adv.picker, "btn_find", None) is None, "高级页不该再有获取教师机按钮"
+    assert getattr(_adv.picker, "cb_channel", None) is None, "无获取按钮时频道行也不该出现"
+    # 顶部刷新完成后由页面钩子把新 IP 自动填进输入框
+    _adv.on_teachers_refreshed({"count": 1, "ips": ["10.20.30.40"], "channels": [2],
+                               "masks": [4], "reason": "ok", "text": "1 台",
+                               "at": 2.0, "error": ""})
+    assert _adv.picker.get() == "10.20.30.40", _adv.picker.get()
     # 端口不再写死：默认 9003，可改（参考程序 htons(0x232b) 硬编码）
     assert _adv.v_port.get() == "9003", _adv.v_port.get()
     _adv.v_port.set("19003")
@@ -68,13 +76,6 @@ def run(app):
     _adv.v_rounds.set("3")
     assert _adv._crash_options().max_rounds == 3
     _adv.v_rounds.set("0")
-    # 频道控件：手动指定频道时输入框才可用（填的是频道号，不再是掩码）
-    _adv.picker.v_channel.set("手动指定频道")
-    _adv.picker._sync_chan_entry()
-    assert str(_adv.picker.e_chan.cget("state")) == "normal"
-    _adv.picker.v_channel.set("不过滤")
-    _adv.picker._sync_chan_entry()
-    assert str(_adv.picker.e_chan.cget("state")) == "disabled"
     # 教师机 IP 控件可被其他页面复用：取值/赋值对称
     _adv.picker.set_ip("10.1.2.3")
     assert _adv.picker.get() == "10.1.2.3"

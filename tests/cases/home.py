@@ -194,8 +194,30 @@ def test_teacher_cache_shared():
                        teacher_scan=True)
     finally:
         status.teachers_of = original
-        status.cache_clear()
     assert calls, "teacher_scan=True 必须真正扫描"
+
+    # 顶部「刷新教师机列表」：先清掉旧列表缓存，再按本机频道掩码重新扫描并写回
+    calls2 = []
+    status.cache_put("channel", {"n": 3, "mask": 8, "text": "频道 3（掩码 8）"})
+    status.cache_put("teachers", {"count": 9, "ips": ["10.9.9.9"], "channels": [2],
+                                  "masks": [4], "reason": "ok", "text": "旧",
+                                  "at": 1.0, "error": ""})
+
+    def fake_rescan(**kwargs):
+        calls2.append(kwargs)
+        assert status.cache_get("teachers", 999) is None, "刷新前应先清掉旧教师机列表缓存"
+        return {"count": 1, "ips": ["10.0.0.7"], "channels": [3], "masks": [8],
+                "reason": "ok", "text": "1 台", "at": 2.0, "error": ""}
+
+    status.teachers_of = fake_rescan
+    try:
+        fresh = status.refresh_teachers(timeout=0.1)
+    finally:
+        status.teachers_of = original
+        status.cache_clear()
+    assert fresh["ips"] == ["10.0.0.7"], fresh
+    assert calls2 and calls2[-1].get("timeout") == 0.1, calls2
+    assert calls2[-1].get("channel_mask") == 8, calls2
 
 
 def test_install_locate_and_broadcast():

@@ -7,7 +7,7 @@
   * **after_idle 再读**：窗口先出来，然后后台线程逐项回填 —— 本机信息（毫秒级）
     先出现，不会为了等 7777 广播把整页拖住；
   * **教师机扫描在启动后自动跑一次**（1.43.0）：它同样在后台线程里进行，窗口该画的
-    先画完；结果进缓存供其它功能直接复用，按钮只用来强制重扫；
+    先画完；结果进缓存供其它功能直接复用，需要重扫请点顶部「刷新教师机列表」；
   * **刷新走 TTL 缓存**：文件类 5 秒、版本号 60 秒，切页签回来不会重新读一遍。
 """
 from __future__ import annotations
@@ -86,9 +86,6 @@ class HomeTab(ttk.Frame):
         bar.grid(row=1, column=0, columnspan=2, sticky="we", pady=(6, 0))
         self.btn_refresh = ttk.Button(bar, text="刷新", command=self.refresh)
         self.btn_refresh.pack(side="left")
-        self.btn_scan = ttk.Button(bar, text="重新扫描教师机（3 秒）",
-                                   command=self.scan_teachers)
-        self.btn_scan.pack(side="left", padx=(6, 0))
         self.btn_open = ttk.Button(bar, text="打开 OsEasy 安装目录",
                                    command=self.open_dir)
         self.btn_open.pack(side="left", padx=(6, 0))
@@ -143,7 +140,7 @@ class HomeTab(ttk.Frame):
             "角色与频道：TeaSide.ini 的 Flag（1=教师端 / 0=学生端）与 skin/core.conf 的 /channel/N/。",
             "角色只在 MMPC 服务启动时读一次 —— 改了 TeaSide.ini 不重启服务不生效。",
             "教师机：7777 的 teacherip 广播，频道不匹配的会被过滤。",
-            "本页只在点「扫描教师机」时监听几秒，避免与学生端抢 7777。",
+            "教师机列表启动时自动扫描一次；需要重扫请点顶部「刷新教师机列表」。",
             "VOI 还原模式来自 VOI 内核驱动的 OS 记录；要看明细或修改，去「VOI 还原」页。",
             "服务/进程两项只在 Windows 上有效，其它平台会写明原因。",
         )
@@ -253,6 +250,17 @@ class HomeTab(ttk.Frame):
             bar = getattr(self.app, "globalbar", None)
             if bar is not None:
                 bar.sync_info()
+        if key == "teachers":
+            # 高级页/其他页的教师机输入框跟着缓存更新（已建页面才通知）
+            for page in self.app.built_tabs():
+                if page is self:
+                    continue
+                hook = getattr(page, "on_teachers_refreshed", None)
+                if callable(hook):
+                    try:
+                        hook(value)
+                    except Exception:        # noqa: BLE001 - 页面钩子失败不影响首页
+                        pass
 
     def _show_install(self, value):
         path = value.get("dir") or ""
@@ -353,9 +361,6 @@ class HomeTab(ttk.Frame):
             return "-"
 
     # ---- 动作 ----
-    def scan_teachers(self):
-        self.refresh(teacher_scan=True)
-
     def open_dir(self):
         path = self._install_dir()
         if not path:

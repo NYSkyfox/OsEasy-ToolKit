@@ -18,9 +18,10 @@ app.update()
 
 tab = app.advanced
 tab.picker.set_ip("192.168.1.200")
+tab.picker.set_status("已自动填写：192.168.1.200（本机频道 2）", "#1e7b34")
 tab.v_port.set("9003")
 tab.preview()
-tab.log.log("目标 IP 也可以点「自动获取」听 7777 广播自动填。", "info")
+tab.log.log("目标 IP 也可以直接手填；顶部刷新教师机列表后会自动更新。", "info")
 for _ in range(20):
     app.update()
     time.sleep(0.05)

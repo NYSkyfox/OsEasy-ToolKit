@@ -32,9 +32,14 @@ _CHANNEL_MODES = {
 
 
 class TeacherIpPicker(ttk.Frame):
-    """IP 输入框 + 「自动获取」+ 频道选择。"""
+    """IP 输入框 + 频道选择。
 
-    def __init__(self, parent, app, on_log=None, on_change=None, timeout=8.0):
+    默认从首页启动扫描写入的缓存自动填写教师机 IP；show_find=False 时不再画
+    「自动获取」按钮与频道行（高级页用），由顶部「刷新教师机列表」统一刷新。
+    """
+
+    def __init__(self, parent, app, on_log=None, on_change=None, timeout=8.0,
+                 show_find=True, auto_fill=True):
         ttk.Frame.__init__(self, parent)
         self.app = app
         self.on_log = on_log or (lambda text, tag="info": None)
@@ -42,33 +47,44 @@ class TeacherIpPicker(ttk.Frame):
         self.timeout = float(timeout)
         self.stop_evt = threading.Event()
         self._busy = False
+        self.show_find = bool(show_find)
+        self.auto_fill = bool(auto_fill)
 
         ttk.Label(self, text="教师机 IP").grid(row=0, column=0, sticky="w", padx=(0, 6))
         self.v_ip = tk.StringVar(value="")
         self.entry = ttk.Entry(self, textvariable=self.v_ip, width=18)
         self.entry.grid(row=0, column=1, sticky="we")
         self.v_ip.trace_add("write", lambda *_: self._changed())
-        self.btn_find = ttk.Button(self, text="自动获取", width=10, command=self.find)
-        self.btn_find.grid(row=0, column=2, padx=(6, 0))
-
-        ttk.Label(self, text="频道").grid(row=1, column=0, sticky="w", padx=(0, 6), pady=(4, 0))
         self.v_channel = tk.StringVar(value=CHANNEL_CHOICES[0])
-        self.cb_channel = ttk.Combobox(self, textvariable=self.v_channel,
-                                       values=list(CHANNEL_CHOICES), state="readonly",
-                                       width=16)
-        self.cb_channel.grid(row=1, column=1, sticky="we", pady=(4, 0))
-        # 手动填的是**频道号**（1-30），掩码由 core.channel 换算：用户面对的是「频道 3」
         self.v_chan = tk.StringVar(value="")
-        self.e_chan = ttk.Entry(self, textvariable=self.v_chan, width=6)
-        self.e_chan.grid(row=1, column=2, sticky="we", padx=(6, 0), pady=(4, 0))
-        self.e_chan.configure(state="disabled")
-        self.cb_channel.bind("<<ComboboxSelected>>", lambda _e: self._sync_chan_entry())
-        self._sync_chan_entry()
+        self.btn_find = None
+        self.cb_channel = None
+        self.e_chan = None
+        if self.show_find:
+            self.btn_find = ttk.Button(self, text="自动获取", width=10,
+                                       command=self.find)
+            self.btn_find.grid(row=0, column=2, padx=(6, 0))
+            ttk.Label(self, text="频道").grid(row=1, column=0, sticky="w",
+                                              padx=(0, 6), pady=(4, 0))
+            self.cb_channel = ttk.Combobox(self, textvariable=self.v_channel,
+                                           values=list(CHANNEL_CHOICES),
+                                           state="readonly", width=16)
+            self.cb_channel.grid(row=1, column=1, sticky="we", pady=(4, 0))
+            # 手动填的是**频道号**（1-30），掩码由 core.channel 换算：用户面对的是「频道 3」
+            self.e_chan = ttk.Entry(self, textvariable=self.v_chan, width=6)
+            self.e_chan.grid(row=1, column=2, sticky="we", padx=(6, 0), pady=(4, 0))
+            self.e_chan.configure(state="disabled")
+            self.cb_channel.bind("<<ComboboxSelected>>",
+                                 lambda _e: self._sync_chan_entry())
+            self._sync_chan_entry()
 
         self.lbl_status = ttk.Label(self, text="（未获取）", foreground="#666666",
                                     wraplength=260, justify="left")
-        self.lbl_status.grid(row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        self.lbl_status.grid(row=2 if self.show_find else 1, column=0,
+                             columnspan=3, sticky="w", pady=(4, 0))
         self.columnconfigure(1, weight=1)
+        if self.auto_fill:
+            self.refresh_from_cache()
 
     # ---- 取值 ----------------------------------------------------------
     def get(self):
@@ -80,6 +96,35 @@ class TeacherIpPicker(ttk.Frame):
     def set_status(self, text, color="#666666"):
         self.lbl_status.config(text=text, foreground=color)
 
+    def refresh_from_cache(self, result=None, announce=False):
+        """从首页教师机缓存自动填写 IP；顶部刷新完成后也由页面钩子调到这里。"""
+        from oseasy_toolkit.features.home import status as HOME
+        try:
+            info = HOME.current_teacher() or {}
+        except Exception:                    # noqa: BLE001 - 缓存坏了当没有
+            info = {}
+        ip = ""
+        if isinstance(result, dict):
+            ips = result.get("ips") or []
+            ip = (ips[0] if ips else "").strip()
+        if not ip:
+            ip = (info.get("ip") or "").strip()
+        if ip:
+            changed = ip != self.get()
+            if changed:
+                self.set_ip(ip)
+            chan = info.get("channel")
+            text = "已自动填写：%s" % ip
+            if chan is not None:
+                text += "（本机频道 %s）" % chan
+            self.set_status(text, "#1e7b34")
+            if announce and changed:
+                self.on_log("[教师机] 自动填写：%s" % ip, "info")
+            return
+        if not self.get():
+            self.set_status("暂无教师机缓存，可用顶部「刷新教师机列表」重新获取",
+                            "#b26a00")
+
     def _changed(self):
         if self.on_change is not None:
             try:
@@ -89,6 +134,8 @@ class TeacherIpPicker(ttk.Frame):
 
     def _sync_chan_entry(self):
         """频道号输入框只在「手动指定频道」时出现，否则收起来（别留个空框让人以为漏填）。"""
+        if self.cb_channel is None or self.e_chan is None:
+            return
         mode = _CHANNEL_MODES.get(self.v_channel.get(), "auto")
         manual = mode == "channel"
         self.e_chan.configure(state="normal" if manual else "disabled")
@@ -104,6 +151,8 @@ class TeacherIpPicker(ttk.Frame):
 
     # ---- 自动获取 ------------------------------------------------------
     def find(self):
+        if not self.show_find or self.btn_find is None:
+            return
         if self._busy:
             self.on_log("正在监听教师端广播，请稍候…", "warn")
             return
@@ -145,7 +194,8 @@ class TeacherIpPicker(ttk.Frame):
 
     def _done(self, result):
         self._busy = False
-        self.btn_find.configure(state="normal", text="自动获取")
+        if self.btn_find is not None:
+            self.btn_find.configure(state="normal", text="自动获取")
         if result is None:
             self.set_status("（没有结果）", "#b00020")
             return
@@ -161,7 +211,8 @@ class TeacherIpPicker(ttk.Frame):
 
     def _failed(self, exc):
         self._busy = False
-        self.btn_find.configure(state="normal", text="自动获取")
+        if self.btn_find is not None:
+            self.btn_find.configure(state="normal", text="自动获取")
         self.set_status("获取失败：%s" % exc, "#b00020")
         self.on_log("[自动获取] 失败：%s" % exc, "err")
 
@@ -174,6 +225,7 @@ class TeacherIpPicker(ttk.Frame):
             pass
         self._busy = False
         try:
-            self.btn_find.configure(state="normal", text="自动获取")
+            if self.btn_find is not None:
+                self.btn_find.configure(state="normal", text="自动获取")
         except tk.TclError:
             pass

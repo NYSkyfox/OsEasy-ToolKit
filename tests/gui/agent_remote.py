@@ -30,6 +30,9 @@ def run(app):
     assert str(bar.cb.cget("state")) == "disabled", bar.cb.cget("state")
     assert str(bar.btn_refresh.cget("state")) == "disabled", \
         bar.btn_refresh.cget("state")
+    # 教师机列表刷新是本机广播能力，不随执行方本机/远端置灰
+    assert str(bar.btn_teachers.cget("state")) == "normal", \
+        bar.btn_teachers.cget("state")
     # 选了远端却没有在线目标：回落本机，控件同样置灰（不能停在假的远端态）
     bar._labels = []
     bar._map = {}

@@ -95,6 +95,12 @@ class OtherTab(CastMixin, NetMixin, ttk.Frame):
         self.rowconfigure(0, weight=1)
         self._check_env()
         self._refresh_player_hint()
+    def on_teachers_refreshed(self, result=None):
+        """顶部刷新教师机列表后，把新 IP 同步到投屏区块的教师机输入框。"""
+        try:
+            self.picker.refresh_from_cache(result, announce=True)
+        except Exception:            # noqa: BLE001 - 页面刷新失败不影响顶部按钮
+            pass
     def _log(self, text, tag="info"):
         try:
             self.log.log(text, tag)

@@ -29,6 +29,7 @@ class GlobalBar(ttk.Frame):
         self.v_dev = tk.StringVar(value="")
         self._info_text = ""
         self._admin_busy = False
+        self._teachers_busy = False
         self._build()
         self.refresh()
         self.sync_info()
@@ -55,6 +56,10 @@ class GlobalBar(ttk.Frame):
         self.btn_refresh = ttk.Button(self, text="刷新", width=6,
                                       command=self.refresh)
         self.btn_refresh.pack(side="left")
+        # 教师机列表来自 7777 广播缓存：清掉缓存后重新监听，结果写回同一份缓存
+        self.btn_teachers = ttk.Button(self, text="刷新教师机列表",
+                                       command=self.refresh_teachers)
+        self.btn_teachers.pack(side="left", padx=(6, 0))
         self.lbl = ttk.Label(self, text="", foreground="#666666")
         self.lbl.pack(side="left", padx=(10, 0))
         # 右侧常驻摘要：当前设备（本机地址、当前教师机、频道）。只读缓存，不扫端口。
@@ -121,6 +126,54 @@ class GlobalBar(ttk.Frame):
         self._sync_dev()
         self._changed(quiet=True)
         return labels
+
+    # -------------------------------------------------------- 教师机列表
+    def refresh_teachers(self):
+        """清掉教师机列表缓存，重新通过 7777 广播获取并更新所有已建页面。"""
+        if self._teachers_busy:
+            return
+        from oseasy_toolkit.features.home import status as HOME
+        self._teachers_busy = True
+        try:
+            self.btn_teachers.configure(state="disabled", text="刷新中…")
+        except tk.TclError:
+            return
+        self._say("正在刷新教师机列表（最多 3 秒）…", "#b26a00")
+
+        def done(result):
+            self._teachers_busy = False
+            try:
+                self.btn_teachers.configure(state="normal", text="刷新教师机列表")
+            except tk.TclError:
+                pass
+            self._say("教师机列表已刷新", "#1e7b34")
+            self._apply_teachers(result)
+
+        def failed(exc):
+            self._teachers_busy = False
+            try:
+                self.btn_teachers.configure(state="normal", text="刷新教师机列表")
+            except tk.TclError:
+                pass
+            self._say("刷新教师机列表失败：%s" % exc, "#b00020")
+
+        self.app.bg.submit(lambda: HOME.refresh_teachers(timeout=3.0),
+                           on_done=done, on_error=failed)
+
+    def _apply_teachers(self, result):
+        """把新扫描结果同步给首页卡片与已建页面（高级页/其他页的教师机输入框）。"""
+        home = self.app.built_page("home")
+        if home is not None:
+            home._fill("teachers", result)
+            return
+        self.sync_info()
+        for page in self.app.built_tabs():
+            hook = getattr(page, "on_teachers_refreshed", None)
+            if callable(hook):
+                try:
+                    hook(result)
+                except Exception:        # noqa: BLE001 - 页面钩子失败不影响刷新
+                    pass
 
     # -------------------------------------------------------------- 顶部摘要
     def sync_info(self):

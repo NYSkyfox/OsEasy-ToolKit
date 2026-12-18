@@ -34,24 +34,28 @@ def run(app):
     assert count_text.endswith("台"), count_text
     assert count_text != "读取中…", count_text
 
-    # ⑥ 扫描：打桩成「听到 2 台」，点按钮后标签要跟着变（不真的绑 7777）
+    # ⑥ 首页不再放独立扫描按钮；改由顶部「刷新教师机列表」清缓存重扫并更新卡片
     from oseasy_toolkit.features.home import status as st
+    assert not hasattr(home, "btn_scan"), "首页顶部不该再有独立获取教师机按钮"
+    bar = getattr(app, "globalbar", None)
+    assert bar is not None and hasattr(bar, "btn_teachers"), "顶部栏缺少「刷新教师机列表」按钮"
+    assert bar.btn_teachers.cget("text") == "刷新教师机列表", bar.btn_teachers.cget("text")
     original = st.teachers_of
     st.teachers_of = lambda **kw: {"count": 2, "ips": ["10.13.0.57", "10.13.0.58"],
                                    "channels": [2], "masks": [4], "reason": "ok",
                                    "text": "2 台教师机", "at": 1.0, "error": ""}
     try:
-        home.scan_teachers()
+        bar.refresh_teachers()
         assert pump_until(app, lambda: home._labels[("teacher", "count")]
                           .cget("text") == "2 台"), \
             home._labels[("teacher", "count")].cget("text")
+        assert pump_until(app, lambda: bar.btn_teachers.cget("text") == "刷新教师机列表")
         assert "10.13.0.57" in home._labels[("teacher", "ips")].cget("text")
         # 「听到的频道」显示频道号 2（掩码 4 在括号里），不是把掩码当频道念
         chans = home._labels[("teacher", "channels")].cget("text")
         assert chans.startswith("2"), chans
         assert "掩码 4" in chans, chans
         # 顶部栏读同一份缓存：本机地址、当前教师机、频道一起显示（1.43.0）
-        bar = getattr(app, "globalbar", None)
         if bar is not None:
             assert getattr(bar, "btn_admin", None) is not None, "左上角缺提权按钮"
             bar.sync_info()

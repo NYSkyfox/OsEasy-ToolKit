@@ -41,7 +41,10 @@ class AdvancedTab(ttk.Frame):
         # ---------------- 目标
         target = ttk.LabelFrame(left, text="目标", padding=6)
         target.grid(row=0, column=0, sticky="we")
-        self.picker = TeacherIpPicker(target, app, on_log=self._log)
+        # 教师机 IP 启动时已扫描进缓存：这里只自动读取，不重复监听 7777；
+        # 需要刷新时用顶部的「刷新教师机列表」。
+        self.picker = TeacherIpPicker(target, app, on_log=self._log,
+                                      show_find=False)
         self.picker.grid(row=0, column=0, sticky="we")
 
         port_row = ttk.Frame(target)
@@ -141,13 +144,20 @@ class AdvancedTab(ttk.Frame):
         self.columnconfigure(1, weight=1)
         self.rowconfigure(0, weight=1)
 
-        self.log.log("就绪。目标 IP 可以手填，也可以点「自动获取」听 7777 广播。", "info")
+        self.log.log("就绪。目标 IP 自动读取启动时缓存的教师机，可在顶部点「刷新教师机列表」更新，也可以手填。", "info")
 
     # ------------------------------------------------------------ 日志
     def _log(self, text, tag="info"):
         try:
             self.log.log(text, tag)
         except tk.TclError:
+            pass
+
+    def on_teachers_refreshed(self, result=None):
+        """顶部刷新教师机列表完成后，把新 IP 同步到本页输入框。"""
+        try:
+            self.picker.refresh_from_cache(result, announce=True)
+        except Exception:            # noqa: BLE001 - 页面刷新失败不影响顶部按钮
             pass
 
     def _save(self, lines):
