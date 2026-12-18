@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生成9003 学生页截图（需 DISPLAY / xvfb-run）。"""
+"""生成「伪学生端」页截图（需 DISPLAY / xvfb-run）。"""
 import os
 import sys
 import time

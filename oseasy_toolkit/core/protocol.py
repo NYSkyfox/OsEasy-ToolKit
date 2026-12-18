@@ -321,16 +321,25 @@ def path_request_payload(path):
     return utf16(path)
 
 
-PATH_RESPONSE_SIZE = 165296
+
+PATH_RESPONSE_SIZE = 0x285B0          # 165296：官方 cmd 88 目录应答体长度
+PATH_RESPONSE_PATH_OFFSET = 0x283A8   # 520 字节 UTF-16LE 当前路径的起始偏移
+PATH_RESPONSE_PATH_BYTES = 0x208      # 520 字节（含结尾 NUL）
 
 
-def path_response_payload(path, head=8):
-    body = struct.pack("<I", head) + utf16(path)
-    if len(body) < PATH_RESPONSE_SIZE:
-        body += b"\x00" * (PATH_RESPONSE_SIZE - len(body))
-    return body[:PATH_RESPONSE_SIZE]
+def path_response_payload(path, head=0):
+    """cmd 88 目录应答体：完整 0x285b0 字节，路径在 0x283a8 偏移处。
 
-
+    目录项数与盘符数默认清零（只提供当前目录，不伪造子项/盘符）；head 仅保留
+    给调试调用方写第一个 u32（目录项数量）。"""
+    body = bytearray(PATH_RESPONSE_SIZE)
+    if head:
+        struct.pack_into("<I", body, 0, int(head))
+    encoded = ((path or "") + "\0").encode("utf-16-le")
+    if len(encoded) > PATH_RESPONSE_PATH_BYTES:
+        encoded = encoded[:PATH_RESPONSE_PATH_BYTES - 2] + b"\0\0"
+    body[PATH_RESPONSE_PATH_OFFSET:PATH_RESPONSE_PATH_OFFSET + len(encoded)] = encoded
+    return bytes(body)
 def student_identity_payload(pc=None, user=None, ip=None, mac=None, seat=10):
     pc = pc or local_hostname()
     user = user or local_user()

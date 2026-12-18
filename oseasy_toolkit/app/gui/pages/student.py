@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""9003 学生页：伪学生客户端（连接 9003 + 9100 文件接收）。"""
+"""伪学生端页：用 9003 协议连接教师端（上报身份、回传缩略图、接收 9100 文件）。"""
 from __future__ import annotations
 
 import os
@@ -25,11 +25,6 @@ def _num(var, cast, default, name):
     except (TypeError, ValueError):
         raise ValueError("%s 需要%s，当前是 %r" % (
             name, "整数" if cast is int else "数字", raw))
-
-
-from oseasy_toolkit.core import protocol as P
-from oseasy_toolkit.features.proto9003 import student as S
-from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
 
 
 class StudentTab(ttk.Frame):
@@ -116,11 +111,12 @@ class StudentTab(ttk.Frame):
 
     # ---- 连接 ----------------------------------------------------------
     def connect(self):
-        if self.app.remote_ask('9003 学生端', 'student --server 127.0.0.1:9003'):
+        if self.app.remote_ask('伪学生端', 'student --server 127.0.0.1:9003'):
             return
         if self.client or self._connecting:
             self.log.log("已连接" if self.client else "正在连接中…", "warn")
             return
+        from oseasy_toolkit.features.preferences import timing
         try:
             opts = S.StudentOptions(
                 server=self.v_server.get().strip(),
@@ -130,6 +126,7 @@ class StudentTab(ttk.Frame):
                 heartbeat=_num(self.v_hb, float, 0, "心跳秒"),
                 jpeg_path=self.v_jpeg.get().strip() or None,
                 allow_exec=bool(self.v_exec.get()),
+                reconnect_ms=timing.get_int("student.reconnect_ms"),
             )
         except ValueError as exc:
             self.log.log("参数错误: %s" % exc, "err")
@@ -217,8 +214,9 @@ class StudentTab(ttk.Frame):
         self.tree.delete(*self.tree.get_children())
         for cmd, count in sorted(seen.items()):
             self.tree.insert("", "end", values=("0x%x" % cmd, P.cmd_name(cmd), count))
-        self.seen.set("策略 %d 帧 / 命令执行 %d 次" % (
-            len(self.client.policies), len(self.client.exec_results)))
+        self.seen.set("策略 %d 帧 / 命令执行 %d 次 / 缩略图 %d 次" % (
+            len(self.client.policies), len(self.client.exec_results),
+            getattr(self.client, "thumb_count", 0)))
 
     # ---- 9100 文件接收 -------------------------------------------------
     def start_receiver(self, retry=True):

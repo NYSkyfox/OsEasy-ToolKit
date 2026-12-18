@@ -25,6 +25,7 @@ from gui._util import (ROOT, SAMPLE, _idx_of, _labels_of, _tkmenu,  # noqa: F401
 def run(app):
     """见模块说明。"""
     tab = app.teacher
+    assert app.nb.tab(2, "text") == "伪学生端", app.nb.tab(2, "text")
     tab.v_listen.set("127.0.0.1:19004")
     tab.v_hs.set(True)
     tab.v_pol.set("clear")

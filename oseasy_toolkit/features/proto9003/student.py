@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import collections
+import json
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -11,11 +13,73 @@ import threading
 import time
 
 from oseasy_toolkit.core import protocol as P
+from oseasy_toolkit.core import ospaths as OSPATHS
 
 # 9100 单条 TLV 记录长度上限（8 MiB）：畸形长度不能把内存拖爆
 MAX_FRAME = 8 << 20
 # 策略帧本地保留条数上限（GUI 只显示条数，不需要无限累积）
 POLICY_KEEP = 200
+#: 教师端缩略图：抓包版本为 64x64 方图（约 1 KB）与抓屏超时
+THUMBNAIL_WIDTH = 64
+THUMBNAIL_QUALITY = 60
+FFMPEG_SHOT_TIMEOUT = 10.0
+
+
+def find_ffmpeg(explicit=None):
+    """找可用的 ffmpeg：显式路径 → OSEASY_FFMPEG → 学生端安装目录 → PATH。"""
+    for path in (explicit, os.environ.get("OSEASY_FFMPEG")):
+        if path and os.path.isfile(path):
+            return path
+    name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+    for base in OSPATHS.DEFAULT_INSTALL_DIRS:
+        candidate = os.path.join(base, name)
+        if os.path.isfile(candidate):
+            return candidate
+    return shutil.which("ffmpeg")
+
+
+def capture_ffmpeg(exe, width=THUMBNAIL_WIDTH, timeout=FFMPEG_SHOT_TIMEOUT):
+    """用 ffmpeg 的 gdigrab 抓一帧桌面并压成 JPEG；失败返回 None。"""
+    if not exe or os.name != "nt":
+        return None
+    cmd = [exe, "-hide_banner", "-loglevel", "error", "-y",
+           "-f", "gdigrab", "-i", "desktop", "-frames:v", "1",
+           "-vf", "scale=%d:%d" % (int(width), int(width)), "-q:v", "9",
+           "-f", "mjpeg", "-"]
+    kwargs = {"stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL,
+              "stdin": subprocess.DEVNULL, "timeout": float(timeout)}
+    if hasattr(subprocess, "CREATE_NO_WINDOW"):
+        kwargs["creationflags"] = 0x08000000
+    try:
+        proc = subprocess.run(cmd, **kwargs)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    data = proc.stdout or b""
+    return data if data[:2] == b"\xff\xd8" else None
+
+
+def capture_pil(width=THUMBNAIL_WIDTH, quality=THUMBNAIL_QUALITY):
+    """无 ffmpeg 时用 Pillow 抓屏缩放成 JPEG；未安装或失败返回 None。"""
+    try:
+        import io
+        from PIL import Image, ImageGrab
+    except Exception:
+        return None
+    try:
+        img = ImageGrab.grab()
+        if img is None:
+            return None
+        if width:
+            new_w = int(width)
+            resampling = getattr(getattr(Image, "Resampling", Image), "BILINEAR",
+                                 Image.BILINEAR)
+            img = img.resize((new_w, new_w), resampling)
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, "JPEG", quality=int(quality))
+        data = buf.getvalue()
+        return data if data[:2] == b"\xff\xd8" else None
+    except Exception:
+        return None
 
 
 class StudentOptions(object):
@@ -23,7 +87,8 @@ class StudentOptions(object):
                  mac=None, seat=10, heartbeat=0.0, jpeg_path=None,
                  allow_exec=False, exec_timeout=30.0, send_identity=True,
                  forward_policy=False, policy_8454=("127.0.0.1", 8454),
-                 file_dir=None, src_ip=None):
+                 file_dir=None, src_ip=None, ffmpeg_path=None,
+                 thumbnail_width=THUMBNAIL_WIDTH, reconnect_ms=0):
         self.server = server
         self.ip = ip or P.local_ip()
         self.user = user or P.local_user()
@@ -41,6 +106,31 @@ class StudentOptions(object):
         #: 本连接绑定的源地址（空 = 系统默认出口）。给一个临时第二 IP 时，教师端会把
         #: 这条会话记在那个 IP 上，本机原本的会话不会被「同 IP 再上线」踢掉
         self.src_ip = (src_ip or "").strip()
+        self.ffmpeg_path = ffmpeg_path
+        self.thumbnail_width = int(thumbnail_width or THUMBNAIL_WIDTH)
+        #: 断开后自动重连的等待毫秒数；0 = 不重连（CLI 默认，GUI 传配置值）
+        self.reconnect_ms = max(0, int(reconnect_ms or 0))
+
+
+def decode_command_json(payload):
+    """解码 cmd 0x0D 的 JSON：抓包版本为 UTF-16LE，也兼容旧版 UTF-8。"""
+    text = None
+    for encoding in ("utf-16-le", "utf-8"):
+        try:
+            decode = payload.decode(encoding)
+        except (UnicodeDecodeError, AttributeError):
+            continue
+        decode = decode.lstrip("\ufeff").strip("\x00")
+        if not decode.strip():
+            continue
+        text = decode
+        break
+    if text is None:
+        raise ValueError("空载荷或无法解码")
+    try:
+        return json.loads(text)
+    except ValueError as exc:
+        raise ValueError("JSON 解析失败: %s" % exc)
 
 
 def run_remote_command(para, timeout=30.0):
@@ -83,9 +173,14 @@ class StudentClient(object):
         # 8454 转发复用同一个 socket（构造时建、stop 时关），不每帧新建
         self._policy_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._thread = None
+        self.thumb_count = 0
+        self._thumb_fail = 0
+        self._ffmpeg = find_ffmpeg(getattr(opts, "ffmpeg_path", None))
+        self._identity_sent = False
+        self._reconnect_delay_s = None
 
     # ---- 连接 ------------------------------------------------------------
-    def start(self):
+    def _open_socket(self):
         host, port = self.opts.server.rsplit(":", 1)
         if self.opts.src_ip:
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -96,12 +191,21 @@ class StudentClient(object):
             except OSError:
                 sock.close()
                 raise
-            self.sock = sock
         else:
-            self.sock = socket.create_connection((host, int(port)), timeout=5.0)
-        self.sock.settimeout(0.5)
+            sock = socket.create_connection((host, int(port)), timeout=5.0)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        except OSError:
+            pass
+        sock.settimeout(0.5)
+        self.sock = sock
+        return sock
+
+    def start(self):
+        self._open_socket()
+        host, port = self.opts.server.rsplit(":", 1)
         self.on_log("connected to %s:%s" % (host, port), "done")
-        self.on_state(connected=True)
+        self.on_state(connected=True, server=self.opts.server)
         self._thread = threading.Thread(target=self._loop, name="student", daemon=True)
         self._thread.start()
         return self
@@ -139,62 +243,124 @@ class StudentClient(object):
 
     # ---- 主循环 ----------------------------------------------------------
     def _loop(self):
-        try:
-            if self.opts.send_identity:
-                self.send(0x06, 0, 0, 0, P.student_identity_payload(
-                    pc=self.opts.pc, user=self.opts.user, ip=self.opts.ip,
-                    mac=self.opts.mac, seat=self.opts.seat))
-                self.send(0x0B, 0, 0, 0, P.utf16("$1234$1244$$$AUTO$"))
-                self.on_log("identity frames sent", "info")
-            buf = b""
-            hb_at = time.time() + self.opts.heartbeat if self.opts.heartbeat > 0 else None
-            while not self.stop_evt.is_set():
-                sock = self.sock
-                if sock is None:
-                    break
-                if hb_at and time.time() >= hb_at:
-                    self.send(0x59, 64, 0, 0)
-                    hb_at = time.time() + self.opts.heartbeat
+        delay = max(0.0, self.opts.reconnect_ms / 1000.0)
+        while not self.stop_evt.is_set():
+            if self.sock is None:
                 try:
-                    chunk = sock.recv(65536)
-                except socket.timeout:
+                    self._open_socket()
+                except OSError as exc:
+                    if self.opts.reconnect_ms <= 0:
+                        self.on_log("重连失败: %s" % exc, "err")
+                        break
+                    self.on_log("重连失败，%.1f 秒后重试: %s" % (delay, exc), "warn")
+                    if self.stop_evt.wait(delay):
+                        break
                     continue
-                except OSError:
-                    break
-                if not chunk:
-                    self.on_log("teacher closed the connection", "err")
-                    break
-                buf += chunk
-                frames, buf = P.parse_frames(buf)
-                if len(buf) > P.MAX_BUFFER:
-                    self.on_log("接收缓冲超过 %d 字节，截断保留尾部" % P.MAX_BUFFER, "warn")
-                    buf = buf[-P.MAX_BUFFER:]
-                for cmd, f1, f2, f3, payload in frames:
-                    self.seen[cmd] = self.seen.get(cmd, 0) + 1
-                    self.on_frame("in", cmd, f1, f2, f3, payload, "teacher")
-                    self._handle(cmd, f1, f2, f3, payload)
-        finally:
-            # 任何退出路径（含身份帧发送异常）都置为断开并关 socket，避免线程静默死亡
-            self.on_state(connected=False)
+                self.on_log("已重新连接 %s" % self.opts.server, "done")
+                self.on_state(connected=True, server=self.opts.server)
+            try:
+                self._session()
+            except Exception as exc:            # noqa: BLE001 - 会话异常不杀重连循环
+                if not self.stop_evt.is_set():
+                    self.on_log("会话异常: %s" % exc, "err")
             self._close_sock()
+            if self.stop_evt.is_set() or self.opts.reconnect_ms <= 0:
+                break
+            self.on_state(connected=False)
+            wait_s = self._reconnect_delay_s if self._reconnect_delay_s else delay
+            self._reconnect_delay_s = None
+            self.on_log("连接断开，%.1f 秒后自动重连…" % wait_s, "warn")
+            if self.stop_evt.wait(wait_s):
+                break
+        self.on_state(connected=False)
+        self._close_sock()
+
+    def _send_identity(self):
+        identity = P.student_identity_payload(
+            pc=self.opts.pc, user=self.opts.user, ip=self.opts.ip,
+            mac=self.opts.mac, seat=self.opts.seat)
+        self.send(0x06, 0, 0, len(identity), identity)
+        self._identity_sent = True
+        self.on_log("identity frame sent", "info")
+
+    def _session(self):
+        # 官方流程：教师下发 cmd 0x5C 后学生才回 cmd 0x06；旧伪教师不发 0x5C 时
+        # 短暂等待后兜底发送一次，兼容两种实现。
+        self._identity_sent = not self.opts.send_identity
+        identity_due = time.time() + 0.8
+        if self.opts.heartbeat > 0:
+            self.on_log("官方学生端无应用层心跳（cmd 0x59 是教师缩略图请求），忽略心跳设置",
+                        "warn")
+        buf = b""
+        while not self.stop_evt.is_set():
+            sock = self.sock
+            if sock is None:
+                break
+            if not self._identity_sent and time.time() >= identity_due:
+                self._send_identity()
+            try:
+                chunk = sock.recv(65536)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            if not chunk:
+                self.on_log("teacher closed the connection", "err")
+                break
+            buf += chunk
+            frames, buf = P.parse_frames(buf)
+            if len(buf) > P.MAX_BUFFER:
+                self.on_log("接收缓冲超过 %d 字节，截断保留尾部" % P.MAX_BUFFER, "warn")
+                buf = buf[-P.MAX_BUFFER:]
+            for cmd, f1, f2, f3, payload in frames:
+                self.seen[cmd] = self.seen.get(cmd, 0) + 1
+                self.on_frame("in", cmd, f1, f2, f3, payload, "teacher")
+                self._handle(cmd, f1, f2, f3, payload)
 
     def _handle(self, cmd, f1, f2, f3, payload):
-        if cmd == 0x59:                     # 心跳 -> 上报屏幕 JPEG
-            jpeg = self.screen_jpeg()
+        if cmd == 0x5C:                     # 教师请求身份 -> 回 cmd 0x06
+            if self.opts.send_identity:
+                self._send_identity()
+        elif cmd == 0x56:                   # 教师踢线/告别：0x56 f1=0 后按官方延迟重连
+            if f1 == 0:
+                self._reconnect_delay_s = 3.0
+        elif cmd == 0x0B:                   # 教师请求名单 -> 旧抓包固定应答
+            data = P.utf16("$1234$1244$$$AUTO$")
+            try:
+                self.send(0x0B, 0, 0, len(data), data)
+            except OSError:
+                pass
+        elif cmd == 0x59:                   # 教师请求缩略图 -> cmd 0x2B（f1=边长）
+            if f1 <= 0:
+                self.on_log("收到缩略图请求但 f1<=0，忽略", "warn")
+                return
+            jpeg = self.screen_jpeg(f1)
             if jpeg:
                 try:
-                    self.send(0x2B, 0, 0, len(jpeg), jpeg)
+                    self.send(0x2B, f1, 0, len(jpeg), jpeg)
+                    self.thumb_count += 1
+                    self._thumb_fail = 0
                 except OSError:
                     pass
             else:
-                self.on_log("heartbeat: 无可用屏幕源（安装 PIL 或指定 --jpeg）", "err")
+                self._thumb_fail += 1
+                if self._thumb_fail == 1 or self._thumb_fail % 12 == 0:
+                    self.on_log("缩略图抓取失败：没有可用桌面源（安装 ffmpeg/Pillow，"
+                                 "或指定 JPEG 路径）", "err")
         elif cmd == 0x57:                   # 路径查询 -> 定长响应
+            if f2 != 1:
+                self.on_log("忽略 0x57 目录请求（f2=%s，仅支持 f2=1 目录枚举）" % f2,
+                            "info")
+                return
             try:
-                path = payload.decode("utf-16-le", "replace")
+                path = payload.decode("utf-16-le", "replace").strip("\x00")
             except Exception:
                 path = r"C:\Windows"
+            if not path:
+                path = self.opts.file_dir or r"C:\Windows"
             try:
-                self.send(0x58, 0, 0, 0, P.path_response_payload(path))
+                body = P.path_response_payload(path)
+                self.send(0x58, 0, 0, len(body), body)
             except OSError:
                 pass
         elif cmd == 0x1F4:                  # 策略
@@ -211,31 +377,41 @@ class StudentClient(object):
                 self.on_log("收到 0x0D 远程命令（未启用执行；用 --allow-exec 打开）", "warn")
                 return
             try:
-                obj = __import__("json").loads(payload.decode("utf-8"))
+                obj = decode_command_json(payload)
+                if not isinstance(obj, dict):
+                    raise ValueError("不是 JSON 对象")
                 para = obj.get("Para", "")
                 self.on_log("执行 Para=%r" % para, "warn")
                 r = run_remote_command(para, self.opts.exec_timeout)
                 r["Tag"] = obj.get("Tag")
+                r["Path"] = obj.get("Path")
                 self.exec_results.append(r)
                 self.on_log("rc=%s out=%s" % (r.get("rc"), (r.get("out") or "")[:400]), "info")
+                # 现场抓包：官方对一次 0x0D 回两条 0x0D(UTF-16LE "1") 回执
+                for _ in range(2):
+                    try:
+                        self.send(0x0D, 0, 0, 2, P.utf16("1"))
+                    except OSError:
+                        break
             except Exception as exc:
                 self.on_log("0x0D parse/exec failed: %s" % exc, "err")
 
     # ---- 屏幕源 ----------------------------------------------------------
-    def screen_jpeg(self):
+    def screen_jpeg(self, size=None):
         if self.opts.jpeg_path and os.path.isfile(self.opts.jpeg_path):
-            # 心跳每次都要读：必须 with 打开，否则 Windows 上句柄泄漏还会锁文件
+            # 每次请求都要读：必须 with 打开，否则 Windows 上句柄泄漏还会锁文件
             with open(self.opts.jpeg_path, "rb") as fh:
                 return fh.read()
         try:
-            from PIL import ImageGrab
-            import io
-            img = ImageGrab.grab()
-            buf = io.BytesIO()
-            img.convert("RGB").save(buf, "JPEG", quality=60)
-            return buf.getvalue()
-        except Exception:
-            return None
+            width = int(size or self.opts.thumbnail_width or THUMBNAIL_WIDTH)
+        except (TypeError, ValueError):
+            width = THUMBNAIL_WIDTH
+        width = max(16, min(512, width))
+        if self._ffmpeg:
+            data = capture_ffmpeg(self._ffmpeg, width)
+            if data:
+                return data
+        return capture_pil(width)
 
 
 # --------------------------------------------------------------------------
