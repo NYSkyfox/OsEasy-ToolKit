@@ -139,6 +139,7 @@ def main():
     check("高级-临时源地址(DHCP共存/恢复)", test_crash_source_dhcp_coexistence)
     check("高级-崩溃源 IP 参数", test_crash_src_ip_option)
     check("教师机 IP 发现(7777)", test_teacher_finder)
+    check("教师机多频道广播(掩码交集)", test_teacher_channel_intersection)
     check("解锁-键盘驱动与循环", test_unlock_driver_and_engine)
     check("其他-广播画面直连(收流/重组/TS)", test_livecast_protocol)
     check("其他-播放器命令与起停", test_player_module)

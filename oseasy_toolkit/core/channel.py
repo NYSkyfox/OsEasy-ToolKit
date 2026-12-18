@@ -61,6 +61,23 @@ def channel_of(mask):
     return found[0] if len(found) == 1 else None
 
 
+def intersects(mask, expected):
+    """广播掩码与本机掩码是否有交集（多选频道时教师端发的是按位或）。
+
+    教师机同时勾选频道 1、2 时 `channel=6`（2|4），本机频道 1（掩码 2）或频道 2
+    （掩码 4）都应命中；频道 3（掩码 8）不命中。expected 为 None 时不过滤。
+    无法换算成整数时保守返回 True（与旧行为一致，不因坏字段丢掉广播）。
+    """
+    if expected is None:
+        return True
+    if isinstance(mask, bool) or isinstance(expected, bool):
+        return True
+    try:
+        return bool(int(mask) & int(expected))
+    except (TypeError, ValueError):
+        return True
+
+
 def describe(mask, with_mask=True):
     """掩码 -> 给人看的文本：默认 `频道 2（掩码 4）`。
 
@@ -105,4 +122,4 @@ def parse_channel(text):
 
 
 __all__ = ["CHANNEL_MIN", "CHANNEL_OFFICIAL_MIN", "CHANNEL_MAX", "mask_of",
-           "channels_of", "channel_of", "describe", "parse_channel"]
+           "channels_of", "channel_of", "intersects", "describe", "parse_channel"]

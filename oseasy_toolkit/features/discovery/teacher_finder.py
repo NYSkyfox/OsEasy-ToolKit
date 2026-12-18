@@ -87,7 +87,8 @@ def parse_teacherip(data, expected_channel=None):
     """解析一条 7777 报文；不是 teacherip 或频道不匹配时返回 None。
 
     expected_channel 是**掩码值**（core.conf 里 /channel/N/ 对应 1<<N）。
-    报文里没有 channel 字段时不过滤。
+    报文里没有 channel 字段时不过滤。教师机勾选多个频道时报文 channel 是
+    这些频道的掩码按位或（频道 1+2 -> 6），只要与本机掩码有交集就算匹配。
 
     返回里的 `channel` 是报文原值（掩码），`channel_no` 是换算出的频道号
     （掩码不是单一一位时给 None），`channel_text` 是可直接显示的文本 ——
@@ -114,10 +115,7 @@ def parse_teacherip(data, expected_channel=None):
     channel = obj.get("channel")
     matched = True
     if expected_channel is not None and channel is not None:
-        try:
-            matched = int(channel) == int(expected_channel)
-        except (TypeError, ValueError):
-            matched = True
+        matched = CHANNEL.intersects(channel, expected_channel)
     if not matched:
         return None
     return {"teacher_ip": tip.strip(),
@@ -302,7 +300,7 @@ def resolve_channel(mode="auto", manual=None, student_dir=None):
     if mode == "channel":
         channel = CHANNEL.parse_channel(manual)
         mask = CHANNEL.mask_of(channel)
-        return mask, "只接受频道 %d（掩码 %d）的广播（手动指定）" % (channel, mask)
+        return mask, "只接受包含频道 %d（掩码 %d）的广播（手动指定）" % (channel, mask)
     if mode == "mask":
         try:
             value = int(manual)
@@ -310,10 +308,10 @@ def resolve_channel(mode="auto", manual=None, student_dir=None):
             raise ValueError("频道掩码必须是整数（如 8 对应频道 3）")
         if value <= 0:
             raise ValueError("频道掩码必须大于 0")
-        return value, "只接受掩码 %d 的广播（%s，手动指定）" % (
+        return value, "只接受包含掩码 %d 的广播（%s，手动指定）" % (
             value, CHANNEL.describe(value, with_mask=False))
     found = read_channel(student_dir)
     if found is None:
         return None, "没读到 core.conf，不按频道过滤"
-    return found["mask"], "本机频道 %d（掩码 %d），只接受它的广播" % (
+    return found["mask"], "本机频道 %d（掩码 %d），只接受包含它的广播" % (
         found["n"], found["mask"])
