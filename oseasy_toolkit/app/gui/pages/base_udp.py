@@ -145,9 +145,11 @@ class UdpBatchTab(ttk.Frame):
         # 中列是干活的地方（预设组合 + 参数 + 报文正文）。原来只有中/右两列各
         # weight=1，而实际宽度由内容请求宽度决定：17 行命令表把左列顶宽，中列
         # 就只剩一条（参数说明被反复折行）。现在中列拿最大权重。
-        self.columnconfigure(0, weight=2)
-        self.columnconfigure(1, weight=3)
-        self.columnconfigure(2, weight=2)
+        # 三列必须放在同一个 uniform 组：否则切换命令时中列表单的请求宽度会变，
+        # grid 会按 2:3:2 重新分配整页宽度，中列就在每次勾选时左右跳（1.46.2）。
+        self.columnconfigure(0, weight=2, uniform="udp")
+        self.columnconfigure(1, weight=3, uniform="udp")
+        self.columnconfigure(2, weight=2, uniform="udp")
         self._select_cmd(self.catalog.COMMANDS[0]["type"])
         self._update_batch_hint()
 

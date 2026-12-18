@@ -308,6 +308,30 @@ def run(app):
     app.mmpc._select_cmd("desktop-type")
     pump(app, 0.05)
 
+    # 9030 / 8045：切换左侧命令时中列宽度必须稳定（三列共用 uniform 组）
+    app.nb.select(app.mmpc)
+    pump(app, 0.1)
+    _mid_widths = []
+    for _cmd in app.mmpc.pane.catalog.COMMANDS:
+        app.mmpc._select_cmd(_cmd["type"])
+        pump(app, 0.02)
+        _mid_widths.append(app.mmpc.form_holder.master.winfo_width())
+    assert len(set(_mid_widths)) == 1, _mid_widths
+    app.mmpc._select_cmd("desktop-type")
+    pump(app, 0.05)
+
+    app.nb.select(app.liss)
+    pump(app, 0.1)
+    _mid_widths_8045 = []
+    for _cmd in app.liss.catalog.COMMANDS:
+        app.liss._select_cmd(_cmd["type"])
+        pump(app, 0.02)
+        _mid_widths_8045.append(app.liss.form_holder.master.winfo_width())
+    assert len(set(_mid_widths_8045)) == 1, _mid_widths_8045
+    app.liss._select_cmd(app.liss.catalog.COMMANDS[0]["type"])
+    app.nb.select(app.mmpc)
+    pump(app, 0.05)
+
     # 单行输入框拖选越界：自动滚动必须是连续的
     # （ttk 原生是拖出边界先僵 300ms、之后每 100ms 才滚 2 个字符）
     app.nb.select(app.mmpc)          # 控件必须已映射，合成事件才会送达
