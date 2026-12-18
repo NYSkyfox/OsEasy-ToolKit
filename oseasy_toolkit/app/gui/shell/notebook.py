@@ -8,7 +8,6 @@
 """
 from __future__ import annotations
 
-import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.app.gui.constants import TAB_SPECS
@@ -59,12 +58,17 @@ def build_tabs(app):
     app.nb = nb
     pending = {}
     for attr, cls_name, title in TAB_SPECS:
-        # 占位页是空的：普通 tk.Frame 的创建+挂载比 ttk.Frame 便宜一半以上
-        holder = tk.Frame(nb)
+        # 占位页用主题 Frame：万一没走预构建路径，背景也与 ttk 页面一致，
+        # 不会再先闪一块白色/异色空页（1.46.9）。
+        holder = ttk.Frame(nb)
         nb.add(holder, text=title)
         pending[attr] = (cls_name, title, holder)
     app._tab_pending = pending
     app._tab_built = []
+    # 在 Notebook 类绑定改变选中页之前先建好目标页：页面一开始就是完整控件，
+    # 不会出现「先显示空白占位页、再把控件逐个画出来」的一闪。
+    nb.bind("<ButtonPress-1>",
+            lambda event: app.prefetch_tab_at(event.x, event.y), add="+")
     nb.bind("<<NotebookTabChanged>>",
             lambda _event: app.materialize_visible(), add="+")
     from oseasy_toolkit.app.startup import get as _startup_log

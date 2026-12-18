@@ -9,7 +9,8 @@ from oseasy_toolkit.app.gui import style
 from oseasy_toolkit.app.gui.common.widgets import (Background,
                                                    install_context_menus,
                                                    install_entry_drag_scroll)
-from oseasy_toolkit.app.gui.constants import MIN_SIZE, TAB_ATTRS, TITLE, WINDOW_SIZE
+from oseasy_toolkit.app.gui.constants import (MIN_SIZE, TAB_ATTRS, TAB_SPECS,
+                                               TITLE, WINDOW_SIZE)
 from oseasy_toolkit.app.gui.shell import (actions, hints, menu, notebook, shutdown,
                                        statusbar)
 from oseasy_toolkit.app.gui.shell.watchdog import GrabWatchdog
@@ -118,6 +119,10 @@ class ToolKitApp(tk.Tk):
             pending[attr] = item
             raise
         self.nb.insert(index, page, text=title)
+        # 先切到真页再移除占位页：反过来的话 Forget 会让 Notebook 自动选中相邻
+        # 页签，短暂多出一帧不该显示的内容（1.46.9）。
+        if was_selected:
+            self.nb.select(page)
         self.nb.forget(holder)
         holder.destroy()
         # 按需建页：点开一页的代价也写进控制台，看得见才谈得上优化
@@ -125,9 +130,21 @@ class ToolKitApp(tk.Tk):
                             time.perf_counter() - started, indent=1)
         setattr(self, attr, page)
         self.__dict__.setdefault("_tab_built", []).append(page)
-        if was_selected:
-            self.nb.select(page)
         return page
+
+    def prefetch_tab_at(self, x, y):
+        """鼠标按下页签时先把目标页建好（仍不改变选中页），避免选中后白屏。"""
+        pending = self.__dict__.get("_tab_pending") or {}
+        try:
+            index = self.nb.index("@%d,%d" % (int(x), int(y)))
+        except (tk.TclError, ValueError):
+            return None
+        if index < 0 or index >= len(TAB_SPECS):
+            return None
+        attr = TAB_SPECS[index][0]
+        if attr in pending:
+            return self.materialize(attr)
+        return self.built_page(attr)
 
     def materialize_visible(self):
         """用户点到哪个占位页，就把那一页建出来。"""

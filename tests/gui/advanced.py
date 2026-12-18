@@ -79,5 +79,15 @@ def run(app):
     # 教师机 IP 控件可被其他页面复用：取值/赋值对称
     _adv.picker.set_ip("10.1.2.3")
     assert _adv.picker.get() == "10.1.2.3"
+    # 折叠说明：内容合并为单个标签，展开/收起一次重绘（避免多控件依次映射的闪动）
+    assert _adv.why.body.winfo_class() == "TLabel"
+    assert _adv.why.body.winfo_manager() == "", "说明默认应收起"
+    _adv.why.open()
+    pump(app, 0.05)
+    assert _adv.why.body.winfo_manager() == "grid", "展开后内容应显示"
+    assert "\n" in _adv.why.body.cget("text"), "多条说明应合并到一个标签"
+    _adv.why.close()
+    pump(app, 0.05)
+    assert _adv.why.body.winfo_manager() == "", "收起后内容应隐藏"
     # 抓包页的组播设置项存在（listen 要 join 才收得到 229.x）
     assert hasattr(app.capture, "v_groups"), "抓包页缺少组播组设置"

@@ -18,6 +18,9 @@ def run(app):
         # 首页要做的是「读一堆状态」，但构造函数里必须**零 I/O**：
         # 还没跑事件循环（after_idle 尚未执行）时，取值表就该是空的。
         assert fresh.home._values == {}, list(fresh.home._values)
+        # 这个测试实例只验证按需建页，不让它启动首页后台首扫：否则它的结果
+        # 会在后续场景里写回同一份全局教师机缓存，造成随机覆盖。
+        fresh.home.refresh = lambda *a, **kw: None
         fresh.update_idletasks()
         attrs = [spec[0] for spec in TAB_SPECS]
         titles = [spec[2] for spec in TAB_SPECS]
@@ -35,6 +38,30 @@ def run(app):
         assert fresh.built_page("mount") is mount
         assert fresh.nb.index(mount) == attrs.index("mount")
         assert len(fresh.built_tabs()) == 2
+        # ④.5 页签按下前预构建：命中坐标即先把目标页建好，且不改变当前选中页；
+        # 占位页必须是主题 ttk.Frame（背景与页面一致，不再白屏一闪）
+        for _attr, (_cls, _title, _holder) in fresh._tab_pending.items():
+            assert _holder.winfo_class() == "TFrame", ("%s" % _attr,
+                                                       _holder.winfo_class())
+
+        def _tab_x(index):
+            for _x in range(0, 1400, 2):
+                try:
+                    if fresh.nb.index("@%d,%d" % (_x, 10)) == index:
+                        return _x
+                except Exception:
+                    continue
+            return None
+
+        _arp_index = attrs.index("advanced")
+        _x = _tab_x(_arp_index)
+        assert _x is not None, "找不到 advanced 页签坐标"
+        _before = len(fresh.built_tabs())
+        _page = fresh.prefetch_tab_at(_x, 10)
+        assert _page is not None and fresh.built_page("advanced") is _page
+        assert len(fresh.built_tabs()) == _before + 1, fresh.built_tabs()
+        assert fresh.nb.select() == str(fresh.home), "预构建不该改变选中页"
+
         # ⑤ 点开占位页也会建（<<NotebookTabChanged>> 那条路径）
         fresh.nb.select(attrs.index("unlock"))
         fresh.materialize_visible()
