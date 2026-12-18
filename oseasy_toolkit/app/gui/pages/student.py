@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""伪学生端页：用 9003 协议连接教师端（上报身份、回传缩略图、接收 9100 文件）。"""
+"""伪学生端页：按本机频道自动复用教师机缓存并建立 9003 连接。
+
+页面默认不要求填写教师机 IP、用户名、心跳等参数：启动时首页已经扫描过 7777 广播并
+按本机频道缓存了教师机地址，本页只读缓存并以「连接教师端」一键连接。教师机地址在
+「高级设置」里保留手动指定入口，身份参数自动取本机系统信息（机器名/用户/IP/MAC）。
+"""
 from __future__ import annotations
 
 import os
@@ -7,16 +12,17 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.core import protocol as P
+from oseasy_toolkit.features.preferences import timing
 from oseasy_toolkit.features.proto9003 import student as S
-from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.app.gui.common.interval import IntervalField
+from oseasy_toolkit.app.gui.common.widgets import LogPanel
+
+#: 9003 教师端默认端口（可在手动指定时写成 IP:端口）
+TEACHER_PORT = 9003
 
 
 def _num(var, cast, default, name):
-    """安全解析数字输入：空串取默认值，非法输入抛 ValueError（带中文说明）。
-
-    R16：原来 float()/int() 裸解析，输错一个字符就抛 ValueError，Tk 只在控制台留
-    traceback，用户点「启动 / 连接」毫无反应。现在统一报错到日志。
-    """
+    """安全解析数字输入：空串取默认值，非法输入抛 ValueError（带中文说明）。"""
     raw = (var.get() or "").strip()
     if not raw:
         return default
@@ -27,6 +33,30 @@ def _num(var, cast, default, name):
             name, "整数" if cast is int else "数字", raw))
 
 
+def _normalize_server(text, default_port=TEACHER_PORT):
+    """把「IP」或「IP:端口」规范成 StudentOptions 需要的 host:port。"""
+    raw = (text or "").strip()
+    if not raw:
+        raise ValueError("手动指定的教师机地址为空")
+    host, port = raw, int(default_port)
+    if raw.count(":") == 1:
+        host, port_text = raw.rsplit(":", 1)
+        try:
+            port = int(port_text)
+        except ValueError:
+            raise ValueError("教师机端口需要 1–65535 的整数")
+    elif raw.count(":") > 1:
+        raise ValueError("教师机地址请填写 IPv4 或 IPv4:端口")
+    if not 1 <= port <= 65535:
+        raise ValueError("教师机端口需要 1–65535 的整数")
+    host = host.strip()
+    parts = host.split(".")
+    if len(parts) != 4 or any(not one.isdigit() or not 0 <= int(one) <= 255
+                              for one in parts):
+        raise ValueError("教师机地址不是合法的 IPv4：%r" % host)
+    return "%s:%d" % (host, port)
+
+
 class StudentTab(ttk.Frame):
     def __init__(self, parent, app):
         ttk.Frame.__init__(self, parent, padding=6)
@@ -35,101 +65,250 @@ class StudentTab(ttk.Frame):
         self.receiver = None
         self._connecting = False
         self._refresh_pending = False
+        self._auto_server = ""
+        self._auto_info = {}
         self._build()
+        self.refresh_auto()
 
+    # ================================================================ 构建
     def _build(self):
-        left = ttk.LabelFrame(self, text="连接", padding=6)
-        left.grid(row=0, column=0, sticky="nsw", padx=(0, 6))
-        self.v_server = tk.StringVar(value="127.0.0.1:9003")
-        self.v_ip = tk.StringVar(value=P.local_ip())
-        self.v_user = tk.StringVar(value=P.local_user())
+        self.columnconfigure(0, weight=0)
+        self.columnconfigure(1, weight=1)
+        self.rowconfigure(0, weight=1)
+
+        # 本机身份参数由系统自动提供，不在主界面要求手填；仍保留变量供测试/截图注入。
         self.v_pc = tk.StringVar(value=P.local_hostname())
+        self.v_user = tk.StringVar(value=P.local_user())
+        self.v_ip = tk.StringVar(value=P.local_ip())
         self.v_mac = tk.StringVar(value=P.local_mac())
         self.v_seat = tk.StringVar(value="10")
-        self.v_hb = tk.StringVar(value="0")
         self.v_jpeg = tk.StringVar(value="")
-        for i, (label, var) in enumerate([("服务器", self.v_server), ("IP", self.v_ip),
-                                          ("用户", self.v_user), ("机器名", self.v_pc),
-                                          ("MAC", self.v_mac), ("座位", self.v_seat),
-                                          ("心跳秒(0=关)", self.v_hb), ("JPEG 路径", self.v_jpeg)]):
-            labeled_entry(left, label, var, width=22, row=i)
-        ttk.Button(left, text="浏览…", command=self._pick_jpeg).grid(row=7, column=2, padx=4)
+        self.v_rxdir = tk.StringVar(value=os.path.abspath("received"))
         self.v_exec = tk.BooleanVar(value=False)
-        ttk.Checkbutton(left, text="允许执行 0x0D 命令（危险）", variable=self.v_exec).grid(
-            row=8, column=0, columnspan=3, sticky="w", pady=2)
-        btns = ttk.Frame(left)
-        btns.grid(row=9, column=0, columnspan=3, sticky="we", pady=4)
-        self.btn_connect = ttk.Button(btns, text="连接", command=self.connect)
+        self.v_manual = tk.BooleanVar(value=False)
+        self.v_manual_target = tk.StringVar(value="")
+        self.v_adv = tk.BooleanVar(value=False)
+
+        left = ttk.Frame(self)
+        left.grid(row=0, column=0, sticky="nsw", padx=(0, 8))
+        left.columnconfigure(0, weight=1)
+
+        # ---- 连接教师机（自动读取缓存） ----
+        conn = ttk.LabelFrame(left, text="连接教师机", padding=10)
+        conn.grid(row=0, column=0, sticky="we")
+        conn.columnconfigure(1, weight=1)
+        ttk.Label(conn, text="本机频道").grid(row=0, column=0, sticky="w", pady=2)
+        self.lbl_channel = ttk.Label(conn, text="-")
+        self.lbl_channel.grid(row=0, column=1, sticky="w", padx=(8, 0), pady=2)
+        ttk.Label(conn, text="教师机").grid(row=1, column=0, sticky="w", pady=2)
+        self.lbl_teacher = ttk.Label(conn, text="-", foreground="#1f4e79")
+        self.lbl_teacher.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=2)
+        ttk.Label(conn, text="自动读取启动时缓存的频道与教师机；未发现时点顶部「刷新教师机列表」。",
+                  foreground="#666666", wraplength=320, justify="left").grid(
+            row=2, column=0, columnspan=2, sticky="w", pady=(4, 4))
+        self.chk_manual = ttk.Checkbutton(conn, text="手动指定教师机",
+                                          variable=self.v_manual,
+                                          command=self._sync_manual)
+        self.chk_manual.grid(row=3, column=0, columnspan=2, sticky="w")
+        self.row_manual = ttk.Frame(conn)
+        self.row_manual.grid(row=4, column=0, columnspan=2, sticky="we", pady=(4, 0))
+        ttk.Label(self.row_manual, text="教师机地址").pack(side="left")
+        self.e_manual = ttk.Entry(self.row_manual, textvariable=self.v_manual_target,
+                                  width=20)
+        self.e_manual.pack(side="left", fill="x", expand=True, padx=(6, 0))
+        self.row_manual.grid_remove()
+
+        btns = ttk.Frame(conn)
+        btns.grid(row=5, column=0, columnspan=2, sticky="we", pady=(10, 0))
+        self.btn_connect = ttk.Button(btns, text="连接教师端", command=self.connect)
         self.btn_connect.pack(side="left")
         self.btn_disconnect = ttk.Button(btns, text="断开", command=self.disconnect,
                                          state="disabled")
-        self.btn_disconnect.pack(side="left", padx=4)
-        self.lbl_state = ttk.Label(left, text="未连接", foreground="#666666")
-        self.lbl_state.grid(row=10, column=0, columnspan=3, sticky="w")
-        self.v_rxdir = tk.StringVar(value=os.path.abspath("received"))
-        ttk.Label(left, text="9100 接收目录").grid(row=11, column=0, sticky="w")
-        ttk.Entry(left, textvariable=self.v_rxdir, width=22).grid(row=11, column=1, columnspan=2, sticky="we")
-        # R17：启动/停止成对出现，否则 9100 被占住后只能重启程序
-        rx_bar = ttk.Frame(left)
-        rx_bar.grid(row=12, column=0, columnspan=3, sticky="we", pady=2)
+        self.btn_disconnect.pack(side="left", padx=(6, 0))
+        self.lbl_state = ttk.Label(conn, text="● 未连接", foreground="#666666")
+        self.lbl_state.grid(row=6, column=0, columnspan=2, sticky="w", pady=(8, 0))
+
+        # ---- 本机身份（只读） ----
+        ident = ttk.LabelFrame(left, text="本机身份", padding=10)
+        ident.grid(row=1, column=0, sticky="we", pady=(8, 0))
+        ident.columnconfigure(1, weight=1)
+        for idx, (title, var) in enumerate((("机器名", self.v_pc),
+                                            ("用户", self.v_user),
+                                            ("IP", self.v_ip),
+                                            ("MAC", self.v_mac),
+                                            ("座位", self.v_seat))):
+            ttk.Label(ident, text=title).grid(row=idx, column=0, sticky="w", pady=2)
+            ttk.Label(ident, textvariable=var).grid(row=idx, column=1, sticky="w",
+                                                    padx=(8, 0), pady=2)
+        ttk.Label(ident, text="自动读取本机系统信息，无需手动填写。",
+                  foreground="#666666").grid(row=5, column=0, columnspan=2,
+                                              sticky="w", pady=(4, 0))
+
+        # ---- 高级设置（默认收起） ----
+        self.chk_adv = ttk.Checkbutton(left, text="高级设置", variable=self.v_adv,
+                                       command=self._sync_adv)
+        self.chk_adv.grid(row=2, column=0, sticky="w", pady=(8, 0))
+        self.adv = ttk.Frame(left)
+        self.adv.grid(row=3, column=0, sticky="we", pady=(4, 0))
+        self.adv.columnconfigure(1, weight=1)
+        ttk.Label(self.adv, text="座位").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Entry(self.adv, textvariable=self.v_seat, width=6).grid(
+            row=0, column=1, sticky="w", padx=(8, 0), pady=2)
+        ttk.Label(self.adv, text="固定缩略图 JPEG").grid(row=1, column=0, sticky="w", pady=2)
+        self.e_jpeg = ttk.Entry(self.adv, textvariable=self.v_jpeg, width=20)
+        self.e_jpeg.grid(row=1, column=1, sticky="we", padx=(8, 0), pady=2)
+        self.btn_jpeg = ttk.Button(self.adv, text="浏览…", command=self._pick_jpeg)
+        self.btn_jpeg.grid(row=1, column=2, padx=(4, 0), pady=2)
+        ttk.Label(self.adv, text="9100 接收目录").grid(row=2, column=0, sticky="w", pady=2)
+        self.e_rxdir = ttk.Entry(self.adv, textvariable=self.v_rxdir, width=20)
+        self.e_rxdir.grid(row=2, column=1, sticky="we", padx=(8, 0), pady=2)
+        self.btn_rxdir = ttk.Button(self.adv, text="选择目录…", command=self._pick_rxdir)
+        self.btn_rxdir.grid(row=2, column=2, padx=(4, 0), pady=2)
+        self.interval = IntervalField(self.adv, "student.reconnect_ms", label="重连",
+                                      on_error=lambda m: self.log.log(m, "warn"))
+        self.interval.grid(row=3, column=0, columnspan=3, sticky="w", pady=2)
+        ttk.Checkbutton(self.adv, text="允许执行 0x0D 命令（危险）",
+                        variable=self.v_exec).grid(row=4, column=0, columnspan=3,
+                                                   sticky="w", pady=2)
+        rx_bar = ttk.Frame(self.adv)
+        rx_bar.grid(row=5, column=0, columnspan=3, sticky="we", pady=2)
         self.btn_rx_start = ttk.Button(rx_bar, text="启动文件接收", command=self.start_receiver)
         self.btn_rx_start.pack(side="left")
         self.btn_rx_stop = ttk.Button(rx_bar, text="停止接收", command=self.stop_receiver,
                                       state="disabled")
-        self.btn_rx_stop.pack(side="left", padx=4)
-        # 自动重连的等待时间：就摆在接收按钮旁边
-        from oseasy_toolkit.app.gui.common.interval import IntervalField
-        IntervalField(rx_bar, "student.reconnect_ms", label="重连",
-                      on_error=lambda m: self.log.log(m, "warn")).pack(side="left", padx=(8, 0))
+        self.btn_rx_stop.pack(side="left", padx=(4, 0))
+        self.adv.grid_remove()
 
-        mid = ttk.LabelFrame(self, text="状态", padding=6)
-        mid.grid(row=0, column=1, sticky="nsew", padx=(0, 6))
-        self.seen = tk.StringVar(value="")
-        ttk.Label(mid, text="已收命令").pack(anchor="w")
-        self.tree = ttk.Treeview(mid, columns=("cmd", "name", "count"), show="headings", height=12)
-        for col, w in (("cmd", 70), ("name", 240), ("count", 60)):
-            self.tree.heading(col, text=col)
-            self.tree.column(col, width=w, anchor="w")
-        self.tree.pack(fill="both", expand=True, pady=4)
-        ttk.Label(mid, textvariable=self.seen, foreground="#1f4e79").pack(anchor="w")
-
-        right = ttk.LabelFrame(self, text="日志", padding=4)
-        right.grid(row=0, column=2, sticky="nsew")
-        self.log = LogPanel(right)
+        # ---- 右侧：运行摘要 + 已收命令 + 日志 ----
+        right = ttk.Frame(self)
+        right.grid(row=0, column=1, sticky="nsew")
+        right.columnconfigure(0, weight=1)
+        right.rowconfigure(1, weight=1)
+        summary = ttk.LabelFrame(right, text="运行摘要", padding=8)
+        summary.grid(row=0, column=0, sticky="we", pady=(0, 6))
+        self.seen = tk.StringVar(value="策略 0 帧 / 命令执行 0 次 / 缩略图 0 次")
+        ttk.Label(summary, textvariable=self.seen, foreground="#1f4e79").pack(
+            side="left")
+        panes = ttk.Frame(right)
+        panes.grid(row=1, column=0, sticky="nsew")
+        panes.rowconfigure(0, weight=1)
+        panes.columnconfigure(0, weight=1, uniform="student")
+        panes.columnconfigure(1, weight=1, uniform="student")
+        mid = ttk.LabelFrame(panes, text="已收命令", padding=6)
+        mid.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
+        self.tree = ttk.Treeview(mid, columns=("cmd", "name", "count"),
+                                 show="headings", height=16)
+        for col, title, width in (("cmd", "命令", 80), ("name", "名称", 230),
+                                  ("count", "次数", 70)):
+            self.tree.heading(col, text=title)
+            self.tree.column(col, width=width, anchor="w")
+        self.tree.pack(fill="both", expand=True)
+        right_log = ttk.LabelFrame(panes, text="日志", padding=4)
+        right_log.grid(row=0, column=1, sticky="nsew", padx=(4, 0))
+        self.log = LogPanel(right_log)
         self.log.pack(fill="both", expand=True)
-        ttk.Button(right, text="清空", command=self.log.clear).pack(anchor="e", pady=2)
+        bar = ttk.Frame(right_log)
+        bar.pack(fill="x", pady=(2, 0))
+        ttk.Button(bar, text="清空", command=self.log.clear).pack(side="right")
 
-        self.rowconfigure(0, weight=1)
-        # 状态表（已收命令）比日志重要：原来只有日志列拉伸，空日志占了 40% 宽度
-        self.columnconfigure(1, weight=2)
-        self.columnconfigure(2, weight=1)
+    # ================================================================ 自动缓存
+    def refresh_auto(self, result=None):
+        """从首页启动扫描缓存读取本机频道与同频道教师机，不触发新的扫描。"""
+        from oseasy_toolkit.features.home import status as HOME
+        try:
+            info = HOME.current_teacher() or {}
+        except Exception as exc:            # noqa: BLE001 - 缓存异常也不能让页面崩
+            info = {"ip": "", "channel": None, "error": str(exc)}
+        if result and not (info.get("ip") or "").strip():
+            ips = (result.get("ips") or []) if isinstance(result, dict) else []
+            if ips:
+                info = dict(info, ip=ips[0])
+        self._auto_info = info
+        ip = (info.get("ip") or "").strip()
+        self._auto_server = ("%s:%d" % (ip, TEACHER_PORT)) if ip else ""
+        channel = info.get("channel")
+        chan_text = ("频道 %s" % channel) if channel is not None else \
+            "未读到（可在 OsEasy 配置页设置频道）"
+        try:
+            self.lbl_channel.config(text=chan_text)
+            self.lbl_teacher.config(
+                text=self._auto_server or "未发现",
+                foreground="#1f4e79" if self._auto_server else "#b26a00")
+        except tk.TclError:
+            pass
+        if self.v_manual.get() and not self.v_manual_target.get().strip() and self._auto_server:
+            self.v_manual_target.set(self._auto_server)
+        return self._auto_server
+
+    def on_teachers_refreshed(self, result=None):
+        """首页扫描/顶部刷新教师机列表完成后调用：只刷新显示，不重扫。"""
+        self.refresh_auto(result)
+
+    def _sync_manual(self):
+        if self.v_manual.get():
+            if not self.v_manual_target.get().strip() and self._auto_server:
+                self.v_manual_target.set(self._auto_server)
+            self.row_manual.grid()
+        else:
+            self.row_manual.grid_remove()
+
+    def _sync_adv(self):
+        if self.v_adv.get():
+            self.adv.grid()
+        else:
+            self.adv.grid_remove()
 
     def _pick_jpeg(self):
-        path = filedialog.askopenfilename(filetypes=[("JPEG", "*.jpg *.jpeg"), ("All", "*.*")])
+        path = filedialog.askopenfilename(filetypes=[("JPEG", "*.jpg *.jpeg"),
+                                                     ("All", "*.*")])
         if path:
             self.v_jpeg.set(path)
 
-    # ---- 连接 ----------------------------------------------------------
+    def _pick_rxdir(self):
+        try:
+            path = filedialog.askdirectory(initialdir=self.v_rxdir.get() or ".")
+        except Exception:            # noqa: BLE001 - 对话框失败不影响手动输入
+            path = ""
+        if path:
+            self.v_rxdir.set(path)
+
+    # ================================================================ 连接
+    def _effective_server(self):
+        if self.v_manual.get():
+            return _normalize_server(self.v_manual_target.get())
+        self.refresh_auto()
+        if not self._auto_server:
+            raise ValueError("未从启动缓存获取到同频道教师机：请确认教师端在线/频道，"
+                             "点顶部「刷新教师机列表」，或勾选「手动指定教师机」")
+        return self._auto_server
+
+    def _build_options(self):
+        seat = _num(self.v_seat, int, 10, "座位")
+        if seat < 0:
+            raise ValueError("座位不能为负数")
+        return S.StudentOptions(
+            server=self._effective_server(),
+            ip=self.v_ip.get().strip() or P.local_ip(),
+            user=self.v_user.get().strip() or P.local_user(),
+            pc=self.v_pc.get().strip() or P.local_hostname(),
+            mac=self.v_mac.get().strip() or P.local_mac(),
+            seat=seat,
+            heartbeat=0,
+            jpeg_path=self.v_jpeg.get().strip() or None,
+            allow_exec=bool(self.v_exec.get()),
+            reconnect_ms=timing.get_int("student.reconnect_ms"),
+        )
+
     def connect(self):
-        if self.app.remote_ask('伪学生端', 'student --server 127.0.0.1:9003'):
-            return
         if self.client or self._connecting:
             self.log.log("已连接" if self.client else "正在连接中…", "warn")
             return
-        from oseasy_toolkit.features.preferences import timing
         try:
-            opts = S.StudentOptions(
-                server=self.v_server.get().strip(),
-                ip=self.v_ip.get().strip(), user=self.v_user.get().strip(),
-                pc=self.v_pc.get().strip(), mac=self.v_mac.get().strip(),
-                seat=_num(self.v_seat, int, 10, "座位"),
-                heartbeat=_num(self.v_hb, float, 0, "心跳秒"),
-                jpeg_path=self.v_jpeg.get().strip() or None,
-                allow_exec=bool(self.v_exec.get()),
-                reconnect_ms=timing.get_int("student.reconnect_ms"),
-            )
+            opts = self._build_options()
         except ValueError as exc:
-            self.log.log("参数错误: %s" % exc, "err")
+            self.log.log("无法连接: %s" % exc, "err")
+            return
+        if self.app.remote_ask("伪学生端", "student --server %s" % opts.server):
             return
         client = S.StudentClient(
             opts,
@@ -139,9 +318,9 @@ class StudentTab(ttk.Frame):
         )
         self.client = client
         self._connecting = True
-        # R15：StudentClient.start() 内部 create_connection(timeout=5)，目标不可达时
-        # 主线程会假死 5 秒（Windows 标「未响应」）。改后台线程 + 回主线程切状态。
-        self.lbl_state.config(text="连接中… %s" % opts.server, foreground="#b26a00")
+        self.tree.delete(*self.tree.get_children())
+        self.seen.set("策略 0 帧 / 命令执行 0 次 / 缩略图 0 次")
+        self.lbl_state.config(text="● 连接中… %s" % opts.server, foreground="#b26a00")
         self.btn_connect.config(state="disabled")
         self.btn_disconnect.config(state="normal")
         self.log.log("正在连接 %s …" % opts.server, "info")
@@ -152,7 +331,6 @@ class StudentTab(ttk.Frame):
     def _connected(self, client, opts):
         self._connecting = False
         if self.client is not client:
-            # 连接期间用户点了「断开」：立刻回收这个连接，不再改界面状态
             self.app.bg.submit(client.stop, on_done=lambda _r: None,
                                on_error=lambda e: self.log.log("回收连接失败: %s" % e, "err"))
             return
@@ -169,11 +347,19 @@ class StudentTab(ttk.Frame):
         self.log.log("连接失败: %s" % exc, "err")
 
     def _set_state(self, connected=False, server=None):
-        text = "已连接"
-        if connected and server:
-            text = "已连接 %s" % server
-        self.lbl_state.config(text=text if connected else "已断开",
-                              foreground="#1e7b34" if connected else "#666666")
+        if connected:
+            text = "● 已连接 %s" % server if server else "● 已连接"
+            color = "#1e7b34"
+        elif self._connecting:
+            text, color = "● 连接中…", "#b26a00"
+        elif self.client is not None:
+            text, color = "● 已断开，自动重连中…", "#b26a00"
+        else:
+            text, color = "● 未连接", "#666666"
+        try:
+            self.lbl_state.config(text=text, foreground=color)
+        except tk.TclError:
+            pass
 
     def disconnect(self):
         self._connecting = False
@@ -192,12 +378,10 @@ class StudentTab(ttk.Frame):
         """退出钩子（R36）：断开学生端连接并停掉 9100 文件接收端。"""
         self.disconnect()
 
-    # ---- 帧与刷新 ------------------------------------------------------
+    # ================================================================ 帧与统计
     def _on_frame(self, direction, cmd, f1, f2, f3, payload, note=""):
         line = P.frame_line("<<" if direction == "in" else ">>", cmd, f1, f2, f3, payload)
         self.app.bg.post(lambda: self.log.log(line, "info"))
-        # R18：脏标记合并。每帧都排一次全表 delete+insert 会把自己拖慢，仅在
-        # 没有挂起刷新时排一次。
         if self._refresh_pending:
             return
         self._refresh_pending = True
@@ -218,7 +402,7 @@ class StudentTab(ttk.Frame):
             len(self.client.policies), len(self.client.exec_results),
             getattr(self.client, "thumb_count", 0)))
 
-    # ---- 9100 文件接收 -------------------------------------------------
+    # ================================================================ 9100 文件接收
     def start_receiver(self, retry=True):
         if self.receiver:
             self.log.log("接收端已启动", "warn")
@@ -229,11 +413,8 @@ class StudentTab(ttk.Frame):
         try:
             rx.start()
         except OSError as exc:
-            # 服务层 stop() 之后，accept 线程最多还要 0.5s 才退出监听（它有 0.5s 超时），
-            # 这段时间端口仍被占。自动重试一次，用户「停止→立刻启动」不会直接报错。
             if retry:
                 self.log.log("9100 尚未释放（%s），0.6s 后自动重试一次" % exc, "warn")
-                from oseasy_toolkit.features.preferences import timing
                 self.after(timing.get_int("student.reconnect_ms"),
                            lambda: self.start_receiver(retry=False))
                 return

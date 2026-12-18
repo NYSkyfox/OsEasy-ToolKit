@@ -139,6 +139,52 @@ def run(app):
     assert count_fields(app.student) >= 1, "学生端缺重连间隔输入框"
     assert count_fields(app.unlock) >= 1, "解锁页缺步骤等待输入框"
 
+    # 伪学生端：默认按本机频道自动读取启动缓存里的教师机，不再要求手填服务器/用户/心跳
+    from oseasy_toolkit.features.home import status as _hst
+    _hst.cache_clear()
+    _hst.cache_put("channel", {"path": "skin/core.conf", "indices": [2], "n": 2,
+                               "mask": 4, "text": "频道 2（掩码 4）"})
+    _hst.cache_put("teachers", {"count": 1, "ips": ["10.13.0.57"], "channels": [2],
+                                "masks": [4], "reason": "ok",
+                                "text": "1 台教师机：10.13.0.57", "at": 1.0, "error": ""})
+    try:
+        stu = app.student
+        stu.refresh_auto()
+        assert stu.lbl_channel.cget("text") == "频道 2", stu.lbl_channel.cget("text")
+        assert stu.lbl_teacher.cget("text") == "10.13.0.57:9003", \
+            stu.lbl_teacher.cget("text")
+        assert not stu.v_manual.get() and stu.row_manual.winfo_manager() == "", \
+            "默认不该让用户手动填教师机"
+        assert not hasattr(stu, "v_hb") and not hasattr(stu, "v_server"), \
+            "用户/心跳/服务器等旧输入应移除"
+        assert stu.adv.winfo_manager() == "", "高级设置默认应收起"
+        assert stu._build_options().server == "10.13.0.57:9003"
+        stu.v_manual.set(True)
+        stu._sync_manual()
+        assert stu.row_manual.winfo_manager() == "grid", "勾选后应显示手动输入"
+        assert stu.v_manual_target.get() == "10.13.0.57:9003"
+        stu.v_manual_target.set("10.13.0.99:19003")
+        assert stu._build_options().server == "10.13.0.99:19003"
+        stu.v_manual_target.set("999.1.1.1")
+        try:
+            stu._build_options()
+        except ValueError as _exc:
+            assert "IPv4" in str(_exc), _exc
+        else:
+            raise AssertionError("非法手动教师机地址未被拒绝")
+        stu.v_manual.set(False)
+        stu._sync_manual()
+        assert stu.row_manual.winfo_manager() == ""
+        # 顶部刷新教师机列表后的页面钩子：只刷新显示，不重新扫描
+        stu.on_teachers_refreshed({"ips": ["10.13.0.58"]})
+        _hst.cache_put("teachers", {"count": 1, "ips": ["10.13.0.58"], "channels": [2],
+                                    "masks": [4], "reason": "ok", "text": "1 台",
+                                    "at": 1.0, "error": ""})
+        stu.refresh_auto()
+        assert stu.lbl_teacher.cget("text") == "10.13.0.58:9003"
+    finally:
+        _hst.cache_clear()
+
     # 学生端密码（原「退出密码」）在「OsEasy 配置」页；默认路径必须指向 <安装目录>/skin/core.conf
     pw = app.oseasy_config.core.password
     modal = os.path.basename(pw.v_conf.get())

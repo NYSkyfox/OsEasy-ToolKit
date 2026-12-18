@@ -122,6 +122,25 @@ def test_home_processes_and_teachers():
     # 统计必须用「收满窗口」模式，否则永远只数到 1
     assert seen_kwargs.get("match_first") is False, seen_kwargs
 
+    # 频道过滤：其它频道的教师广播不能算进当前教师机列表
+    class _MixedResult(_Result):
+        seen = [
+            {"teacher_ip": "10.13.0.58", "channel": 8, "src": "10.13.0.58"},
+            {"teacher_ip": "10.13.0.57", "channel": 4, "src": "10.13.0.57"},
+        ]
+
+    mixed = status.teachers_of(timeout=0.1, channel_mask=4,
+                               listener=lambda **kw: _MixedResult())
+    assert mixed["count"] == 1 and mixed["ips"] == ["10.13.0.57"], mixed
+    assert mixed["channels"] == [2] and mixed["masks"] == [4], mixed
+
+    class _OtherChannel(_Result):
+        seen = [{"teacher_ip": "10.13.0.58", "channel": 8, "src": "10.13.0.58"}]
+
+    none = status.teachers_of(timeout=0.1, channel_mask=4,
+                              listener=lambda **kw: _OtherChannel())
+    assert none["count"] == 0 and none["reason"] == "channel_mismatch", none
+
     def boom(**kwargs):
         raise OSError("端口被占")
 

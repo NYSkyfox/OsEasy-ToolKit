@@ -28,6 +28,16 @@ def grab(path):
 
 app = ToolKitApp()
 try:
+    # 首页启动扫描在 Linux 上读不到样本目录；截图前固定示例缓存，避免把构建机信息带进来
+    app.home.refresh = lambda *a, **k: None
+    from oseasy_toolkit.features.home import status as HOME
+    HOME.cache_clear()
+    HOME.cache_put("channel", {"path": "skin/core.conf", "indices": [2], "n": 2,
+                               "mask": 4, "text": "频道 2（掩码 4）"})
+    HOME.cache_put("teachers", {"count": 1, "ips": ["10.13.0.57"], "channels": [2],
+                                "masks": [4], "reason": "ok",
+                                "text": "1 台教师机：10.13.0.57", "at": 1.0, "error": ""})
+    HOME.cache_put("device", {"ip": "10.13.0.200"})
     # 截图固定用文档里的占位身份：不把构建机的真实 IP/主机名/MAC 带进 README
     app.student.v_ip.set("10.13.0.200")
     app.student.v_user.set("student")
@@ -35,7 +45,9 @@ try:
     app.student.v_mac.set("02:00:00:00:00:10")
     app.student.v_rxdir.set(r"C:\Users\student\Desktop\received")   # 别把构建机的绝对路径带进截图
     app.nb.select(app.student)
-    pump(app, 1.0)
+    app.student.refresh_auto()
+    app.globalbar.sync_info()
+    pump(app, 0.5)
     grab(OUT)
 finally:
     app.destroy()

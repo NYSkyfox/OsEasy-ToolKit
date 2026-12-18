@@ -383,7 +383,12 @@ def teachers_of(timeout=3.0, channel_mask=None, listener=None):
     except Exception as exc:         # noqa: BLE001 - 绑不上端口也要能显示
         return {"count": 0, "ips": [], "channels": [], "error": str(exc),
                 "text": "扫描失败：%s" % exc}
-    seen = getattr(result, "seen", None) or []
+    all_seen = getattr(result, "seen", None) or []
+    # 只统计与本机频道有交集的广播：启动扫描收满窗口时也会收到其它教室/频道的
+    # 广播，不过滤会把它们当成「当前教师机」。
+    seen = [item for item in all_seen
+            if channel_mask is None or item.get("channel") is None
+            or CHANNEL.intersects(item.get("channel"), channel_mask)]
     ips = []
     channels = set()          # 频道号（掩码换算后）—— 界面显示这个
     masks = set()             # 报文原值（掩码）—— 留着给对抓包
@@ -404,6 +409,8 @@ def teachers_of(timeout=3.0, channel_mask=None, listener=None):
         if len(ips) > 6:
             text += " …"
     else:
+        if all_seen and channel_mask is not None and reason == TF.REASON_OK:
+            reason = TF.REASON_MISMATCH
         text = TF.REASON_TEXT.get(reason, "没有收到广播") or "没有收到广播"
     return {"count": len(ips), "ips": ips, "channels": sorted(channels),
             "masks": sorted(masks), "reason": reason, "text": text,
