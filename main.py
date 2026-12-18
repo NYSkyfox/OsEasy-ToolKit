@@ -105,6 +105,19 @@ def _option(argv, name, default=None):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
 
+    if "--fodhelper-finish" in argv:
+        # FodHelper 以管理员令牌拉起本工具：先恢复临时注册表，再继续启动 GUI
+        _idx = argv.index("--fodhelper-finish")
+        if _idx + 1 >= len(argv):
+            return 2
+        from oseasy_toolkit.platform.win import fodhelper
+        try:
+            fodhelper.finish(argv[_idx + 1])
+        except Exception as _exc:              # noqa: BLE001 - 清理失败仍让父进程兜底
+            print("FodHelper 回收失败：%s" % _exc, file=sys.stderr)
+        os.environ[fodhelper.SKIP_PROMPT_ENV] = "1"
+        argv = argv[:_idx] + argv[_idx + 2:]
+
     if argv and argv[0] in ("-V", "--version", "version"):
         from oseasy_toolkit.version import __version__
         print("%s %s" % ("OsEasy-ToolKit", __version__))

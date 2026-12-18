@@ -58,9 +58,10 @@ def run(app):
     _elev_menu = app.nametowidget(_file_menu.entrycget(2, 'menu'))
     _elev_count = _elev_menu.index('end') + 1
     _elev_labels = [_elev_menu.entrycget(_i, 'label') for _i in range(_elev_count)]
-    # 两种权限，顺序 = 从低到高（SYSTEM 在前，TrustedInstaller 在后）
-    assert _elev_labels == ['以 SYSTEM 重启', '以 TrustedInstaller 重启'], _elev_labels
-    assert [_elev_menu.type(_i) for _i in range(_elev_count)] == ['command', 'command'], \
+    # 三种权限，顺序 = 从低到高（管理员 FodHelper → SYSTEM → TrustedInstaller）
+    assert _elev_labels == ['自动提取管理员权限（FodHelper）', '以 SYSTEM 重启',
+                            '以 TrustedInstaller 重启'], _elev_labels
+    assert [_elev_menu.type(_i) for _i in range(_elev_count)] == ['command'] * 3, \
         '二级菜单不该有 tearoff 项或分隔线'
     _help_labels = []
     for _index in range(_help_menu.index('end') + 1):

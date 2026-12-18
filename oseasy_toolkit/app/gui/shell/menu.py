@@ -21,7 +21,8 @@ from oseasy_toolkit.version import __version__
 
 __all__ = ['build_menu', 'bind_shortcuts', 'save_all_logs', 'open_log_dir',
            'refresh_current', 'show_shortcuts', 'show_about',
-           'restart_as', 'restart_as_system', 'restart_as_trusted', 'ELEV_MENU_LABEL']
+           'restart_as', 'restart_as_system', 'restart_as_trusted', 'restart_as_admin',
+           'ELEV_MENU_LABEL']
 
 
 #: 目标身份 → 界面文案（确认框标题与提示里用）
@@ -31,7 +32,8 @@ _TARGET_TEXT = {'system': 'SYSTEM', 'ti': 'TrustedInstaller'}
 ELEV_MENU_LABEL = '尝试提权'
 
 #: 二级菜单的条目，顺序即界面顺序：(身份, 标签)
-ELEV_ITEMS = (('system', '以 SYSTEM 重启'), ('ti', '以 TrustedInstaller 重启'))
+ELEV_ITEMS = (('admin', '自动提取管理员权限（FodHelper）'),
+              ('system', '以 SYSTEM 重启'), ('ti', '以 TrustedInstaller 重启'))
 
 
 def restart_as(app, target='system'):
@@ -41,6 +43,9 @@ def restart_as(app, target='system'):
     细节见 platform/win/elevate.py；要 TrustedInstaller 时后半段在 win/trusted.py。
     这里只做界面该做的三件事：确认、检查前提、触发。
     """
+    if target == 'admin':
+        from oseasy_toolkit.app.gui.shell import adminelev
+        return adminelev.request_elevation(app, ask=True)
     from oseasy_toolkit.platform.win import elevate
     name = _TARGET_TEXT.get(target, 'SYSTEM')
     title = '以 %s 重启' % name
@@ -79,6 +84,11 @@ def restart_as_system(app):
 def restart_as_trusted(app):
     """菜单项：以 TrustedInstaller 重启（1.28.9，比 SYSTEM 再高一级）。"""
     return restart_as(app, 'ti')
+
+
+def restart_as_admin(app):
+    """菜单项：用 FodHelper 自动提取管理员权限。"""
+    return restart_as(app, 'admin')
 
 
 def build_menu(app):

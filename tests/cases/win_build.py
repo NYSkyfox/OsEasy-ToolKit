@@ -242,11 +242,149 @@ def test_local_trusted_elevation():
     assert E.run_stage1(target=E.TARGET_TI, dry_run=True, log=seen.append) == 0
     assert any("DuplicateTokenEx" in line for line in seen), seen
 
-    # 界面入口：二级菜单「尝试提权」下挂两种身份（装配在 shell/menu.py）
+    # 界面入口：二级菜单「尝试提权」下挂管理员/FodHelper 与两种高权限身份
     from oseasy_toolkit.app.gui.shell import menu as M
     assert M.ELEV_MENU_LABEL == "尝试提权"
-    assert [label for _target, label in M.ELEV_ITEMS] == ["以 SYSTEM 重启",
-                                                          "以 TrustedInstaller 重启"]
-    # 条目里的身份必须是 elevate 认得的两个常量，顺序从低到高
-    assert [target for target, _label in M.ELEV_ITEMS] == [E.TARGET_SYSTEM, E.TARGET_TI]
+    assert [label for _target, label in M.ELEV_ITEMS] == [
+        "自动提取管理员权限（FodHelper）", "以 SYSTEM 重启",
+        "以 TrustedInstaller 重启"]
+    # 顺序从低到高：管理员（FodHelper）→ SYSTEM → TrustedInstaller
+    assert [target for target, _label in M.ELEV_ITEMS] == [
+        "admin", E.TARGET_SYSTEM, E.TARGET_TI]
     assert callable(M.restart_as) and callable(M.restart_as_trusted)
+    assert callable(M.restart_as_admin)
+
+
+def test_fodhelper_admin_elevation():
+    """FodHelper 管理员提权：命令行拼装、注册表快照/恢复、失败也要清理。"""
+    import os
+    from oseasy_toolkit.platform.win import fodhelper as FH
+
+    class FakeRegistry(object):
+        def __init__(self):
+            self.keys = set()
+            self.values = {}
+
+        def key_exists(self, path):
+            return path in self.keys
+
+        def get_value(self, path, name):
+            if path not in self.keys:
+                return None
+            return self.values.get((path, name))
+
+        def set_value(self, path, name, data, typ):
+            parts = path.split("\\")
+            cur = ""
+            for part in parts:
+                cur = part if not cur else cur + "\\" + part
+                self.keys.add(cur)
+            self.values[(path, name)] = (data, typ)
+
+        def delete_value(self, path, name):
+            self.values.pop((path, name), None)
+
+        def delete_key(self, path):
+            if path not in self.keys:
+                return False
+            if any(k == path for k, _n in self.values):
+                return False
+            if any(k.startswith(path + "\\") for k in self.keys):
+                return False
+            self.keys.remove(path)
+            return True
+
+    # 1) 原来没有 ms-settings 键：写入后清理掉，第二次清理仍幂等
+    reg = FakeRegistry()
+    snap = FH.snapshot(reg)
+    assert snap["default"] is None and snap["delegate"] is None
+    FH.write_hijack("cmd /c calc.exe", reg)
+    assert reg.get_value(FH.COMMAND_KEY, "")[0] == "cmd /c calc.exe"
+    assert reg.get_value(FH.COMMAND_KEY, "DelegateExecute")[0] == ""
+    assert FH.restore(snap, reg)
+    assert not any(reg.key_exists(p) for p in FH.KEY_CHAIN)
+    assert FH.restore(snap, reg)
+
+    # 2) 原来已有键/值：只还原被覆盖的两个值，其它值不动
+    reg2 = FakeRegistry()
+    reg2.set_value(FH.COMMAND_KEY, "", "old-handler", FH.REG_SZ)
+    reg2.set_value(FH.COMMAND_KEY, "Other", "keep-me", FH.REG_SZ)
+    snap2 = FH.snapshot(reg2)
+    FH.write_hijack("new-handler", reg2)
+    assert reg2.get_value(FH.COMMAND_KEY, "")[0] == "new-handler"
+    assert FH.restore(snap2, reg2)
+    assert reg2.get_value(FH.COMMAND_KEY, "")[0] == "old-handler"
+    assert reg2.get_value(FH.COMMAND_KEY, "DelegateExecute") is None
+    assert reg2.get_value(FH.COMMAND_KEY, "Other")[0] == "keep-me"
+    assert reg2.key_exists(FH.COMMAND_KEY)
+
+    # 3) payload 可逆，命令行里带提权回收入口
+    payload = FH.encode_payload(snap2, r"C:\tmp\m.done")
+    decoded = FH.decode_payload(payload)
+    assert decoded["snapshot"] == snap2 and decoded["marker"] == r"C:\tmp\m.done"
+    cmd = FH.build_command(r"C:\py\pythonw.exe", r"C:\app\main.py", payload)
+    assert FH.FODHELPER_FLAG in cmd and payload in cmd
+    assert r"C:\py\pythonw.exe" in cmd and r"C:\app\main.py" in cmd
+
+    # 4) 成功：launcher 模拟提权进程执行 finish，注册表已恢复且 marker 到达
+    reg3 = FakeRegistry()
+    seen = {}
+
+    def launcher(exe, one):
+        seen["exe"] = exe
+        seen["ok"] = FH.finish(one, reg=reg3)
+
+    ok, msg = FH.elevate_current(
+        python=r"C:\py\pythonw.exe", script=r"C:\app\main.py", reg=reg3,
+        exe=r"C:\Windows\System32\fodhelper.exe", launcher=launcher,
+        timeout=1.0, windows=True, admin_check=lambda: False)
+    assert ok and seen["exe"].endswith("fodhelper.exe"), (ok, msg, seen)
+    assert seen["ok"][0] is True
+    assert not any(reg3.key_exists(p) for p in FH.KEY_CHAIN)
+
+    # 5) launcher 抛错 / 超时没 marker：也不能留下注册表键
+    for mode in ("raise", "timeout"):
+        reg4 = FakeRegistry()
+
+        def bad_launcher(exe, one, mode=mode):
+            if mode == "raise":
+                raise RuntimeError("blocked by policy")
+
+        ok, msg = FH.elevate_current(
+            python=r"C:\py\pythonw.exe", script=r"C:\app\main.py", reg=reg4,
+            exe=r"C:\Windows\System32\fodhelper.exe", launcher=bad_launcher,
+            timeout=0.25, windows=True, admin_check=lambda: False)
+        assert not ok, (mode, msg)
+        assert not any(reg4.key_exists(p) for p in FH.KEY_CHAIN), (mode, reg4.keys)
+
+    # 6) 已经管理员时不写注册表
+    reg5 = FakeRegistry()
+    ok, msg = FH.elevate_current(reg=reg5, launcher=lambda e, p: None,
+                                 timeout=0.1, windows=True,
+                                 admin_check=lambda: True)
+    assert not ok and "管理员" in msg and not reg5.values
+
+    # 7) 启动提示：Windows 非管理员会问一次；选“是”后以 ask=False 提交提权
+    from oseasy_toolkit.app.gui.shell import adminelev as AE
+    _saved = (AE.is_windows, AE.is_admin, AE.request_elevation,
+              AE.messagebox.askyesno)
+    _ask_count = []
+    _req = []
+    try:
+        AE.is_windows = lambda: True
+        AE.is_admin = lambda: False
+        AE.messagebox.askyesno = lambda *a, **k: _ask_count.append(1) or True
+        AE.request_elevation = lambda app, ask=True: _req.append((app, ask)) or True
+        os.environ.pop(FH.SKIP_PROMPT_ENV, None)
+
+        class _App(object):
+            pass
+
+        app = _App()
+        assert AE.maybe_prompt(app) is True
+        assert len(_ask_count) == 1 and _req == [(app, False)]
+        # 同一次启动只提示一次
+        assert AE.maybe_prompt(app) is False and len(_ask_count) == 1
+    finally:
+        (AE.is_windows, AE.is_admin, AE.request_elevation,
+         AE.messagebox.askyesno) = _saved

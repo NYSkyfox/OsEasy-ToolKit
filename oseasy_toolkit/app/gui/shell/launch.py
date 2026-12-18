@@ -96,6 +96,9 @@ def main(argv=None):
         _apply_tab(app, v_tab)
         log.end()
     _apply_shot(app, v_shot)
+    if not v_shot:
+        from oseasy_toolkit.app.gui.shell import adminelev
+        app.after(200, lambda: adminelev.maybe_prompt(app))
     log.begin("进入主循环")
     app.after_idle(lambda: log.end("窗口已绘制，可以操作了"))
     app.mainloop()

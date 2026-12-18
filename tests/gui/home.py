@@ -53,6 +53,7 @@ def run(app):
         # 顶部栏读同一份缓存：本机地址、当前教师机、频道一起显示（1.43.0）
         bar = getattr(app, "globalbar", None)
         if bar is not None:
+            assert getattr(bar, "btn_admin", None) is not None, "左上角缺提权按钮"
             bar.sync_info()
             info = bar.lbl_info.cget("text")
             assert "10.13.0.57" in info, info

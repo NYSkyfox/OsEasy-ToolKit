@@ -28,12 +28,19 @@ class GlobalBar(ttk.Frame):
         self.v_mode = tk.StringVar(value="local")
         self.v_dev = tk.StringVar(value="")
         self._info_text = ""
+        self._admin_busy = False
         self._build()
         self.refresh()
         self.sync_info()
         self.after(TICK_MS, self._tick)
 
     def _build(self):
+        # 左上角：自动提取管理员权限（FodHelper）。最左边，启动后一眼能看到。
+        self.btn_admin = ttk.Button(self, text="提取管理员权限", width=16,
+                                     command=self._on_admin_click)
+        self.btn_admin.pack(side="left", padx=(0, 6))
+        ttk.Separator(self, orient="vertical").pack(side="left", fill="y",
+                                                     padx=(0, 6))
         ttk.Label(self, text="执行方").pack(side="left")
         ttk.Radiobutton(self, text="本机", value="local", variable=self.v_mode,
                         command=self._changed).pack(side="left", padx=(6, 0))
@@ -53,6 +60,31 @@ class GlobalBar(ttk.Frame):
         # 右侧常驻摘要：当前设备（本机地址、当前教师机、频道）。只读缓存，不扫端口。
         self.lbl_info = ttk.Label(self, text="", foreground="#1f4e79")
         self.lbl_info.pack(side="right")
+        self.refresh_admin()
+
+    # ------------------------------------------------------------ 管理员提权
+    def refresh_admin(self):
+        from oseasy_toolkit.app.gui.shell import adminelev
+        if not adminelev.is_windows():
+            text, state = "提取管理员权限", "disabled"
+        elif adminelev.is_admin():
+            text, state = "已是管理员", "disabled"
+        elif self._admin_busy:
+            text, state = "提权中…", "disabled"
+        else:
+            text, state = "提取管理员权限", "normal"
+        try:
+            self.btn_admin.configure(text=text, state=state)
+        except tk.TclError:
+            pass
+
+    def set_admin_busy(self, busy):
+        self._admin_busy = bool(busy)
+        self.refresh_admin()
+
+    def _on_admin_click(self):
+        from oseasy_toolkit.app.gui.shell import adminelev
+        adminelev.request_elevation(self.app, ask=False)
 
     # ------------------------------------------------------------------ 设备
     def devices(self):

@@ -10,6 +10,16 @@
 
 ## [未发布]
 
+## [1.46.4] - 2026-12-18
+
+### 新增
+- 自动提取管理员权限（FodHelper）：普通权限下可通过 `HKCU\Software\Classes\ms-settings\Shell\Open\command` 临时接管 `ms-settings` 协议并由 FodHelper 以管理员令牌重启本工具。提权回收入口（`main.py --fodhelper-finish`）在启动 GUI 前恢复注册表，父进程在 `finally` 再兜底恢复一次：原本不存在的键全部删除，原本存在的值按快照还原，避免残留导致 `ms-settings:` 无法打开设置。
+- 启动时检测管理员权限：非管理员启动会弹窗询问是否自动提取管理员权限；左上角新增「提取管理员权限」按钮，「文件 → 尝试提权」菜单新增「自动提取管理员权限（FodHelper）」。
+
+### 验证
+- 已通过：新增 FodHelper 回归测试（payload 可逆、命令行拼装、原注册表快照/恢复、已有键值保留、提权成功与启动失败/超时均清理、已是管理员不写注册表）；smoke、arch、undefined、selftest、界面冒烟、截图重拍一致、win_check。
+- 未验证：真实 Windows 上 FodHelper 自动提升、UAC 策略拦截情形与 `ms-settings:` 链接恢复效果（本机为 Linux，仅覆盖命令拼装与假注册表生命周期）。
+
 ## [1.46.3] - 2026-12-18
 
 ### 修复
