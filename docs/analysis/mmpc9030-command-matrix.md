@@ -1,6 +1,6 @@
 # MMPC 9030 命令矩阵（工具箱短规格）
 
-> 来源：`reports/mmpc/05_9030_COMMAND_COVERAGE.md`（初版 2026-11-27；**2026-11-28 更新 trigger 字段**，见该报告 §7.2）
+> 来源：`reports/mmpc/05_9030_COMMAND_COVERAGE.md`（初版 2026-11-27；**2026-11-28 更新 trigger 字段**，见该报告 §7.2；**2026-12-18 修正 multi-config/start-teacher 令牌与触发链**，见 §10、E14/E15）
 > 目标：`MMPC.exe` · MD5 `4ea4493c99b2ecb52f6ecce57048be97` · SHA-256 `2588ef27…ee5437d`
 > 协议：**UDP 9030**，单行 JSON `{"type":"<命令>", ...}`，≤1023 B，**无认证**、绑定 `0.0.0.0` + `::`
 > 穷尽性：**恰好 19 条**（`FUN_00438b70` 内 19 级 `operator==`，每字面量唯一 xref）
@@ -13,11 +13,11 @@
 | 1 | npd-auto | 启动 `DeviceControl_x86/x64.exe` 并把 PID 加入内核保护 | Student.exe `FUN_004bb570`；StudentLogic.dll `FUN_10082ad0`；MultiMediaConfig.exe | 学生端启动 / 网络断开重连 (`NetworkBroken`) / 保存配置 | 中（拉起受保护管控进程，难杀） |
 | 2 | quit-daemon | 守护开关置 0（`FUN_0043ab00(ctx,0)`） | Student.exe `FUN_004a3990`；UnInstall.exe；MultiMediaConfig.exe | 学生端主窗口初始化 / 卸载 / 保存配置 | 低 |
 | 3 | daemon | 守护开关置 1 + 清 `ctx+0x120` | Student.exe `FUN_004a3990`；UnInstall.exe；MultiMediaConfig.exe | 同上 | 低 |
-| 4 | multi-config | 以**登录用户身份**启动 `exePath` 指定的**任意程序** | Student.exe `FUN_004a3b00` | **点窗口关闭(X) → 弹「安全退出」对话框（控件 `MainWnd.h_SafeExit`）→ 确认**  [观测控件名/调用；推断确认步] | **高**（任意路径执行） |
+| 4 | multi-config | 在活动控制台桌面以 **winlogon 的 SYSTEM 令牌**启动 `exePath` 完整命令行（**非登录用户**；explorer 仅建环境块） | Student.exe `FUN_004a3b00` | **学生端设置面板（`StuSetWnd.xml`）点「设 置」（`btn_config`）→ 安全密码/安全退出确认 → 按 `RegisterType` 选 `MultiMediaConfig[ForTradition].exe` + `" 1"`**（`FUN_004a2980` → `FUN_004a3b00`） | **高**（无认证 SYSTEM 任意命令行） |
 | 5 | vdi | `assist`+`desktop` 必填；经 `kvm` handler 走 multimedia 命名管道建 KVM/多媒体通道，回填 `result`/`client_ip` | StudentLogic.dll | 会话/多媒体通道建立 | 中（触发第三方管道交互） |
 | 6 | quit | 结束 MMPC io_context（服务主体返回） | **MMPC.exe 自身** `FUN_00426300` | SCM 发 `STOP(1)`/`SHUTDOWN(5)` | 中（可远程停服务，绕过 SCM） |
 | 7 | uninstall | 读 `add.map` 逐条删除 `MMC_*` 防火墙规则 | UnInstall.exe `0x413e3c` | 卸载器流程 | 中（解除防火墙管控痕迹） |
-| 8 | start-teacher | **写 `TeaSide.ini [TeaSide] Flag=1`** 后以登录用户身份启动 `Teacher.exe` | Student.exe `FUN_004a3c20` | **合法教师加密狗连接成功回调 `FUN_004b1680` → `FUN_004a5950`**；另一路 `FUN_004bcc60`（含 `TurnOffTeacher`） | **高**（远程改角色 + 拉起教师端） |
+| 8 | start-teacher | **写 `TeaSide.ini [TeaSide] Flag=1`** 后经 `FUN_0043afa0` 以 winlogon SYSTEM 令牌启动 `Teacher.exe` | Student.exe `FUN_004a3c20` | **合法教师加密狗连接成功回调 `FUN_004b1680` → `FUN_004a5950`**；另一路 `FUN_004bcc60`（含 `TurnOffTeacher`） | **高**（远程改角色 + 拉起教师端） |
 | 9 | killallproc | 把 `cmd1`/`cmd3` 写入 `kill1.bat`/`kill3.bat` 并以 SYSTEM 执行 | Student.exe `FUN_004a3770` | **不是菜单项**：`FUN_00493a80` 的 `param_1 == 0x29` 动作码分支（退出并清理），仅以回调注册于 `FUN_0049d230` | **最高**（等价 SYSTEM 任意命令） |
 | 10 | set-teaAndStu-ip | 存 `teaIp`/`stuIp`；在 winlogon 桌面时发 UDP `stop-deamon-multiclient` + 杀 4 个多媒体进程 | StudentLogic.dll `FUN_100831b0` | **登录后上课会话建立**：`FUN_1008d760 → FUN_10083d20 → FUN_10076160`（收卷/`udpSingle`） | 中 |
 | 11 | start-multiclient | 在 **winlogon 桌面**启动 `MultiClient.exe <teaIp> <stuIp>` | StudentLogic.dll `FUN_100835d0` | 会话准备阶段 `FUN_1007fb60`（登录前/锁屏期） | 中 |
@@ -36,7 +36,7 @@
 
 | 命令 | 用户可见动作 | 证据级别 |
 |---|---|---|
-| `multi-config` | 关闭学生端主窗口(X) → 弹「**安全退出**」对话框 → 确认 | [观测] 控件名 `MainWnd.h_SafeExit`=`/MainWnd.h_SafeExit/安全退出/`(`res.config:368`)、`"quit"` 分支 `0x49a0fc`、`push@0x49a187`；[推断] 确认按钮 |
+| `multi-config` | 学生端设置面板点「**设 置**」（`btn_config`）→ 安全密码/「安全退出」确认 → 拉起配置器 | [观测] `StuSetWnd.xml` 的 `btn_config`/`btn_OK`、`FUN_004a2980` 分支与 `0x4a3b00` 调用（§10.2）；`MainWnd.h_SafeExit`=`/MainWnd.h_SafeExit/安全退出/`(`res.config:368`)；菜单 `quit` 分支无直接发送调用（E15） |
 | `start-teacher` | 插入合法**教师加密狗**，连接成功后自动切教师端 | [观测] `FUN_004b1680`→`FUN_004a5950`→`FUN_004a3c20` |
 | `killallproc` | **不是菜单项**：主窗口动作码 `0x29`（退出并清理） | [观测] REA：`FUN_00493a80` 的 `param_1==0x29` 分支；菜单分发 `FUN_0049a0c0` 被调者不含 `0x493a80` |
 | `set-teaAndStu-ip` / `set-time` | 登录后**上课会话建立**（收卷 / `udpSingle` 阶段） | [观测] 调用链 + 串 `收取试卷`/`udpSingle` |
@@ -127,11 +127,11 @@
     {
       "n": 4,
       "type": "multi-config",
-      "semantic": "launch arbitrary exePath as logged-on user",
+      "semantic": "launch arbitrary exePath via winlogon SYSTEM token in active console session (explorer token only env; WTSQueryUserToken unused); lpCommandLine=exePath",
       "senders": [
         "Student.exe!FUN_004a3b00"
       ],
-      "trigger": "window close(X) -> SafeExit dialog (control MainWnd.h_SafeExit = Chinese label 安全退出) -> confirm",
+      "trigger": "StuSetWnd.xml btn_config (设置) -> StuSafePassWord.xml / MainWnd.h_SafeExit confirm -> RegisterType selects MultiMediaConfig[ForTradition].exe + ' 1' -> FUN_004a3b00",
       "risk": "high",
       "va": "0x46b770",
       "cmp": "0x438d60"
@@ -380,7 +380,8 @@
       {
         "name": "setting",
         "text": "设置",
-        "sends_9030": null
+        "sends_9030": null,
+        "opens": "StuSetWnd.xml (btn_config=设置; its click -> FUN_004a2980 -> multi-config)"
       },
       {
         "name": "about",
@@ -391,13 +392,19 @@
       {
         "name": "quit",
         "text": "退出",
-        "sends_9030": "multi-config",
-        "chain": "FUN_0049a0c0 quit branch -> StuSafePassWord.xml -> MainWnd.h_SafeExit (ShowModal==1) -> FUN_004a2980 -> FUN_004a3b00"
+        "sends_9030": null,
+        "note": "constructs StuSafePassWord.xml/MainWnd.h_SafeExit UI; no direct 0x4a3b00/0x4a2980 callee (E15)"
       }
     ],
     "not_in_menu": {
       "killallproc": "triggered by action code 0x29 in FUN_00493a80 (exit/cleanup); see report 05 section 8.A"
     }
+  },
+  "multi_config": {
+    "sender": "Student.exe!FUN_004a2980 (StuSetWnd.xml btn_config=设置) -> FUN_004a3b00",
+    "exePath": "<Student.exe dir>\\MultiMediaConfigForTradition.exe 1 if RegisterType==0 else <dir>\\MultiMediaConfig.exe 1",
+    "arg1_effect": "local_f58=0, local_f54=0: skips f58-gated env/file and Npcap actions; config dialogs (ShowModal) still run",
+    "mmpc_launcher": "FUN_0043afa0: winlogon.exe SYSTEM primary token, active console session, lpDesktop=winsta0\\default, STARTF_USESHOWWINDOW+SW_HIDE, lpCommandLine=exePath"
   }
 }
 ```

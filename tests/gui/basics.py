@@ -294,6 +294,20 @@ def run(app):
     pump(app, 0.1)
     assert "desktop-type" in app.mmpc.v_preview.get("1.0", "end")
 
+    # multi-config 的注意项与修正后的触发说明要在参数区真正渲染出来
+    app.mmpc._select_cmd("multi-config")
+    pump(app, 0.1)
+    _texts = []
+    for _w in app.mmpc.form_holder.winfo_children():
+        try:
+            _texts.append(str(_w.cget("text")))
+        except Exception:
+            pass
+    assert any("SYSTEM" in t and "身份不是登录用户" in t for t in _texts), _texts
+    assert any("btn_config" in t and "FUN_004a2980" in t for t in _texts), _texts
+    app.mmpc._select_cmd("desktop-type")
+    pump(app, 0.05)
+
     # 单行输入框拖选越界：自动滚动必须是连续的
     # （ttk 原生是拖出边界先僵 300ms、之后每 100ms 才滚 2 个字符）
     app.nb.select(app.mmpc)          # 控件必须已映射，合成事件才会送达

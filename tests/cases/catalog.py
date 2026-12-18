@@ -164,6 +164,10 @@ def test_mmpc_command_senders():
     assert "Student.exe" in M.get("start-teacher")["senders"]
     assert "UnInstall.exe" in M.get("kill-student")["senders"]
     assert M.get("quit")["senders"] == ["MMPC.exe（自连）"]
+    mc = M.get("multi-config")
+    assert "SYSTEM" in mc["desc"] and "非登录用户" in mc["desc"]
+    assert "SYSTEM" in mc["warn"] and "sw_hide" in mc["warn"].lower()
+    assert "btn_config" in mc["trigger"] and "FUN_004a2980" in mc["trigger"]
     # 教师端/MainLogic 不是 9030 发送方，别写回目录里
     for cmd in M.COMMANDS:
         assert "Teacher.exe" not in cmd["senders"], cmd["type"]

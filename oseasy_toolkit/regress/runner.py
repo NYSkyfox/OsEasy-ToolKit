@@ -212,7 +212,7 @@ def run_regress(outdir=".", on_log=None):
         "127.0.0.1", wait=0,
         observe=lambda: {"notepad":
                          wait_until(notepad_alive, NOTEPAD_WATCH_SECONDS)},
-        note="期望以登录用户身份出现 notepad.exe（需交互会话，仅记录）")
+        note="期望在活动控制台会话出现 notepad.exe（进程身份为 SYSTEM，需交互会话，仅记录）")
 
     # ---------------- 阶段 D：杀进程类 ----------------
     run("kill-deviceControl", {"type": "kill-deviceControl"}, "127.0.0.1", wait=0,

@@ -221,6 +221,11 @@ class UdpBatchTab(ttk.Frame):
             w.destroy()
         self.form = FormBuilder(self.form_holder, cmd.get("fields") or [])
         self.form.pack(fill="x")
+        # 目录里的注意项（实测结论/身份/副作用）随命令展示；早期只写目录不渲染。
+        if cmd.get("warn"):
+            ttk.Label(self.form_holder, text="注意: " + cmd["warn"],
+                      foreground="#b26a00", wraplength=400,
+                      justify="left").pack(fill="x", pady=(6, 0))
         # 「触发条件 / 发送方」跟着命令走：用这条命令之前先知道谁会发它。
         # 发送方一行一个 —— 拼成一句会被窄面板折行拆断 exe 名（试过，很难看）。
         if cmd.get("trigger"):

@@ -10,8 +10,16 @@
 
 ## [未发布]
 
+## [1.46.1] - 2026-12-18
+
 ### 变更
+- 9030 命令目录修正 `multi-config` 的逆向结论：它由学生端设置面板「设 置」（`StuSetWnd.xml` 的 `btn_config`）经安全密码/安全退出确认后发送，`exePath` 为 `<安装目录>\MultiMediaConfig[ForTradition].exe 1`；MMPC 用活动会话 `winlogon.exe` 的 SYSTEM 令牌创建进程，`explorer.exe` 令牌仅用于环境块，`WTSQueryUserToken` 返回值未用于建进程；`exePath` 是原样传入的完整命令行，初始 `SW_HIDE`。
+- 9030 命令页显示目录里已有的 `warn` 注意项（此前只定义未渲染）；`multi-config` 字段提示改为完整命令行，默认示例改为 `notepad.exe`，回归提示改为 SYSTEM 身份。
 - 根目录整理：删除遗留日志文件 `bug` 与弃用兼容入口 `run_gui.py`（入口统一为 `main.py` / `python3 -m oseasy_toolkit`）；清理 `dist_ci/` 空目录；`outputs/`、`captures/`、`logs/` 加入 `.gitignore`；新增 `OSEASY_OUTPUT_DIR` 环境变量，测试改用临时目录，不再向仓库根写 VOI 备份；README 目录树与目录锚点同步。
+
+### 验证
+- 已通过：catalog 回归断言校验 `multi-config` 描述含 SYSTEM/非登录用户、warn 含 SYSTEM/SW_HIDE、trigger 含 `btn_config`/`FUN_004a2980`；smoke、arch、undefined、selftest、界面冒烟、截图重拍一致、win_check。
+- 未验证：本机为 Linux，未在真实 Windows 上复核 MMPC 创建子进程的令牌身份、`MultiMediaConfig` 窗口显示与 `warn` 文本的实际排版；结论基于 REA 静态证据与既有 `05_9030_COMMAND_COVERAGE.md` §10。
 
 ## [1.46.0] - 2026-12-16
 

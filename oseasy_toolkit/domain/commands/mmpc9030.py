@@ -157,14 +157,15 @@ COMMANDS = [
     },
     {
         "type": "multi-config",
-        "desc": "以登录用户身份启动任意程序（RCE，winsta0\\default）",
+        "desc": "启动任意命令行（活动会话 SYSTEM，非登录用户）",
+        "warn": "身份不是登录用户：MMPC 取活动会话 winlogon.exe 的 SYSTEM 令牌建进程，explorer 令牌只用于环境块；初始 SW_HIDE，GUI 程序仍会显示自己的窗口。exePath 原样作为完整命令行。",
         "risk": "高",
         "fields": [
             {
                 "name": "exePath",
                 "type": "str",
-                "default": "C:\\Windows\\System32\\calc.exe",
-                "hint": "可执行文件完整路径",
+                "default": "C:\\Windows\\System32\\notepad.exe",
+                "hint": "完整命令行（可带参数，原样作为 lpCommandLine）",
                 "required": True
             }
         ],
@@ -337,8 +338,8 @@ SENDERS = {
     "daemon": (["Student.exe", "UnInstall.exe", "MultiMediaConfig.exe"],
                "同上（与 quit-daemon 同一函数成对发）"),
     "multi-config": (["Student.exe"],
-                     "菜单「退出」→ 退出密码框(StuSafePassWord) → 「安全退出」对话框 → 确认"
-                     "（FUN_0049a0c0 的 quit 分支 → FUN_004a2980 → FUN_004a3b00）"),
+                     "学生端设置面板「设 置」（StuSetWnd.xml btn_config）→ 安全密码/安全退出确认 → "
+                     "按 RegisterType 选 MultiMediaConfig[ForTradition].exe + \" 1\"（FUN_004a2980 → FUN_004a3b00）"),
     "vdi": (["StudentLogic.dll"], "会话/多媒体通道建立；需 assist + desktop 两字段"),
     "quit": (["MMPC.exe（自连）"],
              "服务收到 SERVICE_CONTROL_STOP / SHUTDOWN：自己给自己发一条 quit"),

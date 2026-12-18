@@ -9,10 +9,10 @@
 它们会显示在状态栏与关于框里，必须继续参与指纹。
 """
 
-VERSION = "1.46.0"
+VERSION = "1.46.1"
 
-VERSION_DATE = "2026-12-16"
+VERSION_DATE = "2026-12-18"
 
-VERSION_CODENAME = "跨会话截图"
+VERSION_CODENAME = "9030 语义"
 
 __all__ = ["VERSION", "VERSION_DATE", "VERSION_CODENAME"]
