@@ -70,6 +70,7 @@ def test_timing_settings():
     try:
         timing.reset_all()
         assert timing.get("patch.watch_ms") == 2000, timing.get("patch.watch_ms")
+        assert timing.get("agent.shot_s") == 0.5, timing.get("agent.shot_s")
         # 合法值：立刻生效并落盘
         ok, _msg = timing.set_value("patch.watch_ms", 750)
         assert ok and timing.get("patch.watch_ms") == 750, timing.get("patch.watch_ms")

@@ -6,15 +6,15 @@
 
 三块内容：
 
-    设备信息   ← INFO（whoami | 会话ID | 主机名 | OS）+ PWD（老 Agent 没有就留空）
-    本次连接   ← 本地已知：目标地址、两个端口、本机地址、上线时刻
-    远程桌面   ← SHOT，实拍缩略图 + 自动截图 + 另存原图（逻辑在 shotview.py）
+    左列：设备信息 ← INFO（whoami | 会话ID | 主机名 | OS）+ PWD
+          本次连接 ← 本地已知：目标地址、两个端口、本机地址、上线时刻
+    右列：桌面预览 ← SHOT，实拍缩略图 + 自动截图 + 另存当前帧（逻辑在 shotview.py）
 
 前两块要过网络，所以走 host.run 丢到后台线程取，回来再填控件——主线程只碰界面。
 连接、投放、断开三个时刻由 TargetView 通知本页（set_pending / set_online /
 set_offline），本页不知道连接是怎么建立的。
 
-1.28.5 把「远程桌面」那一整块（定时器、抓取、保存、缩放）拆进 shotview.py：拆之前
+1.28.5 把「桌面预览」那一整块（定时器、抓取、保存、缩放）拆进 shotview.py：拆之前
 本文件 458 行，抓取逻辑与身份展示互相挤在一起，改一半得先翻过另一半。
 """
 from __future__ import annotations
@@ -85,14 +85,19 @@ class OverviewPage(ttk.Frame):
         self.hint.pack(side="top", fill="x", pady=(8, 0))
 
         body = ttk.Frame(self)
-        # 只横向铺满：三组内容贴着自身高度，下面的空白留给背景，
-        # 而不是把空盒子拉到整页高（1.28.3 截图对比后定的）。
-        body.pack(side="top", fill="x", pady=(10, 0))
-        self.box_info = ttk.Labelframe(body, text="设备信息", padding=(10, 6))
-        self.box_info.pack(side="left", fill="both", expand=True)
-        self.box_link = ttk.Labelframe(body, text="本次连接", padding=(10, 6))
-        self.box_link.pack(side="left", fill="both", expand=True,
-                           padx=(10, 0))
+        # 两列：左列上下放设备信息 + 本次连接，右列整块留给桌面预览。
+        # uniform 固定 2:3 比例，右侧预览不会因左侧文字长度而左右晃动。
+        body.pack(side="top", fill="both", expand=True, pady=(10, 0))
+        body.columnconfigure(0, weight=2, uniform="overview")
+        body.columnconfigure(1, weight=3, uniform="overview")
+        body.rowconfigure(0, weight=1)
+        left = ttk.Frame(body)
+        left.grid(row=0, column=0, sticky="nsew")
+        left.columnconfigure(0, weight=1)
+        self.box_info = ttk.Labelframe(left, text="设备信息", padding=(10, 6))
+        self.box_info.grid(row=0, column=0, sticky="we")
+        self.box_link = ttk.Labelframe(left, text="本次连接", padding=(10, 6))
+        self.box_link.grid(row=1, column=0, sticky="we", pady=(10, 0))
         self._rows(self.box_info, INFO_ROWS)
         self._rows(self.box_link, LINK_ROWS)
         self._build_shot(body)
@@ -104,15 +109,15 @@ class OverviewPage(ttk.Frame):
             ttk.Label(box, text=title + "：",
                       foreground=ui.COLOR_MUTED).grid(row=idx, column=0,
                                                       sticky="nw", pady=3)
-            lab = ttk.Label(box, text="—", wraplength=380, justify="left")
+            lab = ttk.Label(box, text="—", wraplength=320, justify="left")
             lab.grid(row=idx, column=1, sticky="w", padx=(8, 0), pady=3)
             self._labels[key] = lab
         box.columnconfigure(1, weight=1)
 
     def _build_shot(self, body):
-        """第三栏：远程桌面（自己管定时器与保存，本页只负责摆位置）。"""
+        """右列：桌面预览（自己管定时器与保存，本页只负责摆位置）。"""
         self.shot = ShotView(body, self.host)
-        self.shot.pack(side="left", fill="both", expand=True, padx=(10, 0))
+        self.shot.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
 
     # ================================================================ 状态
     def _set_status(self, text, colour):
@@ -125,7 +130,7 @@ class OverviewPage(ttk.Frame):
         self._set_status("● " + text, ui.COLOR_NOTICE)
         self._msg("正在建立连接…")
         self.shot.stop()
-        self.shot.set_placeholder("连接建立后自动抓一张")
+        self.shot.set_placeholder("连接后自动显示桌面预览")
 
     def set_online(self, greeting=""):
         label = "● 已连接"
@@ -158,12 +163,10 @@ class OverviewPage(ttk.Frame):
         except tk.TclError:
             pass
 
-    # ============================================ 远程桌面（转发到 ShotView）
+    # ============================================ 桌面预览（转发到 ShotView）
     # 外壳、回归测试与截图脚本一直按概览页上的名字取这些控件，转发保留。
     box_shot = property(lambda self: self.shot)
     lbl_shot = property(lambda self: self.shot.lbl_shot)
-    lbl_shot_info = property(lambda self: self.shot.lbl_info)
-    btn_shot = property(lambda self: self.shot.btn_shot)
     btn_save = property(lambda self: self.shot.btn_save)
     chk_live = property(lambda self: self.shot.chk_live)
     e_interval = property(lambda self: self.shot.e_interval)

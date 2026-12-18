@@ -71,16 +71,24 @@ def run(app):
         panel.lbl_pages.cget("text")
 
     # 文件列表：1.28.3 起文件页按需打开，第一次取控件时才补一次 pwd + ls
-    # ⑦ 远程桌面：连上后自动抓一张（假 Agent 回的是 1x1 PNG），控件里必须真的有位图
+    # ⑦ 桌面预览：连上后自动抓一张（假 Agent 回的是 1x1 PNG），控件里必须真的有位图
     ov = panel.overview_page
-    assert ov.box_shot.winfo_manager() == "pack", ov.box_shot.winfo_manager()
+    assert ov.box_shot.winfo_manager() == "grid", ov.box_shot.winfo_manager()
     assert pump_until(app, lambda: ov._shot_img is not None, timeout=8.0), \
-        "远程桌面没有抓到缩略图"
+        "桌面预览没有抓到缩略图"
     assert ov._shot_img.width() >= 1 and ov._shot_img.height() >= 1
+    sv = ov.shot
+    assert (sv.cget("text"), sv.chk_live.cget("text"), sv.btn_save.cget("text")) == (
+        "桌面预览", "自动截图", "保存一张截图")
+    _sw, _sh = sv.winfo_width(), sv.winfo_height()
+    assert sv.grab() is True and pump_until(app, lambda: not sv._busy, timeout=5.0)
+    app.update_idletasks()
+    assert (sv.winfo_width(), sv.winfo_height()) == (_sw, _sh)
 
     # ⑧ 自动截图：默认开着、间隔可改并记住、保存写的是原图
     sv = ov.shot
-    assert sv.v_live.get() is True, "实时截图应默认开启"
+    assert sv.v_live.get() is True, "自动截图应默认开启"
+    assert abs(sv.interval_seconds() - 0.5) < 1e-9, sv.interval_seconds()
     assert sv._live_id is not None, "连上后应已排定自动截图"
     sv.v_interval.set("1.5")
     assert abs(sv._on_interval_change() - 1.5) < 1e-6
@@ -94,7 +102,7 @@ def run(app):
         assert os.path.getsize(out_png) > 0
     finally:
         filedialog.asksaveasfilename = _orig_save
-    sv.v_interval.set("3")            # 恢复默认，别把偏好留给后面的场景
+    sv.v_interval.set("0.5")          # 恢复默认，别把偏好留给后面的场景
     sv._on_interval_change()
 
     # ⑨ 提权自检：只读地回身份/构建号，并按 CVE-2026-69451 给结论

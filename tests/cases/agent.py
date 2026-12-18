@@ -618,9 +618,9 @@ def test_agent_shot_hardening():
     assert "user32.GetDC.restype" in py and "gdi32.SelectObject.argtypes" in py
 
     from oseasy_toolkit.app.gui.pages.mmpc9030.agent.shotview import scale_factor
-    assert scale_factor(1920, 1080) == 7
+    assert scale_factor(1920, 1080) == 4
     assert scale_factor(300, 200) == 1
-    assert scale_factor(301, 200) == 2
+    assert scale_factor(481, 200) == 2
     assert scale_factor(0, 0) == 1
 
 def test_agent_tabbar_ui():
@@ -658,13 +658,20 @@ def test_agent_tabbar_ui():
     assert "class OverviewPage" in over and "ShotView(" in over
     for token in ("INFO", "pwd", "set_online", "set_offline", "refresh"):
         assert token in over, "概览页缺少 %r" % token
+    # 1.46.8：本次连接移到设备信息下方，右侧整块留给桌面预览
+    assert "self.box_link.grid(row=1" in over and "self.shot.grid(row=0, column=1" in over
     assert len(over.splitlines()) <= 340, len(over.splitlines())
 
-    # 远程桌面自成组件：定时器、抓取、保存都在这一个文件里（1.28.5 拆分）
+    # 桌面预览自成组件：定时器、抓取、保存都在这一个文件里（1.28.5 拆分）
     shot = text_of("shotview.py")
     assert "class ShotView" in shot
-    for token in ("LIVE_KEY", "def grab", "def save", "_tick", "interval_seconds"):
-        assert token in shot, "远程桌面组件缺少 %r" % token
+    for token in ("LIVE_KEY", "def grab", "def save", "_tick", "interval_seconds",
+                  "自动截图", "保存一张截图", "桌面预览"):
+        assert token in shot, "桌面预览组件缺少 %r" % token
+    assert "正在抓屏" not in shot, "不再显示截图获取中的文案"
+    assert "btn_shot" not in shot, "抓屏按钮应移除，只保留保存一张截图"
+    assert "lbl_info" not in shot, "截图状态文案应移除（会让预览区抖动）"
+    assert "_preview_holder.pack_propagate(False)" in shot, "预览容器应禁止子控件撑开"
     assert len(shot.splitlines()) <= 320, len(shot.splitlines())
 
     # 菜单与接口：＋ 下必须是这两项；页签条要对得起 Notebook 那套叫法
