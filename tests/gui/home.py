@@ -57,7 +57,8 @@ def run(app):
         assert "掩码 4" in chans, chans
         # 顶部栏读同一份缓存：本机地址、当前教师机、频道一起显示（1.43.0）
         if bar is not None:
-            assert getattr(bar, "btn_admin", None) is not None, "左上角缺提权按钮"
+            assert not hasattr(bar, "btn_admin"), \
+                "管理员提权入口在文件→尝试提权菜单，不在顶部栏"
             bar.sync_info()
             info = bar.lbl_info.cget("text")
             assert "10.13.0.57" in info, info

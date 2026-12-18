@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""管理员自动提权（FodHelper）的界面流程：启动提示 + 左上角/菜单入口。"""
+"""管理员自动提权（FodHelper）的界面流程：启动提示 + 菜单入口。"""
 from __future__ import annotations
 
 import os

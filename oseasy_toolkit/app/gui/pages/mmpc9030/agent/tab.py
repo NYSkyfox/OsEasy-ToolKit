@@ -152,6 +152,7 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         self._targets.append(view)
         self.target_list.add(iid, view.label(), STATE_TEXT[view.state], "")
         self._select_target(iid, force=True)
+        self._notify_bar()
         return view
 
     def _find(self, iid):
@@ -185,6 +186,7 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
                                     STATE_TEXT.get(view.state, ""),
                                     view.ports_text())
         self._on_view_state(view)
+        self._notify_bar()
 
     def _on_view_state(self, view):
         """目标状态变化：当前目标的文字同步到顶部栏，按钮按需启用。"""
@@ -236,6 +238,7 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         nxt = self._targets[min(idx, len(self._targets) - 1)]
         self._view = None           # 强制走一次真正的切换
         self._select_target(nxt.iid, force=True)
+        self._notify_bar()
 
     # ============================================================ 投放编排
     def _pick_deploy_target(self, host):

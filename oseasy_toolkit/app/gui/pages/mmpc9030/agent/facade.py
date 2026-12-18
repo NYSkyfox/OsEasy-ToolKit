@@ -58,6 +58,16 @@ class CurrentTargetFacade(object):
     def split(self):
         return self._view.split if self._view is not None else None
 
+    # ---- 顶部执行方主机列表 ----
+    def _notify_bar(self):
+        """顶部执行方的远端主机下拉实时同步远程控制页的已连接目标。"""
+        bar = getattr(self.app, "globalbar", None)
+        if bar is not None:
+            try:
+                bar.refresh()
+            except Exception:            # noqa: BLE001 - 顶部栏同步失败不该影响连接
+                pass
+
     # ---- 传输进度 ----
     @property
     def prog(self):

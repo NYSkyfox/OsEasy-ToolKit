@@ -28,7 +28,6 @@ class GlobalBar(ttk.Frame):
         self.v_mode = tk.StringVar(value="local")
         self.v_dev = tk.StringVar(value="")
         self._info_text = ""
-        self._admin_busy = False
         self._teachers_busy = False
         self._build()
         self.refresh()
@@ -36,10 +35,7 @@ class GlobalBar(ttk.Frame):
         self.after(TICK_MS, self._tick)
 
     def _build(self):
-        # 左上角：自动提取管理员权限（FodHelper）。最左边，启动后一眼能看到。
-        self.btn_admin = ttk.Button(self, text="提取管理员权限", width=16,
-                                     command=self._on_admin_click)
-        self.btn_admin.pack(side="left", padx=(0, 6))
+        # 竖线分隔「执行方」区；提权入口统一收在左上角菜单「文件 → 尝试提权」。
         ttk.Separator(self, orient="vertical").pack(side="left", fill="y",
                                                      padx=(0, 6))
         ttk.Label(self, text="执行方").pack(side="left")
@@ -53,43 +49,18 @@ class GlobalBar(ttk.Frame):
                                width=26, values=())
         self.cb.pack(side="left", padx=(8, 4))
         self.cb.bind("<<ComboboxSelected>>", lambda _e: self._changed())
-        self.btn_refresh = ttk.Button(self, text="刷新", width=6,
-                                      command=self.refresh)
-        self.btn_refresh.pack(side="left")
+        # 第二条竖线把「刷新教师机列表」与执行方选择区分开
+        ttk.Separator(self, orient="vertical").pack(side="left", fill="y",
+                                                     padx=(8, 6))
         # 教师机列表来自 7777 广播缓存：清掉缓存后重新监听，结果写回同一份缓存
         self.btn_teachers = ttk.Button(self, text="刷新教师机列表",
                                        command=self.refresh_teachers)
-        self.btn_teachers.pack(side="left", padx=(6, 0))
+        self.btn_teachers.pack(side="left")
         self.lbl = ttk.Label(self, text="", foreground="#666666")
         self.lbl.pack(side="left", padx=(10, 0))
         # 右侧常驻摘要：当前设备（本机地址、当前教师机、频道）。只读缓存，不扫端口。
         self.lbl_info = ttk.Label(self, text="", foreground="#1f4e79")
         self.lbl_info.pack(side="right")
-        self.refresh_admin()
-
-    # ------------------------------------------------------------ 管理员提权
-    def refresh_admin(self):
-        from oseasy_toolkit.app.gui.shell import adminelev
-        if not adminelev.is_windows():
-            text, state = "提取管理员权限", "disabled"
-        elif adminelev.is_admin():
-            text, state = "已是管理员", "disabled"
-        elif self._admin_busy:
-            text, state = "提权中…", "disabled"
-        else:
-            text, state = "提取管理员权限", "normal"
-        try:
-            self.btn_admin.configure(text=text, state=state)
-        except tk.TclError:
-            pass
-
-    def set_admin_busy(self, busy):
-        self._admin_busy = bool(busy)
-        self.refresh_admin()
-
-    def _on_admin_click(self):
-        from oseasy_toolkit.app.gui.shell import adminelev
-        adminelev.request_elevation(self.app, ask=False)
 
     # ------------------------------------------------------------------ 设备
     def devices(self):
@@ -208,15 +179,14 @@ class GlobalBar(ttk.Frame):
         return "readonly" if self._labels else "disabled"
 
     def _sync_dev(self):
-        """执行方决定远端控件的可用性：选「本机」时下拉与刷新一并置灰。
+        """执行方决定远端下拉的可用性：选「本机」时置灰。
 
-        两件控件都只对远端有意义：本机模式下留着可点的下拉与刷新，会让人以为
+        下拉只对远端有意义：本机模式下留着可点的下拉，会让人以为
         「选一下设备就能远端执行」，而实际执行方仍是本机（1.42.2）。
+        主机列表由远程控制页在目标增删/上下线时主动调用 refresh() 实时同步。
         """
-        remote = self.v_mode.get() == "remote"
         try:
             self.cb.configure(state=self._dev_state())
-            self.btn_refresh.configure(state="normal" if remote else "disabled")
         except tk.TclError:
             pass
 
