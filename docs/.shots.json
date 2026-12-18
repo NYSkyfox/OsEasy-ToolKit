@@ -1,6 +1,6 @@
 {
  "version": 2,
- "fingerprint": "c8722732ccbb835e58075b4fd0b501b38c0279836f57897e4d364812b7dc800a",
+ "fingerprint": "4c91bf7103f656f48940d9da911dc2beb6e69ce2ebb097542b364cb3c0d0e75d",
  "groups": {
   "shot_home.py": "c9b67991fb84dda3e890b22be8e2007aea2a012a65fdd69ed709d707dd3ce34f",
   "shot_pages.py": "9b9536af39c5641208c160521290cb17b24cd4f02fc0abb2f9fa29b5009a855e",
@@ -18,7 +18,7 @@
   "shot_patch_ffmpeg.py": "04459c6c5af748ff0764344f8e72f6ef9abe312d66f639fcbfee0a566b28fd2d",
   "shot_voi.py": "8ae533ef11c5f8a4ada3c14455febcc09963f3d283b86160c722f05fa7debc0e",
   "shot_capture.py": "58b4734adb035bec4b6eb6480e4afd2468ae7f1f0a9f556f62fedad08c09d540",
-  "shot_advanced.py": "f25b5de7a4f413c96004fe1ebee2420497b8841db8da1eef168f851e3b2d9228",
+  "shot_advanced.py": "6373663154ea80dca775e2f22a35ffde16817a2ce38b48db96e1f65d04067c51",
   "shot_unlock.py": "8d394c5f47f595df94e44575853b7dab9955471480f890b12854540c53c811d3",
   "shot_mount.py": "b40e3937f8feda75372d279c64d8ce367e36386a7b0489ddaf4cdde8266aa4a3",
   "shot_other.py": "ac2d36416b64d3c7870e4a4c9fc450a03485e87d6e2ad98c78077c328acbc030",

@@ -122,6 +122,13 @@ def test_crash_source_address():
         "ip", "addr", "del", "10.13.0.250/24", "dev", "eth0"]
     assert ALIAS.add_argv("eth0", "10.13.0.250", 24, windows=False) == [
         "ip", "addr", "add", "10.13.0.250/24", "dev", "eth0"]
+    assert ALIAS.coexistence_argv("以太网", True, windows=True) == [
+        "netsh", "interface", "ipv4", "set", "interface",
+        "interface=以太网", "dhcpstaticipcoexistence=enabled"]
+    assert ALIAS.coexistence_argv("eth0", True, windows=False) == []
+    assert ALIAS.dhcp_argv("以太网", windows=True) == [
+        "netsh", "interface", "ipv4", "set", "address",
+        "name=以太网", "source=dhcp"]
     for bad in ("0.0.0.0", "127.0.0.1", "224.0.0.1", "255.255.255.255",
                 "10.13.0", "", "x.y.z.w"):
         try:
@@ -168,6 +175,79 @@ def test_crash_source_lifecycle():
                              ifaces=lambda: iface)
     ok3, ip3, why3 = busy.ensure()
     assert not ok3 and not ip3 and "占用" in why3, (ok3, ip3, why3)
+
+
+def test_crash_source_dhcp_coexistence():
+    """DHCP 网卡先开共存再添加；清理后 DHCP 被关掉要恢复；不支持则不发。"""
+    from oseasy_toolkit.features.crash import source as SRC
+    from oseasy_toolkit.platform import alias as ALIAS
+
+    iface = [{"name": "以太网", "ip": "10.13.0.66", "prefix": 24,
+              "gateway": "10.13.0.1"}]
+    calls = []
+    confs = [{"dhcp": True}, {"dhcp": False}]
+
+    def runner(argv):
+        calls.append(argv)
+        return 0, "ok"
+
+    src = SRC.SourceAddress(runner=runner, prober=lambda ip: "",
+                            ifaces=lambda: iface,
+                            config_reader=lambda: confs.pop(0),
+                            windows=True)
+    ok, ip, why = src.ensure()
+    assert ok and ip == "10.13.0.250", (ok, ip, why)
+    assert calls[0] == ALIAS.coexistence_argv("以太网", True, windows=True)
+    assert calls[1] == ALIAS.add_argv("以太网", "10.13.0.250", 24, windows=True)
+    ok2, why2 = src.release()
+    assert ok2, why2
+    assert calls[2] == ALIAS.del_argv("以太网", "10.13.0.250", 24, windows=True)
+    assert calls[3] == ALIAS.dhcp_argv("以太网", windows=True)
+    assert len(calls) == 4, calls
+
+    # 共存生效、DHCP 没掉：只删临时地址，不再改 DHCP
+    calls2 = []
+    confs2 = [{"dhcp": True}, {"dhcp": True}]
+    src2 = SRC.SourceAddress(
+        runner=lambda a: (calls2.append(a) or (0, "ok")),
+        prober=lambda ip: "", ifaces=lambda: iface,
+        config_reader=lambda: confs2.pop(0), windows=True)
+    assert src2.ensure()[0] and src2.release()[0]
+    assert calls2 == [ALIAS.coexistence_argv("以太网", True, windows=True),
+                      ALIAS.add_argv("以太网", "10.13.0.250", 24, windows=True),
+                      ALIAS.del_argv("以太网", "10.13.0.250", 24, windows=True)]
+
+    # 共存命令不支持：不得继续加地址，直接失败让上层退回本机 IP
+    calls3 = []
+
+    def fail_first(argv):
+        calls3.append(argv)
+        return 1, "not supported"
+
+    src3 = SRC.SourceAddress(runner=fail_first, prober=lambda ip: "",
+                             ifaces=lambda: iface,
+                             config_reader=lambda: {"dhcp": True}, windows=True)
+    ok3, ip3, why3 = src3.ensure()
+    assert not ok3 and ip3 == "10.13.0.250" and "共存" in why3, (ok3, ip3, why3)
+    assert calls3 == [ALIAS.coexistence_argv("以太网", True, windows=True)]
+
+    # 静态网卡不需要共存：直接添加
+    calls4 = []
+    src4 = SRC.SourceAddress(
+        runner=lambda a: (calls4.append(a) or (0, "ok")),
+        prober=lambda ip: "", ifaces=lambda: iface,
+        config_reader=lambda: {"dhcp": False}, windows=True)
+    assert src4.ensure()[0]
+    assert calls4[0] == ALIAS.add_argv("以太网", "10.13.0.250", 24, windows=True)
+
+    # 读不到 DHCP 状态：保守失败，避免误伤自动获取
+    calls5 = []
+    src5 = SRC.SourceAddress(
+        runner=lambda a: (calls5.append(a) or (0, "ok")),
+        prober=lambda ip: "", ifaces=lambda: iface,
+        config_reader=lambda: None, windows=True)
+    ok5, _ip5, why5 = src5.ensure()
+    assert not ok5 and not calls5 and "DHCP" in why5, (ok5, why5)
 
 
 def test_crash_src_ip_option():

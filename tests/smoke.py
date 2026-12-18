@@ -136,6 +136,7 @@ def main():
     check("高级-崩溃引擎(双包+探测)", test_crash_engine)
     check("高级-临时源地址(命令拼接/校验)", test_crash_source_address)
     check("高级-临时源地址(挑空闲/加/删)", test_crash_source_lifecycle)
+    check("高级-临时源地址(DHCP共存/恢复)", test_crash_source_dhcp_coexistence)
     check("高级-崩溃源 IP 参数", test_crash_src_ip_option)
     check("教师机 IP 发现(7777)", test_teacher_finder)
     check("解锁-键盘驱动与循环", test_unlock_driver_and_engine)

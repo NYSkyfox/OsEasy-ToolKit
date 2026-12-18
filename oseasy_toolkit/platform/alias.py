@@ -83,6 +83,31 @@ def del_argv(adapter, ip, prefix=DEFAULT_PREFIX, windows=None):
     return ["ip", "addr", "del", "%s/%d" % (host, bits), "dev", name]
 
 
+def coexistence_argv(adapter, enabled=True, windows=None):
+    """Windows：开关网卡的「DHCP 与静态 IP 共存」。
+
+    Windows 默认关闭该选项；在 DHCP 网卡上直接 add address 会把网卡切成静态并
+    关掉 DHCP（删掉临时地址后网络就断了）。添加临时地址前必须先打开它。
+    """
+    name = _adapter(adapter)
+    win = WINDOWS if windows is None else bool(windows)
+    if not win:
+        return []
+    state = "enabled" if enabled else "disabled"
+    return ["netsh", "interface", "ipv4", "set", "interface",
+            "interface=%s" % name, "dhcpstaticipcoexistence=%s" % state]
+
+
+def dhcp_argv(adapter, windows=None):
+    """Windows：把网卡 IPv4 恢复为自动获取（DHCP）。"""
+    name = _adapter(adapter)
+    win = WINDOWS if windows is None else bool(windows)
+    if not win:
+        return []
+    return ["netsh", "interface", "ipv4", "set", "address",
+            "name=%s" % name, "source=dhcp"]
+
+
 def run(argv, timeout=15.0):
     """执行一条 argv，返回 (returncode, 合并输出)。异常也折算成 (code, 文本)。"""
     try:
@@ -100,4 +125,4 @@ def run(argv, timeout=15.0):
 
 
 __all__ = ["WINDOWS", "DEFAULT_PREFIX", "valid_host", "valid_prefix",
-           "add_argv", "del_argv", "run"]
+           "add_argv", "del_argv", "coexistence_argv", "dhcp_argv", "run"]

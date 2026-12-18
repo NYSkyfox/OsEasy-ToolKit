@@ -10,6 +10,15 @@
 
 ## [未发布]
 
+## [1.46.3] - 2026-12-18
+
+### 修复
+- 「崩溃教师端」挑空闲 IP 后本机断网：Windows 默认关闭 DHCP 与静态 IP 共存，直接用 `netsh interface ipv4 add address` 会把自动获取 IP 的网卡切成静态并关闭 DHCP，删除临时地址后网络不会自动恢复。现在添加前先对 DHCP 网卡执行 `dhcpstaticipcoexistence=enabled`；清理时若检测到 DHCP 未启用再执行 `source=dhcp`；共存命令失败或无法判断 DHCP 状态时放弃临时地址，退回本机 IP 发送，避免误伤网络。
+
+### 验证
+- 已通过：新增 DHCP 共存回归测试（先开共存再添加、清理后恢复 DHCP、共存生效时不重复改 DHCP、共存失败/状态未知时不添加、静态网卡不加共存）；smoke、arch、undefined、selftest、界面冒烟、截图重拍一致、win_check。
+- 未验证：真实 Windows 上 `dhcpstaticipcoexistence` 的可用性与 `netsh` 输出解析（本机为 Linux，仅覆盖命令拼装与注入式生命周期）。
+
 ## [1.46.2] - 2026-12-18
 
 ### 修复

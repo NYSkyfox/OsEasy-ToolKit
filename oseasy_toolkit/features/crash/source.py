@@ -14,6 +14,10 @@
 
 不做的事：不修改主地址、不改路由、不动网关；失败一律退回「用本机 IP 发送」，
 让上层自己决定是否继续。
+
+Windows 注意：DHCP 网卡默认关闭「DHCP 与静态 IP 共存」，直接 add address 会把
+网卡切成静态并关掉 DHCP，删掉临时地址后网络会失联。ensure() 在添加前先打开共存，
+release() 若发现 DHCP 没开再执行 source=dhcp 恢复。
 """
 from __future__ import annotations
 
@@ -49,7 +53,8 @@ class SourceAddress(object):
     """一个「临时第二 IP」的生命周期。可注入 runner/prober 便于测试。"""
 
     def __init__(self, adapter="", ip="", prefix=None, on_log=None,
-                 runner=None, prober=None, ifaces=None):
+                 runner=None, prober=None, ifaces=None, config_reader=None,
+                 windows=None):
         self.adapter = (adapter or "").strip()
         self.ip = (ip or "").strip()
         self.prefix = prefix
@@ -57,7 +62,10 @@ class SourceAddress(object):
         self._run = runner or ALIAS.run
         self._probe = prober or self._arp_probe
         self._ifaces = ifaces or ARP.ifaces
+        self._config_reader = config_reader
+        self._windows = ALIAS.WINDOWS if windows is None else bool(windows)
         self.added = False
+        self.was_dhcp = False
 
     # ---- 本机现状 --------------------------------------------------
     def interfaces(self):
@@ -130,6 +138,13 @@ class SourceAddress(object):
             self.ip = self.pick()
         return self.adapter, self.ip
 
+    def network_config(self):
+        """读网卡的 DHCP/DNS 配置；测试可注入，Windows 默认走 netsh。"""
+        if self._config_reader is not None:
+            return self._config_reader()
+        from oseasy_toolkit.platform.win import netcfg
+        return netcfg.show_config(self.adapter)
+
     def ensure(self):
         """把地址加上；返回 (ok, ip, 说明)。已经加过就直接成功。"""
         if self.added and self.ip:
@@ -139,7 +154,24 @@ class SourceAddress(object):
             return False, "", "没能挑到空闲地址（网段不可识别或候选都被占用）"
         if ip not in self.local_ips() and not self.is_free(ip):
             return False, ip, "候选地址 %s 已被占用" % ip
-        argv = ALIAS.add_argv(adapter, ip, self.prefix or ALIAS.DEFAULT_PREFIX)
+        if self._windows:
+            try:
+                conf = self.network_config() or {}
+            except Exception as exc:
+                return False, ip, "读取网卡配置失败：%s" % exc
+            if conf.get("dhcp") is True:
+                argv = ALIAS.coexistence_argv(adapter, True, windows=True)
+                self.on_log("启用 DHCP/静态 IP 共存：%s" % " ".join(argv), "info")
+                code, text = self._run(argv)
+                if code != 0:
+                    return False, ip, ("DHCP 网卡需要先启用 DHCP/静态 IP 共存"
+                                       "（否则会关掉 DHCP）：exit=%s %s"
+                                       % (code, text[:160]))
+                self.was_dhcp = True
+            elif conf.get("dhcp") is None:
+                return False, ip, "无法判断网卡是否使用 DHCP，未添加临时地址"
+        argv = ALIAS.add_argv(adapter, ip, self.prefix or ALIAS.DEFAULT_PREFIX,
+                              windows=self._windows)
         self.on_log("加临时地址：%s" % " ".join(argv), "info")
         code, text = self._run(argv)
         if code != 0:
@@ -148,15 +180,35 @@ class SourceAddress(object):
         return True, ip, (text[:200] or "ok")
 
     def release(self):
-        """删掉自己加的地址；没加过就什么也不做。"""
+        """删掉自己加的地址；必要时恢复 DHCP，重复调用无害。"""
         if not self.added or not self.ip:
             return True, "未添加，无需删除"
-        argv = ALIAS.del_argv(self.adapter, self.ip, self.prefix or ALIAS.DEFAULT_PREFIX)
+        argv = ALIAS.del_argv(self.adapter, self.ip, self.prefix or ALIAS.DEFAULT_PREFIX,
+                              windows=self._windows)
         self.on_log("删临时地址：%s" % " ".join(argv), "info")
         code, text = self._run(argv)
-        if code == 0:
+        ok = code == 0
+        if ok:
             self.added = False
-        return code == 0, (text[:200] or ("ok" if code == 0 else "exit=%s" % code))
+        notes = [text[:200] or ("ok" if ok else "exit=%s" % code)]
+        restore_ok = True
+        if self._windows and self.was_dhcp:
+            need_restore = True
+            try:
+                conf = self.network_config() or {}
+                if conf.get("dhcp") is True:
+                    need_restore = False
+            except Exception:
+                pass
+            if need_restore:
+                cmd = ALIAS.dhcp_argv(self.adapter, windows=True)
+                self.on_log("恢复 DHCP：%s" % " ".join(cmd), "warn")
+                code2, text2 = self._run(cmd)
+                restore_ok = code2 == 0
+                notes.append("恢复 DHCP %s：%s"
+                             % ("ok" if restore_ok else "失败", text2[:160]))
+            self.was_dhcp = False
+        return ok and restore_ok, "；".join(notes)
 
     def describe(self):
         root = self.subnet() or "（网段未知）"
