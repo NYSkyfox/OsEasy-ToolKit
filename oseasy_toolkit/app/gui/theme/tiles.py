@@ -7,6 +7,7 @@ import tkinter as tk
 from oseasy_toolkit.app.gui.common.widgets import font_family
 from oseasy_toolkit.app.gui.theme import palette as PAL
 from oseasy_toolkit.app.gui.theme.controls import ThemeButton
+from oseasy_toolkit.app.gui.theme.icons import load_icon
 
 #: 兼容旧引用：旧版本里 IconTile 用 ttk.Button 样式名，现在按钮为自绘
 TILE_STYLE = "Theme.Tile.TButton"
@@ -18,7 +19,11 @@ def ensure_tile_style(_widget=None):
 
 
 class IconTile(tk.Frame):
-    """一个图标功能按钮：上方彩色字牌，下方文字按钮；command=None 时置灰。"""
+    """一个图标功能按钮：上方图标字牌，下方文字按钮；command=None 时置灰。
+
+    glyph 参数现在传主题图标名（theme/icons.py）；找不到图标文件时退回
+    原来的汉字字牌（单字符 glyph 或功能名首字），方便外部继续按旧方式使用。
+    """
 
     def __init__(self, parent, glyph, text, command=None,
                  color=PAL.PRIMARY,
@@ -34,10 +39,16 @@ class IconTile(tk.Frame):
         self.border = border
         if not self.enabled:
             self.configure(bg="#f7fafd", highlightbackground="#e0e8f3")
-        self.badge = tk.Label(
-            self, text=glyph, width=2, height=1,
-            bg=(color if self.enabled else disabled_color),
-            fg="#ffffff", font=(self.family, 11, "bold"), padx=4, pady=1)
+        badge_bg = color if self.enabled else disabled_color
+        self.photo = load_icon(glyph, self) if glyph else None
+        if self.photo is not None:
+            self.badge = tk.Label(
+                self, image=self.photo, bg=badge_bg, bd=0, padx=3, pady=3)
+        else:
+            fallback = glyph if len(str(glyph)) <= 2 else text[:1]
+            self.badge = tk.Label(
+                self, text=fallback, width=2, height=1, bg=badge_bg,
+                fg="#ffffff", font=(self.family, 11, "bold"), padx=4, pady=1)
         self.badge.pack(side="top", pady=(7, 2))
         self.button = ThemeButton(
             self, text=text, command=(command if self.enabled else None),

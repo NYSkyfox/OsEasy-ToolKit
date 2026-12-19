@@ -582,8 +582,16 @@ def test_theme_widgets_shared():
     theme = os.path.join(root, "oseasy_toolkit", "app", "gui", "theme")
     for name in ("__init__.py", "palette.py", "header.py", "tiles.py",
                  "cards.py", "tabs.py", "controls.py", "notebook.py",
-                 "panels.py", "scroll.py", "table.py"):
+                 "panels.py", "scroll.py", "table.py", "icons.py"):
         assert os.path.isfile(os.path.join(theme, name)), name
+    icon_dir = os.path.join(theme, "icons")
+    icon_files = sorted(os.listdir(icon_dir))
+    assert len(icon_files) == 42, len(icon_files)
+    for name in ("handshake", "screen_broadcast", "music_play",
+                 "online_exam", "lock_keyboard"):
+        path = os.path.join(icon_dir, name + ".png")
+        with open(path, "rb") as fh:
+            assert fh.read(4) == bytes([0x89]) + b"PNG", path
 
     def read(*parts):
         with open(os.path.join(*parts), encoding="utf-8") as fh:
@@ -598,6 +606,9 @@ def test_theme_widgets_shared():
     for token in ("class HeaderBar", "class IconTile", "class ThumbCard",
                   "def _draw_thumb_placeholder"):
         assert token not in teacher, "教师页不应再内联自绘控件实现: %s" % token
+    for token in ("handshake", "screen_broadcast", "online_exam"):
+        assert token in teacher, "教师页应使用官方功能图标: %s" % token
+    assert "load_icon(" in read(theme, "tiles.py"), "IconTile 应加载主题图标"
     for token in ("ttk.Button", "ttk.Entry", "ttk.Combobox",
                   "ttk.Checkbutton", "ttk.Radiobutton", "ttk.Notebook",
                   "ttk.Treeview", "ttk.LabelFrame", "ttk.Scrollbar"):

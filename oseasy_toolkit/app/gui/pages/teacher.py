@@ -233,12 +233,12 @@ class TeacherTab(ttk.Frame):
 
     def _tab_common(self, parent):
         self._tile_row(parent, [
-            ("会", "发送握手", self.send_handshake, "#2b6cb0"),
-            ("身", "请求学生身份", self.send_identity_request, "#2f855a"),
-            ("启", "开启功能", self.send_enable, "#2c7a7b"),
-            ("配", "发送会话配置", self.send_config, "#6b46c1"),
-            ("图", "请求缩略图", self.send_thumbnail, "#dd6b20"),
-            ("控", "行为管控", self._open_behavior, "#c53030"),
+            ("handshake", "发送握手", self.send_handshake, "#2b6cb0"),
+            ("identity", "请求学生身份", self.send_identity_request, "#2f855a"),
+            ("enable", "开启功能", self.send_enable, "#2c7a7b"),
+            ("session_config", "发送会话配置", self.send_config, "#6b46c1"),
+            ("thumbnail", "请求缩略图", self.send_thumbnail, "#dd6b20"),
+            ("behavior", "行为管控", self._open_behavior, "#c53030"),
         ])
         form = tk.Frame(parent, bg=C_LIGHT)
         form.pack(fill="x", padx=12, pady=(4, 4))
@@ -261,12 +261,12 @@ class TeacherTab(ttk.Frame):
 
     def _tab_broadcast(self, parent):
         self._tile_row(parent, [
-            ("屏", "屏幕广播", None, "#2b6cb0"),
-            ("域", "区域广播", None, "#2b6cb0"),
-            ("影", "影音广播", None, "#2b6cb0"),
-            ("播", "视频直播", None, "#2b6cb0"),
-            ("演", "学生演示", None, "#2b6cb0"),
-            ("转", "遥控转播", None, "#2b6cb0"),
+            ("screen_broadcast", "屏幕广播", None, "#2b6cb0"),
+            ("area_broadcast", "区域广播", None, "#2b6cb0"),
+            ("media_broadcast", "影音广播", None, "#2b6cb0"),
+            ("live_video", "视频直播", None, "#2b6cb0"),
+            ("student_demo", "学生演示", None, "#2b6cb0"),
+            ("remote_rebroadcast", "遥控转播", None, "#2b6cb0"),
         ])
         tk.Label(parent, text="官方广播教学功能；当前伪教师端已接入 9003 控制面，广播数据面尚未接入。",
                  bg=C_LIGHT, fg=C_MUTED, font=(self._family, 9)).pack(
@@ -274,12 +274,12 @@ class TeacherTab(ttk.Frame):
 
     def _tab_interact(self, parent):
         self._tile_row(parent, [
-            ("看", "遥控监看", None, "#2f855a"),
-            ("花", "击鼓传花", None, "#2f855a"),
-            ("组", "分组教学", None, "#2f855a"),
-            ("答", "电子抢答", None, "#2f855a"),
-            ("论", "联机讨论", None, "#2f855a"),
-            ("乐", "音乐播放", None, "#2f855a"),
+            ("remote_watch", "遥控监看", None, "#2f855a"),
+            ("drum_pass", "击鼓传花", None, "#2f855a"),
+            ("group_teach", "分组教学", None, "#2f855a"),
+            ("quiz_buzzer", "电子抢答", None, "#2f855a"),
+            ("online_discuss", "联机讨论", None, "#2f855a"),
+            ("music_play", "音乐播放", None, "#2f855a"),
         ])
         tk.Label(parent, text="官方课堂互动功能；当前版本尚未接入这些互动协议。",
                  bg=C_LIGHT, fg=C_MUTED, font=(self._family, 9)).pack(
@@ -287,18 +287,18 @@ class TeacherTab(ttk.Frame):
 
     def _tab_assist(self, parent):
         self._tile_row(parent, [
-            ("点", "电子点名", None, "#6b46c1"),
-            ("发", "下发作业", None, "#6b46c1"),
-            ("收", "收取作业", None, "#6b46c1"),
-            ("令", "远程命令", self._focus_remote, "#2b6cb0"),
-            ("录", "屏幕录制", None, "#6b46c1"),
-            ("放", "屏幕回放", None, "#6b46c1"),
-            ("板", "电子白板", None, "#6b46c1"),
-            ("开", "远程开机", None, "#6b46c1"),
-            ("重", "远程重启", None, "#6b46c1"),
-            ("关", "远程关机", None, "#6b46c1"),
-            ("服", "一键关服务器", None, "#6b46c1"),
-            ("业", "课堂作业", None, "#6b46c1"),
+            ("roll_call", "电子点名", None, "#6b46c1"),
+            ("assign_homework", "下发作业", None, "#6b46c1"),
+            ("collect_homework", "收取作业", None, "#6b46c1"),
+            ("remote_cmd", "远程命令", self._focus_remote, "#2b6cb0"),
+            ("screen_record", "屏幕录制", None, "#6b46c1"),
+            ("screen_playback", "屏幕回放", None, "#6b46c1"),
+            ("whiteboard", "电子白板", None, "#6b46c1"),
+            ("remote_power_on", "远程开机", None, "#6b46c1"),
+            ("remote_restart", "远程重启", None, "#6b46c1"),
+            ("remote_power_off", "远程关机", None, "#6b46c1"),
+            ("shutdown_server", "一键关服务器", None, "#6b46c1"),
+            ("class_homework", "课堂作业", None, "#6b46c1"),
         ])
         form = tk.Frame(parent, bg=C_LIGHT)
         form.pack(fill="x", padx=12, pady=(4, 4))
@@ -322,13 +322,13 @@ class TeacherTab(ttk.Frame):
 
     def _tab_discipline(self, parent):
         self._tile_row(parent, [
-            ("屏", "黑屏肃静", lambda: self.send_black(True), "#c53030"),
-            ("解", "解除黑屏", lambda: self.send_black(False), "#2f855a"),
-            ("锁", "锁定键盘", lambda: self.send_keyboard(True), "#b7791f"),
-            ("开", "解锁键盘", lambda: self.send_keyboard(False), "#2b6cb0"),
-            ("控", "行为管控", self._open_behavior, "#6b46c1"),
-            ("位", "固定位置上机", None, "#c53030"),
-            ("座", "班级座位管理", None, "#c53030"),
+            ("black_screen", "黑屏肃静", lambda: self.send_black(True), "#c53030"),
+            ("unlock_screen", "解除黑屏", lambda: self.send_black(False), "#2f855a"),
+            ("lock_keyboard", "锁定键盘", lambda: self.send_keyboard(True), "#b7791f"),
+            ("unlock_keyboard", "解锁键盘", lambda: self.send_keyboard(False), "#2b6cb0"),
+            ("behavior", "行为管控", self._open_behavior, "#6b46c1"),
+            ("fixed_seat", "固定位置上机", None, "#c53030"),
+            ("seat_manage", "班级座位管理", None, "#c53030"),
         ])
         form = tk.Frame(parent, bg=C_LIGHT)
         form.pack(fill="x", padx=12, pady=(4, 4))
@@ -341,13 +341,13 @@ class TeacherTab(ttk.Frame):
 
     def _tab_exam(self, parent):
         self._tile_row(parent, [
-            ("编", "试题编辑", None, "#2c7a7b"),
-            ("考", "在线考试", None, "#2c7a7b"),
-            ("答", "电子抢答", None, "#2c7a7b"),
-            ("发", "下发试卷", None, "#2c7a7b"),
-            ("收", "收取试卷", self.send_exam_end, "#c53030"),
-            ("查", "试卷查询", None, "#2c7a7b"),
-            ("具", "试题工具下载", None, "#2c7a7b"),
+            ("question_edit", "试题编辑", None, "#2c7a7b"),
+            ("online_exam", "在线考试", None, "#2c7a7b"),
+            ("quiz_buzzer", "电子抢答", None, "#2c7a7b"),
+            ("issue_paper", "下发试卷", None, "#2c7a7b"),
+            ("collect_paper", "收取试卷", self.send_exam_end, "#c53030"),
+            ("paper_query", "试卷查询", None, "#2c7a7b"),
+            ("exam_tool", "试题工具下载", None, "#2c7a7b"),
         ])
         tk.Label(parent, text="「收取试卷」使用 cmd 0x35 结束考试；其余考核功能尚未接入。",
                  bg=C_LIGHT, fg=C_MUTED, font=(self._family, 9)).pack(

@@ -7,4 +7,4 @@
 from __future__ import annotations
 
 __all__ = ["palette", "header", "tiles", "cards", "tabs", "controls",
-           "notebook", "panels", "scroll", "table"]
+           "notebook", "panels", "scroll", "table", "icons"]
