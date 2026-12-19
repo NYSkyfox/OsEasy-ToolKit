@@ -37,11 +37,9 @@ def run(app):
     tab = app.teacher
     assert app.nb.tab(1, "text") == "伪学生端", app.nb.tab(1, "text")
     assert app.nb.tab(2, "text") == "伪教师端", app.nb.tab(2, "text")
-    assert [tab.nb.tab(i, "text") for i in range(7)] == [
+    assert [tab.nb.tab(i, "text") for i in range(6)] == [
         "常用功能", "广播教学", "课堂互动", "辅助教学", "课堂纪律",
-        "学生考核", "高级设置"]
-    assert [tab.inner_nb.tab(i, "text") for i in range(3)] == [
-        "行为管控", "服务端参数", "自定义帧"]
+        "学生考核"]
     tab.v_listen_port.set("19004")
     tab.v_pol.set("解除行为管控")
     tab.v_hb.set("0.5")
@@ -102,26 +100,25 @@ def run(app):
     assert tab._view == "thumb"
 
     before = cli.seen.get(0x18, 0)
-    tab.send_quick()          # 默认快捷命令：启用功能 0x18
+    assert tab.send_enable()
     pump(app, 0.5)
     assert cli.seen.get(0x18, 0) > before, cli.seen
 
-    # 业务按钮：文本消息用 0x0A，身份请求用 0x5C，键盘锁用 0x70
-    tab.v_text.set("hello")
-    assert tab.send_text()
+    # 业务按钮：身份请求用 0x5C，键盘锁用 0x70，远程命令用 0x0D
     assert tab.send_identity_request()
     assert tab.send_keyboard(True)
     assert tab.send_command()
     assert tab.send_exam_end()
     pump(app, 0.5)
-    assert cli.seen.get(0x0A, 0) >= 1, cli.seen
     assert cli.seen.get(0x70, 0) >= 1, cli.seen
     assert cli.seen.get(0x0D, 0) >= 1, cli.seen
     assert cli.seen.get(0x35, 0) >= 1, cli.seen
-    # 「课堂纪律」的行为管控按钮切到配置页签
+    # 行为管控按钮打开二级弹窗
     tab._open_behavior()
-    assert tab.nb.index(tab.nb.select()) == 6
-    assert tab.inner_nb.index(tab.inner_nb.select()) == 0
+    pump(app, 0.1)
+    assert tab._behavior_dialog is not None
+    tab._behavior_dialog.destroy()
+    pump(app, 0.1)
 
     # 多学生：同时连接第二台，列表增加一行；广播命令两台都收到，断开后移除
     cli2 = S.StudentClient(S.StudentOptions(

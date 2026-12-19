@@ -11,7 +11,6 @@ import time
 import tkinter as tk
 from tkinter import ttk
 
-from oseasy_toolkit.domain.commands import commands9003 as Q
 from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.core import protocol as P
 from oseasy_toolkit.features.proto9003 import teacher as T
@@ -30,6 +29,9 @@ from oseasy_toolkit.app.gui.theme.panels import (SectionCard, ThemeText,
 from oseasy_toolkit.app.gui.theme.scroll import SlimScrollbar
 from oseasy_toolkit.app.gui.theme.table import DataTable
 from oseasy_toolkit.app.gui.theme.tiles import TileRow
+from oseasy_toolkit.app.gui.dialog.teacher_dialogs import (
+    BehaviorControlDialog, LockScreenDialog, RemoteCommandDialog,
+    SessionConfigDialog, SettingsDialog)
 
 POLICY_CHOICES = {"不发送": "none", "解除行为管控": "clear", "默认策略": "default"}
 
@@ -97,6 +99,18 @@ class TeacherTab(ttk.Frame):
         self._online = set()
         self._students = {}
         self._msg_targets = {"所有学生": None}
+        self._behavior_dialog = None
+        self._settings_dialog = None
+        self._remote_dialog = None
+        self._lock_dialog = None
+        self._session_dialog = None
+        self._black_job = None
+        self.txt_apps = None
+        self.lbl_policy_preview = None
+        self.cb_preset = None
+        self.cb_policy = None
+        self.settings_nb = None
+        self._apps_cache = ""
         self._build()
 
     # ================================================================ 构建
@@ -126,12 +140,19 @@ class TeacherTab(ttk.Frame):
         self.v_bint = tk.StringVar(value=fmt_interval(timing.get("fake9003.broadcast_s")))
         self.v_pol = tk.StringVar(value="不发送")
         self.v_once = tk.BooleanVar(value=False)
-        self.v_text = tk.StringVar(value="hello")
         self.v_msg_target = tk.StringVar(value="所有学生")
-        self.v_path = tk.StringVar(value=r"C:\Windows")
         self.v_cmd_path = tk.StringVar(value=r"C:\Windows\System32\cmd.exe")
+        self.v_cmd_rename = tk.StringVar(value="")
+        self.v_cmd_window = tk.StringVar(value="默认")
         self.v_para = tk.StringVar(value="echo test")
-        self.v_black_text = tk.StringVar(value="手动解锁")
+        self.v_black_text = tk.StringVar(value="黑屏肃静")
+        self.v_lock_mode = tk.StringVar(value="manual")
+        self.v_ontime_h = tk.StringVar(value="14")
+        self.v_ontime_m = tk.StringVar(value="34")
+        self.v_ontime_s = tk.StringVar(value="15")
+        self.v_timing_h = tk.StringVar(value="0")
+        self.v_timing_m = tk.StringVar(value="0")
+        self.v_timing_s = tk.StringVar(value="0")
         self.v_preset = tk.StringVar(value=POL.PRESETS[0])
         self.v_net = tk.StringVar(value=POL.NET_MODES[0])
         self.v_app_mode = tk.StringVar(value=POL.APP_MODES[0])
@@ -145,7 +166,6 @@ class TeacherTab(ttk.Frame):
         self.v_f3 = tk.StringVar(value="")
         self.v_mode = tk.StringVar(value="utf16")
         self.v_payload = tk.StringVar(value="")
-        self.v_cmd = tk.StringVar(value=Q.QUICK_COMMANDS[0][1])
         self.v_view = tk.StringVar(value="thumb")
         self.v_all = tk.BooleanVar(value=False)
 
@@ -170,6 +190,9 @@ class TeacherTab(ttk.Frame):
                     padx=2, pady=7)
         h.add_right(ThemeButton(h, "启动", self.start, variant="primary",
                                 width=5, bold=True, family=f, pady=4),
+                    padx=2, pady=7)
+        h.add_right(ThemeButton(h, "设置", self.open_settings, variant="header",
+                                width=4, family=f, pady=4, hint_key="设置"),
                     padx=2, pady=7)
         lbl_port = tk.Label(h, text="端口", bg=PAL.HEADER_BG,
                             fg=PAL.HEADER_LABEL, font=(f, 9))
@@ -201,8 +224,8 @@ class TeacherTab(ttk.Frame):
                 pass
 
     def _build_functions(self):
-        """顶部功能区：6 个官方页签 + 高级设置，图标式按钮 + 表单。"""
-        self.func_area = tk.Frame(self, bg=C_DEEP, height=178)
+        """顶部功能区：6 个官方页签 + 图标式功能按钮；配置由二级弹窗承载。"""
+        self.func_area = tk.Frame(self, bg=C_DEEP, height=140)
         self.func_area.grid(row=1, column=0, sticky="we")
         self.func_area.grid_propagate(False)
         self.func_area.pack_propagate(False)
@@ -215,23 +238,18 @@ class TeacherTab(ttk.Frame):
         assist = tk.Frame(self.nb.stack, bg=C_LIGHT)
         discipline = tk.Frame(self.nb.stack, bg=C_LIGHT)
         exam = tk.Frame(self.nb.stack, bg=C_LIGHT)
-        advanced = tk.Frame(self.nb.stack, bg=C_LIGHT)
         self.nb.add(common, text="常用功能")
         self.nb.add(broadcast, text="广播教学")
         self.nb.add(interact, text="课堂互动")
         self.nb.add(assist, text="辅助教学")
         self.nb.add(discipline, text="课堂纪律")
         self.nb.add(exam, text="学生考核")
-        self.nb.add(advanced, text="高级设置")
-        self._advanced_tab = advanced
         self._tab_common(common)
         self._tab_broadcast(broadcast)
         self._tab_interact(interact)
         self._tab_assist(assist)
         self._tab_discipline(discipline)
         self._tab_exam(exam)
-        self._tab_advanced(advanced)
-        self.nb.bind("<<NotebookTabChanged>>", self._on_tab_changed)
 
     def _tile_row(self, parent, items, padx=10):
         """一行官方风格的图标按钮：彩色字牌 + 文本按钮；cmd 为 None 时置灰。"""
@@ -239,36 +257,14 @@ class TeacherTab(ttk.Frame):
         row.pack(fill="x", padx=padx, pady=(6, 2))
         return row
 
-    def _form_label(self, parent, text):
-        tk.Label(parent, text=text, bg=C_LIGHT, fg=C_TEXT,
-                 font=(self._family, 9)).pack(side="left", padx=(0, 6))
-
     def _tab_common(self, parent):
         self._tile_row(parent, [
             ("handshake", "会", "发送握手", self.send_handshake, "#2b6cb0"),
             ("identity", "身", "请求学生身份", self.send_identity_request, "#2f855a"),
             ("enable", "启", "开启功能", self.send_enable, "#2c7a7b"),
-            ("session_config", "配", "发送会话配置", self.send_config, "#6b46c1"),
+            ("session_config", "配", "发送会话配置", self._open_session_config, "#6b46c1"),
             ("behavior", "控", "行为管控", self._open_behavior, "#c53030"),
         ])
-        form = tk.Frame(parent, bg=C_LIGHT)
-        form.pack(fill="x", padx=12, pady=(4, 4))
-        self._form_label(form, "文本消息")
-        ThemeEntry(form, textvariable=self.v_text, width=24,
-                   family=self._family, hint_key="文本消息").pack(
-            side="left", padx=(0, 6))
-        ThemeButton(form, "发送消息", self.send_text, variant="secondary",
-                    family=self._family, padx=12, pady=3).pack(
-            side="left", padx=(0, 16))
-        self._form_label(form, "目录查询")
-        ThemeEntry(form, textvariable=self.v_path, width=24,
-                   family=self._family, hint_key="目录查询").pack(
-            side="left", padx=(0, 6))
-        ThemeButton(form, "查询目录", self.send_path_query,
-                    variant="secondary", family=self._family, padx=12,
-                    pady=3).pack(side="left")
-        tk.Label(form, text="操作会广播给全部已连接学生", bg=C_LIGHT,
-                 fg=C_MUTED, font=(self._family, 8)).pack(side="right")
 
     def _tab_broadcast(self, parent):
         self._tile_row(parent, [
@@ -279,9 +275,6 @@ class TeacherTab(ttk.Frame):
             ("student_demo", "演", "学生演示", None, "#2b6cb0"),
             ("remote_rebroadcast", "转", "遥控转播", None, "#2b6cb0"),
         ])
-        tk.Label(parent, text="官方广播教学功能；当前伪教师端已接入 9003 控制面，广播数据面尚未接入。",
-                 bg=C_LIGHT, fg=C_MUTED, font=(self._family, 9)).pack(
-            anchor="w", padx=12, pady=(4, 0))
 
     def _tab_interact(self, parent):
         self._tile_row(parent, [
@@ -292,16 +285,13 @@ class TeacherTab(ttk.Frame):
             ("online_discuss", "论", "联机讨论", None, "#2f855a"),
             ("music_play", "乐", "音乐播放", None, "#2f855a"),
         ])
-        tk.Label(parent, text="官方课堂互动功能；当前版本尚未接入这些互动协议。",
-                 bg=C_LIGHT, fg=C_MUTED, font=(self._family, 9)).pack(
-            anchor="w", padx=12, pady=(4, 0))
 
     def _tab_assist(self, parent):
         self._tile_row(parent, [
             ("roll_call", "点", "电子点名", None, "#6b46c1"),
             ("assign_homework", "发", "下发作业", None, "#6b46c1"),
             ("collect_homework", "收", "收取作业", None, "#6b46c1"),
-            ("remote_cmd", "令", "远程命令", self._focus_remote, "#2b6cb0"),
+            ("remote_cmd", "令", "远程命令", self._open_remote_command, "#2b6cb0"),
             ("screen_record", "录", "屏幕录制", None, "#6b46c1"),
             ("screen_playback", "放", "屏幕回放", None, "#6b46c1"),
             ("whiteboard", "板", "电子白板", None, "#6b46c1"),
@@ -311,29 +301,9 @@ class TeacherTab(ttk.Frame):
             ("shutdown_server", "服", "一键关服务器", None, "#6b46c1"),
             ("class_homework", "业", "课堂作业", None, "#6b46c1"),
         ])
-        form = tk.Frame(parent, bg=C_LIGHT)
-        form.pack(fill="x", padx=12, pady=(4, 4))
-        self._form_label(form, "命令路径")
-        self.e_cmd_path = ThemeEntry(form, textvariable=self.v_cmd_path,
-                                     width=28, family=self._family,
-                                     hint_key="命令路径")
-        self.e_cmd_path.pack(side="left", padx=(0, 10))
-        self._form_label(form, "命令参数")
-        self.e_para = ThemeEntry(form, textvariable=self.v_para, width=28,
-                                 family=self._family, hint_key="命令参数")
-        self.e_para.pack(side="left", padx=(0, 10))
-        ThemeButton(form, "执行命令", self.send_command, variant="secondary",
-                    family=self._family, padx=12, pady=3).pack(side="left")
-
-    def _focus_remote(self):
-        try:
-            self.e_cmd_path.focus_set()
-        except Exception:
-            pass
-
     def _tab_discipline(self, parent):
         self._tile_row(parent, [
-            ("black_screen", "屏", "黑屏肃静", lambda: self.send_black(True), "#c53030"),
+            ("black_screen", "屏", "黑屏肃静", self._open_lock_screen, "#c53030"),
             ("unlock_screen", "解", "解除黑屏", lambda: self.send_black(False), "#2f855a"),
             ("lock_keyboard", "锁", "锁定键盘", lambda: self.send_keyboard(True), "#b7791f"),
             ("unlock_keyboard", "开", "解锁键盘", lambda: self.send_keyboard(False), "#2b6cb0"),
@@ -341,14 +311,6 @@ class TeacherTab(ttk.Frame):
             ("fixed_seat", "位", "固定位置上机", None, "#c53030"),
             ("seat_manage", "座", "班级座位管理", None, "#c53030"),
         ])
-        form = tk.Frame(parent, bg=C_LIGHT)
-        form.pack(fill="x", padx=12, pady=(4, 4))
-        self._form_label(form, "黑屏提示语")
-        ThemeEntry(form, textvariable=self.v_black_text, width=26,
-                   family=self._family, hint_key="黑屏提示语").pack(side="left")
-        tk.Label(form, text="固定位置上机与班级座位管理尚未接入；行为管控在「高级设置」页配置。",
-                 bg=C_LIGHT, fg=C_MUTED, font=(self._family, 8)).pack(
-            side="left", padx=(12, 0))
 
     def _tab_exam(self, parent):
         self._tile_row(parent, [
@@ -360,23 +322,9 @@ class TeacherTab(ttk.Frame):
             ("paper_query", "查", "试卷查询", None, "#2c7a7b"),
             ("exam_tool", "具", "试题工具下载", None, "#2c7a7b"),
         ])
-        tk.Label(parent, text="「收取试卷」使用 cmd 0x35 结束考试；其余考核功能尚未接入。",
-                 bg=C_LIGHT, fg=C_MUTED, font=(self._family, 9)).pack(
-            anchor="w", padx=12, pady=(4, 0))
 
-    def _tab_advanced(self, parent):
-        inner = ThemeTabs(parent, variant="light", family=self._family)
-        inner.pack(fill="both", expand=True, padx=2, pady=(2, 0))
-        self.inner_nb = inner
-        pol_tab = tk.Frame(inner.stack, bg=C_LIGHT)
-        srv_tab = tk.Frame(inner.stack, bg=C_LIGHT)
-        cust_tab = tk.Frame(inner.stack, bg=C_LIGHT)
-        inner.add(pol_tab, text="行为管控")
-        inner.add(srv_tab, text="服务端参数")
-        inner.add(cust_tab, text="自定义帧")
-        inner.bind("<<NotebookTabChanged>>", self._on_tab_changed)
-
-        card = SectionCard(pol_tab, "行为管控策略", family=self._family)
+    def _build_behavior_form(self, parent):
+        card = SectionCard(parent, "行为管控策略", family=self._family)
         card.pack(fill="both", expand=True, padx=4, pady=(4, 2))
         pol = card.body
         pol.columnconfigure(1, weight=1)
@@ -427,10 +375,11 @@ class TeacherTab(ttk.Frame):
         self.txt_apps = ThemeText(
             pol, height=3, wrap="none", family=self._family,
             hint_key="程序限制列表（每行一个程序路径）")
+        if self._apps_cache:
+            self.txt_apps.insert("1.0", self._apps_cache)
         self.txt_apps.grid(row=5, column=0, columnspan=4, sticky="nsew",
                            padx=(12, 12), pady=(2, 4))
-        self.txt_apps.bind("<KeyRelease>",
-                           lambda _e: self._update_policy_preview())
+        self.txt_apps.bind("<KeyRelease>", self._on_apps_edit)
         lab("网页拦截提示", 6, 0)
         ThemeEntry(pol, textvariable=self.v_tipinfo, width=30,
                    family=self._family, hint_key="网页拦截提示").grid(
@@ -440,7 +389,7 @@ class TeacherTab(ttk.Frame):
                          padx=(12, 12), pady=(2, 4))
         self.lbl_policy_preview = tk.Label(
             preview_box, text="", bg="#eef4fb", fg=PAL.HEADER_DARK,
-            font=(self._family, 9), wraplength=980, justify="left",
+            font=(self._family, 9), wraplength=840, justify="left",
             anchor="w")
         self.lbl_policy_preview.pack(fill="x", padx=8, pady=4)
         pol_btns = tk.Frame(pol, bg=PAL.CARD)
@@ -454,7 +403,8 @@ class TeacherTab(ttk.Frame):
             _var.trace_add("write", lambda *_a: self._update_policy_preview())
         self._update_policy_preview()
 
-        card = SectionCard(srv_tab, "服务端参数", family=self._family)
+    def _build_server_form(self, parent):
+        card = SectionCard(parent, "服务端参数", family=self._family)
         card.pack(fill="both", expand=True, padx=4, pady=(4, 2))
         srvf = card.body
         srvf.columnconfigure(1, weight=1)
@@ -492,7 +442,8 @@ class TeacherTab(ttk.Frame):
                       family=self._family).grid(
             row=4, column=2, columnspan=2, sticky="w", padx=(16, 6), pady=3)
 
-        card = SectionCard(cust_tab, "自定义帧", family=self._family)
+    def _build_custom_form(self, parent):
+        card = SectionCard(parent, "自定义帧", family=self._family)
         card.pack(fill="x", padx=4, pady=(4, 2))
         cust = card.body
         cust.columnconfigure(1, weight=1)
@@ -527,24 +478,31 @@ class TeacherTab(ttk.Frame):
             row=3, column=0, columnspan=4, sticky="w", padx=(12, 0),
             pady=(8, 10))
 
-    def _on_tab_changed(self, _event=None):
-        """切到高级设置时把功能区拉高，并按内层页签收紧多余空白。"""
-        try:
-            idx = self.nb.index(self.nb.select())
-        except Exception:
-            return
-        if idx == 6:
+    def _open_dialog(self, attr, cls):
+        old = getattr(self, attr, None)
+        if old is not None:
             try:
-                inner_idx = self.inner_nb.index(self.inner_nb.select())
-            except Exception:
-                inner_idx = 0
-            height = (390, 312, 300)[inner_idx] if 0 <= inner_idx < 3 else 390
-        else:
-            height = 178
-        try:
-            self.func_area.configure(height=height)
-        except tk.TclError:
-            pass
+                old.destroy()
+            except tk.TclError:
+                pass
+        dlg = cls(self, self)
+        setattr(self, attr, dlg)
+        return dlg
+
+    def _open_remote_command(self):
+        return self._open_dialog("_remote_dialog", RemoteCommandDialog)
+
+    def _open_lock_screen(self):
+        return self._open_dialog("_lock_dialog", LockScreenDialog)
+
+    def _open_session_config(self):
+        return self._open_dialog("_session_dialog", SessionConfigDialog)
+
+    def _open_behavior(self):
+        return self._open_dialog("_behavior_dialog", BehaviorControlDialog)
+
+    def open_settings(self):
+        return self._open_dialog("_settings_dialog", SettingsDialog)
 
     # ================================================================ 学生区
     def _build_students(self):
@@ -866,16 +824,6 @@ class TeacherTab(ttk.Frame):
                 row=idx // columns, column=idx % columns, sticky="we",
                 padx=2, pady=2)
 
-    def _open_behavior(self):
-        """点击官方「行为管控」按钮：切到行为管控配置页。"""
-        try:
-            self.nb.select(self._advanced_tab)
-            self.inner_nb.select(0)
-            self._on_tab_changed()
-            self.txt_apps.focus_set()
-        except Exception:
-            pass
-
     # ================================================================ 控制
     def _policy_mode(self):
         raw = (self.v_pol.get() or "").strip()
@@ -949,6 +897,7 @@ class TeacherTab(ttk.Frame):
 
     def stop(self):
         self._cancel_clock()
+        self._cancel_black_timer()
         self._class_start = None
         if self.server:
             self.server.stop()
@@ -1230,7 +1179,7 @@ class TeacherTab(ttk.Frame):
         return True
 
     def _on_chat(self, peer, text):
-        """学生回发文本消息（cmd 0x10）：按 peer 找学生名后追加到消息栏。"""
+        """学生回发消息（cmd 0x10）：按 peer 找学生名后追加到消息栏。"""
         if self.server is None:
             return
         iid = self._peer_id(peer)
@@ -1323,11 +1272,55 @@ class TeacherTab(ttk.Frame):
                                    controller_port=port)
         return self._send(0x2D, 0, 0, payload, None, "会话配置")
 
-    def send_black(self, enable=True):
-        text = self.v_black_text.get().strip() or "手动解锁"
-        payload = P.black_screen_payload(enable=enable, unlock_text=text)
-        return self._send(0x0C, 0, 0, payload, None,
-                          "黑屏肃静" if enable else "解除黑屏")
+    def _cancel_black_timer(self):
+        if getattr(self, "_black_job", None) is not None:
+            try:
+                self.after_cancel(self._black_job)
+            except Exception:
+                pass
+            self._black_job = None
+
+    def _auto_unlock_black(self):
+        self._black_job = None
+        if self.server and self.server.clients:
+            self.send_black(False)
+
+    def send_black(self, enable=True, mode=None, message=None,
+                   ontime=None, timing=None):
+        if not enable:
+            self._cancel_black_timer()
+            payload = P.black_screen_payload(enable=False)
+            return self._send(0x0C, 0, 0, payload, None, "解除黑屏")
+        text = (self.v_black_text.get() if message is None else message)
+        text = (text or "").strip() or "黑屏肃静"
+        mode = mode or self.v_lock_mode.get() or "manual"
+        mode_text = {"manual": "手动解锁", "ontime": "按时解锁",
+                     "timing": "锁定时常"}.get(mode, "手动解锁")
+        payload = P.black_screen_payload(enable=True, unlock_text=mode_text,
+                                         message=text)
+        ok = self._send(0x0C, 0, 0, payload, None, "黑屏肃静")
+        if not ok:
+            return False
+        self._cancel_black_timer()
+        delay = None
+        if mode == "timing" and timing:
+            h, m, s = timing
+            total = h * 3600 + m * 60 + s
+            if total > 0:
+                delay = total
+        elif mode == "ontime" and ontime:
+            h, m, s = ontime
+            now = time.localtime()
+            delta = (h * 3600 + m * 60 + s) - (
+                now.tm_hour * 3600 + now.tm_min * 60 + now.tm_sec)
+            if delta > 0:
+                delay = delta
+            else:
+                self.log.log("按时解锁时间已过（仅限当天有效）", "warn")
+        if delay:
+            self._black_job = self.after(int(delay * 1000),
+                                         self._auto_unlock_black)
+        return True
 
     def send_keyboard(self, enable=True):
         return self._send(0x70, 0 if enable else 1, 0, b"", None,
@@ -1336,32 +1329,48 @@ class TeacherTab(ttk.Frame):
     def send_exam_end(self):
         return self._send(0x35, 0, 0, b"", None, "结束考试")
 
-    def send_text(self):
-        text = self.v_text.get()
-        if not text.strip():
-            self.log.log("文本消息为空", "warn")
-            return False
-        payload = P.text_message_payload(text)
-        return self._send(0x0A, 0, 0, payload, None, "文本消息")
-
-    def send_command(self):
-        para = self.v_para.get().strip()
+    def send_command(self, path=None, para=None, tag=None):
+        para = (self.v_para.get() if para is None else para).strip()
         if not para:
             self.log.log("远程命令为空", "warn")
             return False
-        path = self.v_cmd_path.get().strip() or r"C:\Windows\System32\cmd.exe"
-        payload = P.remote_command_payload(path=path, para=para, tag=0)
+        path = (self.v_cmd_path.get() if path is None else path).strip() or \
+            r"C:\Windows\System32\cmd.exe"
+        if tag is None:
+            tag = {"默认": 0, "最大化": 1, "最小化": 2}.get(
+                self.v_cmd_window.get(), 0)
+        payload = P.remote_command_payload(path=path, para=para, tag=int(tag))
         return self._send(0x0D, 0, 0, payload, None, "远程命令")
 
-    def send_path_query(self):
-        path = self.v_path.get().strip() or r"C:\Windows"
-        payload = P.path_request_payload(path)
-        return self._send(0x57, 0, 1, payload, None, "目录查询")
+    def _apps_text(self):
+        widget = getattr(self, "txt_apps", None)
+        if widget is not None:
+            try:
+                self._apps_cache = widget.get("1.0", "end")
+                return self._apps_cache
+            except tk.TclError:
+                pass
+        return getattr(self, "_apps_cache", "")
+
+    def _set_apps_text(self, text):
+        self._apps_cache = text or ""
+        widget = getattr(self, "txt_apps", None)
+        if widget is not None:
+            try:
+                widget.delete("1.0", "end")
+                if self._apps_cache:
+                    widget.insert("1.0", self._apps_cache)
+            except tk.TclError:
+                pass
+
+    def _on_apps_edit(self, _event=None):
+        self._apps_text()
+        self._update_policy_preview()
 
     def _policy_apps(self):
         if self.v_app_mode.get() not in ("黑名单模式", "白名单模式"):
             return []
-        return POL.apps_from_text(self.txt_apps.get("1.0", "end"),
+        return POL.apps_from_text(self._apps_text(),
                                   self.v_app_act.get())
 
     def send_policy(self):
@@ -1389,13 +1398,15 @@ class TeacherTab(ttk.Frame):
         else:
             summary = "仅策略类型位（不附加管控动作）"
         if self.v_app_mode.get() in ("黑名单模式", "白名单模式"):
-            apps = POL.apps_from_text(self.txt_apps.get("1.0", "end"),
+            apps = POL.apps_from_text(self._apps_text(),
                                       self.v_app_act.get())
             summary += "（%d 个程序）" % len(apps)
-        try:
-            self.lbl_policy_preview.config(text="当前将下发：" + summary)
-        except tk.TclError:
-            pass
+        widget = getattr(self, "lbl_policy_preview", None)
+        if widget is not None:
+            try:
+                widget.config(text="当前将下发：" + summary)
+            except tk.TclError:
+                pass
 
     def _apply_preset(self):
         name = self.v_preset.get()
@@ -1408,8 +1419,8 @@ class TeacherTab(ttk.Frame):
             self.v_usb.set(vals["usb_mode"])
         if "fbd_mode" in vals:
             self.v_fbd.set(vals["fbd_mode"])
-        if name == "程序黑名单管控" and not self.txt_apps.get("1.0", "end").strip():
-            self.txt_apps.insert("1.0", POL.DEFAULT_APP)
+        if name == "程序黑名单管控" and not self._apps_text().strip():
+            self._set_apps_text(POL.DEFAULT_APP)
         self._update_policy_preview()
 
     def _reset_policy(self):
@@ -1419,35 +1430,8 @@ class TeacherTab(ttk.Frame):
         self.v_app_act.set(POL.APP_ACTIONS[0])
         self.v_usb.set(POL.USB_MODES[0])
         self.v_fbd.set(POL.FBD_MODES[0])
-        self.txt_apps.delete("1.0", "end")
+        self._set_apps_text("")
         self._update_policy_preview()
-
-    def send_quick(self):
-        """兼容旧快捷命令入口：默认发送第一项「开启功能 (0x18)」。"""
-        if not (self.server and self.server.clients):
-            self.log.log("没有学生连接", "err")
-            return
-        key = Q.QUICK_BY_KEY.get(self._quick_key())
-        if key is None:
-            return
-        _k, label, cmd, f1, f2, builder = key
-        try:
-            payload = T.build_payload(builder, text=self.v_text.get(),
-                                      path=self.v_path.get(), para=self.v_para.get(),
-                                      teacher_ip=self.v_tip.get(),
-                                      ip=self.v_sip.get(), name=self.v_sname.get(),
-                                      controller_port=_num(self.v_port, int, 8040,
-                                                           "控制端口"))
-            self.server.send(cmd, f1, f2, None, payload)
-            self.log.log("发送 %s (%d B)" % (label, len(payload)), "done")
-        except Exception as exc:
-            self.log.log("发送失败: %s" % exc, "err")
-
-    def _quick_key(self):
-        for q in Q.QUICK_COMMANDS:
-            if q[1] == self.v_cmd.get():
-                return q[0]
-        return Q.QUICK_COMMANDS[0][0]
 
     def send_custom(self):
         try:
@@ -1463,6 +1447,7 @@ class TeacherTab(ttk.Frame):
                 payload = P.utf16(raw)
             else:
                 payload = raw.encode("utf-8")
-            self._send(cmd, f1, f2, payload, f3, "自定义帧")
+            return self._send(cmd, f1, f2, payload, f3, "自定义帧")
         except Exception as exc:
             self.log.log("自定义帧失败: %s" % exc, "err")
+            return False

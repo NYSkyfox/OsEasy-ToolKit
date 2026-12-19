@@ -651,3 +651,10 @@ def test_teacher_ui_simplified():
     assert "收起" not in src and "展开" not in src
     assert "v_hs" not in src and "连接后自动握手" not in src
     assert "handshake=True" in src and "_set_conn_fields_enabled" in src
+    assert "v_text" not in src and "v_path" not in src
+    assert "文本消息" not in src and "查询目录" not in src
+    assert "高级设置" not in src and "inner_nb" not in src
+    for token in ("RemoteCommandDialog", "LockScreenDialog",
+                  "BehaviorControlDialog", "SessionConfigDialog",
+                  "SettingsDialog", "open_settings"):
+        assert token in src, "教师页缺少二级弹窗入口: %s" % token

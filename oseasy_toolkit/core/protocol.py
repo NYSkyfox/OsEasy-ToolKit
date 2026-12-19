@@ -303,9 +303,9 @@ def policy_payload(ctrlcode=-1140850671, send_state=1, server_ip=None,
     return (head + ",\n".join(lines) + tail).encode("utf-8") + tip.encode("gbk") + b'"\n}\n\x00'
 
 
-def black_screen_payload(enable=True, unlock_text="手动解锁"):
+def black_screen_payload(enable=True, unlock_text="手动解锁", message="黑屏肃静"):
     if enable:
-        return utf16("/1/黑屏肃静，解锁方式：%s/" % unlock_text)
+        return utf16("/1/%s，解锁方式：%s/" % (message, unlock_text))
     return utf16("/0//")
 
 

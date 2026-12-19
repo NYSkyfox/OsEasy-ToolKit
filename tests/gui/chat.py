@@ -15,8 +15,7 @@ class _Enter(object):
 def run(app):
     app.nb.select(app.teacher)
     tab = app.teacher
-    tab.nb.select(0)          # 回到常用功能页签，恢复功能区高度
-    tab._on_tab_changed()
+    tab.nb.select(0)
     pump(app, 0.2)
     assert hasattr(tab, "txt_chat") and hasattr(tab, "txt_msg_chat")
     assert hasattr(tab, "cbo_msg_target")

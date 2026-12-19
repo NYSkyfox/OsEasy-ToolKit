@@ -106,13 +106,15 @@ try:
         tab.nb.select(idx)
         shot(app, name)
 
-    # ---- 高级设置：内层 3 个子页签 ----
-    tab.nb.select(6)
-    for idx, name in ((0, "screenshot-teacher-advanced-policy.png"),
-                      (1, "screenshot-teacher-advanced-server.png"),
-                      (2, "screenshot-teacher-advanced-custom.png")):
-        tab.inner_nb.select(idx)
-        shot(app, name)
+    # ---- 二级弹窗：行为管控 / 设置（服务端参数、自定义帧） ----
+    dlg = tab._open_behavior()
+    shot(app, "screenshot-teacher-advanced-policy.png")
+    dlg.destroy()
+    dlg = tab.open_settings()
+    shot(app, "screenshot-teacher-advanced-server.png")
+    dlg.nb.select(1)
+    shot(app, "screenshot-teacher-advanced-custom.png")
+    dlg.destroy()
 
     # ---- 学生列表视图 ----
     tab.nb.select(0)
