@@ -248,7 +248,7 @@ def test_cli_end_to_end():
     try:
         srv.bind(("127.0.0.1", 0))
         port = srv.getsockname()[1]
-        srv.settimeout(3.0)
+        srv.settimeout(0.2)
         buf = _io.StringIO()
         with contextlib.redirect_stdout(buf):
             rc = main(["mmpc", "--preset", "probe", "--host", "127.0.0.1",
@@ -635,3 +635,17 @@ def test_theme_widgets_shared():
     tabs = read(theme, "tabs.py")
     assert "MENU_NEW" not in tabs and "新建终端" not in tabs, \
         "PageTabs 应保持通用，不绑定具体页面菜单"
+
+
+def test_teacher_ui_simplified():
+    """伪教师端精简：固定监听 0.0.0.0、无收起按钮、无手动缩略图请求入口。"""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    path = os.path.join(root, "oseasy_toolkit", "app", "gui", "pages", "teacher.py")
+    with open(path, encoding="utf-8") as fh:
+        src = fh.read()
+    assert "v_listen_port" in src and '"教师机IP"' in src and '"端口"' in src
+    assert "self.v_listen =" not in src, "顶部不应再有监听地址输入框"
+    assert "send_thumbnail" not in src and "请求缩略图" not in src
+    assert "刷新缩略图" not in src and "缩略图刷新（秒）" not in src
+    assert "_btn_hide" not in src and "_toggle_right" not in src
+    assert "收起" not in src and "展开" not in src

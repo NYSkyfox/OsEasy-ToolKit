@@ -81,7 +81,8 @@ class ScriptServer(object):
         self.httpd.path_prefix = self._path
         self.httpd.routes = routes
         self.httpd.on_log = on_log
-        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.thread = threading.Thread(
+            target=lambda: self.httpd.serve_forever(poll_interval=0.05), daemon=True)
 
     @property
     def port(self):

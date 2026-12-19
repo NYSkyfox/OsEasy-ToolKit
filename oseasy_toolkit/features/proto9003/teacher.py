@@ -455,10 +455,13 @@ class TeacherServer(object):
             self._drop_client(conn)
 
     def _heartbeat_loop(self, conn):
-        while not self.stop_evt.wait(self.opts.heartbeat):
+        # 官方行为：连接就绪后教师端自动请求缩略图，之后按心跳间隔重复。
+        while not self.stop_evt.is_set():
             try:
                 self.send_raw(conn, P.build_frame(0x59, 64, 0, 0), "heartbeat")
             except OSError:
+                break
+            if self.stop_evt.wait(self.opts.heartbeat):
                 break
 
     def _script_loop(self, conn):

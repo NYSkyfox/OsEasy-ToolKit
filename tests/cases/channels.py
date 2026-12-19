@@ -203,7 +203,7 @@ def test_teacher_finder():
 
     # 频道不匹配：不能只说"超时"，要能说清"听到了但频道不对"
     _t.Thread(target=sender, daemon=True).start()
-    res2 = F.find_teacher(timeout=1.2, port=port, expected_channel=4,
+    res2 = F.find_teacher(timeout=0.6, port=port, expected_channel=4,
                           require_lan=False)
     assert not res2.ok and res2.reason == F.REASON_MISMATCH, res2.to_dict()
     assert res2.seen and res2.seen[0]["channel"] == 8, res2.seen

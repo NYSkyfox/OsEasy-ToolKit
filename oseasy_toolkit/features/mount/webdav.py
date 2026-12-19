@@ -489,8 +489,9 @@ class DavServer(object):
         return self.httpd.server_address[1]
 
     def start(self):
-        self.thread = threading.Thread(target=self.httpd.serve_forever,
-                                       name="oseasy-dav", daemon=True)
+        self.thread = threading.Thread(
+            target=lambda: self.httpd.serve_forever(poll_interval=0.05),
+            name="oseasy-dav", daemon=True)
         self.thread.start()
         return self
 

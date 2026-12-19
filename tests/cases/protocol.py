@@ -81,7 +81,11 @@ def test_9003_loopback():
         while time.time() < deadline and not srv.clients:
             time.sleep(0.05)
         assert srv.clients, "student did not connect"
-        time.sleep(0.8)
+        deadline = time.time() + 3
+        while time.time() < deadline and (not students or 0x1F4 not in cli.seen
+                                           or 0x18 not in cli.seen
+                                           or 0x5C not in cli.seen):
+            time.sleep(0.02)
         assert 0x18 in cli.seen and 0x74 in cli.seen, cli.seen
         assert 0x5C in cli.seen, cli.seen          # 官方学生端靠 0x5C 触发登录帧
         assert 0x1F4 in cli.seen, cli.seen
@@ -194,7 +198,7 @@ def test_9003_multi_student():
 def test_9030_loopback():
     from oseasy_toolkit.features.udp import mmpc9030 as S
     seen, th = _udp_echo(19030, b"non-vdi")
-    res = S.send_one("127.0.0.1", 19030, {"type": "desktop-type"}, timeout=2, want_reply=True)
+    res = S.send_one("127.0.0.1", 19030, {"type": "desktop-type"}, timeout=2, want_reply=True, drain=False)
     th.join(6)
     assert seen["data"], "no payload received"
     assert b'"type":"desktop-type"' in seen["data"]
@@ -203,7 +207,7 @@ def test_9030_loopback():
 def test_8045_loopback():
     from oseasy_toolkit.features.udp import lisshelper as LS
     seen, th = _udp_echo(19045, b"success")
-    res = LS.send_one("127.0.0.1", 19045, {"type": "check-liss-sdk"}, timeout=2, want_reply=True)
+    res = LS.send_one("127.0.0.1", 19045, {"type": "check-liss-sdk"}, timeout=2, want_reply=True, drain=False)
     th.join(6)
     assert seen["data"] and b'"type":"check-liss-sdk"' in seen["data"]
     assert res["replies"] and res["replies"][0]["text"] == "success"

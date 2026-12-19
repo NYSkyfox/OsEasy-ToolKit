@@ -134,7 +134,7 @@ def test_scan_custom_teacher_port():
     srv.bind(("127.0.0.2", 19051))
     srv.listen(8)
     try:
-        rows = D.scan(targets=["127.0.0.2"], mode="os-easy", timeout=1.0, workers=2,
+        rows = D.scan(targets=["127.0.0.2"], mode="os-easy", timeout=0.3, workers=2,
                       teacher_port=19051)
         assert rows, "自定义教师端端口未识别"
         rec = rows[0]
@@ -368,10 +368,10 @@ def test_capture_uploader():
     H.fail_first = 1
     srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
     port = srv.server_address[1]
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=lambda: srv.serve_forever(poll_interval=0.05), daemon=True).start()
     url = "http://127.0.0.1:%d/upload" % port
     try:
-        up = BatchUploader(url, name="selftest", interval=0.2).start()
+        up = BatchUploader(url, name="selftest", interval=0.05).start()
         for i in range(3):
             up.enqueue(dict(rec, rel=i * 0.1), b"{}")
         deadline = time.time() + 6

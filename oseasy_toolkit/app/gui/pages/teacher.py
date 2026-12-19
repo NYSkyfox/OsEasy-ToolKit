@@ -107,9 +107,8 @@ class TeacherTab(ttk.Frame):
         self._view = "thumb"
         self._class_start = None
         self._clock_job = None
-        self._right_visible = True
         self._thumb_width = 900
-        self.v_listen = tk.StringVar(value="0.0.0.0:9003")
+        self.v_listen_port = tk.StringVar(value="9003")
         self.v_tip = tk.StringVar(value=P.local_ip())
         self.v_sip = tk.StringVar(value="0.0.0.0")
         self.v_sname = tk.StringVar(value="student")
@@ -156,7 +155,7 @@ class TeacherTab(ttk.Frame):
         self._apply_view()
 
     def _build_header(self):
-        """顶部深蓝标题栏：左侧标题，右侧监听地址 / 教师 IP / 启动停止。"""
+        """顶部深蓝标题栏：左侧标题，右侧教师机IP / 端口 / 启动停止。"""
         h = HeaderBar(self, "伪教师端", "Os-Easy 9003 教师端 · 课堂控制台",
                       height=44, family=self._family)
         h.grid(row=0, column=0, sticky="we")
@@ -175,18 +174,18 @@ class TeacherTab(ttk.Frame):
             bg=PAL.HEADER_BG, fg=PAL.HEADER_LABEL, box_bg="#ffffff",
             border="#8fb4e0", accent=PAL.ACCENT, family=f),
             padx=(6, 8), pady=7)
-        lbl_ip = tk.Label(h, text="教师 IP", bg=PAL.HEADER_BG,
+        lbl_port = tk.Label(h, text="端口", bg=PAL.HEADER_BG,
+                            fg=PAL.HEADER_LABEL, font=(f, 9))
+        e_port = ThemeEntry(h, textvariable=self.v_listen_port, width=6,
+                            family=f, dark=True, hint_key="端口")
+        h.add_right(e_port, padx=(2, 8), pady=9)
+        h.add_right(lbl_port, padx=(8, 2), pady=9)
+        lbl_ip = tk.Label(h, text="教师机IP", bg=PAL.HEADER_BG,
                           fg=PAL.HEADER_LABEL, font=(f, 9))
         e_ip = ThemeEntry(h, textvariable=self.v_tip, width=14, family=f,
-                          dark=True, hint_key="教师 IP")
+                          dark=True, hint_key="教师机IP")
         h.add_right(e_ip, padx=(2, 8), pady=9)
         h.add_right(lbl_ip, padx=(8, 2), pady=9)
-        lbl_listen = tk.Label(h, text="监听", bg=PAL.HEADER_BG,
-                              fg=PAL.HEADER_LABEL, font=(f, 9))
-        e_listen = ThemeEntry(h, textvariable=self.v_listen, width=15,
-                              family=f, dark=True, hint_key="监听")
-        h.add_right(e_listen, padx=2, pady=9)
-        h.add_right(lbl_listen, padx=(8, 2), pady=9)
 
     def _build_functions(self):
         """顶部功能区：6 个官方页签 + 高级设置，图标式按钮 + 表单。"""
@@ -237,7 +236,6 @@ class TeacherTab(ttk.Frame):
             ("identity", "身", "请求学生身份", self.send_identity_request, "#2f855a"),
             ("enable", "启", "开启功能", self.send_enable, "#2c7a7b"),
             ("session_config", "配", "发送会话配置", self.send_config, "#6b46c1"),
-            ("thumbnail", "图", "请求缩略图", self.send_thumbnail, "#dd6b20"),
             ("behavior", "控", "行为管控", self._open_behavior, "#c53030"),
         ])
         form = tk.Frame(parent, bg=C_LIGHT)
@@ -463,11 +461,10 @@ class TeacherTab(ttk.Frame):
         sfield(0, 0, "学生 IP", self.v_sip, 20)
         sfield(0, 2, "学生名", self.v_sname, 20)
         sfield(1, 0, "控制端口", self.v_port, 10)
-        sfield(1, 2, "缩略图刷新（秒）", self.v_hb, 10)
-        sfield(2, 0, "持续秒（0=不限）", self.v_dur, 10)
-        sfield(2, 2, "握手间隔", self.v_gap, 10)
-        sfield(3, 0, "广播频道（0=关）", self.v_bch, 10)
-        sfield(3, 2, "广播间隔", self.v_bint, 10)
+        sfield(1, 2, "持续秒（0=不限）", self.v_dur, 10)
+        sfield(2, 0, "握手间隔", self.v_gap, 10)
+        sfield(2, 2, "广播频道（0=关）", self.v_bch, 10)
+        sfield(3, 0, "广播间隔", self.v_bint, 10)
         tk.Label(srvf, text="启动时策略", bg=PAL.CARD, fg=C_TEXT,
                  font=(self._family, 9), anchor="w").grid(
             row=4, column=0, sticky="w", padx=(12, 6), pady=3)
@@ -542,14 +539,8 @@ class TeacherTab(ttk.Frame):
         bottom.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
         bottom.rowconfigure(0, weight=1)
         bottom.columnconfigure(0, weight=1)
-        bottom.columnconfigure(1, weight=0)
-        bottom.columnconfigure(2, minsize=272, weight=0)
-        self._bottom = bottom
+        bottom.columnconfigure(1, minsize=272, weight=0)
         f = self._family
-        self._btn_hide = ThemeButton(bottom, "收起", command=self._toggle_right,
-                                     variant="secondary", width=4, padx=4,
-                                     pady=5, family=f)
-        self._btn_hide.grid(row=0, column=1, sticky="n", padx=2, pady=10)
 
         stu = tk.Frame(bottom, bg=C_PANEL)
         stu.grid(row=0, column=0, sticky="nsew", padx=(8, 0), pady=4)
@@ -583,9 +574,6 @@ class TeacherTab(ttk.Frame):
                       fg=C_TEXT, box_bg=PAL.CARD,
                       border=PAL.BORDER_STRONG, accent=PAL.ACCENT,
                       family=f).pack(side="left", padx=(10, 0))
-        ThemeButton(bar, "刷新缩略图", self.send_thumbnail,
-                    variant="secondary", family=f, padx=10,
-                    pady=3).pack(side="right", padx=(6, 0))
         SegmentedControl(bar, self.v_view,
                          (("thumb", "缩略图"), ("list", "列表")),
                          command=self._apply_view, family=f).pack(
@@ -649,7 +637,7 @@ class TeacherTab(ttk.Frame):
         self.lbl_clock.pack(side="right")
 
         right = tk.Frame(bottom, bg=C_PANEL)
-        right.grid(row=0, column=2, sticky="nsew", padx=(2, 8), pady=4)
+        right.grid(row=0, column=1, sticky="nsew", padx=(2, 8), pady=4)
         right.rowconfigure(1, weight=1)
         right.columnconfigure(0, weight=1)
         self._right_panel = right
@@ -682,17 +670,6 @@ class TeacherTab(ttk.Frame):
             self.list_frame.grid_remove()
             self.thumb_frame.grid()
             self._reflow_cards()
-
-    def _toggle_right(self):
-        self._right_visible = not self._right_visible
-        if self._right_visible:
-            self._right_panel.grid()
-            self._bottom.columnconfigure(2, minsize=272)
-            self._btn_hide.configure(text="收起")
-        else:
-            self._right_panel.grid_remove()
-            self._bottom.columnconfigure(2, minsize=0)
-            self._btn_hide.configure(text="展开")
 
     def _on_thumb_canvas_configure(self, event):
         self._thumb_width = max(1, int(event.width))
@@ -827,6 +804,13 @@ class TeacherTab(ttk.Frame):
         raw = (self.v_pol.get() or "").strip()
         return POLICY_CHOICES.get(raw, raw or "none")
 
+    def _listen_addr(self):
+        """官方行为：始终监听 0.0.0.0，端口默认 9003。"""
+        port = _num(self.v_listen_port, int, 9003, "端口")
+        if port < 1 or port > 65535:
+            raise ValueError("端口需要 1–65535，当前是 %d" % port)
+        return "0.0.0.0:%d" % port
+
     def start(self):
         if self.app.remote_ask('伪教师端', 'teacher --listen 0.0.0.0:9003'):
             return
@@ -834,8 +818,9 @@ class TeacherTab(ttk.Frame):
             self.log.log("已在运行", "warn")
             return
         try:
+            listen = self._listen_addr()
             opts = T.TeacherOptions(
-                listen=self.v_listen.get().strip(),
+                listen=listen,
                 handshake=bool(self.v_hs.get()),
                 handshake_gap=_num(self.v_gap, float, 0.05, "握手间隔"),
                 teacher_ip=self.v_tip.get().strip() or None,
@@ -843,7 +828,7 @@ class TeacherTab(ttk.Frame):
                 student_name=self.v_sname.get().strip() or None,
                 controller_port=_num(self.v_port, int, 8040, "控制端口"),
                 policy=self._policy_mode(),
-                heartbeat=_num(self.v_hb, float, 0, "缩略图刷新间隔"),
+                heartbeat=_num(self.v_hb, float, 0, "心跳间隔"),
                 duration=_num(self.v_dur, float, 0, "持续秒"),
                 once=bool(self.v_once.get()),
                 broadcast_channel=_broadcast_mask(self.v_bch),
@@ -1042,9 +1027,6 @@ class TeacherTab(ttk.Frame):
         self._reflow_cards()
         self._select_peer(iid)
         self._update_student_summary()
-        # 默认缩略图视图：学生一登录就主动请求一张缩略图
-        if self.server and self.server.clients:
-            self.send_thumbnail()
 
     def _on_thumb(self, peer, f1, payload):
         if self.server is None:
@@ -1114,9 +1096,6 @@ class TeacherTab(ttk.Frame):
         payload = P.config_payload(assist_ip=self.v_tip.get().strip() or None,
                                    controller_port=port)
         return self._send(0x2D, 0, 0, payload, None, "会话配置")
-
-    def send_thumbnail(self):
-        return self._send(0x59, 64, 0, b"", None, "请求缩略图（64×64）")
 
     def send_black(self, enable=True):
         text = self.v_black_text.get().strip() or "手动解锁"

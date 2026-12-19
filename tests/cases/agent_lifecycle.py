@@ -93,7 +93,7 @@ def test_bye_handshake_and_cleanup():
 
     def serve():
         conn = socket.create_connection(("127.0.0.1", port), timeout=5)
-        conn.sendall(b"HELLO3 " + base64.b64encode(b"3|a|1|PC"))
+        conn.sendall(b"HELLO3 " + base64.b64encode(b"3|a|1|PC") + b"\n")
         line = conn.recv(64)
         got.append(line.strip())
         conn.sendall(b"BYEOK\n")

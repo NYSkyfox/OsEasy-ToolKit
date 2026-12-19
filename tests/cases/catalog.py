@@ -85,7 +85,7 @@ def test_batch_targets():
     ok1, _t1 = _udp_echo(19031, b"ok", host="127.0.0.1")
     ok2, _t2 = _udp_echo(19031, b"ok", host="127.0.0.2")
     rows = S.send_targets(["127.0.0.1", "127.0.0.2"], {"type": "desktop-type"},
-                          timeout=2, want_reply=True, port=19031)
+                          timeout=2, want_reply=True, port=19031, drain=False)
     assert all(r["replies"] and r["replies"][0]["text"] == "ok" for _h, r in rows), rows
     assert ok1["data"] and ok2["data"]
 
@@ -96,7 +96,7 @@ def test_batch_targets():
     proc = subprocess.run(
         [sys.executable, "-m", "oseasy_toolkit", "mmpc", "--targets",
          "127.0.0.1,127.0.0.2", "--port", "19032", "--type", "desktop-type",
-         "--reply", "--timeout", "1.5"],
+         "--reply", "--timeout", "0.3"],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
     assert proc.returncode == 0, (proc.returncode, proc.stdout, proc.stderr)
     assert "汇总: 2 个目标" in proc.stdout, proc.stdout
@@ -186,14 +186,14 @@ def test_batch_concurrency():
     for h in hosts:
         _udp_echo(19034, b"ok", host=h)
     rows = S.send_many(hosts, {"type": "desktop-type"}, port=19034, timeout=1.5,
-                       want_reply=True, workers=1)
+                       want_reply=True, workers=1, drain=False)
     assert [h for h, _r in rows] == hosts, rows
     assert all(r["replies"] and r["replies"][0]["text"] == "ok" for _h, r in rows), rows
 
     for h in hosts:
         _udp_echo(19035, b"ok", host=h)
     rows2 = S.send_many(hosts, {"type": "desktop-type"}, port=19035, timeout=1.5,
-                        want_reply=True, workers=8)
+                        want_reply=True, workers=8, drain=False)
     assert [h for h, _r in rows2] == hosts, rows2
     assert all(r["replies"] for _h, r in rows2), rows2
 
@@ -216,7 +216,7 @@ def test_preset_concurrency():
         _udp_echo(19037, b"ok", host=h)
     order = []
     out = S.run_preset_many(
-        preset, ["127.0.0.1", "127.0.0.2"], port=19037, timeout=1.5, workers=4,
+        preset, ["127.0.0.1", "127.0.0.2"], port=19037, timeout=0.2, workers=4,
         on_step=lambda host, idx, step, res: order.append((host, idx)))
     assert [h for h, _r in out] == ["127.0.0.1", "127.0.0.2"], out
     for _host, rows in out:

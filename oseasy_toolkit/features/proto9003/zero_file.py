@@ -82,7 +82,7 @@ class ExfilServer(object):
         self.httpd.recv_path = recv_path
         self.httpd.lock = threading.Lock()
         self.httpd.on_record = on_record
-        self.thread = threading.Thread(target=self.httpd.serve_forever,
+        self.thread = threading.Thread(target=lambda: self.httpd.serve_forever(poll_interval=0.05),
                                        name="exfil", daemon=True)
 
     def start(self):

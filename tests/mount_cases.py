@@ -310,7 +310,7 @@ def test_mount_service_webdav():
 
     # 诊断：只报当场测得到的事实，任何平台都不抛
     service = MountService(agent=agent, on_log=lambda *_a, **_k: None)
-    rows = service.diagnose("10.13.0.5", "webdav")
+    rows = service.diagnose("127.0.0.1", "webdav")
     labels = [one[0] for one in rows]
     assert "本机平台" in labels and "管理员权限" in labels, labels
     assert any("Agent" in one for one in labels), labels

@@ -200,6 +200,7 @@ class AgentListener(object):
         self._pool = None
         self._agents_lock = threading.Lock()
         self._srv = None
+        self._thread = None
         self._accepted = threading.Event()
         self._stop = threading.Event()
         self.agents = []
@@ -218,12 +219,13 @@ class AgentListener(object):
         bind_flags(srv)          # Windows 独占：第二个监听不会抢同一个端口
         srv.bind((self.bind, self.port))
         srv.listen(8 if self.loop else 2)
-        srv.settimeout(0.5)
+        srv.settimeout(0.1)
         self.port = srv.getsockname()[1]
         self._srv = srv
         self._pool = ThreadPoolExecutor(max_workers=HANDSHAKE_WORKERS)
-        threading.Thread(target=self._accept, name="agent-accept",
-                         daemon=True).start()
+        self._thread = threading.Thread(target=self._accept,
+                                        name="agent-accept", daemon=True)
+        self._thread.start()
         return self
 
     # ------------------------------------------------------------------ accept
@@ -356,6 +358,10 @@ class AgentListener(object):
             except OSError:
                 pass
         self._srv = None
+        # accept 线程阻塞在 socket timeout 上：等它退出后再返回，端口立刻可复用
+        thread, self._thread = self._thread, None
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(0.5)
         pool, self._pool = self._pool, None
         if pool is not None:
             try:

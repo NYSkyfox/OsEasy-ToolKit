@@ -42,12 +42,16 @@ def run(app):
         "学生考核", "高级设置"]
     assert [tab.inner_nb.tab(i, "text") for i in range(3)] == [
         "行为管控", "服务端参数", "自定义帧"]
-    tab.v_listen.set("127.0.0.1:19004")
+    tab.v_listen_port.set("19004")
     tab.v_hs.set(True)
     tab.v_pol.set("解除行为管控")
-    tab.v_hb.set("0")
+    tab.v_hb.set("2.0")
     tab.start()
     assert tab.server and tab.server.running, "teacher did not start"
+    assert tab.server.opts.listen == "0.0.0.0:19004", tab.server.opts.listen
+    assert not hasattr(tab, "_btn_hide"), "收起按钮应已移除"
+    assert not hasattr(tab, "send_thumbnail"), "手动请求缩略图应已移除"
+    assert tab._right_panel.winfo_manager() == "grid", "右侧面板应常驻"
 
     jpeg = b"\xff\xd8" + b"tiny-jpeg-fixture" + b"\xff\xd9"
     fd, jpeg_path = tempfile.mkstemp(suffix=".jpg")
@@ -82,12 +86,13 @@ def run(app):
     assert "gui" in tab.lbl_student_detail.cget("text")
     assert "02:00:00:00:00:02" in tab.lbl_student_detail.cget("text")
 
-    # 默认视图是缩略图卡片；学生登录后自动请求一张缩略图并归档到卡片
+    # 默认视图是缩略图卡片；教师端心跳自动请求缩略图并归档到卡片
     assert tab.v_view.get() == "thumb" and tab._view == "thumb"
     assert _row in tab._cards, tab._cards.keys()
     assert tab._cards[_row].title_label.cget("text") == "LAB2"
     assert "在线" in tab._cards[_row].state_label.cget("text")
     assert pump_until(app, lambda: tab._students.get(_row, {}).get("thumb") == jpeg)
+    assert 0x59 in cli.seen, "教师端应自动发送缩略图请求 0x59"
     tab.v_view.set("list")
     tab._apply_view()
     assert tab._view == "list"

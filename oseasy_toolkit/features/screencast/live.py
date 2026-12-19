@@ -200,7 +200,7 @@ class LiveCast(object):
                                             daemon=True)
         self._udp_thread.start()
         if self._http:
-            self._http_thread = threading.Thread(target=self._server.serve_forever,
+            self._http_thread = threading.Thread(target=lambda: self._server.serve_forever(poll_interval=0.05),
                                                  name="livecast-http", daemon=True)
             self._http_thread.start()
         if self._http:
