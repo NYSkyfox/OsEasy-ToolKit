@@ -497,9 +497,9 @@ def test_preview_ffmpeg_render():
     import os
 
     from fixtures.fake_agent import TINY_PNG
-    from oseasy_toolkit.features import preview as PV
+    from oseasy_toolkit.features import ffmpeg as FF
 
-    assert PV.image_size(TINY_PNG) == (1, 1)
+    assert FF.image_size(TINY_PNG) == (1, 1)
     jpeg = base64.b64decode(
         "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a"
         "HBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIy"
@@ -513,30 +513,64 @@ def test_preview_ffmpeg_render():
         "U1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3"
         "uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDz2iii"
         "vojxD//Z")
-    assert PV.image_size(jpeg) == (16, 12)
-    assert PV.fit_size(1920, 1080, 480, 280, allow_upscale=False) == (480, 270)
-    assert PV.fit_size(64, 64, 190, 106, allow_upscale=True) == (106, 106)
+    assert FF.image_size(jpeg) == (16, 12)
+    assert FF.fit_size(1920, 1080, 480, 280, allow_upscale=False) == (480, 270)
+    assert FF.fit_size(64, 64, 190, 106, allow_upscale=True) == (106, 106)
 
     # ffmpeg 不可用时返回 None，由界面回退 Tk；有 ffmpeg 时转成 P6 PPM
-    old_find = PV.find_ffmpeg
-    PV.find_ffmpeg = lambda *a, **k: None
+    old_find = FF.find_ffmpeg
+    FF.find_ffmpeg = lambda *a, **k: None
     try:
-        assert PV.ffmpeg_to_ppm(TINY_PNG, 480, 280) is None
+        assert FF.image_to_ppm(TINY_PNG, 480, 280) is None
     finally:
-        PV.find_ffmpeg = old_find
-    exe = PV.find_ffmpeg()
+        FF.find_ffmpeg = old_find
+    exe = FF.find_ffmpeg()
     if exe:
-        ppm = PV.ffmpeg_to_ppm(TINY_PNG, 480, 280, allow_upscale=False, exe=exe)
+        ppm = FF.image_to_ppm(TINY_PNG, 480, 280, allow_upscale=False, exe=exe)
         assert ppm and ppm.startswith(b"P6\n1 1\n255\n"), ppm[:20] if ppm else None
-        ppm2 = PV.ffmpeg_to_ppm(jpeg, 190, 106, allow_upscale=True, exe=exe)
+        ppm2 = FF.image_to_ppm(jpeg, 190, 106, allow_upscale=True, exe=exe)
         assert ppm2 and ppm2.startswith(b"P6\n141 106\n255\n"), \
             ppm2[:20] if ppm2 else None
 
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    for rel in ("oseasy_toolkit/features/preview.py",
+    for rel in ("oseasy_toolkit/features/ffmpeg.py",
                 "oseasy_toolkit/app/gui/pages/teacher.py",
                 "oseasy_toolkit/app/gui/pages/mmpc9030/agent/shotview.py"):
         with open(os.path.join(root, rel), encoding="utf-8") as fh:
             text = fh.read()
         assert "from PIL" not in text and "import PIL" not in text, rel
         assert "ImageTk.PhotoImage" not in text, rel
+
+
+def test_ffmpeg_shared_lookup():
+    """ffmpeg 查找统一走启动缓存的 OsEasy 目录；教师/远程/学生/广播共用一套。"""
+    import os
+    import tempfile
+
+    from oseasy_toolkit.core import ospaths as OSPATHS
+    from oseasy_toolkit.features import ffmpeg as FF
+    from oseasy_toolkit.features.proto9003 import student as STUDENT
+    from oseasy_toolkit.features.screencast import player as PLAYER
+    from oseasy_toolkit.features.screencast import view as VIEW
+
+    old_env = os.environ.pop("OSEASY_FFMPEG", None)
+    OSPATHS.clear_install_cache()
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = os.path.join(tmp, FF.FFMPEG_NAME)
+            with open(fake, "wb") as fh:
+                fh.write(b"")
+            OSPATHS.remember_install_dir(tmp, "测试定位")
+            assert OSPATHS.cached_install_dir() == tmp
+            assert OSPATHS.install_dir_source() == "测试定位"
+            assert FF.find_ffmpeg() == fake
+            assert FF.find_bundled_ffmpeg() == fake
+            assert PLAYER.find_ffmpeg() == fake
+            assert STUDENT.find_ffmpeg() == fake
+            assert VIEW.LOW_LATENCY_ARGS == FF.LOW_LATENCY_ARGS
+            assert PLAYER.LOW_LATENCY_ARGS == FF.LOW_LATENCY_ARGS
+            assert PLAYER.FFMPEG_NAME == FF.FFMPEG_NAME
+    finally:
+        OSPATHS.clear_install_cache()
+        if old_env is not None:
+            os.environ["OSEASY_FFMPEG"] = old_env

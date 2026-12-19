@@ -10,6 +10,19 @@
 
 ## [未发布]
 
+## [1.48.6] - 2026-12-19
+
+### 变更
+- 新增 `features/ffmpeg.py` 作为 ffmpeg 渲染/抓屏调用的统一入口：统一查找（显式路径 / `OSEASY_FFMPEG` / 启动缓存或默认的 OsEasy 安装目录 / `PATH`）、共享低延迟参数、一次性命令执行、JPEG/PNG 转 PPM 与桌面抓帧；删除 `features/preview.py`。
+- 教师端学生缩略图、远程控制桌面预览、伪学生端抓屏与屏幕广播统一复用 `features/ffmpeg.py`；`student.py` 与 `screencast/player.py` 保留原函数名作为兼容入口，内部委托统一模块。
+- `core/ospaths.py` 增加安装目录缓存（`remember_install_dir` / `cached_install_dir` / `install_dir_source` / `clear_install_cache`）；首页启动采集检测到 OsEasy 目录后写入缓存，供 ffmpeg 查找等组件复用，不再各找各的。
+- 屏幕广播与自带窗口共用 `features/ffmpeg.py` 中的低延迟参数；`player.py` / `view.py` 保留原常量名兼容旧调用。
+- patch 页的 `features/patch/ffmpeg_sdl.py`（旧版 ffmpeg SDL 整窗刷补丁）保持独立，不属于本次 ffmpeg 渲染调用拆分。
+
+### 验证
+- 已通过：新增 ffmpeg 统一查找/安装目录缓存测试（缓存目录下的假 ffmpeg 被教师/远程/学生/播放器共同解析）；既有播放器查找、自带窗口解码、学生抓屏与预览渲染测试全部通过；smoke、arch 287/0、undefined 0、selftest、界面冒烟、截图一致、win_check、打包 1.48.6。
+- 未验证：真实 Windows 现场中首页启动检测目录后 ffmpeg 渲染与屏幕广播的实际路径选择（本机以临时目录与假 ffmpeg 验证缓存复用逻辑）。
+
 ## [1.48.5] - 2026-12-19
 
 ### 新增

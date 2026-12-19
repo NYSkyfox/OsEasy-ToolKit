@@ -15,7 +15,7 @@ from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.core import protocol as P
 from oseasy_toolkit.features.proto9003 import teacher as T
 from oseasy_toolkit.features.proto9003 import policy as POL
-from oseasy_toolkit.features import preview as PREVIEW
+from oseasy_toolkit.features import ffmpeg as FFMPEG
 from oseasy_toolkit.app.gui.common.widgets import LogPanel, font_family, labeled_entry
 
 POLICY_CHOICES = {"不发送": "none", "解除行为管控": "clear", "默认策略": "default"}
@@ -47,7 +47,7 @@ def _decode_image(payload, width, height, master):
     默认优先用 ffmpeg 转成 PPM；找不到 ffmpeg 或转码失败时退回 Tk 原生
     PhotoImage（PNG/PPM 可直接显示，JPEG 会失败并由调用方显示占位说明）。
     """
-    ppm = PREVIEW.ffmpeg_to_ppm(payload, width, height, allow_upscale=True)
+    ppm = FFMPEG.image_to_ppm(payload, width, height, allow_upscale=True)
     if ppm:
         try:
             return tk.PhotoImage(data=ppm, master=master)

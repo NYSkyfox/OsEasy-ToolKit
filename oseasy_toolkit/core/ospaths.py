@@ -55,6 +55,36 @@ def existing_install_dir(candidates=None, isdir=None):
     return ""
 
 
+_install_cache = {"dir": None, "source": ""}
+
+
+def remember_install_dir(path, source=""):
+    """记住启动时检测到的安装目录，供 ffmpeg 等组件复用。"""
+    base = (path or "").rstrip("\\/")
+    _install_cache["dir"] = base
+    _install_cache["source"] = source or ""
+    return base
+
+
+def cached_install_dir(isdir=None):
+    """返回缓存的安装目录；尚未检测时按候选目录探测一次并记住结果。"""
+    if _install_cache["dir"] is not None:
+        return _install_cache["dir"]
+    base = existing_install_dir(isdir=isdir)
+    return remember_install_dir(base, "候选目录" if base else "")
+
+
+def install_dir_source():
+    """缓存里的安装目录是怎么来的（服务/进程/候选目录/空）。"""
+    return _install_cache["source"]
+
+
+def clear_install_cache():
+    """清掉安装目录缓存（测试与「刷新」时用）。"""
+    _install_cache["dir"] = None
+    _install_cache["source"] = ""
+
+
 def default_install_dir():
     """默认目录：即使目标机尚未安装也返回首选路径（界面预填用，绝不返回空）。"""
     return oseasy.default_install_dir()
@@ -85,5 +115,6 @@ def core_conf_path(install_dir, isfile=None):
 
 __all__ = ["INSTALL_DIRNAME", "VENDOR_DIRNAME", "SKIN_DIRNAME", "CORE_CONF_NAME",
            "DEFAULT_INSTALL_DIRS", "PREFERRED_INSTALL_DIR", "install_dir_choices",
-           "existing_install_dir", "default_install_dir", "core_conf_candidates",
-           "core_conf_path"]
+           "existing_install_dir", "remember_install_dir", "cached_install_dir",
+           "install_dir_source", "clear_install_cache", "default_install_dir",
+           "core_conf_candidates", "core_conf_path"]

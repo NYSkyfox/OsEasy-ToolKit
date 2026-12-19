@@ -595,6 +595,12 @@ def collect(report, install_dir=None, teacher_scan=False, teacher_timeout=3.0,
             located = {"dir": "", "source": LOCATE.UNKNOWN}
         if located.get("dir") and os.path.isdir(located["dir"]):
             base = located["dir"]
+    located_dir = located.get("dir") if os.path.isdir(located.get("dir") or "") else ""
+    if not install_dir or located_dir:
+        # 启动检测到的目录记进共享缓存，ffmpeg 查找等组件直接复用，不再各自扫描
+        found = base if os.path.isdir(base) else ""
+        source = located.get("source", "") if located_dir else ("候选目录" if found else "")
+        OSPATHS.remember_install_dir(found, source)
 
     def one(key, fn, ttl=TTL_FAST):
         started = time.perf_counter()

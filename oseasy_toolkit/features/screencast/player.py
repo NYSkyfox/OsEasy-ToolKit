@@ -2,8 +2,8 @@
 """外部播放器（ffmpeg / ffplay / VLC）的查找与起停。
 
 屏幕广播直连只负责把画面做成 http://127.0.0.1:<port>/live.ts，真正解码显示交给播放器。
-学生端安装目录自带一份 ffmpeg.exe（静态链了 SDL，支持 -f sdl），优先用它；
-找不到再退到 PATH 里的 ffmpeg。
+学生端安装目录自带一份 ffmpeg.exe（静态链了 SDL，支持 -f sdl），查找统一走
+features/ffmpeg.py（优先使用首页启动检测并缓存的 OsEasy 安装目录），找不到再退到 PATH。
 
 四种「播放方式」（见 KIND_LABELS）：
 
@@ -23,16 +23,15 @@ import subprocess
 import sys
 
 from oseasy_toolkit.core import ospaths as OSPATHS
-from oseasy_toolkit.features.screencast import view as VIEW
+from oseasy_toolkit.features import ffmpeg as FFMPEG
 
-FFMPEG_NAME = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
-
-# 学生端安装目录（与补丁页认定的路径一致）
+FFMPEG_NAME = FFMPEG.FFMPEG_NAME
+# 兼容旧调用/测试：默认目录表仍只认 core.ospaths 这一份；实际查找统一走 FFMPEG
 INSTALL_DIRS = OSPATHS.DEFAULT_INSTALL_DIRS
 
 # 低延迟起播参数。实测：默认参数 6.5 s 才出窗，这组约 1.3 s。
-#: 解码参数只有一份：与自带窗口共用（见 features/screencast/view.py 的实测说明）
-LOW_LATENCY_ARGS = VIEW.LOW_LATENCY_ARGS
+#: 解码参数只有一份：统一放在 features/ffmpeg.py，与自带窗口共用
+LOW_LATENCY_ARGS = FFMPEG.LOW_LATENCY_ARGS
 
 DEFAULT_TITLE = "OsEasy 屏幕广播"
 
@@ -70,53 +69,32 @@ def kind_from_label(label):
 def label_of(kind):
     return KIND_LABELS.get(kind, KIND_LABELS[KIND_WINDOW])
 def find_ffmpeg_with_source(explicit="", extra_dirs=()):
-    """找 ffmpeg 并说明来源。返回 (路径, 来源)，找不到返回 (None, None)。
-
-    来源取值："explicit"（用户手工指定）/ "bundled"（学生端自带）/ "path"（系统 PATH）。
-    界面靠它显示「学生端自带」还是「系统 PATH」——比事后比较字符串可靠。
-    """
-    explicit = (explicit or "").strip()
-    if explicit:
-        return (explicit, "explicit") if os.path.isfile(explicit) else (None, None)
-    seen = []
-    for folder in list(extra_dirs) + list(INSTALL_DIRS):
-        if not folder or folder in seen:
-            continue
-        seen.append(folder)
-        candidate = os.path.join(folder, FFMPEG_NAME)
-        if os.path.isfile(candidate):
-            return candidate, "bundled"
-    which = shutil.which("ffmpeg")
-    return (which, "path") if which else (None, None)
+    """兼容入口：查找与来源判断已统一到 features.ffmpeg。"""
+    return FFMPEG.find_ffmpeg_with_source(explicit=explicit, extra_dirs=extra_dirs)
 
 
 def find_ffmpeg(extra_dirs=(), explicit=""):
-    """找一个可用的 ffmpeg。explicit 优先，其次安装目录，最后 PATH。都没有返回 None。"""
-    return find_ffmpeg_with_source(explicit=explicit, extra_dirs=extra_dirs)[0]
+    """兼容入口：查找已统一到 features.ffmpeg。"""
+    return FFMPEG.find_ffmpeg(explicit=explicit, extra_dirs=extra_dirs)
 
 
 def find_bundled_ffmpeg(extra_dirs=()):
-    """只在安装目录里找（用于区分「自带」与「系统 PATH」）。"""
-    for folder in list(extra_dirs) + list(INSTALL_DIRS):
-        candidate = os.path.join(folder, FFMPEG_NAME)
-        if os.path.isfile(candidate):
-            return candidate
-    return None
+    """兼容入口：只在安装目录里找已统一到 features.ffmpeg。"""
+    return FFMPEG.find_bundled_ffmpeg(extra_dirs=extra_dirs)
 
 def find_exe(kind, explicit="", extra_dirs=()):
     """按播放方式找可执行文件。返回 (路径, 来源)，没有返回 (None, None)。
 
     来源取值：explicit（手工指定）/ bundled（学生端自带）/ path（系统 PATH）。
     """
+    if kind in (KIND_WINDOW, KIND_FFMPEG):
+        return FFMPEG.find_ffmpeg_with_source(explicit=explicit,
+                                               extra_dirs=extra_dirs)
     names = EXE_NAMES.get(kind) or (FFMPEG_NAME,)
     explicit = (explicit or "").strip()
     if explicit:
         return (explicit, "explicit") if os.path.isfile(explicit) else (None, None)
-    seen = []
-    for folder in list(extra_dirs) + list(INSTALL_DIRS):
-        if not folder or folder in seen:
-            continue
-        seen.append(folder)
+    for folder in FFMPEG.candidate_dirs(extra_dirs):
         for name in names:
             candidate = os.path.join(folder, name)
             if os.path.isfile(candidate):

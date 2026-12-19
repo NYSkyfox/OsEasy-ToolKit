@@ -16,7 +16,7 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.config import ui
 from oseasy_toolkit.features.preferences import timing
-from oseasy_toolkit.features import preview as PREVIEW
+from oseasy_toolkit.features import ffmpeg as FFMPEG
 from oseasy_toolkit.features.udp import mmpc9030 as S
 
 #: 缩略图的最大显示尺寸（像素）：超过就整数倍缩小，避免把整屏原图塞进页签
@@ -211,8 +211,8 @@ class ShotView(ttk.Labelframe):
         # 优先 ffmpeg：把 PNG 按预览上限缩放并转成 PPM；ffmpeg 不可用/失败再退回
         # 现有 Tk 原生 PNG 渲染（Tk 8.6 直接认 PNG，再按整数倍 subsample）。
         img = None
-        ppm = PREVIEW.ffmpeg_to_ppm(data, SHOT_MAX_W, SHOT_MAX_H,
-                                    allow_upscale=False)
+        ppm = FFMPEG.image_to_ppm(data, SHOT_MAX_W, SHOT_MAX_H,
+                                  allow_upscale=False)
         if ppm:
             try:
                 img = tk.PhotoImage(data=ppm)
@@ -229,7 +229,7 @@ class ShotView(ttk.Labelframe):
             if factor > 1:
                 img = img.subsample(factor, factor)
         else:
-            raw_w, raw_h = PREVIEW.image_size(data)
+            raw_w, raw_h = FFMPEG.image_size(data)
             if raw_w <= 0 or raw_h <= 0:
                 raw_w, raw_h = img.width(), img.height()
         first = self._raw is None

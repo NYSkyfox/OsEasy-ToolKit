@@ -5,7 +5,6 @@ from __future__ import annotations
 import collections
 import json
 import os
-import shutil
 import socket
 import struct
 import subprocess
@@ -13,7 +12,7 @@ import threading
 import time
 
 from oseasy_toolkit.core import protocol as P
-from oseasy_toolkit.core import ospaths as OSPATHS
+from oseasy_toolkit.features import ffmpeg as FFMPEG
 from oseasy_toolkit.features.proto9003.screen_win import capture_desktop_jpeg
 
 # 9100 单条 TLV 记录长度上限（8 MiB）：畸形长度不能把内存拖爆
@@ -27,36 +26,13 @@ FFMPEG_SHOT_TIMEOUT = 10.0
 
 
 def find_ffmpeg(explicit=None):
-    """找可用的 ffmpeg：显式路径 → OSEASY_FFMPEG → 学生端安装目录 → PATH。"""
-    for path in (explicit, os.environ.get("OSEASY_FFMPEG")):
-        if path and os.path.isfile(path):
-            return path
-    name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
-    for base in OSPATHS.DEFAULT_INSTALL_DIRS:
-        candidate = os.path.join(base, name)
-        if os.path.isfile(candidate):
-            return candidate
-    return shutil.which("ffmpeg")
+    """兼容入口：统一走 features.ffmpeg 的查找（含启动时缓存的安装目录）。"""
+    return FFMPEG.find_ffmpeg(explicit=explicit or "")
 
 
 def capture_ffmpeg(exe, width=THUMBNAIL_WIDTH, timeout=FFMPEG_SHOT_TIMEOUT):
-    """用 ffmpeg 的 gdigrab 抓一帧桌面并压成 JPEG；失败返回 None。"""
-    if not exe or os.name != "nt":
-        return None
-    cmd = [exe, "-hide_banner", "-loglevel", "error", "-y",
-           "-f", "gdigrab", "-i", "desktop", "-frames:v", "1",
-           "-vf", "scale=%d:%d" % (int(width), int(width)), "-q:v", "9",
-           "-f", "mjpeg", "-"]
-    kwargs = {"stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL,
-              "stdin": subprocess.DEVNULL, "timeout": float(timeout)}
-    if hasattr(subprocess, "CREATE_NO_WINDOW"):
-        kwargs["creationflags"] = 0x08000000
-    try:
-        proc = subprocess.run(cmd, **kwargs)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    data = proc.stdout or b""
-    return data if data[:2] == b"\xff\xd8" else None
+    """兼容入口：gdigrab 抓一帧桌面并压成 JPEG（实现已收敛到 features.ffmpeg）。"""
+    return FFMPEG.capture_desktop_jpeg(exe=exe, width=width, timeout=timeout)
 
 
 def capture_pil(width=THUMBNAIL_WIDTH, quality=THUMBNAIL_QUALITY):
