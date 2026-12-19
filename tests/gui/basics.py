@@ -24,6 +24,16 @@ from gui._util import (ROOT, SAMPLE, _idx_of, _labels_of, _tkmenu,  # noqa: F401
 
 def run(app):
     """见模块说明。"""
+    from oseasy_toolkit.app.gui.theme import icons as _icons
+    from oseasy_toolkit.core import ospaths as _ospaths
+    _ospaths.remember_install_dir(SAMPLE, "测试样本")
+    _photo = _icons.load_icon("screen_broadcast", app)
+    assert _photo is not None and 1 < _photo.width() <= 32, \
+        "应能从 OsEasy skin 读取图标"
+    _ospaths.remember_install_dir("", "")
+    assert _icons.load_icon("screen_broadcast", app) is None, \
+        "缺少安装目录时应返回 None 以回退汉字字牌"
+    _ospaths.remember_install_dir(SAMPLE, "测试样本")
     tab = app.teacher
     assert app.nb.tab(1, "text") == "伪学生端", app.nb.tab(1, "text")
     assert app.nb.tab(2, "text") == "伪教师端", app.nb.tab(2, "text")

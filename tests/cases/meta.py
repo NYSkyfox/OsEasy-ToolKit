@@ -204,14 +204,8 @@ def test_package_scope():
         assert not offenders, "%s 不应进精简包：%r" % (banned, offenders[:5])
     for name in ("README.md", ".gitignore"):
         assert name not in core, "%s 不应进精简包" % name
-    icon_prefix = "oseasy_toolkit/app/gui/theme/icons/"
-    bad_images = [p for p in core
-                  if p.lower().endswith((".png", ".jpg", ".zip"))
-                  and not (p.startswith(icon_prefix) and p.endswith(".png"))]
-    assert not bad_images, "精简包里不该有图片/压缩包: %r" % bad_images[:5]
-    # 主题图标是界面运行资源，必须随精简包分发
-    icon_core = [p for p in core if p.startswith(icon_prefix)]
-    assert len(icon_core) == 42, len(icon_core)
+    assert not [p for p in core if p.lower().endswith((".png", ".jpg", ".zip"))], \
+        "精简包里不该有图片/压缩包"
     # 内置 psutil 的二进制必须进包，否则 Windows 上只剩回落路径（1.44.0）
     pyd = "oseasy_toolkit/vendor/psutil/_psutil_windows.pyd"
     assert pyd in full, pyd

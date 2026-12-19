@@ -584,18 +584,27 @@ def test_theme_widgets_shared():
                  "cards.py", "tabs.py", "controls.py", "notebook.py",
                  "panels.py", "scroll.py", "table.py", "icons.py"):
         assert os.path.isfile(os.path.join(theme, name)), name
-    icon_dir = os.path.join(theme, "icons")
-    icon_files = sorted(os.listdir(icon_dir))
-    assert len(icon_files) == 42, len(icon_files)
-    for name in ("handshake", "screen_broadcast", "music_play",
-                 "online_exam", "lock_keyboard"):
-        path = os.path.join(icon_dir, name + ".png")
-        with open(path, "rb") as fh:
-            assert fh.read(4) == bytes([0x89]) + b"PNG", path
+    assert not os.path.isdir(os.path.join(theme, "icons")), \
+        "图标不应内置进工具箱"
+    import tempfile
+    from oseasy_toolkit.app.gui.theme import icons as TI
+    with tempfile.TemporaryDirectory() as tmp:
+        skin = os.path.join(tmp, "skin")
+        os.makedirs(skin)
+        with open(os.path.join(skin, "pmgb.png"), "wb") as fh:
+            fh.write(b"x")
+        assert TI.resolve_skin_dir(tmp) == skin
+        assert TI.icon_path("screen_broadcast", tmp) == \
+            os.path.join(skin, "pmgb.png")
+        assert TI.icon_path("not_there", tmp) == ""
+        assert TI.resolve_skin_dir(os.path.join(tmp, "missing")) == ""
 
     def read(*parts):
         with open(os.path.join(*parts), encoding="utf-8") as fh:
             return fh.read()
+
+    icons_code = read(theme, "icons.py")
+    assert "ICON_SOURCES" in icons_code and "cached_install_dir" in icons_code
 
     teacher = read(root, "oseasy_toolkit", "app", "gui", "pages", "teacher.py")
     for token in ("HeaderBar(", "TileRow(", "ThumbCard(", "ThemeTabs(",
@@ -608,6 +617,8 @@ def test_theme_widgets_shared():
         assert token not in teacher, "教师页不应再内联自绘控件实现: %s" % token
     for token in ("handshake", "screen_broadcast", "online_exam"):
         assert token in teacher, "教师页应使用官方功能图标: %s" % token
+    assert '("handshake", "会", "发送握手"' in teacher, \
+        "图标读取失败时应回退汉字字牌"
     assert "load_icon(" in read(theme, "tiles.py"), "IconTile 应加载主题图标"
     for token in ("ttk.Button", "ttk.Entry", "ttk.Combobox",
                   "ttk.Checkbutton", "ttk.Radiobutton", "ttk.Notebook",

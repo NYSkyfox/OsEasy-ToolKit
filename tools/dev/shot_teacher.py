@@ -14,7 +14,10 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from oseasy_toolkit.app.gui.app import ToolKitApp
+from oseasy_toolkit.core import ospaths as OSPATHS
 from shot_util import grab
+
+SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
 
 
 def pump(app, seconds):
@@ -85,6 +88,8 @@ def shot(app, name):
 
 app = ToolKitApp()
 try:
+    if os.path.isdir(os.path.join(SAMPLE, "skin")):
+        OSPATHS.remember_install_dir(SAMPLE, "截图样本")
     app.nb.select(app.teacher)
     tab = app.teacher
     seed_teacher_demo(tab)
