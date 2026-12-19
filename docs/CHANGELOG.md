@@ -10,6 +10,20 @@
 
 ## [未发布]
 
+## [1.47.1] - 2026-12-19
+
+### 新增
+- 伪学生端内置 Windows 桌面抓屏：标准库 `ctypes` 调 GDI `BitBlt` 取虚拟桌面像素，GDI+ 缩放并编码 JPEG，默认回传缩略图不再需要 ffmpeg 或 Pillow；非 Windows/桌面不可见/API 失败时自动回退 ffmpeg（安装目录/PATH）与 Pillow。
+- 高级设置新增「启用固定缩略图」开关：默认关闭；启用后必须选择存在且可读的 JPEG 文件，否则拒绝连接，未启用时路径输入禁用且不会使用固定文件。
+
+### 变更
+- 缩略图取图顺序调整为：启用固定 JPEG 时使用固定文件；否则优先 Windows 内置 GDI/GDI+，再回退 ffmpeg、Pillow。固定 JPEG 不再是默认首选。
+- 伪学生端抓屏失败提示、悬停说明、README 与协议说明同步更新为「内置 GDI/GDI+ 默认，ffmpeg/Pillow 后备」。
+
+### 验证
+- 已通过：新增抓屏优先级回归覆盖固定 JPEG（仅启用时）、Windows 内置 GDI/GDI+、ffmpeg、Pillow 的回退顺序；GUI 回归覆盖固定缩略图默认关闭、输入禁用、启用后空值/不存在文件拒绝、有效 JPEG 通过；smoke、arch 285/0、undefined 0、selftest、界面冒烟、截图一致、win_check。
+- Windows 验证：GitHub Actions `win-toolkit-check` 新增 `student-capture` 步骤（windows-latest，Python 3.8/3.11），真实调用内置抓屏并校验 64×64 JPEG；本机 Linux 未直接运行 Win32 抓屏代码。
+
 ## [1.47.0] - 2026-12-19
 
 ### 变更

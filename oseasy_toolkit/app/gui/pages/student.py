@@ -83,6 +83,7 @@ class StudentTab(ttk.Frame):
         self.v_mac = tk.StringVar(value=P.local_mac())
         self.v_seat = tk.StringVar(value="10")
         self.v_jpeg = tk.StringVar(value="")
+        self.v_use_jpeg = tk.BooleanVar(value=False)
         self.v_rxdir = tk.StringVar(value=os.path.abspath("received"))
         self.v_exec = tk.BooleanVar(value=False)
         self.v_manual = tk.BooleanVar(value=False)
@@ -154,30 +155,35 @@ class StudentTab(ttk.Frame):
         ttk.Label(self.adv, text="座位").grid(row=0, column=0, sticky="w", pady=2)
         ttk.Entry(self.adv, textvariable=self.v_seat, width=6).grid(
             row=0, column=1, sticky="w", padx=(8, 0), pady=2)
-        ttk.Label(self.adv, text="固定缩略图 JPEG").grid(row=1, column=0, sticky="w", pady=2)
+        self.chk_jpeg = ttk.Checkbutton(self.adv, text="启用固定缩略图",
+                                        variable=self.v_use_jpeg,
+                                        command=self._sync_jpeg)
+        self.chk_jpeg.grid(row=1, column=0, columnspan=3, sticky="w", pady=2)
+        ttk.Label(self.adv, text="固定缩略图 JPEG").grid(row=2, column=0, sticky="w", pady=2)
         self.e_jpeg = ttk.Entry(self.adv, textvariable=self.v_jpeg, width=20)
-        self.e_jpeg.grid(row=1, column=1, sticky="we", padx=(8, 0), pady=2)
+        self.e_jpeg.grid(row=2, column=1, sticky="we", padx=(8, 0), pady=2)
         self.btn_jpeg = ttk.Button(self.adv, text="浏览…", command=self._pick_jpeg)
-        self.btn_jpeg.grid(row=1, column=2, padx=(4, 0), pady=2)
-        ttk.Label(self.adv, text="9100 接收目录").grid(row=2, column=0, sticky="w", pady=2)
+        self.btn_jpeg.grid(row=2, column=2, padx=(4, 0), pady=2)
+        ttk.Label(self.adv, text="9100 接收目录").grid(row=3, column=0, sticky="w", pady=2)
         self.e_rxdir = ttk.Entry(self.adv, textvariable=self.v_rxdir, width=20)
-        self.e_rxdir.grid(row=2, column=1, sticky="we", padx=(8, 0), pady=2)
+        self.e_rxdir.grid(row=3, column=1, sticky="we", padx=(8, 0), pady=2)
         self.btn_rxdir = ttk.Button(self.adv, text="选择目录…", command=self._pick_rxdir)
-        self.btn_rxdir.grid(row=2, column=2, padx=(4, 0), pady=2)
+        self.btn_rxdir.grid(row=3, column=2, padx=(4, 0), pady=2)
         self.interval = IntervalField(self.adv, "student.reconnect_ms", label="重连",
                                       on_error=lambda m: self.log.log(m, "warn"))
-        self.interval.grid(row=3, column=0, columnspan=3, sticky="w", pady=2)
+        self.interval.grid(row=4, column=0, columnspan=3, sticky="w", pady=2)
         ttk.Checkbutton(self.adv, text="允许执行 0x0D 命令（危险）",
-                        variable=self.v_exec).grid(row=4, column=0, columnspan=3,
+                        variable=self.v_exec).grid(row=5, column=0, columnspan=3,
                                                    sticky="w", pady=2)
         rx_bar = ttk.Frame(self.adv)
-        rx_bar.grid(row=5, column=0, columnspan=3, sticky="we", pady=2)
+        rx_bar.grid(row=6, column=0, columnspan=3, sticky="we", pady=2)
         self.btn_rx_start = ttk.Button(rx_bar, text="启动文件接收", command=self.start_receiver)
         self.btn_rx_start.pack(side="left")
         self.btn_rx_stop = ttk.Button(rx_bar, text="停止接收", command=self.stop_receiver,
                                       state="disabled")
         self.btn_rx_stop.pack(side="left", padx=(4, 0))
         self.adv.grid_remove()
+        self._sync_jpeg()
 
         # ---- 右侧：运行摘要 + 已收命令 + 日志 ----
         right = ttk.Frame(self)
@@ -258,7 +264,14 @@ class StudentTab(ttk.Frame):
         else:
             self.adv.grid_remove()
 
+    def _sync_jpeg(self):
+        state = "normal" if self.v_use_jpeg.get() else "disabled"
+        self.e_jpeg.config(state=state)
+        self.btn_jpeg.config(state=state)
+
     def _pick_jpeg(self):
+        if not self.v_use_jpeg.get():
+            return
         path = filedialog.askopenfilename(filetypes=[("JPEG", "*.jpg *.jpeg"),
                                                      ("All", "*.*")])
         if path:
@@ -286,6 +299,20 @@ class StudentTab(ttk.Frame):
         seat = _num(self.v_seat, int, 10, "座位")
         if seat < 0:
             raise ValueError("座位不能为负数")
+        jpeg_path = None
+        if self.v_use_jpeg.get():
+            jpeg_path = self.v_jpeg.get().strip()
+            if not jpeg_path:
+                raise ValueError("已启用固定缩略图，请选择 JPEG 文件")
+            if not os.path.isfile(jpeg_path):
+                raise ValueError("固定缩略图文件不存在：%s" % jpeg_path)
+            try:
+                with open(jpeg_path, "rb") as fh:
+                    magic = fh.read(2)
+            except OSError as exc:
+                raise ValueError("固定缩略图无法读取：%s" % exc)
+            if magic != b"\xff\xd8":
+                raise ValueError("固定缩略图不是 JPEG 文件：%s" % jpeg_path)
         return S.StudentOptions(
             server=self._effective_server(),
             ip=self.v_ip.get().strip() or P.local_ip(),
@@ -294,7 +321,7 @@ class StudentTab(ttk.Frame):
             mac=self.v_mac.get().strip() or P.local_mac(),
             seat=seat,
             heartbeat=0,
-            jpeg_path=self.v_jpeg.get().strip() or None,
+            jpeg_path=jpeg_path,
             allow_exec=bool(self.v_exec.get()),
             reconnect_ms=timing.get_int("student.reconnect_ms"),
         )

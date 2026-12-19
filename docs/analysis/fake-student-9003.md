@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | 登录时机与长度 | 建连即发 cmd 0x06 且 f3=0、额外多发 0x0B | 等教师 cmd 0x5C 后回 cmd 0x06（0.8 秒无 0x5C 时兜底一次），f3=载荷长度；教师发 0x0B 才回名单 |
 | 缩略图应答头 | cmd 0x2B 的 f1 固定 0、截图尺寸固定 64 | 回显请求 f1，按 f1 边长生成并缩放 JPEG（64/256 等），f1<=0 不回复 |
-| 自动截图 | 仅 Pillow，失败则黑屏/无应答 | 优先 OsEasy 安装目录/PATH 的 ffmpeg gdigrab，失败回退 Pillow；默认 64x64 JPEG |
+| 自动截图 | 仅 Pillow，失败则黑屏/无应答 | 默认用 Windows 内置 GDI/GDI+（纯标准库 ctypes）抓取整个桌面、缩放并编码 JPEG；失败才回退 OsEasy 安装目录/PATH 的 ffmpeg gdigrab、Pillow；高级设置可启用固定 JPEG（默认关闭，启用后必须选择有效 JPEG）；默认 64x64 JPEG |
 | 目录响应体 | 路径写在偏移 4，f3=0 | 0x285b0 体，f3=长度，路径在 0x283a8；只响应 f2=1 |
 | 远程命令 | 按 UTF-8 解析 UTF-16LE JSON 失败 | 兼容 UTF-16LE/UTF-8，执行后回两条 cmd 0x0D UTF-16LE "1"（与抓包一致） |
 | 重连 | 无自动重连 | 接入界面重连间隔（默认 600 ms） |

@@ -64,6 +64,7 @@ def main():
     check("9003 教师/学生回环", test_9003_loopback)
     check("9003 伪学生端(登录/缩略图/目录/重连)", test_student_9003_client)
     check("9003 伪学生端·断线自动重连", test_student_9003_reconnect)
+    check("9003 伪学生端·抓屏优先级", test_student_9003_capture_priority)
     check("9030 UDP 回环", test_9030_loopback)
     check("批量目标解析/发送/CLI", test_batch_targets)
     check("局域网发现与勾选数据", test_discovery)

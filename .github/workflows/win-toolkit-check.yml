@@ -30,6 +30,8 @@ jobs:
         run: python tests/win_check.py --only arch
       - name: 未定义名
         run: python tests/win_check.py --only undefined
+      - name: 伪学生端内置抓屏(GDI/GDI+)
+        run: python tests/win_check.py --only student-capture
       - name: 远端任务执行
         run: python tests/win_check.py --only remote-task
       - name: 部署包内容
@@ -44,4 +46,3 @@ jobs:
       - name: 执行方·远端（假目标机，允许失败）
         continue-on-error: true
         run: python tests/win_check.py --only remote-agent
-

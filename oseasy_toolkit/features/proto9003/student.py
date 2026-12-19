@@ -14,6 +14,7 @@ import time
 
 from oseasy_toolkit.core import protocol as P
 from oseasy_toolkit.core import ospaths as OSPATHS
+from oseasy_toolkit.features.proto9003.screen_win import capture_desktop_jpeg
 
 # 9100 单条 TLV 记录长度上限（8 MiB）：畸形长度不能把内存拖爆
 MAX_FRAME = 8 << 20
@@ -345,8 +346,9 @@ class StudentClient(object):
             else:
                 self._thumb_fail += 1
                 if self._thumb_fail == 1 or self._thumb_fail % 12 == 0:
-                    self.on_log("缩略图抓取失败：没有可用桌面源（安装 ffmpeg/Pillow，"
-                                 "或指定 JPEG 路径）", "err")
+                    self.on_log("缩略图抓取失败：桌面不可见，且内置 GDI/GDI+、"
+                                 "ffmpeg、Pillow 均不可用（可在高级设置启用固定 JPEG）",
+                                 "err")
         elif cmd == 0x57:                   # 路径查询 -> 定长响应
             if f2 != 1:
                 self.on_log("忽略 0x57 目录请求（f2=%s，仅支持 f2=1 目录枚举）" % f2,
@@ -407,6 +409,10 @@ class StudentClient(object):
         except (TypeError, ValueError):
             width = THUMBNAIL_WIDTH
         width = max(16, min(512, width))
+        # Windows 默认走系统自带 GDI/GDI+（标准库 ctypes），不依赖外部程序
+        data = capture_desktop_jpeg(width)
+        if data:
+            return data
         if self._ffmpeg:
             data = capture_ffmpeg(self._ffmpeg, width)
             if data:

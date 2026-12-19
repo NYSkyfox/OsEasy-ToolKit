@@ -9,6 +9,7 @@
   3. 分层门禁 + 未定义名（架构不退化）
   4. 远端执行四条（真部署/真子进程/真取结果）—— 这条在 Windows 上意义更大，
      因为它跑的就是目标端将来要跑的那条链路
+  5. Windows 内置 GDI/GDI+ 缩略图抓屏（不依赖 ffmpeg/Pillow）
 """
 from __future__ import annotations
 
@@ -100,6 +101,44 @@ def check_undefined():
     _run_tool("tools/check_undefined.py")
 
 
+def check_student_capture():
+    """Windows 自带 GDI/GDI+ 抓屏必须产出 64×64 JPEG，且 screen_jpeg 默认走它。"""
+    if os.name != "nt":
+        print("  (非 Windows，跳过；由 GitHub Actions windows-latest 验证)", flush=True)
+        return
+    from oseasy_toolkit.features.proto9003.screen_win import capture_desktop_jpeg
+    data = capture_desktop_jpeg(64)
+    assert data and data[:2] == b"\xff\xd8" and data[-2:] == b"\xff\xd9", \
+        "内置 GDI/GDI+ 抓屏未返回 JPEG（桌面会话是否不可见？）"
+    # 从 SOF 段解析实际尺寸，确认是按请求边长缩放后的 64×64
+    i = 2
+    size = None
+    while i + 5 <= len(data):
+        if data[i] != 0xFF:
+            break
+        marker = data[i + 1]
+        if marker in (0xD8, 0xD9):
+            i += 2
+            continue
+        seglen = (data[i + 2] << 8) | data[i + 3]
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3):
+            size = ((data[i + 5] << 8) | data[i + 6],
+                    (data[i + 7] << 8) | data[i + 8])
+            break
+        i += 2 + seglen
+    assert size == (64, 64), "内置抓屏 JPEG 尺寸不是 64×64：%r" % (size,)
+
+    from oseasy_toolkit.features.proto9003 import student as S
+    cli = S.StudentClient(S.StudentOptions(
+        server="127.0.0.1:1", jpeg_path=None, ffmpeg_path=None),
+        on_log=lambda *_a, **_k: None)
+    try:
+        live = cli.screen_jpeg(64)
+        assert live and live[:2] == b"\xff\xd8", "screen_jpeg 未返回 JPEG"
+    finally:
+        cli.stop()
+
+
 def _load_remote_cases():
     """按文件路径加载用例，绕开 tests/cases/__init__.py。
 
@@ -159,6 +198,7 @@ STEPS = (
     ("selftest", check_selftest),
     ("arch", check_arch),
     ("undefined", check_undefined),
+    ("student-capture", check_student_capture),
     ("remote-task", check_remote_task),
     ("remote-bundle", check_remote_bundle),
     ("remote-local", check_remote_local),
@@ -189,4 +229,3 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
-

@@ -182,6 +182,45 @@ def run(app):
                                     "at": 1.0, "error": ""})
         stu.refresh_auto()
         assert stu.lbl_teacher.cget("text") == "10.13.0.58:9003"
+
+        # 固定缩略图是高级设置里的可选项：默认关闭，关闭时禁用路径输入；
+        # 启用后必须选择有效 JPEG，否则拒绝连接。
+        assert not stu.v_use_jpeg.get(), "固定缩略图默认不应启用"
+        assert "disabled" in stu.e_jpeg.state(), stu.e_jpeg.state()
+        assert "disabled" in stu.btn_jpeg.state(), stu.btn_jpeg.state()
+        assert stu._build_options().jpeg_path is None
+        stu.v_jpeg.set("/definitely/not/here.jpg")
+        assert stu._build_options().jpeg_path is None, "未启用时不应使用固定 JPEG"
+        stu.v_use_jpeg.set(True)
+        stu._sync_jpeg()
+        assert "disabled" not in stu.e_jpeg.state()
+        stu.v_jpeg.set("")
+        try:
+            stu._build_options()
+        except ValueError as _exc:
+            assert "固定缩略图" in str(_exc), _exc
+        else:
+            raise AssertionError("启用固定缩略图但未选文件时应拒绝连接")
+        stu.v_jpeg.set("/definitely/not/here.jpg")
+        try:
+            stu._build_options()
+        except ValueError as _exc:
+            assert "不存在" in str(_exc), _exc
+        else:
+            raise AssertionError("固定缩略图路径不存在时应拒绝连接")
+        _fd, _jpeg = tempfile.mkstemp(suffix=".jpg")
+        os.close(_fd)
+        with open(_jpeg, "wb") as _fh:
+            _fh.write(b"\xff\xd8\xff\xd9")
+        try:
+            stu.v_jpeg.set(_jpeg)
+            assert stu._build_options().jpeg_path == _jpeg
+        finally:
+            os.unlink(_jpeg)
+        stu.v_use_jpeg.set(False)
+        stu._sync_jpeg()
+        assert "disabled" in stu.e_jpeg.state()
+        stu.v_jpeg.set("")
     finally:
         _hst.cache_clear()
 

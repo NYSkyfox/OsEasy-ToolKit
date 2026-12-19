@@ -181,3 +181,54 @@ def test_student_9003_reconnect():
         parts = item[0][4].decode("utf-16-le").split("/")
         assert parts[1:3] == ["P", "u"], parts
         assert parts[5:10] == ["11", "0", "0", "02:00:00:00:00:11", "10.0.0.11"], parts
+
+
+def test_student_9003_capture_priority():
+    """默认内置 GDI/GDI+ 抓屏；仅在启用固定 JPEG 时覆盖，失败回退 ffmpeg/Pillow。"""
+    from oseasy_toolkit.features.proto9003 import student as S
+
+    if os.name != "nt":
+        assert S.capture_desktop_jpeg(64) is None
+
+    tmp = tempfile.NamedTemporaryFile(delete=False)
+    jpeg_fixed = b"\xff\xd8\xff\xe0" + b"F" * 32 + b"\xff\xd9"
+    tmp.write(jpeg_fixed)
+    tmp.close()
+    calls = []
+    orig = (S.capture_desktop_jpeg, S.capture_ffmpeg, S.capture_pil)
+    try:
+        S.capture_desktop_jpeg = (
+            lambda w: calls.append(("gdi", w)) or b"\xff\xd8gdi")
+        S.capture_ffmpeg = (
+            lambda exe, w: calls.append(("ffmpeg", w)) or b"\xff\xd8ff")
+        S.capture_pil = (
+            lambda w: calls.append(("pil", w)) or b"\xff\xd8pil")
+
+        cli = S.StudentClient(S.StudentOptions(
+            server="127.0.0.1:1", jpeg_path=None, ffmpeg_path=None,
+            reconnect_ms=0), on_log=lambda *_a, **_k: None)
+        cli._ffmpeg = "/fake/ffmpeg"
+        try:
+            assert cli.screen_jpeg(64) == b"\xff\xd8gdi"
+            assert calls[-1] == ("gdi", 64), calls
+
+            S.capture_desktop_jpeg = lambda w: calls.append(("gdi", w)) and None
+            assert cli.screen_jpeg(256) == b"\xff\xd8ff"
+            assert calls[-2:] == [("gdi", 256), ("ffmpeg", 256)], calls
+
+            S.capture_ffmpeg = lambda exe, w: calls.append(("ffmpeg", w)) and None
+            assert cli.screen_jpeg(64) == b"\xff\xd8pil"
+            assert calls[-3:] == [("gdi", 64), ("ffmpeg", 64), ("pil", 64)], calls
+
+            calls[:] = []
+            cli.opts.jpeg_path = tmp.name
+            assert cli.screen_jpeg(64) == jpeg_fixed
+            assert calls == [], calls
+        finally:
+            cli.stop()
+    finally:
+        S.capture_desktop_jpeg, S.capture_ffmpeg, S.capture_pil = orig
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
