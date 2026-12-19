@@ -489,3 +489,54 @@ def test_dpi_awareness():
             os.environ.pop(dpi.ENV_SWITCH, None)
         else:
             os.environ[dpi.ENV_SWITCH] = old
+
+
+def test_preview_ffmpeg_render():
+    """预览渲染：ffmpeg 优先转 PPM，尺寸/缩放正确；预览路径不再引入 Pillow。"""
+    import base64
+    import os
+
+    from fixtures.fake_agent import TINY_PNG
+    from oseasy_toolkit.features import preview as PV
+
+    assert PV.image_size(TINY_PNG) == (1, 1)
+    jpeg = base64.b64decode(
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a"
+        "HBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIy"
+        "MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAMABADASIAAh"
+        "EBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQA"
+        "AAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3"
+        "ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWm"
+        "p6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEA"
+        "AwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSEx"
+        "BhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElK"
+        "U1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3"
+        "uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDz2iii"
+        "vojxD//Z")
+    assert PV.image_size(jpeg) == (16, 12)
+    assert PV.fit_size(1920, 1080, 480, 280, allow_upscale=False) == (480, 270)
+    assert PV.fit_size(64, 64, 190, 106, allow_upscale=True) == (106, 106)
+
+    # ffmpeg 不可用时返回 None，由界面回退 Tk；有 ffmpeg 时转成 P6 PPM
+    old_find = PV.find_ffmpeg
+    PV.find_ffmpeg = lambda *a, **k: None
+    try:
+        assert PV.ffmpeg_to_ppm(TINY_PNG, 480, 280) is None
+    finally:
+        PV.find_ffmpeg = old_find
+    exe = PV.find_ffmpeg()
+    if exe:
+        ppm = PV.ffmpeg_to_ppm(TINY_PNG, 480, 280, allow_upscale=False, exe=exe)
+        assert ppm and ppm.startswith(b"P6\n1 1\n255\n"), ppm[:20] if ppm else None
+        ppm2 = PV.ffmpeg_to_ppm(jpeg, 190, 106, allow_upscale=True, exe=exe)
+        assert ppm2 and ppm2.startswith(b"P6\n141 106\n255\n"), \
+            ppm2[:20] if ppm2 else None
+
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    for rel in ("oseasy_toolkit/features/preview.py",
+                "oseasy_toolkit/app/gui/pages/teacher.py",
+                "oseasy_toolkit/app/gui/pages/mmpc9030/agent/shotview.py"):
+        with open(os.path.join(root, rel), encoding="utf-8") as fh:
+            text = fh.read()
+        assert "from PIL" not in text and "import PIL" not in text, rel
+        assert "ImageTk.PhotoImage" not in text, rel

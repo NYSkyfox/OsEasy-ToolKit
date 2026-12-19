@@ -10,6 +10,21 @@
 
 ## [未发布]
 
+## [1.48.5] - 2026-12-19
+
+### 新增
+- 新增 `features/preview.py`：统一查找 ffmpeg（显式路径 / `OSEASY_FFMPEG` / OsEasy 安装目录自带 `ffmpeg.exe` / `PATH`），把 JPEG/PNG 按展示尺寸缩放并转成 PPM；不依赖 Pillow。
+- 伪教师端学生缩略图默认优先用 ffmpeg 渲染（`cmd 0x2B` JPEG → PPM → Tk `PhotoImage`）；ffmpeg 不可用或失败时退回 Tk 原生 `PhotoImage`，JPEG 无法解码则显示缩略图大小与时间。
+- 远程控制页桌面预览默认优先用 ffmpeg 缩放并转 PPM 渲染；ffmpeg 不可用或失败时退回现有 Tk 原生 PNG 渲染与整数倍 subsample。
+
+### 变更
+- 移除教师页预览渲染中的 Pillow 解码路径，预览渲染不再需要 Pillow/ImageTk；学生端抓屏的既有可选后备保持不变。
+- README 与悬停/说明同步为 ffmpeg 优先、Tk 兜底。
+
+### 验证
+- 已通过：新增预览渲染回归（PNG/JPEG 尺寸解析、等比缩放、ffmpeg 转 PPM、ffmpeg 不可用返回 None、预览路径无 Pillow 导入）；GUI 回归覆盖远程控制桌面预览与伪教师端缩略图；smoke、arch 287/0、undefined 0、selftest、界面冒烟、截图一致、win_check、打包 1.48.5。
+- 未验证：真实 Windows 官方学生端/远程 Agent 帧在本机 ffmpeg 缺失时退回 Tk 原生渲染的实际效果（本机 ffmpeg 可用，已覆盖 ffmpeg 路径；Tk PNG 回退由既有逻辑保持）。
+
 ## [1.48.4] - 2026-12-19
 
 ### 新增

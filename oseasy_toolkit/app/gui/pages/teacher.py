@@ -6,8 +6,6 @@
 """
 from __future__ import annotations
 
-import base64
-import io
 import time
 import tkinter as tk
 from tkinter import ttk
@@ -17,6 +15,7 @@ from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.core import protocol as P
 from oseasy_toolkit.features.proto9003 import teacher as T
 from oseasy_toolkit.features.proto9003 import policy as POL
+from oseasy_toolkit.features import preview as PREVIEW
 from oseasy_toolkit.app.gui.common.widgets import LogPanel, font_family, labeled_entry
 
 POLICY_CHOICES = {"不发送": "none", "解除行为管控": "clear", "默认策略": "default"}
@@ -43,34 +42,19 @@ IMG_H = 106
 
 
 def _decode_image(payload, width, height, master):
-    """把学生回传的 JPEG 转成 Tk 可显示的 PhotoImage；缺少 Pillow 时返回 None。
+    """把学生回传的 JPEG 转成 Tk 可显示的 PhotoImage。
 
-    Pillow 的 ImageTk 不是所有发行版都装（Linux 常见只有 PIL 本体），所以这里用
-    PIL 解码/缩放后转成 PPM 字节，再交给 Tk 8.6 的 PhotoImage 显示。
+    默认优先用 ffmpeg 转成 PPM；找不到 ffmpeg 或转码失败时退回 Tk 原生
+    PhotoImage（PNG/PPM 可直接显示，JPEG 会失败并由调用方显示占位说明）。
     """
-    try:
-        from PIL import Image
-        im = Image.open(io.BytesIO(payload))
-        im.load()
-        im = im.convert("RGB")
+    ppm = PREVIEW.ffmpeg_to_ppm(payload, width, height, allow_upscale=True)
+    if ppm:
         try:
-            im.thumbnail((width, height), getattr(Image, "LANCZOS", Image.BICUBIC))
-        except Exception:
-            im.thumbnail((width, height))
-        if im.width < width // 2 and im.height < height // 2:
-            # 64×64 缩略图在 190×106 预览区里太小，等比放大到能看清
-            scale = min(width / im.width, height / im.height, 2.0)
-            if scale > 1.0:
-                im = im.resize((max(1, int(im.width * scale)),
-                                max(1, int(im.height * scale))), Image.LANCZOS)
-        buf = io.BytesIO()
-        im.save(buf, "PPM")
-        return tk.PhotoImage(data=buf.getvalue(), master=master)
-    except Exception:
-        pass
+            return tk.PhotoImage(data=ppm, master=master)
+        except tk.TclError:
+            pass
     try:
-        return tk.PhotoImage(data=base64.b64encode(payload).decode("ascii"),
-                             master=master)
+        return tk.PhotoImage(data=payload, master=master)
     except Exception:
         return None
 

@@ -16,6 +16,7 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.config import ui
 from oseasy_toolkit.features.preferences import timing
+from oseasy_toolkit.features import preview as PREVIEW
 from oseasy_toolkit.features.udp import mmpc9030 as S
 
 #: 缩略图的最大显示尺寸（像素）：超过就整数倍缩小，避免把整屏原图塞进页签
@@ -207,15 +208,30 @@ class ShotView(ttk.Labelframe):
         if not data:
             self._failed(IOError("目标机返回了空数据"))
             return
-        try:
-            img = tk.PhotoImage(data=data)      # Tk 8.6 直接认 PNG
-        except tk.TclError as exc:
-            self._failed(exc)
-            return
-        raw_w, raw_h = img.width(), img.height()
-        factor = scale_factor(raw_w, raw_h)
-        if factor > 1:
-            img = img.subsample(factor, factor)
+        # 优先 ffmpeg：把 PNG 按预览上限缩放并转成 PPM；ffmpeg 不可用/失败再退回
+        # 现有 Tk 原生 PNG 渲染（Tk 8.6 直接认 PNG，再按整数倍 subsample）。
+        img = None
+        ppm = PREVIEW.ffmpeg_to_ppm(data, SHOT_MAX_W, SHOT_MAX_H,
+                                    allow_upscale=False)
+        if ppm:
+            try:
+                img = tk.PhotoImage(data=ppm)
+            except tk.TclError:
+                img = None
+        if img is None:
+            try:
+                img = tk.PhotoImage(data=data)
+            except tk.TclError as exc:
+                self._failed(exc)
+                return
+            raw_w, raw_h = img.width(), img.height()
+            factor = scale_factor(raw_w, raw_h)
+            if factor > 1:
+                img = img.subsample(factor, factor)
+        else:
+            raw_w, raw_h = PREVIEW.image_size(data)
+            if raw_w <= 0 or raw_h <= 0:
+                raw_w, raw_h = img.width(), img.height()
         first = self._raw is None
         self._img = img
         self._raw = data                        # 保存原图，不是缩略图
