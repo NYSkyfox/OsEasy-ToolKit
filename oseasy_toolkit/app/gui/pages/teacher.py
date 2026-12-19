@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""伪教师端页：仿官方教师端布局（顶部功能区 + 底部学生缩略图/列表 + 右侧日志）。
+"""伪教师端页：仿官方教师端布局（顶部功能区 + 底部学生缩略图/列表 + 右侧消息栏/日志）。
 
 布局参考官方 MainInterface.xml：顶部是功能页签与图标按钮，底部是「已连接的学生机」
-区域，默认用缩略图卡片网格展示，可切换为列表；右侧保留选中学生详情与运行日志。
+区域，默认用缩略图卡片网格展示，可切换为列表；右侧是选中学生详情、官方「收发消息」
+栏（学生与教师互发文本，cmd 0x10）以及运行日志。
 """
 from __future__ import annotations
 
@@ -95,6 +96,7 @@ class TeacherTab(ttk.Frame):
         self.server = None
         self._online = set()
         self._students = {}
+        self._msg_targets = {"所有学生": None}
         self._build()
 
     # ================================================================ 构建
@@ -125,6 +127,7 @@ class TeacherTab(ttk.Frame):
         self.v_pol = tk.StringVar(value="不发送")
         self.v_once = tk.BooleanVar(value=False)
         self.v_text = tk.StringVar(value="hello")
+        self.v_msg_target = tk.StringVar(value="所有学生")
         self.v_path = tk.StringVar(value=r"C:\Windows")
         self.v_cmd_path = tk.StringVar(value=r"C:\Windows\System32\cmd.exe")
         self.v_para = tk.StringVar(value="echo test")
@@ -549,7 +552,7 @@ class TeacherTab(ttk.Frame):
         bottom.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
         bottom.rowconfigure(0, weight=1)
         bottom.columnconfigure(0, weight=1)
-        bottom.columnconfigure(1, minsize=272, weight=0)
+        bottom.columnconfigure(1, minsize=309, weight=0)
         f = self._family
 
         stu = tk.Frame(bottom, bg=C_PANEL)
@@ -657,17 +660,81 @@ class TeacherTab(ttk.Frame):
             sel_card.body, text="用户：-  MAC：-\n登录时间：-",
             bg=PAL.CARD, fg=C_TEXT, font=(f, 9), wraplength=228,
             justify="left", anchor="w")
-        self.lbl_student_detail.pack(fill="x", padx=10, pady=8)
+        self.lbl_student_detail.pack(fill="x", padx=10, pady=5)
+
+        # 官方 MainInterface.xml 右侧 State 面板的「收发消息」栏：上方历史、
+        # 下方「发送到 / 消息内容 / 发送 / 清空」，文本互发走 cmd 0x10。
+        chat_card = SectionCard(right, "收发消息", family=f)
+        chat_card.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        self._build_chat(chat_card.body)
+
         log_card = SectionCard(right, "日志", family=f)
-        log_card.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
-        log_card.body.rowconfigure(0, weight=1)
+        log_card.grid(row=2, column=0, sticky="nwe", pady=(6, 0))
         log_card.body.columnconfigure(0, weight=1)
-        self.log = ThemedLog(log_card.body, height=10, family=f)
-        self.log.grid(row=0, column=0, sticky="nsew", padx=(6, 4),
-                      pady=(6, 2))
+        self.log = ThemedLog(log_card.body, height=4, family=f)
+        self.log.configure(height=96)
+        self.log.grid_propagate(False)
+        self.log.grid(row=0, column=0, sticky="ew", padx=(6, 4), pady=(4, 2))
         ThemeButton(log_card.body, "清空", command=self.log.clear,
-                    variant="secondary", family=f, padx=12, pady=3).grid(
-            row=1, column=0, sticky="e", padx=(0, 6), pady=(0, 6))
+                    variant="secondary", family=f, padx=12, pady=2).grid(
+            row=1, column=0, sticky="e", padx=(0, 6), pady=(0, 4))
+
+    def _build_chat(self, parent):
+        """右侧「收发消息」页：消息历史 + 发送到 + 消息内容 + 发送/清空。"""
+        f = self._family
+        parent.rowconfigure(0, weight=1)
+        parent.columnconfigure(0, weight=1)
+        hist = tk.Frame(parent, bg=PAL.CARD)
+        hist.grid(row=0, column=0, sticky="nsew", padx=6, pady=(6, 4))
+        hist.rowconfigure(0, weight=1)
+        hist.columnconfigure(0, weight=1)
+        self.txt_chat = ThemeText(
+            hist, height=5, width=26, wrap="word", family=f,
+            hint_key="消息记录", state="disabled")
+        self.txt_chat.grid(row=0, column=0, sticky="nsew")
+        sb = SlimScrollbar(hist, orient="vertical", command=self.txt_chat.yview,
+                           bg=PAL.CARD, width=10, height=20)
+        sb.grid(row=0, column=1, sticky="ns")
+        self.txt_chat.configure(yscrollcommand=sb.set)
+        self.txt_chat.tag_configure("meta", foreground=C_MUTED, font=(f, 8))
+        self.txt_chat.tag_configure("teacher", foreground=PAL.PRIMARY,
+                                    font=(f, 9, "bold"))
+        self.txt_chat.tag_configure("student", foreground=C_ONLINE,
+                                    font=(f, 9, "bold"))
+        self.txt_chat.tag_configure("body", foreground=C_TEXT, font=(f, 9))
+
+        send = tk.Frame(parent, bg=C_PANEL)
+        send.grid(row=1, column=0, sticky="we")
+        send.columnconfigure(1, weight=1)
+        tk.Label(send, text="发送到：", bg=C_PANEL, fg=C_TEXT,
+                 font=(f, 9)).grid(row=0, column=0, sticky="w",
+                                   padx=(8, 4), pady=(6, 3))
+        self.cbo_msg_target = ThemeSelect(
+            send, textvariable=self.v_msg_target, values=("所有学生",),
+            width=19, family=f, hint_key="发送到")
+        self.cbo_msg_target.grid(row=0, column=1, columnspan=2, sticky="we",
+                                 padx=(0, 8), pady=(6, 3))
+        tk.Label(send, text="消息内容：", bg=C_PANEL, fg=C_TEXT,
+                 font=(f, 9)).grid(row=1, column=0, sticky="nw",
+                                   padx=(8, 4), pady=(3, 4))
+        self.txt_msg_chat = ThemeText(
+            send, height=3, width=14, wrap="word", family=f,
+            hint_key="消息内容")
+        self.txt_msg_chat.grid(row=1, column=1, sticky="nsew", pady=(3, 4))
+        self.txt_msg_chat.bind("<Return>", self._on_msg_return)
+        self.txt_msg_chat.bind("<Control-Return>", self._on_msg_return)
+        btns = tk.Frame(send, bg=C_PANEL)
+        btns.grid(row=1, column=2, sticky="nsew", padx=(4, 8), pady=(3, 4))
+        ThemeButton(btns, "发送", self.send_chat_message, variant="primary",
+                    bold=True, family=f, padx=10, pady=3,
+                    hint_key="发送").pack(fill="x", pady=(0, 3))
+        ThemeButton(btns, "清空消息", self.clear_chat, variant="secondary",
+                    family=f, padx=4, pady=3,
+                    hint_key="清空消息").pack(fill="x")
+        tk.Label(send, text="Enter 发送 · Shift+Enter 换行", bg=C_PANEL,
+                 fg=C_MUTED, font=(f, 8)).grid(
+            row=2, column=1, columnspan=2, sticky="w", padx=(0, 6),
+            pady=(0, 5))
 
     def _apply_view(self):
         """切换底部学生区视图：缩略图卡片（默认）或列表。"""
@@ -853,6 +920,7 @@ class TeacherTab(ttk.Frame):
             return
         self._online.clear()
         self._clear_students()
+        self.clear_chat()
         self.server = T.TeacherServer(
             opts,
             on_log=lambda text, tag="info": self.app.bg.post(lambda: self.log.log(text, tag)),
@@ -863,6 +931,8 @@ class TeacherTab(ttk.Frame):
                 lambda: self._on_student(info, peer)),
             on_thumb=lambda peer, f1, payload: self.app.bg.post(
                 lambda p=peer, s=f1, d=payload: self._on_thumb(p, s, d)),
+            on_message=lambda peer, text: self.app.bg.post(
+                lambda p=peer, t=text: self._on_chat(p, t)),
         )
         try:
             self.server.start()
@@ -964,6 +1034,7 @@ class TeacherTab(ttk.Frame):
             self.lbl_online.config(text="<0>")
         if hasattr(self, "lbl_empty"):
             self._reflow_cards()
+        self._update_msg_targets()
 
     def _update_student_summary(self):
         total = len(self._online)
@@ -998,6 +1069,7 @@ class TeacherTab(ttk.Frame):
             self._online.add(peer)
             if iid not in self._students:
                 self._students[iid] = {"ip": peer[0]}
+            self._students[iid]["peer"] = peer
             if not self.stu_tree.exists(iid):
                 self.stu_tree.insert("", "end", iid=iid,
                                      values=("等待登录…", peer[0], "-", "已连接",
@@ -1025,6 +1097,7 @@ class TeacherTab(ttk.Frame):
             self._refresh_selection()
         self._update_student_summary()
         self._show_student_detail()
+        self._update_msg_targets()
 
     def _on_student(self, info, peer):
         if self.server is None:
@@ -1033,6 +1106,7 @@ class TeacherTab(ttk.Frame):
         old = self._students.get(iid) or {}
         merged = dict(info)
         merged["ip"] = merged.get("ip") or peer[0]
+        merged["peer"] = old.get("peer", peer)
         for key in ("thumb", "thumb_time"):
             if key in old and key not in merged:
                 merged[key] = old[key]
@@ -1050,6 +1124,7 @@ class TeacherTab(ttk.Frame):
         self._reflow_cards()
         self._select_peer(iid)
         self._update_student_summary()
+        self._update_msg_targets()
 
     def _on_thumb(self, peer, f1, payload):
         if self.server is None:
@@ -1077,6 +1152,134 @@ class TeacherTab(ttk.Frame):
         if note:
             line += " [" + note + "]"
         self.app.bg.post(lambda: self.log.log(line, "info"))
+
+    # ================================================================ 收发消息
+    def _on_msg_return(self, event=None):
+        """Enter 发送；Shift+Enter 换行。"""
+        if event is not None and (int(getattr(event, "state", 0)) & 0x0001):
+            try:
+                self.txt_msg_chat.insert("insert", "\n")
+            except tk.TclError:
+                pass
+            return "break"
+        self.send_chat_message()
+        return "break"
+
+    def _append_chat(self, who, text, tag):
+        try:
+            self.txt_chat.configure(state="normal")
+            self.txt_chat.insert("end", time.strftime("[%H:%M:%S] "), "meta")
+            self.txt_chat.insert("end", who + "\n", tag)
+            self.txt_chat.insert("end", text + "\n\n", "body")
+            self.txt_chat.see("end")
+            self.txt_chat.configure(state="disabled")
+        except (AttributeError, tk.TclError):
+            pass
+
+    def clear_chat(self):
+        """清空右侧收发消息历史。"""
+        try:
+            self.txt_chat.configure(state="normal")
+            self.txt_chat.delete("1.0", "end")
+            self.txt_chat.configure(state="disabled")
+        except (AttributeError, tk.TclError):
+            pass
+
+    def send_chat_message(self):
+        """按官方收发消息发文本：cmd 0x10，UTF-16LE，教师端 f3=0。"""
+        text = self.txt_msg_chat.get("1.0", "end-1c").strip()
+        if not text:
+            self.log.log("消息内容为空", "warn")
+            return False
+        label = self.v_msg_target.get() or "所有学生"
+        if label not in self._msg_targets:
+            self.log.log("发送目标无效，已切回所有学生", "warn")
+            label = "所有学生"
+            self.v_msg_target.set(label)
+        iid = self._msg_targets.get(label)
+        info = self._students.get(iid) if iid else None
+        peer = info.get("peer") if info else None
+        if iid is not None and peer is None:
+            self.log.log("目标学生已断开", "warn")
+            return False
+        payload = P.text_message_payload(text)
+        if peer is None:
+            if not self._send(0x10, 0, 0, payload, 0, "收发消息"):
+                return False
+            target_text = "所有学生"
+        else:
+            if not (self.server and self.server.clients):
+                self.log.log("没有学生连接", "err")
+                return False
+            try:
+                sent = self.server.send_to_peer(
+                    peer, 0x10, 0, 0, 0, payload)
+            except Exception as exc:
+                self.log.log("发送失败: %s" % exc, "err")
+                return False
+            if not sent:
+                self.log.log("发送失败: 目标学生已断开", "warn")
+                return False
+            target_text = label
+        self._append_chat("教师端 → %s" % target_text, text, "teacher")
+        self.log.log("已发送消息：%s" % target_text, "done")
+        try:
+            self.txt_msg_chat.delete("1.0", "end")
+        except tk.TclError:
+            pass
+        return True
+
+    def _on_chat(self, peer, text):
+        """学生回发文本消息（cmd 0x10）：按 peer 找学生名后追加到消息栏。"""
+        if self.server is None:
+            return
+        iid = self._peer_id(peer)
+        info = self._students.get(iid) or {}
+        name = info.get("pc") or info.get("user") or "学生"
+        ip = info.get("ip") or (peer[0] if peer else "-")
+        who = "学生 %s (%s)" % (name, ip)
+        self._append_chat(who, text, "student")
+        self.log.log("收到学生消息 %s: %s" % (name, text), "info")
+
+    def _update_msg_targets(self):
+        """刷新「发送到」下拉：所有学生 + 每个已连接学生（保持当前选择）。"""
+        if not hasattr(self, "cbo_msg_target"):
+            return
+        try:
+            cur_label = self.v_msg_target.get()
+        except tk.TclError:
+            cur_label = "所有学生"
+        cur_iid = self._msg_targets.get(cur_label)
+        mapping = {"所有学生": None}
+        labels = ["所有学生"]
+        for iid, info in self._students.items():
+            name = info.get("pc") or info.get("user") or "等待登录"
+            seat = info.get("seat")
+            base = "%s%s (%s)" % (
+                name, (" 座" + str(seat)) if seat else "",
+                info.get("ip") or "-")
+            label = base
+            n = 2
+            while label in mapping:
+                label = "%s #%d" % (base, n)
+                n += 1
+            mapping[label] = iid
+            labels.append(label)
+        self._msg_targets = mapping
+        try:
+            self.cbo_msg_target.set_values(tuple(labels))
+        except tk.TclError:
+            return
+        chosen = "所有学生"
+        if cur_iid:
+            for label, iid in mapping.items():
+                if iid == cur_iid:
+                    chosen = label
+                    break
+        try:
+            self.v_msg_target.set(chosen)
+        except tk.TclError:
+            pass
 
     # ================================================================ 发送
     def _send(self, cmd, f1=0, f2=0, payload=b"", f3=None, label=""):

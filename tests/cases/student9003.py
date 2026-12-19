@@ -232,3 +232,102 @@ def test_student_9003_capture_priority():
             os.unlink(tmp.name)
         except OSError:
             pass
+
+
+def test_9003_chat_messages():
+    """9003 收发消息：cmd 0x10 UTF-16LE，教师 f3=0、学生 f3=长度，支持定向发送。"""
+    from oseasy_toolkit.core import protocol as P
+    from oseasy_toolkit.features.proto9003 import student as S
+    from oseasy_toolkit.features.proto9003 import teacher as T
+
+    body = "教师端，对所有学生发送消息测试"
+    assert P.decode_text_message(P.text_message_payload(body)) == body
+    assert P.decode_text_message(P.utf16("带NUL") + b"\x00\x00") == "带NUL"
+    assert P.decode_text_message(b"") == ""
+    assert P.cmd_name(0x10) == "chat-message"
+
+    peers = []
+    got_msgs = []
+    frames_in = []
+    cframes = {1: [], 2: []}
+
+    def on_frame(direction, cmd, f1, f2, f3, payload, note=""):
+        if direction == "in":
+            frames_in.append((cmd, f1, f2, f3, bytes(payload)))
+
+    srv = T.TeacherServer(
+        T.TeacherOptions(listen="127.0.0.1:0", handshake=True,
+                         handshake_gap=0.0, handshake_wait=0.2, heartbeat=0,
+                         teacher_ip="127.0.0.1"),
+        on_log=lambda *_a, **_k: None,
+        on_frame=on_frame,
+        on_session=lambda peer, up: peers.append(peer) if up else None,
+        on_message=lambda peer, text: got_msgs.append((peer, text)))
+    srv.start()
+    port = srv.bound[1]
+    cli1 = cli2 = None
+    try:
+        def make(pc, user, seat, slot):
+            return S.StudentClient(
+                S.StudentOptions(server="127.0.0.1:%d" % port, ip="127.0.0.1",
+                                 user=user, pc=pc,
+                                 mac="02:00:00:00:00:%02x" % seat,
+                                 seat=seat, heartbeat=0),
+                on_log=lambda *_a, **_k: None,
+                on_frame=lambda d, cmd, f1, f2, f3, payload, note="":
+                    cframes[slot].append((d, cmd, f1, f2, f3, bytes(payload))))
+
+        cli1 = make("CHAT-A", "s1", 21, 1)
+        cli2 = make("CHAT-B", "s2", 22, 2)
+        cli1.start()
+        cli2.start()
+        deadline = time.time() + 5
+        while time.time() < deadline and len(srv.clients) < 2:
+            time.sleep(0.05)
+        assert len(srv.clients) == 2, len(srv.clients)
+
+        # 教师 -> 全体：cmd 0x10，f3=0，UTF-16LE 正文
+        srv.send(0x10, 0, 0, 0, P.text_message_payload(body))
+        deadline = time.time() + 4
+        while time.time() < deadline and not (cli1.messages and cli2.messages):
+            time.sleep(0.05)
+        assert cli1.messages and cli2.messages, (cli1.messages, cli2.messages)
+        assert cli1.messages[-1]["text"] == body
+        assert cli2.messages[-1]["text"] == body
+        sent = [f for f in cframes[1] if f[0] == "in" and f[1] == 0x10]
+        assert sent and sent[-1][2:5] == (0, 0, 0), sent[-1:]
+        assert P.decode_text_message(sent[-1][5]) == body
+
+        # 学生 -> 教师：学生回 0x10，f3=载荷长度
+        reply = "学生端：回应消息测试"
+        cli1.send_text(reply)
+        deadline = time.time() + 4
+        while time.time() < deadline and not any(t == reply for _p, t in got_msgs):
+            time.sleep(0.05)
+        assert any(t == reply for _p, t in got_msgs), got_msgs
+        rf = [f for f in frames_in if f[0] == 0x10
+              and P.decode_text_message(f[4]) == reply]
+        assert rf, frames_in[-5:]
+        _cmd, f1, f2, f3, payload = rf[-1]
+        assert (f1, f2) == (0, 0) and f3 == len(payload), (f1, f2, f3, len(payload))
+
+        # 定向发送：只发指定 peer（cli1 的连接），cli2 收不到
+        peer1 = cli1.sock.getsockname()
+        only = "只发给 CHAT-A 的消息"
+        before2 = len([m for m in cli2.messages if m["text"] == only])
+        assert srv.send_to_peer(peer1, 0x10, 0, 0, 0,
+                               P.text_message_payload(only))
+        deadline = time.time() + 4
+        while time.time() < deadline and not any(
+                m["text"] == only for m in cli1.messages):
+            time.sleep(0.05)
+        assert any(m["text"] == only for m in cli1.messages), cli1.messages[-3:]
+        time.sleep(0.25)
+        assert len([m for m in cli2.messages if m["text"] == only]) == before2
+        assert srv.send_to_peer(("127.0.0.1", 1), 0x10, 0, 0, 0,
+                                P.text_message_payload("x")) is False
+    finally:
+        for cli in (cli1, cli2):
+            if cli is not None:
+                cli.stop()
+        srv.stop()

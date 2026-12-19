@@ -33,7 +33,7 @@ CMD_NAMES = {
     11: "name-list",
     12: "black-screen-quiet",
     13: "local-remote-command-bridge",
-    16: "large-data-transfer",
+    16: "chat-message",
     17: "name-list",
     18: "short-data",
     19: "student-demo",
@@ -315,6 +315,13 @@ def remote_command_payload(path=r"C:\Windows\System32\cmd.exe", para="echo test"
 
 def text_message_payload(text):
     return utf16(text)
+
+
+def decode_text_message(payload):
+    """解析 cmd 0x10/0x0A 的文本消息载荷（UTF-16LE，去掉结尾 NUL）。"""
+    if not payload:
+        return ""
+    return bytes(payload).decode("utf-16-le", "replace").rstrip("\x00")
 
 
 def path_request_payload(path):

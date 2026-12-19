@@ -226,13 +226,15 @@ def parse_replay(path):
 # --------------------------------------------------------------------------
 class TeacherServer(object):
     def __init__(self, opts, on_log=None, on_frame=None, on_session=None,
-                 on_student=None, on_thumb=None):
+                 on_student=None, on_thumb=None, on_message=None):
         self.opts = opts
         self.on_log = on_log or (lambda text, tag="info": None)
         self.on_frame = on_frame or (lambda *a, **k: None)
         self.on_session = on_session or (lambda *a, **k: None)
         self.on_student = on_student or (lambda *a, **k: None)
         self.on_thumb = on_thumb or (lambda *a, **k: None)
+        #: 收到学生文本消息（cmd 0x10 / 0x0A）：on_message(peer, text)
+        self.on_message = on_message or (lambda *a, **k: None)
         self.lock = threading.Lock()
         self.clients = []
         self.frames_out = 0
@@ -339,6 +341,23 @@ class TeacherServer(object):
                 if self._drop_client(conn):
                     self.on_log("发送失败，已移除连接: %s" % exc, "warn")
         return wire
+
+    def send_to_peer(self, peer, cmd, f1=0, f2=0, f3=None, payload=b""):
+        """只发给指定 peer（ip, port）的单个连接；找不到返回 False。"""
+        if not self.clients:
+            raise RuntimeError("没有已连接的学生")
+        wire = P.build_frame(cmd, f1, f2, f3, payload)
+        peer = tuple(peer) if peer is not None else None
+        for conn in list(self.clients):
+            try:
+                if conn.getpeername() != peer:
+                    continue
+                self.send_raw(conn, wire)
+                return True
+            except OSError as exc:
+                if self._drop_client(conn):
+                    self.on_log("发送失败，已移除连接: %s" % exc, "warn")
+        return False
 
     def send_handshake(self):
         """手动重发一整套握手帧；按握手间隔逐帧发给所有在线学生。"""
@@ -454,6 +473,9 @@ class TeacherServer(object):
                     elif cmd == 0x2B and payload:
                         # 学生回传的桌面缩略图（f1=请求边长），交给界面按连接归档
                         self.on_thumb(peer, f1, payload)
+                    elif cmd in (0x10, 0x0A):
+                        # 官方收发消息：cmd 0x10（UTF-16LE）；0x0A 为旧文本消息
+                        self.on_message(peer, P.decode_text_message(payload))
                     self.on_frame("in", cmd, f1, f2, f3, payload)
         finally:
             # EOF / 对端关闭 / stop() 都从这条路径收尾：关连接 + 从 clients 移除

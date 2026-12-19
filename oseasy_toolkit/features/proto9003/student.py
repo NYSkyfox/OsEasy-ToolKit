@@ -136,11 +136,15 @@ def run_remote_command(para, timeout=30.0):
 
 
 class StudentClient(object):
-    def __init__(self, opts, on_log=None, on_frame=None, on_state=None):
+    def __init__(self, opts, on_log=None, on_frame=None, on_state=None,
+                 on_message=None):
         self.opts = opts
         self.on_log = on_log or (lambda text, tag="info": None)
         self.on_frame = on_frame or (lambda *a, **k: None)
         self.on_state = on_state or (lambda **k: None)
+        #: 收到教师文本消息（cmd 0x10 / 0x0A）：on_message(cmd, text)
+        self.on_message = on_message or (lambda *a, **k: None)
+        self.messages = []
         self.sock = None
         self.stop_evt = threading.Event()
         self.seen = {}
@@ -325,6 +329,11 @@ class StudentClient(object):
                     self.on_log("缩略图抓取失败：桌面不可见，且内置 GDI/GDI+、"
                                  "ffmpeg、Pillow 均不可用（可在高级设置启用固定 JPEG）",
                                  "err")
+        elif cmd in (0x10, 0x0A):           # 官方收发消息：cmd 0x10（UTF-16LE）
+            text = P.decode_text_message(payload)
+            self.messages.append({"cmd": cmd, "text": text, "time": time.time()})
+            self.on_message(cmd, text)
+            self.on_log("收到教师消息(0x%X): %s" % (cmd, text), "info")
         elif cmd == 0x57:                   # 路径查询 -> 定长响应
             if f2 != 1:
                 self.on_log("忽略 0x57 目录请求（f2=%s，仅支持 f2=1 目录枚举）" % f2,
@@ -375,6 +384,11 @@ class StudentClient(object):
                 self.on_log("0x0D parse/exec failed: %s" % exc, "err")
 
     # ---- 屏幕源 ----------------------------------------------------------
+    def send_text(self, text):
+        """回发文本消息给教师端：官方学生端用 cmd 0x10，f3=载荷长度。"""
+        data = P.text_message_payload(text)
+        return self.send(0x10, 0, 0, len(data), data)
+
     def screen_jpeg(self, size=None):
         if self.opts.jpeg_path and os.path.isfile(self.opts.jpeg_path):
             # 每次请求都要读：必须 with 打开，否则 Windows 上句柄泄漏还会锁文件

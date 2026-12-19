@@ -77,6 +77,8 @@ def seed_teacher_demo(tab):
         }, peer)
         tab._on_thumb(peer, 64, make_jpeg(pc, accent))
     tab._select_peer(tab._peer_id(peers[1]))
+    tab._append_chat("教师端 → 所有学生", "请同学们打开示例程序。", "teacher")
+    tab._append_chat("学生 LAB-02 (192.168.1.22)", "老师，已打开。", "student")
     tab.server = old_server
 
 

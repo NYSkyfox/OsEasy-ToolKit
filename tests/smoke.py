@@ -25,8 +25,6 @@ SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy
 failures = []
 
 
-
-
 def check(name, fn):
     try:
         fn()
@@ -64,6 +62,7 @@ def main():
     check("9003 伪教师端多学生连接", test_9003_multi_student)
     check("9003 教师业务映射(策略/命令)", test_teacher_policy_and_commands)
     check("9003 教师缩略图心跳(首拍3秒/周期5秒)", test_teacher_heartbeat_cadence)
+    check("9003 收发消息(0x10 文本/定向)", test_9003_chat_messages)
     check("伪教师端简化(固定监听/无收起/无手动缩略图)", test_teacher_ui_simplified)
     check("9003 伪学生端(登录/缩略图/目录/重连)", test_student_9003_client)
     check("9003 伪学生端·断线自动重连", test_student_9003_reconnect)
