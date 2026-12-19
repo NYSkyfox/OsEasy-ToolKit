@@ -26,7 +26,7 @@ def run(app):
     """见模块说明。"""
     tab = app.teacher
     assert app.nb.tab(1, "text") == "伪学生端", app.nb.tab(1, "text")
-    assert app.nb.tab(2, "text") == "9003 教师", app.nb.tab(2, "text")
+    assert app.nb.tab(2, "text") == "伪教师端", app.nb.tab(2, "text")
     assert [tab.nb.tab(i, "text") for i in range(3)] == [
         "常用功能", "行为管控", "高级 / 自定义帧"]
     tab.v_listen.set("127.0.0.1:19004")

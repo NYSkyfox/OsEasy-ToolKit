@@ -74,7 +74,7 @@ def run(app):
         return None
 
     btn = _find(app.teacher, "TButton", "启动")
-    assert btn is not None, "找不到 9003 教师页的「启动」按钮"
+    assert btn is not None, "找不到伪教师端页的「启动」按钮"
     btn.event_generate("<Enter>")
     app.update()
     assert app.hint.get() == _ui.HINT_PREFIX + _tips.HINTS["teacher"]["启动"], app.hint.get()

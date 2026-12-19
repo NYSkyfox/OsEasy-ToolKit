@@ -53,18 +53,18 @@ def test_log_bundle_zip():
     assert L.safe_title("", fallback="page") == "page"
     assert L.safe_title("...") == "page"
     assert len(L.safe_title("x" * 200)) == 60
-    assert L.entry_name(1, "9003 教师") == "01_9003_教师.log"
+    assert L.entry_name(1, "伪教师端") == "01_伪教师端.log"
     assert L.entry_name(12, "抓包") == "12_抓包.log"
     assert L.bundle_name("20261206-130000") == "OsEasyToolKit-logs-20261206-130000.zip"
     assert L.human_size(0) == "0 B"
     assert L.human_size(2048) == "2.0 KB"
     assert L.human_size(3 * 1024 * 1024) == "3.0 MB"
 
-    items = [("9003 教师", "a\nb\n"), ("抓包", ""), ("ARP 二层", "x")]
+    items = [("伪教师端", "a\nb\n"), ("抓包", ""), ("ARP 二层", "x")]
     rows = L.plan(items)
     assert [row[0] for row in rows] == [1, 2, 3], rows          # 序号 = 界面顺序
     assert [row[2] for row in rows] == [False, True, False], rows
-    assert [row[3] for row in rows] == ["01_9003_教师.log", "", "02_ARP_二层.log"], rows
+    assert [row[3] for row in rows] == ["01_伪教师端.log", "", "02_ARP_二层.log"], rows
     assert (rows[0][4], rows[0][5]) == (4, 2), rows[0]          # 字节 / 行数
     assert L.stats(items) == {"pages": 3, "written": 2, "empty": 1,
                               "bytes": 6, "lines": 3}, L.stats(items)
@@ -72,7 +72,7 @@ def test_log_bundle_zip():
     # ---- 索引：空页面也要有一行，且标明未写入
     index = L.index_text(items, version="1.28.11", now="2026-12-06 13:00:00")
     assert "页面数  : 3（有内容 2，空 1）" in index, index
-    assert "01 | 9003 教师 | 4 B | 2 行 | 01_9003_教师.log" in index, index
+    assert "01 | 伪教师端 | 4 B | 2 行 | 01_伪教师端.log" in index, index
     assert "02 | 抓包 | 0 B | 0 行 | -（空，未写入）" in index, index
     assert "2026-12-06 13:00:00" in index and "1.28.11" in index
     assert "不上传" in index
@@ -80,12 +80,12 @@ def test_log_bundle_zip():
     # ---- zip：两个 .log + index.txt，正文 UTF-8 往返且末尾补了换行
     path = os.path.join(_tmp_dir(), "all.zip")
     result = L.build_zip(path, items, version="1.28.11")
-    assert result["entries"] == ["01_9003_教师.log", "02_ARP_二层.log"], result
+    assert result["entries"] == ["01_伪教师端.log", "02_ARP_二层.log"], result
     assert result["written"] == 2 and result["empty"] == 1, result
     with zipfile.ZipFile(path) as bundle:
-        assert bundle.namelist() == ["01_9003_教师.log", "02_ARP_二层.log",
+        assert bundle.namelist() == ["01_伪教师端.log", "02_ARP_二层.log",
                                      L.INDEX_NAME], bundle.namelist()
-        assert bundle.read("01_9003_教师.log").decode("utf-8") == "a\nb\n"
+        assert bundle.read("01_伪教师端.log").decode("utf-8") == "a\nb\n"
         assert bundle.read("02_ARP_二层.log").decode("utf-8") == "x\n", "末尾要补换行"
         assert bundle.read(L.INDEX_NAME).decode("utf-8").startswith(
             "OsEasy-ToolKit 全部页日志")

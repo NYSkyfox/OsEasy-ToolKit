@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""9003 教师页：伪教师服务端 + 面向业务的常用功能/行为管控/高级自定义帧。"""
+"""伪教师端页：9003 教师服务端 + 面向业务的常用功能/行为管控/高级自定义帧。"""
 from __future__ import annotations
 
 import tkinter as tk
@@ -276,7 +276,7 @@ class TeacherTab(ttk.Frame):
         return POLICY_CHOICES.get(raw, raw or "none")
 
     def start(self):
-        if self.app.remote_ask('9003 教师端', 'teacher --listen 0.0.0.0:9003'):
+        if self.app.remote_ask('伪教师端', 'teacher --listen 0.0.0.0:9003'):
             return
         if self.server and self.server.running:
             self.log.log("已在运行", "warn")
