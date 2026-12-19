@@ -708,7 +708,7 @@ OsEasy-ToolKit/
 │   └── app/                # 装配层：图形界面与命令行
 ├── tests/                  # 自检与界面冒烟
 ├── tools/                  # 分层检查、未定义名检查、CI 规格导出、截图脚本
-├── scripts/                # 打包、截图调度、站点生成
+├── scripts/                # 打包、截图调度、CI 辅助脚本
 ├── docs/                   # 架构说明、分析报告、变更日志与截图
 ├── dist/                   # 交付包产物（git 忽略）
 ├── outputs/                # 运行产物：VOI 备份、导出 dump 等（git 忽略）
