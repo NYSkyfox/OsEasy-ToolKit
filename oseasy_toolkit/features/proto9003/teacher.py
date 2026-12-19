@@ -24,6 +24,7 @@ def _timing(key, fallback):
 class TeacherOptions(object):
     def __init__(self,
                  listen="0.0.0.0:9003", handshake=False, handshake_gap=0.05,
+                 handshake_wait=1.5,
                  teacher_ip=None, student_ip=None, student_name=None,
                  controller_port=8040, policy="none", policy_file=None,
                  ctrlcode=-1140850671, script=None, replay=None,
@@ -34,6 +35,7 @@ class TeacherOptions(object):
         self.listen = listen
         self.handshake = handshake
         self.handshake_gap = handshake_gap
+        self.handshake_wait = float(handshake_wait)
         self.teacher_ip = teacher_ip or P.local_ip()
         self.student_ip = student_ip or "0.0.0.0"
         self.student_name = student_name or "student"
@@ -65,6 +67,8 @@ class TeacherOptions(object):
 # 载荷构造（快捷命令 -> bytes）
 # --------------------------------------------------------------------------
 def build_payload(kind, **kw):
+    if kind == "empty":
+        return b""
     if kind == "enable":
         return P.enable_payload()
     if kind == "identity":
@@ -100,7 +104,7 @@ def build_payload(kind, **kw):
             path=kw.get("path", r"C:\Windows\System32\cmd.exe"),
             para=kw.get("para", "echo test"), tag=int(kw.get("tag", 0)))
     if kind == "keyboard_lock":
-        return P.utf16('/1/键盘锁定/')
+        return b""
     if kind == "path_request":
         return P.path_request_payload(kw.get("path", r"C:\Windows"))
     if kind == "heartbeat":
@@ -128,20 +132,20 @@ def _policy_frame(payload):
     return P.build_frame(0x1F4, 0, 0, max(0, len(payload) - 1), payload)
 
 
-def handshake_frames(opts):
-    """抓包观察到的教师启动序列（24/116/11/111/28/45 [+500]）。"""
+def handshake_hello_frames(opts):
+    """建连后的首段（0x18 / 0x74 / 0x5C）：官方学生端收到 0x5C 才回 0x06 身份。"""
     name = opts.student_name
     frames = [P.build_frame(0x18, 0, 0, 0, P.enable_payload())]
     p116 = ('{\n   "curflowernum" : 0,\n   "ip" : "%s",\n   "name" : "%s",\n'
             '   "totalflowernum" : 0\n}\n' % (opts.student_ip, name)).encode("utf-8")
     frames.append(P.build_frame(0x74, 0, 0, len(p116), p116))
-    frames.append(P.build_frame(0x0B, 1, 0, 0,
-                                P.utf16("/1/0/0///0/0/1/%s/1244/" % name)))
-    p111 = ('{\n   "autosign" : true,\n   "ip" : "%s",\n   "mac" : "",\n'
-            '   "name" : "",\n   "pcname" : "",\n   "shownum" : true,\n'
-            '   "stunum" : ""\n}\n' % opts.student_ip).encode("utf-8")
-    frames.append(P.build_frame(0x6F, 0, 0, len(p111), p111))
-    frames.append(P.build_frame(0x1C, 0, 0, 0, P.limit_file_size_payload(0)))
+    frames.append(P.build_frame(0x5C, 0, 0, 0, b""))
+    return frames
+
+
+def handshake_setup_frames(opts):
+    """学生回复身份后的配置段（0x2D / 策略 0x1F4 / 0x1C）。"""
+    frames = []
     p45 = P.config_payload(assist_ip=opts.teacher_ip,
                            controller_port=opts.controller_port)
     frames.append(P.build_frame(0x2D, 0, 0, len(p45), p45))
@@ -151,7 +155,13 @@ def handshake_frames(opts):
         else:
             pol = P.policy_payload(server_ip=opts.teacher_ip)
         frames.append(_policy_frame(pol))
+    frames.append(P.build_frame(0x1C, 0, 0, 0, P.limit_file_size_payload(0)))
     return frames
+
+
+def handshake_frames(opts):
+    """完整握手序列：首段 + 配置段（用于手动重发握手）。"""
+    return handshake_hello_frames(opts) + handshake_setup_frames(opts)
 
 
 def load_script(path):
@@ -212,11 +222,13 @@ def parse_replay(path):
 # 服务端
 # --------------------------------------------------------------------------
 class TeacherServer(object):
-    def __init__(self, opts, on_log=None, on_frame=None, on_session=None):
+    def __init__(self, opts, on_log=None, on_frame=None, on_session=None,
+                 on_student=None):
         self.opts = opts
         self.on_log = on_log or (lambda text, tag="info": None)
         self.on_frame = on_frame or (lambda *a, **k: None)
         self.on_session = on_session or (lambda *a, **k: None)
+        self.on_student = on_student or (lambda *a, **k: None)
         self.lock = threading.Lock()
         self.clients = []
         self.frames_out = 0
@@ -324,6 +336,22 @@ class TeacherServer(object):
                     self.on_log("发送失败，已移除连接: %s" % exc, "warn")
         return wire
 
+    def send_handshake(self):
+        """手动重发一整套握手帧；按握手间隔逐帧发给所有在线学生。"""
+        if not self.clients:
+            raise RuntimeError("没有已连接的学生")
+        sent = 0
+        for wire in handshake_frames(self.opts):
+            for conn in list(self.clients):
+                try:
+                    self.send_raw(conn, wire, "handshake")
+                    sent += 1
+                except OSError:
+                    self._drop_client(conn)
+            if self.opts.handshake_gap > 0:
+                time.sleep(self.opts.handshake_gap)
+        return sent
+
     def send_remote_command(self, para, tag=0, path="cmd.exe", f3_mode="len"):
         obj = json.dumps({"Path": path, "Para": para, "Tag": tag},
                          separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -352,12 +380,20 @@ class TeacherServer(object):
 
     def _handle(self, conn, peer):
         self.on_log("student connected from %s:%d" % (peer[0], peer[1]), "done")
-        reader = threading.Thread(target=self._reader, args=(conn,), name="session-rx",
-                                  daemon=True)
+        login_evt = threading.Event()
+        reader = threading.Thread(target=self._reader, args=(conn, peer, login_evt),
+                                  name="session-rx", daemon=True)
         reader.start()
         try:
             if self.opts.handshake:
-                for wire in handshake_frames(self.opts):
+                for wire in handshake_hello_frames(self.opts):
+                    self.send_raw(conn, wire, "handshake")
+                    time.sleep(self.opts.handshake_gap)
+                # 官方学生端收到 0x5C 才回 0x06 身份帧；等到再发配置段，
+                # 超时也继续发，兼容立即发身份或旧版客户端。
+                if not login_evt.wait(self.opts.handshake_wait):
+                    self.on_log("未收到学生登录帧 (0x06)，继续发送配置", "warn")
+                for wire in handshake_setup_frames(self.opts):
                     self.send_raw(conn, wire, "handshake")
                     time.sleep(self.opts.handshake_gap)
                 self.on_log("handshake sent", "info")
@@ -382,7 +418,7 @@ class TeacherServer(object):
             self.on_log("student disconnected (out=%d in=%d)"
                         % (self.frames_out, self.frames_in), "info")
 
-    def _reader(self, conn):
+    def _reader(self, conn, peer=None, login_evt=None):
         buf = b""
         try:
             conn.settimeout(0.5)
@@ -403,6 +439,12 @@ class TeacherServer(object):
                     buf = buf[-P.MAX_BUFFER:]
                 for cmd, f1, f2, f3, payload in frames:
                     self.frames_in += 1
+                    if cmd == 0x06:
+                        info = P.parse_student_identity(payload)
+                        if info is not None:
+                            self.on_student(info, peer)
+                        if login_evt is not None:
+                            login_evt.set()
                     self.on_frame("in", cmd, f1, f2, f3, payload)
         finally:
             # EOF / 对端关闭 / stop() 都从这条路径收尾：关连接 + 从 clients 移除

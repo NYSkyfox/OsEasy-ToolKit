@@ -62,6 +62,7 @@ def main():
     check("ffmpeg 整窗刷补丁", test_ffmpeg_sdl_patch)
     check("其他-全局广播探测器", test_broadcast_watchdog)
     check("9003 教师/学生回环", test_9003_loopback)
+    check("9003 教师业务映射(策略/命令)", test_teacher_policy_and_commands)
     check("9003 伪学生端(登录/缩略图/目录/重连)", test_student_9003_client)
     check("9003 伪学生端·断线自动重连", test_student_9003_reconnect)
     check("9003 伪学生端·抓屏优先级", test_student_9003_capture_priority)

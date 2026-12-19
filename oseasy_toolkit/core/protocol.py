@@ -349,6 +349,30 @@ def student_identity_payload(pc=None, user=None, ip=None, mac=None, seat=10):
     return utf16("/%s/%s/%s//%d/0/0/%s/%s/" % (pc, user, ts, int(seat), mac, ip))
 
 
+def parse_student_identity(payload):
+    """解析学生 cmd 0x06 登录帧：`/主机名/用户/时间//座位/0/0/MAC/IP/`。
+
+    失败返回 None（非 UTF-16 或段数不足）；成功返回字段字典，供教师页展示。
+    """
+    if isinstance(payload, bytes):
+        try:
+            text = payload.decode("utf-16-le").rstrip("\x00")
+        except UnicodeDecodeError:
+            return None
+    elif isinstance(payload, str):
+        text = payload.rstrip("\x00")
+    else:
+        return None
+    if not text.startswith("/"):
+        return None
+    parts = text.split("/")
+    if len(parts) < 10:
+        return None
+    return {"pc": parts[1], "user": parts[2], "time": parts[3],
+            "seat": parts[5], "mac": parts[8], "ip": parts[9],
+            "raw": text}
+
+
 # --------------------------------------------------------------------------
 # 7777 教师发现广播
 # --------------------------------------------------------------------------

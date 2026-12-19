@@ -48,6 +48,7 @@ def test_9003_loopback():
     from oseasy_toolkit.features.proto9003 import student as S
     from oseasy_toolkit.features.proto9003 import teacher as T
     events = {"in": [], "out": []}
+    students = []
     srv = T.TeacherServer(
         T.TeacherOptions(listen="127.0.0.1:0", handshake=True, handshake_gap=0.0,
                          policy="clear", heartbeat=0, teacher_ip="127.0.0.1"),
@@ -59,6 +60,7 @@ def test_9003_loopback():
         T.TeacherOptions(listen="127.0.0.1:19003", handshake=True, handshake_gap=0.0,
                          policy="clear", heartbeat=0, teacher_ip="127.0.0.1"),
         on_frame=lambda d, c, f1, f2, f3, p, note="": events[d].append(c),
+        on_student=lambda info, peer: students.append(info),
         on_log=lambda *_a, **_k: None)
     srv.start()
     try:
@@ -73,7 +75,11 @@ def test_9003_loopback():
         assert srv.clients, "student did not connect"
         time.sleep(0.8)
         assert 0x18 in cli.seen and 0x74 in cli.seen, cli.seen
+        assert 0x5C in cli.seen, cli.seen          # 官方学生端靠 0x5C 触发登录帧
         assert 0x1F4 in cli.seen, cli.seen
+        assert students, "教师端未收到/解析学生 cmd 0x06 身份"
+        assert students[0]["pc"] == "LAB" and students[0]["user"] == "tester", students[0]
+        assert students[0]["ip"] == "127.0.0.1", students[0]
         srv.send(0x57, 0, 1, None, P.path_request_payload(r"C:\Windows"))
         deadline = time.time() + 4
         while time.time() < deadline and 0x58 not in events["in"]:
@@ -91,6 +97,35 @@ def test_9003_loopback():
         assert not _sessions(), "会话线程未退出"
     finally:
         srv.stop()
+
+
+def test_teacher_policy_and_commands():
+    """9003 教师页业务映射：策略位、常用方案、快捷命令修正。"""
+    from oseasy_toolkit.domain.commands import commands9003 as Q
+    from oseasy_toolkit.features.proto9003 import policy as POL
+
+    ctrl, acts = POL.compose("禁止外网", "黑名单模式", "开启 USB 管控",
+                             "开启外设开关")
+    assert ctrl == (POL.POLICY_TYPE_BITS | POL.BIT_NET_DISABLE |
+                    POL.BIT_APP_BLACK | POL.BIT_APP_LIMIT_ENABLE |
+                    POL.BIT_USB_ENABLE | POL.BIT_FBD_ASSETS), hex(ctrl)
+    assert acts == ["禁止外网", "程序黑名单", "开启 USB 管控", "外设开关"], acts
+    ctrl2, _ = POL.compose("不限制", "停止管控", "停止 USB 管控", "不启用")
+    assert ctrl2 == (POL.POLICY_TYPE_BITS | POL.BIT_APP_STOP |
+                     POL.BIT_USB_DISABLE), hex(ctrl2)
+    assert POL.preset_values("程序黑名单管控") == {"app_mode": "黑名单模式"}
+    assert POL.preset_values("全部解除") == {
+        "net_mode": "不限制", "app_mode": "不启用", "usb_mode": "不启用",
+        "fbd_mode": "不启用"}
+    apps = POL.apps_from_text("C:\\a.exe\n C:\\b.exe \n", "允许运行")
+    assert apps == [{"app": "C:\\a.exe", "act": "0"},
+                    {"app": "C:\\b.exe", "act": "0"}], apps
+
+    # 文本消息是 0x0A（旧页面误写成 0x10 challenge）；身份请求 0x5C；键盘锁 f1=0/1
+    assert Q.QUICK_BY_KEY["text-message"][2] == 0x0A
+    assert Q.QUICK_BY_KEY["identity-request"][2] == 0x5C
+    assert Q.QUICK_BY_KEY["keyboard-lock"][3] == 0
+    assert Q.QUICK_BY_KEY["keyboard-unlock"][3] == 1
 
 def test_9030_loopback():
     from oseasy_toolkit.features.udp import mmpc9030 as S

@@ -27,9 +27,11 @@ def run(app):
     tab = app.teacher
     assert app.nb.tab(1, "text") == "伪学生端", app.nb.tab(1, "text")
     assert app.nb.tab(2, "text") == "9003 教师", app.nb.tab(2, "text")
+    assert [tab.nb.tab(i, "text") for i in range(3)] == [
+        "常用功能", "行为管控", "高级 / 自定义帧"]
     tab.v_listen.set("127.0.0.1:19004")
     tab.v_hs.set(True)
-    tab.v_pol.set("clear")
+    tab.v_pol.set("解除行为管控")
     tab.v_hb.set("0")
     tab.start()
     assert tab.server and tab.server.running, "teacher did not start"
@@ -43,13 +45,29 @@ def run(app):
         if tab.server.clients:
             break
     assert tab.server.clients, "student did not connect"
-    pump(app, 0.6)
+    pump(app, 0.8)
     assert 0x18 in cli.seen, cli.seen
+    assert 0x5C in cli.seen, cli.seen
+    # 官方流程：0x5C → 学生回 0x06 → 教师页显示解析后的身份
+    assert pump_until(app, lambda: tab._student_labels["pc"].cget("text") == "LAB2"), \
+        tab._student_labels["pc"].cget("text")
+    assert tab._student_labels["user"].cget("text") == "gui"
+    assert tab._student_labels["seat"].cget("text") == "10"
+    assert "LAB2" in tab.lbl_student_state.cget("text")
 
     before = cli.seen.get(0x18, 0)
     tab.send_quick()          # 默认快捷命令：启用功能 0x18
     pump(app, 0.5)
     assert cli.seen.get(0x18, 0) > before, cli.seen
+
+    # 业务按钮：文本消息用 0x0A，身份请求用 0x5C，键盘锁用 0x70
+    tab.v_text.set("hello")
+    assert tab.send_text()
+    assert tab.send_identity_request()
+    assert tab.send_keyboard(True)
+    pump(app, 0.5)
+    assert cli.seen.get(0x0A, 0) >= 1, cli.seen
+    assert cli.seen.get(0x70, 0) >= 1, cli.seen
 
     cli.stop()
     tab.stop()
