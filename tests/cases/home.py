@@ -119,6 +119,8 @@ def test_home_processes_and_teachers():
     # 报文 channel=4 是掩码，换算成频道号 2；原值留在 masks 里
     assert info["channels"] == [2], info
     assert info["masks"] == [4], info
+    assert [(one["ip"], one["channels"]) for one in info["items"]] == [
+        ("10.13.0.57", [2]), ("10.13.0.58", [2])], info["items"]
     # 统计必须用「收满窗口」模式，否则永远只数到 1
     assert seen_kwargs.get("match_first") is False, seen_kwargs
 
@@ -133,6 +135,9 @@ def test_home_processes_and_teachers():
                                listener=lambda **kw: _MixedResult())
     assert mixed["count"] == 1 and mixed["ips"] == ["10.13.0.57"], mixed
     assert mixed["channels"] == [2] and mixed["masks"] == [4], mixed
+    # 下拉列表仍保留全部已获取教师机及各自频道；过滤只用于「建议的教师机」
+    assert [(one["ip"], one["channels"]) for one in mixed["items"]] == [
+        ("10.13.0.58", [3]), ("10.13.0.57", [2])], mixed["items"]
 
     class _OtherChannel(_Result):
         seen = [{"teacher_ip": "10.13.0.58", "channel": 8, "src": "10.13.0.58"}]
@@ -140,6 +145,8 @@ def test_home_processes_and_teachers():
     none = status.teachers_of(timeout=0.1, channel_mask=4,
                               listener=lambda **kw: _OtherChannel())
     assert none["count"] == 0 and none["reason"] == "channel_mismatch", none
+    assert none["items"] == [{"ip": "10.13.0.58", "channels": [3],
+                              "masks": [8]}], none
 
     def boom(**kwargs):
         raise OSError("端口被占")
@@ -200,6 +207,13 @@ def test_teacher_cache_shared():
     assert now["channel"] == 3, now            # 本机频道优先
     assert now["count"] == 1, now
     assert status.teacher_ip() == "10.0.0.9"
+    # 有 items 时优先取与当前频道匹配的那台，而不是 ips 的第一个
+    status.cache_put("teachers", {
+        "count": 2, "ips": ["10.0.0.9"], "channels": [3], "masks": [8],
+        "reason": "ok", "text": "2 台", "at": 123.0, "error": "",
+        "items": [{"ip": "10.0.0.8", "channels": [2], "masks": [4]},
+                  {"ip": "10.0.0.9", "channels": [3], "masks": [8]}]})
+    assert status.current_teacher()["ip"] == "10.0.0.9"
     assert status.current_local_ip() == "10.1.2.3"
 
     # 主动扫描：缓存里已有结果也要真扫一次，不能把旧结果当刚扫完

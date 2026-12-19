@@ -368,6 +368,28 @@ def toolkit_of(startup_ms=None):
 
 
 # ---------------------------------------------------------------- 教师机（7777）
+def _teacher_items(seen):
+    """把广播条目按教师机 IP 归并，保留每台机器各自的频道号与原始掩码。"""
+    by_ip = {}
+    order = []
+    for item in seen or []:
+        ip = (item.get("teacher_ip") or item.get("src") or "").strip()
+        if not ip:
+            continue
+        node = by_ip.get(ip)
+        if node is None:
+            node = {"ip": ip, "channels": set(), "masks": set()}
+            by_ip[ip] = node
+            order.append(ip)
+        chan = item.get("channel")
+        if chan is not None:
+            node["masks"].add(chan)
+            for one in CHANNEL.channels_of(chan):
+                node["channels"].add(one)
+    return [{"ip": ip, "channels": sorted(by_ip[ip]["channels"]),
+             "masks": sorted(by_ip[ip]["masks"])} for ip in order]
+
+
 def teachers_of(timeout=3.0, channel_mask=None, listener=None):
     """收一整段 7777 窗口：有几个不同教师机、各自频道。
 
@@ -381,9 +403,13 @@ def teachers_of(timeout=3.0, channel_mask=None, listener=None):
     except TypeError:                # 旧签名（没有 match_first）
         result = find(timeout=timeout, expected_channel=channel_mask)
     except Exception as exc:         # noqa: BLE001 - 绑不上端口也要能显示
-        return {"count": 0, "ips": [], "channels": [], "error": str(exc),
+        return {"count": 0, "ips": [], "channels": [], "masks": [], "items": [],
+                "error": str(exc),
                 "text": "扫描失败：%s" % exc}
     all_seen = getattr(result, "seen", None) or []
+    # 所有收到的教师机（含其它频道）给下拉选择用；下面过滤后的列表只用于
+    # "当前频道建议的教师机"。
+    all_items = _teacher_items(all_seen)
     # 只统计与本机频道有交集的广播：启动扫描收满窗口时也会收到其它教室/频道的
     # 广播，不过滤会把它们当成「当前教师机」。
     seen = [item for item in all_seen
@@ -414,6 +440,7 @@ def teachers_of(timeout=3.0, channel_mask=None, listener=None):
         text = TF.REASON_TEXT.get(reason, "没有收到广播") or "没有收到广播"
     return {"count": len(ips), "ips": ips, "channels": sorted(channels),
             "masks": sorted(masks), "reason": reason, "text": text,
+            "items": all_items,
             "at": time.time(),
             "error": getattr(result, "error", "") or ""}
 
@@ -454,7 +481,18 @@ def current_teacher(device=None, channel=None):
     if number is None and heard:
         number = heard[0]
         mask = CHANNEL.mask_of(number)
-    return {"ip": ips[0] if ips else "",
+    # 有每台机器自己的频道映射时，优先取与当前频道匹配的那台；旧缓存没有
+    # items 字段就继续用已经过滤过的 ips。
+    ip = ""
+    for item in cached.get("items") or []:
+        one_ip = (item.get("ip") or "").strip()
+        chans = item.get("channels") or []
+        if one_ip and (number is None or number in chans):
+            ip = one_ip
+            break
+    if not ip:
+        ip = ips[0] if ips else ""
+    return {"ip": ip,
             "count": cached.get("count") or 0,
             "channel": number,
             "mask": mask,

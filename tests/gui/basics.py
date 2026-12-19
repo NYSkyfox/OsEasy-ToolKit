@@ -25,7 +25,8 @@ from gui._util import (ROOT, SAMPLE, _idx_of, _labels_of, _tkmenu,  # noqa: F401
 def run(app):
     """见模块说明。"""
     tab = app.teacher
-    assert app.nb.tab(2, "text") == "伪学生端", app.nb.tab(2, "text")
+    assert app.nb.tab(1, "text") == "伪学生端", app.nb.tab(1, "text")
+    assert app.nb.tab(2, "text") == "9003 教师", app.nb.tab(2, "text")
     tab.v_listen.set("127.0.0.1:19004")
     tab.v_hs.set(True)
     tab.v_pol.set("clear")
@@ -139,32 +140,80 @@ def run(app):
     assert count_fields(app.student) >= 1, "学生端缺重连间隔输入框"
     assert count_fields(app.unlock) >= 1, "解锁页缺步骤等待输入框"
 
-    # 伪学生端：默认按本机频道自动读取启动缓存里的教师机，不再要求手填服务器/用户/心跳
+    # 伪学生端：顶部显示当前频道建议教师机；教师机行是已获取教师机下拉
     from oseasy_toolkit.features.home import status as _hst
     _hst.cache_clear()
     _hst.cache_put("channel", {"path": "skin/core.conf", "indices": [2], "n": 2,
                                "mask": 4, "text": "频道 2（掩码 4）"})
-    _hst.cache_put("teachers", {"count": 1, "ips": ["10.13.0.57"], "channels": [2],
-                                "masks": [4], "reason": "ok",
-                                "text": "1 台教师机：10.13.0.57", "at": 1.0, "error": ""})
+    _hst.cache_put("teachers", {
+        "count": 1, "ips": ["10.13.0.57"], "channels": [2], "masks": [4],
+        "reason": "ok", "text": "1 台教师机：10.13.0.57", "at": 1.0, "error": "",
+        "items": [{"ip": "10.13.0.58", "channels": [3], "masks": [8]},
+                  {"ip": "10.13.0.57", "channels": [2], "masks": [4]}]})
     try:
         stu = app.student
+        stu._teacher_user_selected = False
         stu.refresh_auto()
         assert stu.lbl_channel.cget("text") == "频道 2", stu.lbl_channel.cget("text")
-        assert stu.lbl_teacher.cget("text") == "10.13.0.57:9003", \
-            stu.lbl_teacher.cget("text")
+        assert stu.lbl_suggest.cget("text") == "建议的教师机：10.13.0.57", \
+            stu.lbl_suggest.cget("text")
+        vals = stu.cbo_teacher.cget("values")
+        vals = tuple(vals) if not isinstance(vals, str) else tuple(vals.split("\n"))
+        assert "频道 2 · 教师机IP 10.13.0.57" in vals, vals
+        assert "频道 3 · 教师机IP 10.13.0.58" in vals, vals
+        assert stu.v_teacher.get() == "频道 2 · 教师机IP 10.13.0.57", \
+            stu.v_teacher.get()
+        assert str(stu.cbo_teacher.cget("state")) == "readonly"
+        assert ":9003" not in stu.lbl_suggest.cget("text")
+        assert all(":9003" not in _one for _one in vals), vals
         assert not stu.v_manual.get() and stu.row_manual.winfo_manager() == "", \
             "默认不该让用户手动填教师机"
+        assert str(stu.chk_manual.master) == str(stu.adv), \
+            "手动指定教师机应在高级设置内"
         assert not hasattr(stu, "v_hb") and not hasattr(stu, "v_server"), \
             "用户/心跳/服务器等旧输入应移除"
         assert stu.adv.winfo_manager() == "", "高级设置默认应收起"
         assert stu._build_options().server == "10.13.0.57:9003"
+        # 下拉切换：建议仍显示当前频道对应的教师机，连接改用所选教师机
+        stu.v_teacher.set("频道 3 · 教师机IP 10.13.0.58")
+        stu._on_teacher_selected()
+        assert stu.lbl_suggest.cget("text") == "建议的教师机：10.13.0.57"
+        assert stu._build_options().server == "10.13.0.58:9003"
+        # 端口移到高级设置，地址不再拼接端口
+        assert hasattr(stu, "v_port") and stu.v_port.get() == "9003"
+        stu.v_port.set("19003")
+        assert stu._build_options().server == "10.13.0.58:19003"
+        for _bad in ("abc", "0", "70000"):
+            stu.v_port.set(_bad)
+            try:
+                stu._build_options()
+            except ValueError as _exc:
+                assert "端口" in str(_exc), _exc
+            else:
+                raise AssertionError("非法教师机端口未被拒绝：%r" % _bad)
+        stu.v_port.set("9003")
+        stu._teacher_user_selected = False
+        stu.refresh_auto()
+        assert stu.v_teacher.get() == "频道 2 · 教师机IP 10.13.0.57"
+        # 手动指定教师机在高级设置内，启用后停用下拉；地址只填 IPv4
+        stu.v_adv.set(True)
+        stu._sync_adv()
+        assert stu.adv.winfo_manager() == "grid"
         stu.v_manual.set(True)
         stu._sync_manual()
         assert stu.row_manual.winfo_manager() == "grid", "勾选后应显示手动输入"
-        assert stu.v_manual_target.get() == "10.13.0.57:9003"
-        stu.v_manual_target.set("10.13.0.99:19003")
+        assert stu.v_manual_target.get() == "10.13.0.57", stu.v_manual_target.get()
+        assert str(stu.cbo_teacher.cget("state")) == "disabled"
+        stu.v_port.set("19003")
+        stu.v_manual_target.set("10.13.0.99")
         assert stu._build_options().server == "10.13.0.99:19003"
+        stu.v_manual_target.set("10.13.0.99:19003")
+        try:
+            stu._build_options()
+        except ValueError as _exc:
+            assert "端口" in str(_exc), _exc
+        else:
+            raise AssertionError("手动地址里不应再允许写端口")
         stu.v_manual_target.set("999.1.1.1")
         try:
             stu._build_options()
@@ -175,13 +224,21 @@ def run(app):
         stu.v_manual.set(False)
         stu._sync_manual()
         assert stu.row_manual.winfo_manager() == ""
+        assert str(stu.cbo_teacher.cget("state")) == "readonly"
+        stu.v_port.set("9003")
+        stu.v_adv.set(False)
+        stu._sync_adv()
         # 顶部刷新教师机列表后的页面钩子：只刷新显示，不重新扫描
-        stu.on_teachers_refreshed({"ips": ["10.13.0.58"]})
-        _hst.cache_put("teachers", {"count": 1, "ips": ["10.13.0.58"], "channels": [2],
-                                    "masks": [4], "reason": "ok", "text": "1 台",
-                                    "at": 1.0, "error": ""})
-        stu.refresh_auto()
-        assert stu.lbl_teacher.cget("text") == "10.13.0.58:9003"
+        _item = {"ip": "10.13.0.58", "channels": [2], "masks": [4]}
+        _hst.cache_put("teachers", {"count": 1, "ips": ["10.13.0.58"],
+                                    "channels": [2], "masks": [4], "reason": "ok",
+                                    "text": "1 台", "at": 1.0, "error": "",
+                                    "items": [_item]})
+        stu._teacher_user_selected = False
+        stu.on_teachers_refreshed({"ips": ["10.13.0.58"], "channels": [2],
+                                   "masks": [4], "items": [_item]})
+        assert stu.lbl_suggest.cget("text") == "建议的教师机：10.13.0.58"
+        assert stu.v_teacher.get() == "频道 2 · 教师机IP 10.13.0.58"
 
         # 固定缩略图是高级设置里的可选项：默认关闭，关闭时禁用路径输入；
         # 启用后必须选择有效 JPEG，否则拒绝连接。

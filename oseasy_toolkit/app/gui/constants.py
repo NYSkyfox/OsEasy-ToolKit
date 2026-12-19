@@ -23,8 +23,8 @@ TAB_ATTRS = ("home", "teacher", "student", "mmpc", "remote", "liss", "arp", "pat
 #: 页签构造顺序与标题：属性名 → (类, 显示名)
 TAB_SPECS = (
     ("home", "HomeTab", "首页"),
-    ("teacher", "TeacherTab", "9003 教师"),
     ("student", "StudentTab", "伪学生端"),
+    ("teacher", "TeacherTab", "9003 教师"),
     ("mmpc", "Mmpc9030Tab", "9030 命令"),
     ("remote", "RemoteTab", "远程控制"),
     ("liss", "Liss8045Tab", "8045 命令"),

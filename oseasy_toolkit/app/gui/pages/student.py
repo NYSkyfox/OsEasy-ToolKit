@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""伪学生端页：按本机频道自动复用教师机缓存并建立 9003 连接。
+"""伪学生端页：按本机频道自动建议教师机，并从已获取的教师机列表中选择连接。
 
-页面默认不要求填写教师机 IP、用户名、心跳等参数：启动时首页已经扫描过 7777 广播并
-按本机频道缓存了教师机地址，本页只读缓存并以「连接教师端」一键连接。教师机地址在
-「高级设置」里保留手动指定入口，身份参数自动取本机系统信息（机器名/用户/IP/MAC）。
+页面从启动扫描缓存读取频道与教师机列表：顶部显示当前频道建议的教师机，教师机行是
+只读下拉（频道 + 教师机IP），默认选中当前频道对应的教师机。端口与手动指定教师机收在
+「高级设置」里；身份参数自动取本机系统信息（机器名/用户/IP/MAC）。
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from oseasy_toolkit.features.proto9003 import student as S
 from oseasy_toolkit.app.gui.common.interval import IntervalField
 from oseasy_toolkit.app.gui.common.widgets import LogPanel
 
-#: 9003 教师端默认端口（可在手动指定时写成 IP:端口）
+#: 9003 教师端默认端口（在高级设置里修改）
 TEACHER_PORT = 9003
 
 
@@ -33,28 +33,36 @@ def _num(var, cast, default, name):
             name, "整数" if cast is int else "数字", raw))
 
 
-def _normalize_server(text, default_port=TEACHER_PORT):
-    """把「IP」或「IP:端口」规范成 StudentOptions 需要的 host:port。"""
+def _normalize_ip(text, what="教师机地址"):
+    """校验 IPv4（端口单独填写，不再拼在地址里）。"""
     raw = (text or "").strip()
     if not raw:
-        raise ValueError("手动指定的教师机地址为空")
-    host, port = raw, int(default_port)
-    if raw.count(":") == 1:
-        host, port_text = raw.rsplit(":", 1)
-        try:
-            port = int(port_text)
-        except ValueError:
-            raise ValueError("教师机端口需要 1–65535 的整数")
-    elif raw.count(":") > 1:
-        raise ValueError("教师机地址请填写 IPv4 或 IPv4:端口")
-    if not 1 <= port <= 65535:
-        raise ValueError("教师机端口需要 1–65535 的整数")
-    host = host.strip()
-    parts = host.split(".")
+        raise ValueError("%s为空" % what)
+    if ":" in raw:
+        raise ValueError("%s请填写 IPv4；端口请在「教师机端口」中修改" % what)
+    parts = raw.split(".")
     if len(parts) != 4 or any(not one.isdigit() or not 0 <= int(one) <= 255
                               for one in parts):
-        raise ValueError("教师机地址不是合法的 IPv4：%r" % host)
+        raise ValueError("%s不是合法的 IPv4：%r" % (what, raw))
+    return raw
+
+
+def _normalize_server(text, port=TEACHER_PORT):
+    """把 IPv4 + 端口规范成 StudentOptions 需要的 host:port。"""
+    host = _normalize_ip(text)
+    try:
+        port = int(port)
+    except (TypeError, ValueError):
+        raise ValueError("教师机端口需要 1–65535 的整数")
+    if not 1 <= port <= 65535:
+        raise ValueError("教师机端口需要 1–65535 的整数")
     return "%s:%d" % (host, port)
+
+
+def _teacher_display(item):
+    """下拉条目文字：频道 x · 教师机IP x。"""
+    chans = "/".join(str(one) for one in (item.get("channels") or []))
+    return "频道 %s · 教师机IP %s" % (chans or "未知", item.get("ip") or "")
 
 
 class StudentTab(ttk.Frame):
@@ -65,8 +73,12 @@ class StudentTab(ttk.Frame):
         self.receiver = None
         self._connecting = False
         self._refresh_pending = False
-        self._auto_server = ""
+        self._suggested_ip = ""
         self._auto_info = {}
+        self._teacher_entries = []
+        self._teacher_displays = []
+        self._teacher_map = {}
+        self._teacher_user_selected = False
         self._build()
         self.refresh_auto()
 
@@ -89,6 +101,8 @@ class StudentTab(ttk.Frame):
         self.v_manual = tk.BooleanVar(value=False)
         self.v_manual_target = tk.StringVar(value="")
         self.v_adv = tk.BooleanVar(value=False)
+        self.v_teacher = tk.StringVar(value="")
+        self.v_port = tk.StringVar(value=str(TEACHER_PORT))
 
         left = ttk.Frame(self)
         left.grid(row=0, column=0, sticky="nsw", padx=(0, 8))
@@ -101,33 +115,28 @@ class StudentTab(ttk.Frame):
         ttk.Label(conn, text="本机频道").grid(row=0, column=0, sticky="w", pady=2)
         self.lbl_channel = ttk.Label(conn, text="-")
         self.lbl_channel.grid(row=0, column=1, sticky="w", padx=(8, 0), pady=2)
+        self.lbl_suggest = ttk.Label(conn, text="建议的教师机：未发现",
+                                     foreground="#b26a00")
+        self.lbl_suggest.grid(row=0, column=2, sticky="e", padx=(12, 0), pady=2)
         ttk.Label(conn, text="教师机").grid(row=1, column=0, sticky="w", pady=2)
-        self.lbl_teacher = ttk.Label(conn, text="-", foreground="#1f4e79")
-        self.lbl_teacher.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=2)
-        ttk.Label(conn, text="自动读取启动时缓存的频道与教师机；未发现时点顶部「刷新教师机列表」。",
-                  foreground="#666666", wraplength=320, justify="left").grid(
-            row=2, column=0, columnspan=2, sticky="w", pady=(4, 4))
-        self.chk_manual = ttk.Checkbutton(conn, text="手动指定教师机",
-                                          variable=self.v_manual,
-                                          command=self._sync_manual)
-        self.chk_manual.grid(row=3, column=0, columnspan=2, sticky="w")
-        self.row_manual = ttk.Frame(conn)
-        self.row_manual.grid(row=4, column=0, columnspan=2, sticky="we", pady=(4, 0))
-        ttk.Label(self.row_manual, text="教师机地址").pack(side="left")
-        self.e_manual = ttk.Entry(self.row_manual, textvariable=self.v_manual_target,
-                                  width=20)
-        self.e_manual.pack(side="left", fill="x", expand=True, padx=(6, 0))
-        self.row_manual.grid_remove()
+        self.cbo_teacher = ttk.Combobox(conn, textvariable=self.v_teacher,
+                                        state="readonly", width=28)
+        self.cbo_teacher.grid(row=1, column=1, columnspan=2, sticky="we",
+                              padx=(8, 0), pady=2)
+        self.cbo_teacher.bind("<<ComboboxSelected>>", self._on_teacher_selected)
+        ttk.Label(conn, text="下拉列表来自启动扫描结果；默认选中当前频道的教师机，可在高级设置中改端口或手动指定。",
+                  foreground="#666666", wraplength=360, justify="left").grid(
+            row=2, column=0, columnspan=3, sticky="w", pady=(4, 4))
 
         btns = ttk.Frame(conn)
-        btns.grid(row=5, column=0, columnspan=2, sticky="we", pady=(10, 0))
+        btns.grid(row=3, column=0, columnspan=3, sticky="we", pady=(10, 0))
         self.btn_connect = ttk.Button(btns, text="连接教师端", command=self.connect)
         self.btn_connect.pack(side="left")
         self.btn_disconnect = ttk.Button(btns, text="断开", command=self.disconnect,
                                          state="disabled")
         self.btn_disconnect.pack(side="left", padx=(6, 0))
         self.lbl_state = ttk.Label(conn, text="● 未连接", foreground="#666666")
-        self.lbl_state.grid(row=6, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        self.lbl_state.grid(row=4, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         # ---- 本机身份（只读） ----
         ident = ttk.LabelFrame(left, text="本机身份", padding=10)
@@ -155,28 +164,42 @@ class StudentTab(ttk.Frame):
         ttk.Label(self.adv, text="座位").grid(row=0, column=0, sticky="w", pady=2)
         ttk.Entry(self.adv, textvariable=self.v_seat, width=6).grid(
             row=0, column=1, sticky="w", padx=(8, 0), pady=2)
+        ttk.Label(self.adv, text="教师机端口").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Entry(self.adv, textvariable=self.v_port, width=6).grid(
+            row=1, column=1, sticky="w", padx=(8, 0), pady=2)
+        self.chk_manual = ttk.Checkbutton(self.adv, text="手动指定教师机",
+                                          variable=self.v_manual,
+                                          command=self._sync_manual)
+        self.chk_manual.grid(row=2, column=0, columnspan=3, sticky="w", pady=2)
+        self.row_manual = ttk.Frame(self.adv)
+        self.row_manual.grid(row=3, column=0, columnspan=3, sticky="we", pady=(2, 2))
+        ttk.Label(self.row_manual, text="教师机地址").pack(side="left")
+        self.e_manual = ttk.Entry(self.row_manual, textvariable=self.v_manual_target,
+                                  width=20)
+        self.e_manual.pack(side="left", fill="x", expand=True, padx=(6, 0))
+        self.row_manual.grid_remove()
         self.chk_jpeg = ttk.Checkbutton(self.adv, text="启用固定缩略图",
                                         variable=self.v_use_jpeg,
                                         command=self._sync_jpeg)
-        self.chk_jpeg.grid(row=1, column=0, columnspan=3, sticky="w", pady=2)
-        ttk.Label(self.adv, text="固定缩略图 JPEG").grid(row=2, column=0, sticky="w", pady=2)
+        self.chk_jpeg.grid(row=4, column=0, columnspan=3, sticky="w", pady=2)
+        ttk.Label(self.adv, text="固定缩略图 JPEG").grid(row=5, column=0, sticky="w", pady=2)
         self.e_jpeg = ttk.Entry(self.adv, textvariable=self.v_jpeg, width=20)
-        self.e_jpeg.grid(row=2, column=1, sticky="we", padx=(8, 0), pady=2)
+        self.e_jpeg.grid(row=5, column=1, sticky="we", padx=(8, 0), pady=2)
         self.btn_jpeg = ttk.Button(self.adv, text="浏览…", command=self._pick_jpeg)
-        self.btn_jpeg.grid(row=2, column=2, padx=(4, 0), pady=2)
-        ttk.Label(self.adv, text="9100 接收目录").grid(row=3, column=0, sticky="w", pady=2)
+        self.btn_jpeg.grid(row=5, column=2, padx=(4, 0), pady=2)
+        ttk.Label(self.adv, text="9100 接收目录").grid(row=6, column=0, sticky="w", pady=2)
         self.e_rxdir = ttk.Entry(self.adv, textvariable=self.v_rxdir, width=20)
-        self.e_rxdir.grid(row=3, column=1, sticky="we", padx=(8, 0), pady=2)
+        self.e_rxdir.grid(row=6, column=1, sticky="we", padx=(8, 0), pady=2)
         self.btn_rxdir = ttk.Button(self.adv, text="选择目录…", command=self._pick_rxdir)
-        self.btn_rxdir.grid(row=3, column=2, padx=(4, 0), pady=2)
+        self.btn_rxdir.grid(row=6, column=2, padx=(4, 0), pady=2)
         self.interval = IntervalField(self.adv, "student.reconnect_ms", label="重连",
                                       on_error=lambda m: self.log.log(m, "warn"))
-        self.interval.grid(row=4, column=0, columnspan=3, sticky="w", pady=2)
+        self.interval.grid(row=7, column=0, columnspan=3, sticky="w", pady=2)
         ttk.Checkbutton(self.adv, text="允许执行 0x0D 命令（危险）",
-                        variable=self.v_exec).grid(row=5, column=0, columnspan=3,
+                        variable=self.v_exec).grid(row=8, column=0, columnspan=3,
                                                    sticky="w", pady=2)
         rx_bar = ttk.Frame(self.adv)
-        rx_bar.grid(row=6, column=0, columnspan=3, sticky="we", pady=2)
+        rx_bar.grid(row=9, column=0, columnspan=3, sticky="we", pady=2)
         self.btn_rx_start = ttk.Button(rx_bar, text="启动文件接收", command=self.start_receiver)
         self.btn_rx_start.pack(side="left")
         self.btn_rx_stop = ttk.Button(rx_bar, text="停止接收", command=self.stop_receiver,
@@ -184,6 +207,7 @@ class StudentTab(ttk.Frame):
         self.btn_rx_stop.pack(side="left", padx=(4, 0))
         self.adv.grid_remove()
         self._sync_jpeg()
+        self._sync_manual()
 
         # ---- 右侧：运行摘要 + 已收命令 + 日志 ----
         right = ttk.Frame(self)
@@ -218,8 +242,67 @@ class StudentTab(ttk.Frame):
         ttk.Button(bar, text="清空", command=self.log.clear).pack(side="right")
 
     # ================================================================ 自动缓存
+    @staticmethod
+    def _entries_from_data(data):
+        """把扫描缓存（新 items 或旧 ips/channels）整理成 [{ip, channels}]。"""
+        out = []
+        if not isinstance(data, dict):
+            return out
+        raw_items = data.get("items")
+        if isinstance(raw_items, list) and raw_items:
+            for item in raw_items:
+                if not isinstance(item, dict):
+                    continue
+                ip = (item.get("ip") or "").strip()
+                if not ip:
+                    continue
+                chans = []
+                for one in item.get("channels") or []:
+                    try:
+                        chans.append(int(one))
+                    except (TypeError, ValueError):
+                        pass
+                out.append({"ip": ip, "channels": sorted(set(chans))})
+            return out
+        # 旧缓存/手工夹具没有 items：用汇总字段兜底（每个 IP 显示全部已知频道）
+        chans = []
+        for one in data.get("channels") or []:
+            try:
+                chans.append(int(one))
+            except (TypeError, ValueError):
+                pass
+        chans = sorted(set(chans))
+        for ip in data.get("ips") or []:
+            ip = (ip or "").strip()
+            if ip:
+                out.append({"ip": ip, "channels": list(chans)})
+        return out
+
+    def _cached_teacher_entries(self, result=None):
+        from oseasy_toolkit.features.home import status as HOME
+        try:
+            cached = HOME.teachers_cached(3600) or {}
+        except Exception:                # noqa: BLE001 - 缓存异常也不能让页面崩
+            cached = {}
+        entries = self._entries_from_data(cached)
+        if not entries and isinstance(result, dict):
+            entries = self._entries_from_data(result)
+        return entries
+
+    def _teacher_display_for_ip(self, ip, channel):
+        candidates = [one for one in self._teacher_entries if one["ip"] == ip]
+        if not candidates:
+            return ""
+        chosen = candidates[0]
+        if channel is not None:
+            for one in candidates:
+                if channel in one["channels"]:
+                    chosen = one
+                    break
+        return _teacher_display(chosen)
+
     def refresh_auto(self, result=None):
-        """从首页启动扫描缓存读取本机频道与同频道教师机，不触发新的扫描。"""
+        """从启动扫描缓存读取频道与教师机列表，不触发新的扫描。"""
         from oseasy_toolkit.features.home import status as HOME
         try:
             info = HOME.current_teacher() or {}
@@ -230,33 +313,79 @@ class StudentTab(ttk.Frame):
             if ips:
                 info = dict(info, ip=ips[0])
         self._auto_info = info
-        ip = (info.get("ip") or "").strip()
-        self._auto_server = ("%s:%d" % (ip, TEACHER_PORT)) if ip else ""
+        suggested_ip = (info.get("ip") or "").strip()
+        self._suggested_ip = suggested_ip
         channel = info.get("channel")
         chan_text = ("频道 %s" % channel) if channel is not None else \
             "未读到（可在 OsEasy 配置页设置频道）"
+        entries = self._cached_teacher_entries(result)
+        if suggested_ip and not any(one["ip"] == suggested_ip for one in entries):
+            entries.insert(0, {"ip": suggested_ip,
+                               "channels": [channel] if channel is not None else []})
+        self._teacher_entries = entries
+        displays = []
+        mapping = {}
+        for one in entries:
+            text = _teacher_display(one)
+            if text in mapping:
+                continue
+            displays.append(text)
+            mapping[text] = one["ip"]
+        self._teacher_displays = displays
+        self._teacher_map = mapping
         try:
-            self.lbl_channel.config(text=chan_text)
-            self.lbl_teacher.config(
-                text=self._auto_server or "未发现",
-                foreground="#1f4e79" if self._auto_server else "#b26a00")
+            self.cbo_teacher.config(values=displays)
         except tk.TclError:
             pass
-        if self.v_manual.get() and not self.v_manual_target.get().strip() and self._auto_server:
-            self.v_manual_target.set(self._auto_server)
-        return self._auto_server
+        current = (self.v_teacher.get() or "").strip()
+        if not (self._teacher_user_selected and current in mapping):
+            self._teacher_user_selected = False
+            chosen = (self._teacher_display_for_ip(suggested_ip, channel)
+                      if suggested_ip else "")
+            self.v_teacher.set(chosen)
+        try:
+            self.lbl_channel.config(text=chan_text)
+            self.lbl_suggest.config(
+                text="建议的教师机：%s" % (suggested_ip or "未发现"),
+                foreground="#1f4e79" if suggested_ip else "#b26a00")
+        except tk.TclError:
+            pass
+        if self.v_manual.get() and not self.v_manual_target.get().strip():
+            fill = self._selected_teacher_ip() or suggested_ip
+            if fill:
+                self.v_manual_target.set(fill)
+        return suggested_ip
 
     def on_teachers_refreshed(self, result=None):
         """首页扫描/顶部刷新教师机列表完成后调用：只刷新显示，不重扫。"""
         self.refresh_auto(result)
 
+    def _on_teacher_selected(self, event=None):
+        if (self.v_teacher.get() or "").strip() in self._teacher_map:
+            self._teacher_user_selected = True
+
+    def _selected_teacher_ip(self):
+        text = (self.v_teacher.get() or "").strip()
+        if text in self._teacher_map:
+            return self._teacher_map[text]
+        # 兼容脚本/测试直接往变量里写纯 IPv4
+        parts = text.split(".")
+        if len(parts) == 4 and all(one.isdigit() and 0 <= int(one) <= 255
+                                   for one in parts):
+            return text
+        return ""
+
     def _sync_manual(self):
         if self.v_manual.get():
-            if not self.v_manual_target.get().strip() and self._auto_server:
-                self.v_manual_target.set(self._auto_server)
+            if not self.v_manual_target.get().strip():
+                fill = self._selected_teacher_ip() or self._suggested_ip
+                if fill:
+                    self.v_manual_target.set(fill)
             self.row_manual.grid()
+            self.cbo_teacher.config(state="disabled")
         else:
             self.row_manual.grid_remove()
+            self.cbo_teacher.config(state="readonly")
 
     def _sync_adv(self):
         if self.v_adv.get():
@@ -286,14 +415,28 @@ class StudentTab(ttk.Frame):
             self.v_rxdir.set(path)
 
     # ================================================================ 连接
+    def _teacher_port(self):
+        raw = (self.v_port.get() or "").strip()
+        if not raw:
+            return TEACHER_PORT
+        try:
+            port = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError("教师机端口需要 1–65535 的整数")
+        if not 1 <= port <= 65535:
+            raise ValueError("教师机端口需要 1–65535 的整数")
+        return port
+
     def _effective_server(self):
+        port = self._teacher_port()
         if self.v_manual.get():
-            return _normalize_server(self.v_manual_target.get())
+            return _normalize_server(self.v_manual_target.get(), port)
         self.refresh_auto()
-        if not self._auto_server:
-            raise ValueError("未从启动缓存获取到同频道教师机：请确认教师端在线/频道，"
-                             "点顶部「刷新教师机列表」，或勾选「手动指定教师机」")
-        return self._auto_server
+        ip = self._selected_teacher_ip()
+        if not ip:
+            raise ValueError("未从启动缓存找到可连接的教师机：请确认教师端在线/频道，"
+                             "点顶部「刷新教师机列表」，或在高级设置中手动指定教师机")
+        return "%s:%d" % (ip, port)
 
     def _build_options(self):
         seat = _num(self.v_seat, int, 10, "座位")
@@ -347,10 +490,11 @@ class StudentTab(ttk.Frame):
         self._connecting = True
         self.tree.delete(*self.tree.get_children())
         self.seen.set("策略 0 帧 / 命令执行 0 次 / 缩略图 0 次")
-        self.lbl_state.config(text="● 连接中… %s" % opts.server, foreground="#b26a00")
+        host = opts.server.rsplit(":", 1)[0]
+        self.lbl_state.config(text="● 连接中… %s" % host, foreground="#b26a00")
         self.btn_connect.config(state="disabled")
         self.btn_disconnect.config(state="normal")
-        self.log.log("正在连接 %s …" % opts.server, "info")
+        self.log.log("正在连接 %s …" % host, "info")
         self.app.bg.submit(client.start,
                            on_done=lambda _c: self._connected(client, opts),
                            on_error=lambda exc: self._connect_failed(client, exc))
@@ -361,8 +505,9 @@ class StudentTab(ttk.Frame):
             self.app.bg.submit(client.stop, on_done=lambda _r: None,
                                on_error=lambda e: self.log.log("回收连接失败: %s" % e, "err"))
             return
-        self._set_state(True, opts.server)
-        self.log.log("已连接 %s" % opts.server, "done")
+        host = opts.server.rsplit(":", 1)[0]
+        self._set_state(True, host)
+        self.log.log("已连接 %s" % host, "done")
 
     def _connect_failed(self, client, exc):
         self._connecting = False
@@ -375,7 +520,8 @@ class StudentTab(ttk.Frame):
 
     def _set_state(self, connected=False, server=None):
         if connected:
-            text = "● 已连接 %s" % server if server else "● 已连接"
+            host = (server or "").rsplit(":", 1)[0]
+            text = "● 已连接 %s" % host if host else "● 已连接"
             color = "#1e7b34"
         elif self._connecting:
             text, color = "● 连接中…", "#b26a00"

@@ -34,9 +34,12 @@ try:
     HOME.cache_clear()
     HOME.cache_put("channel", {"path": "skin/core.conf", "indices": [2], "n": 2,
                                "mask": 4, "text": "频道 2（掩码 4）"})
-    HOME.cache_put("teachers", {"count": 1, "ips": ["10.13.0.57"], "channels": [2],
-                                "masks": [4], "reason": "ok",
-                                "text": "1 台教师机：10.13.0.57", "at": 1.0, "error": ""})
+    HOME.cache_put("teachers", {
+        "count": 2, "ips": ["10.13.0.57"], "channels": [2], "masks": [4],
+        "reason": "ok", "text": "2 台教师机：10.13.0.57，10.13.0.58",
+        "at": 1.0, "error": "",
+        "items": [{"ip": "10.13.0.57", "channels": [2], "masks": [4]},
+                  {"ip": "10.13.0.58", "channels": [2], "masks": [4]}]})
     HOME.cache_put("device", {"ip": "10.13.0.200"})
     # 截图固定用文档里的占位身份：不把构建机的真实 IP/主机名/MAC 带进 README
     app.student.v_ip.set("10.13.0.200")
