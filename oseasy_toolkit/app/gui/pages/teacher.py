@@ -44,7 +44,7 @@ class TeacherTab(ttk.Frame):
         self.app = app
         self.server = None
         self._online = set()
-        self._student_labels = {}
+        self._students = {}
         self._build()
 
     # ================================================================ 构建
@@ -106,19 +106,24 @@ class TeacherTab(ttk.Frame):
         self.lbl_state.grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
         stu = ttk.LabelFrame(left, text="在线学生", padding=8)
-        stu.pack(fill="x", pady=(8, 0))
-        stu.columnconfigure(1, weight=1)
+        stu.pack(fill="both", expand=True, pady=(8, 0))
         self.lbl_student_state = ttk.Label(stu, text="等待学生连接",
                                            foreground="#666666")
-        self.lbl_student_state.grid(row=0, column=0, columnspan=2, sticky="w",
-                                    pady=(0, 4))
-        fields = (("主机名", "pc"), ("用户", "user"), ("IP", "ip"),
-                  ("MAC", "mac"), ("座位", "seat"), ("登录时间", "time"))
-        for idx, (title, key) in enumerate(fields, start=1):
-            ttk.Label(stu, text=title).grid(row=idx, column=0, sticky="w", pady=1)
-            lbl = ttk.Label(stu, text="-")
-            lbl.grid(row=idx, column=1, sticky="w", padx=(8, 0), pady=1)
-            self._student_labels[key] = lbl
+        self.lbl_student_state.pack(anchor="w", pady=(0, 4))
+        self.stu_tree = ttk.Treeview(
+            stu, columns=("pc", "ip", "seat", "state"), show="headings", height=5)
+        for col, title, width in (("pc", "主机名", 78), ("ip", "IP", 88),
+                                  ("seat", "座位", 36), ("state", "状态", 44)):
+            self.stu_tree.heading(col, text=title)
+            self.stu_tree.column(col, width=width, anchor="w", stretch=False)
+        self.stu_tree.pack(fill="both", expand=True)
+        self.stu_tree.bind("<<TreeviewSelect>>", lambda _e: self._show_student_detail())
+        self.lbl_student_detail = ttk.Label(
+            stu, text="用户：-  MAC：-\n登录时间：-", foreground="#666666",
+            wraplength=230, justify="left")
+        self.lbl_student_detail.pack(anchor="w", pady=(4, 0))
+        ttk.Label(stu, text="操作会发送给全部已连接学生。",
+                  foreground="#666666").pack(anchor="w", pady=(4, 0))
 
         center = ttk.Notebook(self)
         center.grid(row=0, column=1, sticky="nsew", padx=(0, 6))
@@ -396,7 +401,7 @@ class TeacherTab(ttk.Frame):
             self.log.log("参数错误: %s" % exc, "err")
             return
         self._online.clear()
-        self._reset_student_labels()
+        self._clear_students()
         self.server = T.TeacherServer(
             opts,
             on_log=lambda text, tag="info": self.app.bg.post(lambda: self.log.log(text, tag)),
@@ -420,7 +425,7 @@ class TeacherTab(ttk.Frame):
             self.server.stop()
             self.server = None
         self._online.clear()
-        self._reset_student_labels()
+        self._clear_students()
         self.lbl_state.config(text="已停止", foreground="#666666")
         self.log.log("已停止", "info")
 
@@ -428,32 +433,74 @@ class TeacherTab(ttk.Frame):
         """退出钩子（R36）：停掉教师端服务端与广播/会话线程。"""
         self.stop()
 
-    def _reset_student_labels(self):
-        for key in self._student_labels:
-            self._student_labels[key].config(text="-")
+    @staticmethod
+    def _peer_id(peer):
+        try:
+            return "%s:%s" % (peer[0], peer[1])
+        except Exception:
+            return str(peer)
+
+    def _clear_students(self):
+        self._students.clear()
+        if hasattr(self, "stu_tree"):
+            for iid in list(self.stu_tree.get_children()):
+                self.stu_tree.delete(iid)
         if hasattr(self, "lbl_student_state"):
             self.lbl_student_state.config(text="等待学生连接", foreground="#666666")
+        if hasattr(self, "lbl_student_detail"):
+            self.lbl_student_detail.config(text="用户：-  MAC：-\n登录时间：-")
+
+    def _update_student_summary(self):
+        total = len(self._online)
+        logged = sum(1 for info in self._students.values() if info.get("pc"))
+        if not total:
+            self.lbl_student_state.config(text="等待学生连接", foreground="#666666")
+            return
+        text = "已连接 %d 台学生" % total
+        if logged != total:
+            text += "（%d 台已登录）" % logged
+        self.lbl_student_state.config(text=text, foreground="#1e7b34")
+
+    def _show_student_detail(self):
+        sel = self.stu_tree.selection()
+        info = self._students.get(sel[0]) if sel else None
+        if not info:
+            self.lbl_student_detail.config(text="用户：-  MAC：-\n登录时间：-")
+            return
+        self.lbl_student_detail.config(
+            text="用户：%s  MAC：%s\n登录时间：%s" % (
+                info.get("user") or "-", info.get("mac") or "-",
+                info.get("time") or "-"))
 
     def _on_session(self, peer, up):
+        iid = self._peer_id(peer)
         if up:
             self._online.add(peer)
-            self.lbl_student_state.config(
-                text="已连接 %d 台学生" % len(self._online), foreground="#1e7b34")
+            if not self.stu_tree.exists(iid):
+                self.stu_tree.insert("", "end", iid=iid,
+                                     values=("等待登录…", peer[0], "-", "已连接"))
+                self._students[iid] = {"ip": peer[0]}
         else:
             self._online.discard(peer)
-            if self._online:
-                self.lbl_student_state.config(
-                    text="已连接 %d 台学生" % len(self._online),
-                    foreground="#1e7b34")
-            else:
-                self._reset_student_labels()
+            if self.stu_tree.exists(iid):
+                self.stu_tree.delete(iid)
+            self._students.pop(iid, None)
+            if not self._online:
+                self.lbl_student_detail.config(text="用户：-  MAC：-\n登录时间：-")
+        self._update_student_summary()
 
     def _on_student(self, info, peer):
-        for key in ("pc", "user", "ip", "mac", "seat", "time"):
-            self._student_labels[key].config(text=info.get(key) or "-")
-        name = info.get("pc") or info.get("ip") or "未知"
-        self.lbl_student_state.config(text="学生已登录：%s" % name,
-                                      foreground="#1e7b34")
+        iid = self._peer_id(peer)
+        if not self.stu_tree.exists(iid):
+            self.stu_tree.insert("", "end", iid=iid,
+                                 values=("-", info.get("ip") or peer[0], "-", "在线"))
+        self._students[iid] = dict(info)
+        self.stu_tree.item(iid, values=(
+            info.get("pc") or "-", info.get("ip") or peer[0],
+            info.get("seat") or "-", "在线"))
+        self.stu_tree.selection_set(iid)
+        self._show_student_detail()
+        self._update_student_summary()
 
     def _on_frame(self, direction, cmd, f1, f2, f3, payload, note=""):
         line = P.frame_line(">>" if direction == "out" else "<<", cmd, f1, f2, f3, payload)

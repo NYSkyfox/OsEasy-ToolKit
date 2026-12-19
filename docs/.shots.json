@@ -1,9 +1,9 @@
 {
  "version": 2,
- "fingerprint": "069062c1f0af5b02c035ec30d54c87ee876ca0b52f9da1ae430e875303760cbc",
+ "fingerprint": "47b59345715be8a588e190571eb36867b028c5a8320fb019baa07509c9516a56",
  "groups": {
   "shot_home.py": "79633879688e14e5446944b2d3fb8de5ca5109eb6ffe420dd8ad96c736a8a9b6",
-  "shot_pages.py": "86aa89829981d7210eacfea1925faa4e7f6b00b861f9c848557b68f2b03c6032",
+  "shot_pages.py": "3cec7ccd4336d75e0f8ed0a480e49e83b5f1015b1fc5358a468c1e8f6bb49d86",
   "shot_student.py": "b978d7725855f7fec49a750aefde256f815bc41a2f7e1ad29a63cf5006f0b13e",
   "shot_agent.py": "9575ba0f6b061e6d3f4693697bb50f846c4dcd95c92d61dc68c35f16fc62ee3c",
   "shot_arp.py": "a4689ddf7b239ee149cf168c84ce4188f485c4121618968c8ae5a16aaef52be4",

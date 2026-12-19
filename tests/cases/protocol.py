@@ -127,6 +127,50 @@ def test_teacher_policy_and_commands():
     assert Q.QUICK_BY_KEY["keyboard-lock"][3] == 0
     assert Q.QUICK_BY_KEY["keyboard-unlock"][3] == 1
 
+
+def test_9003_multi_student():
+    """伪教师端允许多个学生同时连接，并分别完成登录身份解析。"""
+    from oseasy_toolkit.features.proto9003 import student as S
+    from oseasy_toolkit.features.proto9003 import teacher as T
+    students = []
+    srv = T.TeacherServer(
+        T.TeacherOptions(listen="127.0.0.1:19005", handshake=True,
+                         handshake_gap=0.0, heartbeat=0,
+                         teacher_ip="127.0.0.1"),
+        on_student=lambda info, peer: students.append((info, peer)),
+        on_log=lambda *_a, **_k: None)
+    srv.start()
+    cli1 = cli2 = None
+    try:
+        cli1 = S.StudentClient(S.StudentOptions(
+            server="127.0.0.1:19005", ip="127.0.0.1", user="u1", pc="PC-A",
+            mac="02:00:00:00:00:0a", seat=1, heartbeat=0),
+            on_log=lambda *_a, **_k: None)
+        cli2 = S.StudentClient(S.StudentOptions(
+            server="127.0.0.1:19005", ip="127.0.0.1", user="u2", pc="PC-B",
+            mac="02:00:00:00:00:0b", seat=2, heartbeat=0),
+            on_log=lambda *_a, **_k: None)
+        cli1.start()
+        cli2.start()
+        deadline = time.time() + 6
+        while time.time() < deadline and (len(srv.clients) < 2 or len(students) < 2):
+            time.sleep(0.05)
+        assert len(srv.clients) == 2, len(srv.clients)
+        names = {one[0].get("pc") for one in students}
+        assert names == {"PC-A", "PC-B"}, names
+        assert 0x5C in cli1.seen and 0x5C in cli2.seen
+        cli1.stop()
+        cli2.stop()
+        deadline = time.time() + 5
+        while time.time() < deadline and srv.clients:
+            time.sleep(0.05)
+        assert not srv.clients, srv.clients
+    finally:
+        for one in (cli1, cli2):
+            if one is not None:
+                one.stop()
+        srv.stop()
+
 def test_9030_loopback():
     from oseasy_toolkit.features.udp import mmpc9030 as S
     seen, th = _udp_echo(19030, b"non-vdi")

@@ -52,11 +52,20 @@ def run(app):
     assert 0x18 in cli.seen, cli.seen
     assert 0x5C in cli.seen, cli.seen
     # 官方流程：0x5C → 学生回 0x06 → 教师页显示解析后的身份
-    assert pump_until(app, lambda: tab._student_labels["pc"].cget("text") == "LAB2"), \
-        tab._student_labels["pc"].cget("text")
-    assert tab._student_labels["user"].cget("text") == "gui"
-    assert tab._student_labels["seat"].cget("text") == "10"
-    assert "LAB2" in tab.lbl_student_state.cget("text")
+    def _student_row(pc):
+        for iid in tab.stu_tree.get_children():
+            if str(tab.stu_tree.item(iid, "values")[0]) == pc:
+                return iid
+        return None
+
+    assert pump_until(app, lambda: _student_row("LAB2") is not None), \
+        tab.stu_tree.get_children()
+    _row = _student_row("LAB2")
+    _vals = tab.stu_tree.item(_row, "values")
+    assert _vals[0] == "LAB2" and _vals[2] == "10" and _vals[3] == "在线", _vals
+    assert "已连接 1 台学生" in tab.lbl_student_state.cget("text")
+    assert "gui" in tab.lbl_student_detail.cget("text")
+    assert "02:00:00:00:00:02" in tab.lbl_student_detail.cget("text")
 
     before = cli.seen.get(0x18, 0)
     tab.send_quick()          # 默认快捷命令：启用功能 0x18
@@ -80,9 +89,32 @@ def run(app):
     assert tab.nb.index(tab.nb.select()) == 6
     assert tab.inner_nb.index(tab.inner_nb.select()) == 0
 
+    # 多学生：同时连接第二台，列表增加一行；广播命令两台都收到，断开后移除
+    cli2 = S.StudentClient(S.StudentOptions(
+        server="127.0.0.1:19004", ip="127.0.0.1", user="gui2", pc="LAB3",
+        mac="02:00:00:00:00:03", seat=11, heartbeat=0),
+        on_log=lambda *_a, **_k: None)
+    cli2.start()
+    try:
+        assert pump_until(app, lambda: _student_row("LAB3") is not None), \
+            tab.stu_tree.get_children()
+        assert len(tab.stu_tree.get_children()) == 2
+        assert "已连接 2 台学生" in tab.lbl_student_state.cget("text")
+        _vals2 = tab.stu_tree.item(_student_row("LAB3"), "values")
+        assert _vals2[0] == "LAB3" and _vals2[2] == "11" and _vals2[3] == "在线", _vals2
+        before2 = cli2.seen.get(0x5C, 0)
+        assert tab.send_identity_request()
+        assert pump_until(app, lambda: cli2.seen.get(0x5C, 0) > before2)
+    finally:
+        cli2.stop()
+    assert pump_until(app, lambda: _student_row("LAB3") is None)
+    assert len(tab.stu_tree.get_children()) == 1
+    assert "已连接 1 台学生" in tab.lbl_student_state.cget("text")
+
     cli.stop()
     tab.stop()
     pump(app, 0.2)
+    assert not tab.stu_tree.get_children(), tab.stu_tree.get_children()
 
     # 补丁页：勾选/详情/筛选/内存表/备份页
     app.patch.v_dir.set(SAMPLE)
