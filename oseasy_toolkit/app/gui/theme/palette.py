@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """自绘 UI 的基础配色。
 
-以后整套 Tk UI 改自绘时，颜色统一从这里取；单个控件也可以在构造参数里覆盖。
+所有自绘控件与统一主题控件都从这里取色；单个控件也可以在构造参数里覆盖。
 """
 from __future__ import annotations
 
@@ -9,24 +9,59 @@ from __future__ import annotations
 HEADER_BG = "#174a8b"
 HEADER_DARK = "#103a70"
 HEADER_MID = "#2562a8"
+HEADER_HOVER = "#2e6fbd"
 HEADER_SUB = "#b9d2f2"
 HEADER_LABEL = "#dbe9fb"
 HEADER_STATE = "#c8d8ef"
+HEADER_FIELD_BORDER = "#4b86c9"
+HEADER_FIELD_BG = "#f4f8ff"
 
 # 浅色工作区
 SURFACE = "#eaf1fb"
 PANEL = "#e5ecf6"
 CARD = "#ffffff"
 BORDER = "#c4d4ea"
+BORDER_STRONG = "#9fb8d8"
 ACCENT = "#fb712d"
+ACCENT_HOVER = "#ff8447"
+ACCENT_PRESS = "#e56222"
 SELECT_BG = "#fff4ea"
+PRIMARY = "#2562a8"
+PRIMARY_HOVER = "#2e6fbd"
+PRIMARY_PRESS = "#103a70"
+PRIMARY_SOFT = "#eaf2fd"
+HOVER = "#eef4fb"
+PANEL_HEADER = "#f3f7fd"
 TEXT = "#1f2d3d"
 MUTED = "#6b7c93"
+TEXT_DISABLED = "#9aa9bc"
 ONLINE = "#1e8e46"
 WARN = "#b7791f"
+DANGER = "#c53030"
+DANGER_SOFT = "#fdecec"
 TILE_DISABLED = "#b7c4d6"
 
-__all__ = ["HEADER_BG", "HEADER_DARK", "HEADER_MID", "HEADER_SUB",
-           "HEADER_LABEL", "HEADER_STATE", "SURFACE", "PANEL", "CARD",
-           "BORDER", "ACCENT", "SELECT_BG", "TEXT", "MUTED", "ONLINE",
-           "WARN", "TILE_DISABLED"]
+# 输入类控件
+INPUT_BG = "#ffffff"
+INPUT_BORDER = "#c4d4ea"
+INPUT_FOCUS = "#2f6fb5"
+INPUT_DISABLED_BG = "#eef2f8"
+SELECT_INPUT_BG = "#bcd6f5"
+
+# 滚动条 / 日志
+SCROLL_TRACK = "#eef3fa"
+SCROLL_THUMB = "#c0d0e6"
+SCROLL_THUMB_HOVER = "#9cb6d8"
+LOG_BG = "#fbfdff"
+
+__all__ = [
+    "HEADER_BG", "HEADER_DARK", "HEADER_MID", "HEADER_HOVER", "HEADER_SUB",
+    "HEADER_LABEL", "HEADER_STATE", "HEADER_FIELD_BORDER", "HEADER_FIELD_BG",
+    "SURFACE", "PANEL", "CARD", "BORDER", "BORDER_STRONG", "ACCENT",
+    "ACCENT_HOVER", "ACCENT_PRESS", "SELECT_BG", "PRIMARY", "PRIMARY_HOVER",
+    "PRIMARY_PRESS", "PRIMARY_SOFT", "HOVER", "PANEL_HEADER", "TEXT",
+    "MUTED", "TEXT_DISABLED", "ONLINE", "WARN", "DANGER", "DANGER_SOFT",
+    "TILE_DISABLED", "INPUT_BG", "INPUT_BORDER", "INPUT_FOCUS",
+    "INPUT_DISABLED_BG", "SELECT_INPUT_BG", "SCROLL_TRACK", "SCROLL_THUMB",
+    "SCROLL_THUMB_HOVER", "LOG_BG",
+]

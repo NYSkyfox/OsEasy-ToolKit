@@ -73,7 +73,12 @@ def run(app):
                 return hit
         return None
 
+    # 教师页此时未选中：隐藏页里的控件收不到 event_generate，先切过去
+    app.nb.select(app.teacher)
+    pump(app, 0.2)
     btn = _find(app.teacher, "TButton", "启动")
+    if btn is None:
+        btn = _find(app.teacher, "Label", "启动")   # 主题自绘按钮
     assert btn is not None, "找不到伪教师端页的「启动」按钮"
     btn.event_generate("<Enter>")
     app.update()

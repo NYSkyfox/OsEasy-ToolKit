@@ -40,8 +40,20 @@ MANIFEST_VERSION = 2
 SHOTS = (
     # ---- 首页 ----
     ("home", "shot_home.py", "screenshot-home.png"),
-    # ---- 9003 教师 ----
-    ("teacher", "shot_pages.py", "screenshot-teacher.png"),
+    # ---- 9003 教师（外层 7 个页签 + 高级设置 3 个内页签 + 列表视图）----
+    ("teacher", "shot_teacher.py", "screenshot-teacher.png"),
+    ("teacher-broadcast", "shot_teacher.py", "screenshot-teacher-broadcast.png"),
+    ("teacher-interact", "shot_teacher.py", "screenshot-teacher-interact.png"),
+    ("teacher-assist", "shot_teacher.py", "screenshot-teacher-assist.png"),
+    ("teacher-discipline", "shot_teacher.py", "screenshot-teacher-discipline.png"),
+    ("teacher-exam", "shot_teacher.py", "screenshot-teacher-exam.png"),
+    ("teacher-advanced-policy", "shot_teacher.py",
+     "screenshot-teacher-advanced-policy.png"),
+    ("teacher-advanced-server", "shot_teacher.py",
+     "screenshot-teacher-advanced-server.png"),
+    ("teacher-advanced-custom", "shot_teacher.py",
+     "screenshot-teacher-advanced-custom.png"),
+    ("teacher-list", "shot_teacher.py", "screenshot-teacher-list.png"),
     # ---- 9003 学生 ----
     ("student", "shot_student.py", "screenshot-student.png"),
     # ---- 9030 命令/Agent（子页签：9030 命令 → SYSTEM Agent）----
@@ -88,7 +100,8 @@ COMMANDS_PREFIX = "oseasy_toolkit/domain/commands"
 #: 脚本 → 它负责的页面（相对 pages/）：可以写目录名，也可以写单文件（xxx.py）
 GROUP_PAGES = {
     "shot_home.py": ("home",),
-    "shot_pages.py": ("teacher.py", "mmpc9030", "liss8045.py"),
+    "shot_pages.py": ("mmpc9030", "liss8045.py"),
+    "shot_teacher.py": ("teacher.py",),
     "shot_student.py": ("student.py",),
     "shot_agent.py": ("mmpc9030", "remote"),
     "shot_arp.py": ("arp",),

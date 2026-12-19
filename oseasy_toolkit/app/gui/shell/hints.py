@@ -99,13 +99,32 @@ def row_label(widget):
     return best[1] if best else ""
 
 
+def _ancestor_attr(widget, name, depth=6):
+    """沿父链找主题控件挂的提示属性（hint_key / hint_tab）。"""
+    node = widget
+    for _ in range(depth):
+        if node is None:
+            break
+        try:
+            value = getattr(node, name, None)
+        except Exception:        # noqa: BLE001
+            value = None
+        if value:
+            return value
+        node = getattr(node, "master", None)
+    return None
+
+
 def group_text(widget):
-    """最近的 LabelFrame 标题：组内静态标签/文本区的兜底说明靠它。"""
+    """最近的 LabelFrame / 主题卡片标题：组内控件的兜底说明靠它。"""
     node = getattr(widget, "master", None)
     for _ in range(8):
         if node is None:
             break
         try:
+            section = getattr(node, "section_title", None)
+            if section:
+                return str(section)
             if node.winfo_class() == "TLabelframe":
                 return _text_of(node)
         except tk.TclError:
@@ -164,6 +183,10 @@ def describe(app, widget):
         return ""
 
     text = _text_of(widget) if cls in TEXT_CLASSES else ""
+    if text and getattr(widget, "hint_tab", False):
+        hit = tooltips.TABS.get(text)
+        if hit:
+            return hit
     if text:
         hit = page_hints.get(text) or tooltips.COMMON.get(text)
         if hit:
@@ -173,6 +196,13 @@ def describe(app, widget):
             hit = tooltips.GROUPS.get(text)
             if hit:
                 return hit
+    hint_key = _ancestor_attr(widget, "hint_key")
+    if hint_key:
+        hit = (page_hints.get(hint_key) or tooltips.COMMON.get(hint_key)
+               or tooltips.GROUPS.get(hint_key)
+               or tooltips.TABS.get(hint_key))
+        if hit:
+            return hit
     if cls in FIELD_CLASSES:
         label = row_label(widget)
         if label:

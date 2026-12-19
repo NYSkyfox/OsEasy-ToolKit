@@ -581,7 +581,8 @@ def test_theme_widgets_shared():
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     theme = os.path.join(root, "oseasy_toolkit", "app", "gui", "theme")
     for name in ("__init__.py", "palette.py", "header.py", "tiles.py",
-                 "cards.py", "tabs.py"):
+                 "cards.py", "tabs.py", "controls.py", "notebook.py",
+                 "panels.py", "scroll.py", "table.py"):
         assert os.path.isfile(os.path.join(theme, name)), name
 
     def read(*parts):
@@ -589,11 +590,18 @@ def test_theme_widgets_shared():
             return fh.read()
 
     teacher = read(root, "oseasy_toolkit", "app", "gui", "pages", "teacher.py")
-    for token in ("HeaderBar(", "TileRow(", "ThumbCard("):
+    for token in ("HeaderBar(", "TileRow(", "ThumbCard(", "ThemeTabs(",
+                  "ThemeButton(", "ThemeEntry(", "ThemeSelect(",
+                  "ThemeCheckbox(", "SegmentedControl(", "SectionCard(",
+                  "ThemeText(", "ThemedLog(", "SlimScrollbar(", "DataTable("):
         assert token in teacher, "教师页应复用主题控件 %s" % token
     for token in ("class HeaderBar", "class IconTile", "class ThumbCard",
                   "def _draw_thumb_placeholder"):
         assert token not in teacher, "教师页不应再内联自绘控件实现: %s" % token
+    for token in ("ttk.Button", "ttk.Entry", "ttk.Combobox",
+                  "ttk.Checkbutton", "ttk.Radiobutton", "ttk.Notebook",
+                  "ttk.Treeview", "ttk.LabelFrame", "ttk.Scrollbar"):
+        assert token not in teacher, "教师页仍混用原生控件: %s" % token
 
     old = os.path.join(root, "oseasy_toolkit", "app", "gui", "pages",
                        "mmpc9030", "agent", "pagetabs.py")

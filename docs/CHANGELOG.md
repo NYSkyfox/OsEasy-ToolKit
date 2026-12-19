@@ -10,6 +10,19 @@
 
 ## [未发布]
 
+## [1.48.8] - 2026-12-19
+
+### 变更
+- 新增 `app/gui/theme/` 统一主题控件：`controls.py`（`ThemeButton` / `ThemeEntry` / `ThemeSelect` / `ThemeCheckbox` / `SegmentedControl`）、`notebook.py`（`ThemeTabs`）、`panels.py`（`SectionCard` / `ThemeText` / `ThemedLog`）、`scroll.py`（`SlimScrollbar`）与 `table.py`（`DataTable`）；`tiles.py` 的图标按钮改用主题按钮。
+- 伪教师端页面全部改用主题控件：顶部标题栏按钮/输入框/复选框、7 个功能页签与高级设置 3 个内页签、各页表单、底部学生区工具栏与缩略图/列表视图、右侧选中学生与日志面板；页面不再直接使用 ttk 原生交互控件，未接入功能统一为浅灰禁用态并保留悬停说明。
+- 悬停说明引擎支持主题控件的 `hint_key`、`section_title` 与自绘页签文字；`config/tooltips.py` 新增「学生列表」说明。
+- 截图脚本新增 `tools/dev/shot_teacher.py`，覆盖教师端 6 个功能页签、高级设置 3 个内页签与列表视图共 10 张截图；README 5.2 按子页面逐一对应展示。
+- 补充主题目录结构测试（教师页复用主题控件、不得混用 ttk 交互控件），重拍全部截图。
+
+### 验证
+- 已通过：smoke、arch 297/0、undefined 0、selftest、界面冒烟、截图一致（36 张）、win_check、打包 1.48.8。
+- 未验证：Windows 上主题控件与系统 DPI 缩放下的实际观感（本机在 Linux/Xvfb 下截图验证）。
+
 ## [1.48.7] - 2026-12-19
 
 ### 变更
