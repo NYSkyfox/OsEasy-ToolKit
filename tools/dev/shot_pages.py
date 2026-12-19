@@ -43,10 +43,62 @@ def select_command(page, type_name):
                 break
 
 
+def seed_teacher_demo(tab):
+    """给教师页塞 4 台演示学生与缩略图，仅用于截图展示默认缩略图视图。"""
+    import io
+    from PIL import Image, ImageDraw
+
+    def make_jpeg(label, accent):
+        im = Image.new("RGB", (160, 90), (28, 44, 68))
+        d = ImageDraw.Draw(im)
+        d.rectangle((8, 7, 151, 82), fill=(246, 249, 253), outline=(180, 194, 214))
+        d.rectangle((8, 7, 151, 21), fill=accent)
+        d.text((13, 10), label, fill=(255, 255, 255))
+        d.rectangle((16, 30, 92, 72), fill=(226, 234, 244), outline=(190, 201, 218))
+        for idx, w in enumerate((48, 36, 42)):
+            d.rectangle((102, 32 + idx * 12, 102 + w, 36 + idx * 12), fill=(150, 166, 190))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=85)
+        return buf.getvalue()
+
+    class _DemoServer(object):
+        running = True
+        clients = []
+        def send(self, *args, **kwargs):
+            return b""
+        def stop(self):
+            pass
+
+    students = [
+        ("192.168.1.21", "LAB-01", "seat01", "10", "#2b6cb0"),
+        ("192.168.1.22", "LAB-02", "seat02", "11", "#2f855a"),
+        ("192.168.1.23", "LAB-03", "seat03", "12", "#6b46c1"),
+        ("192.168.1.24", "LAB-04", "seat04", "13", "#c05621"),
+    ]
+    old_server = tab.server
+    tab.server = _DemoServer()
+    tab.server.clients = [object() for _ in students]
+    peers = []
+    for ip, pc, user, seat, accent in students:
+        peer = (ip, 50000 + int(seat))
+        peers.append(peer)
+        tab._on_session(peer, True)
+        tab._on_student({
+            "pc": pc, "user": user, "ip": ip, "seat": seat,
+            "mac": "02:00:00:00:00:%02x" % int(seat),
+            "time": "09:0%d:12" % (int(seat) - 9),
+            "raw": "",
+        }, peer)
+        tab._on_thumb(peer, 64, make_jpeg(pc, accent))
+    tab._select_peer(tab._peer_id(peers[1]))
+    tab.server = old_server
+
+
 app = ToolKitApp()
 try:
     # ---- 9003 教师：只拉界面（未启动状态）
     app.nb.select(app.teacher)
+    seed_teacher_demo(app.teacher)
     pump(app, 0.8)
     grab(os.path.join(ROOT, "docs", "screenshot-teacher.png"))
 

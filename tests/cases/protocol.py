@@ -47,8 +47,14 @@ def test_9003_loopback():
     from oseasy_toolkit.core import protocol as P
     from oseasy_toolkit.features.proto9003 import student as S
     from oseasy_toolkit.features.proto9003 import teacher as T
+    import tempfile
+    jpeg = b"\xff\xd8" + b"tiny-jpeg-fixture" + b"\xff\xd9"
+    fd, jpeg_path = tempfile.mkstemp(suffix=".jpg")
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(jpeg)
     events = {"in": [], "out": []}
     students = []
+    thumbs = []
     srv = T.TeacherServer(
         T.TeacherOptions(listen="127.0.0.1:0", handshake=True, handshake_gap=0.0,
                          policy="clear", heartbeat=0, teacher_ip="127.0.0.1"),
@@ -61,12 +67,14 @@ def test_9003_loopback():
                          policy="clear", heartbeat=0, teacher_ip="127.0.0.1"),
         on_frame=lambda d, c, f1, f2, f3, p, note="": events[d].append(c),
         on_student=lambda info, peer: students.append(info),
+        on_thumb=lambda peer, f1, payload: thumbs.append((peer, f1, payload)),
         on_log=lambda *_a, **_k: None)
     srv.start()
     try:
         cli = S.StudentClient(S.StudentOptions(
             server="127.0.0.1:19003", ip="127.0.0.1", user="tester", pc="LAB",
-            mac="02:00:00:00:00:01", heartbeat=0, allow_exec=False),
+            mac="02:00:00:00:00:01", heartbeat=0, allow_exec=False,
+            jpeg_path=jpeg_path),
             on_log=lambda *_a, **_k: None)
         cli.start()
         deadline = time.time() + 8
@@ -85,6 +93,14 @@ def test_9003_loopback():
         while time.time() < deadline and 0x58 not in events["in"]:
             time.sleep(0.05)
         assert 0x58 in events["in"], events
+        # 缩略图请求 0x59 -> 学生回 0x2B -> 教师端 on_thumb 回调带 peer 与 JPEG
+        srv.send(0x59, 64, 0, None, b"")
+        deadline = time.time() + 4
+        while time.time() < deadline and not thumbs:
+            time.sleep(0.05)
+        assert thumbs, "教师端未收到缩略图 0x2B"
+        assert thumbs[0][1] == 64 and thumbs[0][2].startswith(b"\xff\xd8"), thumbs[0][:2]
+        assert thumbs[0][2] == jpeg
         cli.stop()
         # R6：学生断开后服务端必须释放连接与线程，clients 不能只增不减
         def _sessions():
@@ -97,6 +113,10 @@ def test_9003_loopback():
         assert not _sessions(), "会话线程未退出"
     finally:
         srv.stop()
+        try:
+            os.unlink(jpeg_path)
+        except OSError:
+            pass
 
 
 def test_teacher_policy_and_commands():

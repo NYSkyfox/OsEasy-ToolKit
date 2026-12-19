@@ -29,7 +29,7 @@ def run(app):
     assert app.nb.tab(2, "text") == "伪教师端", app.nb.tab(2, "text")
     assert [tab.nb.tab(i, "text") for i in range(7)] == [
         "常用功能", "广播教学", "课堂互动", "辅助教学", "课堂纪律",
-        "学生考核", "行为管控 / 高级"]
+        "学生考核", "高级设置"]
     assert [tab.inner_nb.tab(i, "text") for i in range(3)] == [
         "行为管控", "服务端参数", "自定义帧"]
     tab.v_listen.set("127.0.0.1:19004")
@@ -39,9 +39,14 @@ def run(app):
     tab.start()
     assert tab.server and tab.server.running, "teacher did not start"
 
+    jpeg = b"\xff\xd8" + b"tiny-jpeg-fixture" + b"\xff\xd9"
+    fd, jpeg_path = tempfile.mkstemp(suffix=".jpg")
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(jpeg)
     cli = S.StudentClient(S.StudentOptions(
         server="127.0.0.1:19004", ip="127.0.0.1", user="gui", pc="LAB2",
-        mac="02:00:00:00:00:02", heartbeat=0), on_log=lambda *_a, **_k: None)
+        mac="02:00:00:00:00:02", heartbeat=0, jpeg_path=jpeg_path),
+        on_log=lambda *_a, **_k: None)
     cli.start()
     for _ in range(100):
         pump(app, 0.05)
@@ -66,6 +71,19 @@ def run(app):
     assert "已连接 1 台学生" in tab.lbl_student_state.cget("text")
     assert "gui" in tab.lbl_student_detail.cget("text")
     assert "02:00:00:00:00:02" in tab.lbl_student_detail.cget("text")
+
+    # 默认视图是缩略图卡片；学生登录后自动请求一张缩略图并归档到卡片
+    assert tab.v_view.get() == "thumb" and tab._view == "thumb"
+    assert _row in tab._cards, tab._cards.keys()
+    assert tab._cards[_row]["title"].cget("text") == "LAB2"
+    assert "在线" in tab._cards[_row]["state"].cget("text")
+    assert pump_until(app, lambda: tab._students.get(_row, {}).get("thumb") == jpeg)
+    tab.v_view.set("list")
+    tab._apply_view()
+    assert tab._view == "list"
+    tab.v_view.set("thumb")
+    tab._apply_view()
+    assert tab._view == "thumb"
 
     before = cli.seen.get(0x18, 0)
     tab.send_quick()          # 默认快捷命令：启用功能 0x18
@@ -92,7 +110,7 @@ def run(app):
     # 多学生：同时连接第二台，列表增加一行；广播命令两台都收到，断开后移除
     cli2 = S.StudentClient(S.StudentOptions(
         server="127.0.0.1:19004", ip="127.0.0.1", user="gui2", pc="LAB3",
-        mac="02:00:00:00:00:03", seat=11, heartbeat=0),
+        mac="02:00:00:00:00:03", seat=11, heartbeat=0, jpeg_path=jpeg_path),
         on_log=lambda *_a, **_k: None)
     cli2.start()
     try:
@@ -102,6 +120,7 @@ def run(app):
         assert "已连接 2 台学生" in tab.lbl_student_state.cget("text")
         _vals2 = tab.stu_tree.item(_student_row("LAB3"), "values")
         assert _vals2[0] == "LAB3" and _vals2[2] == "11" and _vals2[3] == "在线", _vals2
+        assert len(tab._cards) == 2
         before2 = cli2.seen.get(0x5C, 0)
         assert tab.send_identity_request()
         assert pump_until(app, lambda: cli2.seen.get(0x5C, 0) > before2)
@@ -110,11 +129,18 @@ def run(app):
     assert pump_until(app, lambda: _student_row("LAB3") is None)
     assert len(tab.stu_tree.get_children()) == 1
     assert "已连接 1 台学生" in tab.lbl_student_state.cget("text")
+    assert len(tab._cards) == 1
 
     cli.stop()
     tab.stop()
     pump(app, 0.2)
     assert not tab.stu_tree.get_children(), tab.stu_tree.get_children()
+    assert not tab._cards, tab._cards
+    assert "等待学生连接" in tab.lbl_student_state.cget("text")
+    try:
+        os.unlink(jpeg_path)
+    except OSError:
+        pass
 
     # 补丁页：勾选/详情/筛选/内存表/备份页
     app.patch.v_dir.set(SAMPLE)

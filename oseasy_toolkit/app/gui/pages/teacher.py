@@ -1,7 +1,14 @@
 # -*- coding: utf-8 -*-
-"""伪教师端页：9003 教师服务端 + 面向业务的常用功能/行为管控/高级自定义帧。"""
+"""伪教师端页：仿官方教师端布局（顶部功能区 + 底部学生缩略图/列表 + 右侧日志）。
+
+布局参考官方 MainInterface.xml：顶部是功能页签与图标按钮，底部是「已连接的学生机」
+区域，默认用缩略图卡片网格展示，可切换为列表；右侧保留选中学生详情与运行日志。
+"""
 from __future__ import annotations
 
+import base64
+import io
+import time
 import tkinter as tk
 from tkinter import ttk
 
@@ -10,9 +17,62 @@ from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.core import protocol as P
 from oseasy_toolkit.features.proto9003 import teacher as T
 from oseasy_toolkit.features.proto9003 import policy as POL
-from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.app.gui.common.widgets import LogPanel, font_family, labeled_entry
 
 POLICY_CHOICES = {"不发送": "none", "解除行为管控": "clear", "默认策略": "default"}
+
+# ---- 仿官方教师端配色 ----------------------------------------------------
+C_DEEP = "#174a8b"
+C_DARK = "#103a70"
+C_MID = "#2562a8"
+C_LIGHT = "#eaf1fb"
+C_PANEL = "#e5ecf6"
+C_CARD = "#ffffff"
+C_BORDER = "#c4d4ea"
+C_SELECT = "#fb712d"
+C_TEXT = "#1f2d3d"
+C_MUTED = "#6b7c93"
+C_ONLINE = "#1e8e46"
+C_WARN = "#b7791f"
+
+#: 学生缩略图卡片的固定尺寸（卡片 / 预览区）
+CARD_W = 210
+CARD_H = 176
+IMG_W = 190
+IMG_H = 106
+
+
+def _decode_image(payload, width, height, master):
+    """把学生回传的 JPEG 转成 Tk 可显示的 PhotoImage；缺少 Pillow 时返回 None。
+
+    Pillow 的 ImageTk 不是所有发行版都装（Linux 常见只有 PIL 本体），所以这里用
+    PIL 解码/缩放后转成 PPM 字节，再交给 Tk 8.6 的 PhotoImage 显示。
+    """
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(payload))
+        im.load()
+        im = im.convert("RGB")
+        try:
+            im.thumbnail((width, height), getattr(Image, "LANCZOS", Image.BICUBIC))
+        except Exception:
+            im.thumbnail((width, height))
+        if im.width < width // 2 and im.height < height // 2:
+            # 64×64 缩略图在 190×106 预览区里太小，等比放大到能看清
+            scale = min(width / im.width, height / im.height, 2.0)
+            if scale > 1.0:
+                im = im.resize((max(1, int(im.width * scale)),
+                                max(1, int(im.height * scale))), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, "PPM")
+        return tk.PhotoImage(data=buf.getvalue(), master=master)
+    except Exception:
+        pass
+    try:
+        return tk.PhotoImage(data=base64.b64encode(payload).decode("ascii"),
+                             master=master)
+    except Exception:
+        return None
 
 
 def _num(var, cast, default, name):
@@ -49,6 +109,16 @@ class TeacherTab(ttk.Frame):
 
     # ================================================================ 构建
     def _build(self):
+        self._family = font_family(self) or "TkDefaultFont"
+        self._selected = set()
+        self._selected_peer = None
+        self._cards = {}
+        self._card_order = []
+        self._view = "thumb"
+        self._class_start = None
+        self._clock_job = None
+        self._right_visible = True
+        self._thumb_width = 900
         self.v_listen = tk.StringVar(value="0.0.0.0:9003")
         self.v_tip = tk.StringVar(value=P.local_ip())
         self.v_sip = tk.StringVar(value="0.0.0.0")
@@ -85,224 +155,283 @@ class TeacherTab(ttk.Frame):
         self.v_mode = tk.StringVar(value="utf16")
         self.v_payload = tk.StringVar(value="")
         self.v_cmd = tk.StringVar(value=Q.QUICK_COMMANDS[0][1])
+        self.v_view = tk.StringVar(value="thumb")
+        self.v_all = tk.BooleanVar(value=False)
 
-        self.columnconfigure(1, weight=1)
-        self.columnconfigure(2, weight=2)
-        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(2, weight=1)
+        self._build_header()
+        self._build_functions()
+        self._build_students()
+        self._apply_view()
 
-        left = ttk.Frame(self)
-        left.grid(row=0, column=0, sticky="nsw", padx=(0, 6))
-        srv = ttk.LabelFrame(left, text="连接与监听", padding=8)
-        srv.pack(fill="x")
-        labeled_entry(srv, "监听地址", self.v_listen, width=18, row=0)
-        labeled_entry(srv, "教师 IP", self.v_tip, width=18, row=1)
-        ttk.Checkbutton(srv, text="连接后自动握手", variable=self.v_hs).grid(
-            row=2, column=0, columnspan=2, sticky="w", pady=(4, 2))
-        btns = ttk.Frame(srv)
-        btns.grid(row=3, column=0, columnspan=2, sticky="we", pady=(4, 0))
-        ttk.Button(btns, text="启动", command=self.start).pack(side="left")
-        ttk.Button(btns, text="停止", command=self.stop).pack(side="left", padx=(4, 0))
-        self.lbl_state = ttk.Label(srv, text="未启动", foreground="#666666")
-        self.lbl_state.grid(row=4, column=0, columnspan=2, sticky="w", pady=(6, 0))
+    def _build_header(self):
+        """顶部深蓝标题栏：左侧标题，右侧监听地址 / 教师 IP / 启动停止。"""
+        h = tk.Frame(self, bg=C_DEEP, height=44)
+        h.grid(row=0, column=0, sticky="we")
+        h.grid_propagate(False)
+        h.pack_propagate(False)
+        f = self._family
+        tk.Label(h, text="伪教师端", bg=C_DEEP, fg="#ffffff",
+                 font=(f, 13, "bold")).pack(side="left", padx=(12, 8))
+        tk.Label(h, text="Os-Easy 9003 教师端 · 课堂控制台", bg=C_DEEP,
+                 fg="#b9d2f2", font=(f, 9)).pack(side="left")
+        self.lbl_state = tk.Label(h, text="未启动", bg=C_DEEP, fg="#c8d8ef",
+                                  font=(f, 9))
+        self.lbl_state.pack(side="right", padx=(6, 12))
+        ttk.Button(h, text="停止", command=self.stop, width=5).pack(
+            side="right", padx=2, pady=7)
+        ttk.Button(h, text="启动", command=self.start, width=5).pack(
+            side="right", padx=2, pady=7)
+        ttk.Checkbutton(h, text="连接后自动握手", variable=self.v_hs).pack(
+            side="right", padx=(6, 8), pady=7)
+        lbl_ip = tk.Label(h, text="教师 IP", bg=C_DEEP, fg="#dbe9fb",
+                          font=(f, 9))
+        e_ip = ttk.Entry(h, textvariable=self.v_tip, width=14)
+        e_ip.pack(side="right", padx=(2, 8), pady=9)
+        lbl_ip.pack(side="right", padx=(8, 2), pady=9)
+        lbl_listen = tk.Label(h, text="监听", bg=C_DEEP, fg="#dbe9fb",
+                              font=(f, 9))
+        e_listen = ttk.Entry(h, textvariable=self.v_listen, width=15)
+        e_listen.pack(side="right", padx=2, pady=9)
+        lbl_listen.pack(side="right", padx=(8, 2), pady=9)
 
-        stu = ttk.LabelFrame(left, text="在线学生", padding=8)
-        stu.pack(fill="both", expand=True, pady=(8, 0))
-        self.lbl_student_state = ttk.Label(stu, text="等待学生连接",
-                                           foreground="#666666")
-        self.lbl_student_state.pack(anchor="w", pady=(0, 4))
-        self.stu_tree = ttk.Treeview(
-            stu, columns=("pc", "ip", "seat", "state"), show="headings", height=5)
-        for col, title, width in (("pc", "主机名", 78), ("ip", "IP", 88),
-                                  ("seat", "座位", 36), ("state", "状态", 44)):
-            self.stu_tree.heading(col, text=title)
-            self.stu_tree.column(col, width=width, anchor="w", stretch=False)
-        self.stu_tree.pack(fill="both", expand=True)
-        self.stu_tree.bind("<<TreeviewSelect>>", lambda _e: self._show_student_detail())
-        self.lbl_student_detail = ttk.Label(
-            stu, text="用户：-  MAC：-\n登录时间：-", foreground="#666666",
-            wraplength=230, justify="left")
-        self.lbl_student_detail.pack(anchor="w", pady=(4, 0))
-        ttk.Label(stu, text="操作会发送给全部已连接学生。",
-                  foreground="#666666").pack(anchor="w", pady=(4, 0))
-
-        center = ttk.Notebook(self)
-        center.grid(row=0, column=1, sticky="nsew", padx=(0, 6))
-        self.nb = center
-        common = ttk.Frame(center, padding=8)
-        broadcast = ttk.Frame(center, padding=8)
-        interact = ttk.Frame(center, padding=8)
-        assist = ttk.Frame(center, padding=8)
-        discipline = ttk.Frame(center, padding=8)
-        exam = ttk.Frame(center, padding=8)
-        advanced = ttk.Frame(center, padding=8)
-        center.add(common, text="常用功能")
-        center.add(broadcast, text="广播教学")
-        center.add(interact, text="课堂互动")
-        center.add(assist, text="辅助教学")
-        center.add(discipline, text="课堂纪律")
-        center.add(exam, text="学生考核")
-        center.add(advanced, text="行为管控 / 高级")
+    def _build_functions(self):
+        """顶部功能区：6 个官方页签 + 高级设置，图标式按钮 + 表单。"""
+        self.func_area = tk.Frame(self, bg=C_DEEP, height=168)
+        self.func_area.grid(row=1, column=0, sticky="we")
+        self.func_area.grid_propagate(False)
+        self.func_area.pack_propagate(False)
+        style = ttk.Style(self)
+        self._style = style
+        try:
+            style.configure("Teacher.TNotebook", background=C_DEEP,
+                            borderwidth=0, tabmargins=(6, 4, 0, 0))
+            style.configure("Teacher.TNotebook.Tab", padding=(14, 5),
+                            background=C_MID, foreground="#dce9fb")
+            style.map("Teacher.TNotebook.Tab",
+                      background=[("selected", C_LIGHT), ("active", "#2e6fbd")],
+                      foreground=[("selected", C_DARK), ("active", "#ffffff")])
+            style.configure("Segment.TRadiobutton", padding=(8, 2))
+            style.map("Segment.TRadiobutton",
+                      background=[("selected", C_SELECT)],
+                      foreground=[("selected", "#ffffff")])
+            style.configure("Tile.TButton", padding=(6, 2))
+        except tk.TclError:
+            pass
+        self.nb = ttk.Notebook(self.func_area, style="Teacher.TNotebook")
+        self.nb.pack(fill="both", expand=True, padx=6, pady=(2, 6))
+        common = tk.Frame(self.nb, bg=C_LIGHT)
+        broadcast = tk.Frame(self.nb, bg=C_LIGHT)
+        interact = tk.Frame(self.nb, bg=C_LIGHT)
+        assist = tk.Frame(self.nb, bg=C_LIGHT)
+        discipline = tk.Frame(self.nb, bg=C_LIGHT)
+        exam = tk.Frame(self.nb, bg=C_LIGHT)
+        advanced = tk.Frame(self.nb, bg=C_LIGHT)
+        self.nb.add(common, text="常用功能")
+        self.nb.add(broadcast, text="广播教学")
+        self.nb.add(interact, text="课堂互动")
+        self.nb.add(assist, text="辅助教学")
+        self.nb.add(discipline, text="课堂纪律")
+        self.nb.add(exam, text="学生考核")
+        self.nb.add(advanced, text="高级设置")
         self._advanced_tab = advanced
+        self.nb.bind("<<NotebookTabChanged>>", self._on_tab_changed)
+        self._tab_common(common)
+        self._tab_broadcast(broadcast)
+        self._tab_interact(interact)
+        self._tab_assist(assist)
+        self._tab_discipline(discipline)
+        self._tab_exam(exam)
+        self._tab_advanced(advanced)
 
-        # ---- 1. 常用功能 ----
-        conn = ttk.LabelFrame(common, text="会话控制", padding=8)
-        conn.pack(fill="x")
-        for col in range(4):
-            conn.columnconfigure(col, weight=1)
-        conn_btns = (("发送握手", self.send_handshake),
-                     ("请求学生身份", self.send_identity_request),
-                     ("开启功能", self.send_enable),
-                     ("发送会话配置", self.send_config))
-        for idx, (text, cb) in enumerate(conn_btns):
-            ttk.Button(conn, text=text, command=cb).grid(
-                row=0, column=idx, sticky="we", padx=2, pady=2)
+    def _tile_row(self, parent, items, padx=8):
+        """一行官方风格的图标按钮：彩色字牌 + 文本按钮；cmd 为 None 时置灰。"""
+        row = tk.Frame(parent, bg=C_LIGHT)
+        row.pack(fill="x", padx=padx, pady=(4, 1))
+        for glyph, label, cmd, color in items:
+            enabled = cmd is not None
+            tile = tk.Frame(row, bg=C_CARD, highlightbackground=C_BORDER,
+                            highlightthickness=1)
+            tile.pack(side="left", padx=3, pady=1)
+            badge = tk.Label(tile, text=glyph, width=2, height=1,
+                             bg=(color if enabled else "#b7c4d6"), fg="#ffffff",
+                             font=(self._family, 11, "bold"))
+            badge.pack(side="top", pady=(4, 0))
+            btn = ttk.Button(tile, text=label, width=10, style="Tile.TButton",
+                             command=cmd, state=("normal" if enabled else "disabled"))
+            btn.pack(side="top", padx=4, pady=(2, 4))
+            if enabled:
+                tile.configure(cursor="hand2")
+                badge.configure(cursor="hand2")
+                tile.bind("<Button-1>", lambda _e, c=cmd: c())
+                badge.bind("<Button-1>", lambda _e, c=cmd: c())
+        return row
 
-        mon = ttk.LabelFrame(common, text="屏幕与监控", padding=8)
-        mon.pack(fill="x", pady=(8, 0))
-        ttk.Button(mon, text="请求缩略图", command=self.send_thumbnail).pack(
-            side="left", padx=2, pady=2)
-        ttk.Label(mon, text="请求学生回传 64×64 桌面缩略图（cmd 0x59）",
-                  foreground="#666666").pack(side="left", padx=(8, 0))
+    def _form_label(self, parent, text):
+        tk.Label(parent, text=text, bg=C_LIGHT, fg=C_TEXT,
+                 font=(self._family, 9)).pack(side="left", padx=(0, 4))
 
-        msg = ttk.LabelFrame(common, text="消息与命令", padding=8)
-        msg.pack(fill="x", pady=(8, 0))
-        msg.columnconfigure(1, weight=1)
-        ttk.Label(msg, text="文本消息").grid(row=0, column=0, sticky="w", pady=2)
-        ttk.Entry(msg, textvariable=self.v_text).grid(row=0, column=1, sticky="we",
-                                                     padx=(0, 6), pady=2)
-        ttk.Button(msg, text="发送消息", command=self.send_text).grid(
-            row=0, column=2, pady=2)
-        ttk.Label(msg, text="目录查询").grid(row=1, column=0, sticky="w", pady=2)
-        ttk.Entry(msg, textvariable=self.v_path).grid(row=1, column=1, sticky="we",
-                                                     padx=(0, 6), pady=2)
-        ttk.Button(msg, text="查询目录", command=self.send_path_query).grid(
-            row=1, column=2, pady=2)
-        ttk.Label(common, text="灰色按钮为官方教师端界面中存在、当前伪教师端尚未接入的功能。",
-                  foreground="#666666").pack(anchor="w", pady=(10, 0))
+    def _tab_common(self, parent):
+        self._tile_row(parent, [
+            ("会", "发送握手", self.send_handshake, "#2b6cb0"),
+            ("身", "请求学生身份", self.send_identity_request, "#2f855a"),
+            ("启", "开启功能", self.send_enable, "#2c7a7b"),
+            ("配", "发送会话配置", self.send_config, "#6b46c1"),
+            ("图", "请求缩略图", self.send_thumbnail, "#dd6b20"),
+            ("控", "行为管控", self._open_behavior, "#c53030"),
+        ])
+        form = tk.Frame(parent, bg=C_LIGHT)
+        form.pack(fill="x", padx=12, pady=(4, 0))
+        self._form_label(form, "文本消息")
+        ttk.Entry(form, textvariable=self.v_text, width=26).pack(side="left", padx=(0, 4))
+        ttk.Button(form, text="发送消息", command=self.send_text).pack(side="left", padx=(0, 14))
+        self._form_label(form, "目录查询")
+        ttk.Entry(form, textvariable=self.v_path, width=26).pack(side="left", padx=(0, 4))
+        ttk.Button(form, text="查询目录", command=self.send_path_query).pack(side="left")
+        tk.Label(form, text="操作会广播给全部已连接学生", bg=C_LIGHT, fg=C_MUTED,
+                 font=(self._family, 8)).pack(side="right")
 
-        # ---- 2. 广播教学 ----
-        bf = ttk.LabelFrame(broadcast, text="广播教学", padding=8)
-        bf.pack(fill="x")
-        self._official_buttons(bf, ("屏幕广播", "区域广播", "影音广播",
-                                    "视频直播", "学生演示", "遥控转播"), 3)
-        ttk.Label(broadcast, text="官方广播教学功能；当前伪教师端已接入 9003 控制面，广播数据面尚未接入。",
-                  foreground="#666666", wraplength=560, justify="left").pack(
-            anchor="w", pady=(8, 0))
+    def _tab_broadcast(self, parent):
+        self._tile_row(parent, [
+            ("屏", "屏幕广播", None, "#2b6cb0"),
+            ("域", "区域广播", None, "#2b6cb0"),
+            ("影", "影音广播", None, "#2b6cb0"),
+            ("播", "视频直播", None, "#2b6cb0"),
+            ("演", "学生演示", None, "#2b6cb0"),
+            ("转", "遥控转播", None, "#2b6cb0"),
+        ])
+        tk.Label(parent, text="官方广播教学功能；当前伪教师端已接入 9003 控制面，广播数据面尚未接入。",
+                 bg=C_LIGHT, fg=C_MUTED, font=(self._family, 9)).pack(
+            anchor="w", padx=12, pady=(6, 0))
 
-        # ---- 3. 课堂互动 ----
-        itf = ttk.LabelFrame(interact, text="课堂互动", padding=8)
-        itf.pack(fill="x")
-        self._official_buttons(itf, ("遥控监看", "击鼓传花", "分组教学",
-                                     "电子抢答", "联机讨论", "音乐播放"), 3)
-        ttk.Label(interact, text="官方课堂互动功能；当前版本尚未接入这些互动协议。",
-                  foreground="#666666").pack(anchor="w", pady=(8, 0))
+    def _tab_interact(self, parent):
+        self._tile_row(parent, [
+            ("看", "遥控监看", None, "#2f855a"),
+            ("花", "击鼓传花", None, "#2f855a"),
+            ("组", "分组教学", None, "#2f855a"),
+            ("答", "电子抢答", None, "#2f855a"),
+            ("论", "联机讨论", None, "#2f855a"),
+            ("乐", "音乐播放", None, "#2f855a"),
+        ])
+        tk.Label(parent, text="官方课堂互动功能；当前版本尚未接入这些互动协议。",
+                 bg=C_LIGHT, fg=C_MUTED, font=(self._family, 9)).pack(
+            anchor="w", padx=12, pady=(6, 0))
 
-        # ---- 4. 辅助教学 ----
-        af = ttk.LabelFrame(assist, text="辅助教学", padding=8)
-        af.pack(fill="x")
-        self._official_buttons(af, ("电子点名", "下发作业", "收取作业",
-                                    "屏幕录制", "屏幕回放", "电子白板",
-                                    "远程开机", "远程重启", "远程关机",
-                                    "一键关服务器", "课堂作业"), 4)
-        remote = ttk.LabelFrame(assist, text="远程命令", padding=8)
-        remote.pack(fill="x", pady=(8, 0))
-        labeled_entry(remote, "命令路径", self.v_cmd_path, width=28, row=0)
-        labeled_entry(remote, "命令参数", self.v_para, width=28, row=1)
-        ttk.Button(remote, text="执行命令", command=self.send_command).grid(
-            row=2, column=0, columnspan=2, sticky="we", pady=(4, 0))
+    def _tab_assist(self, parent):
+        self._tile_row(parent, [
+            ("点", "电子点名", None, "#6b46c1"),
+            ("发", "下发作业", None, "#6b46c1"),
+            ("收", "收取作业", None, "#6b46c1"),
+            ("令", "远程命令", self._focus_remote, "#2b6cb0"),
+            ("录", "屏幕录制", None, "#6b46c1"),
+            ("放", "屏幕回放", None, "#6b46c1"),
+            ("板", "电子白板", None, "#6b46c1"),
+            ("开", "远程开机", None, "#6b46c1"),
+            ("重", "远程重启", None, "#6b46c1"),
+            ("关", "远程关机", None, "#6b46c1"),
+            ("服", "一键关服务器", None, "#6b46c1"),
+            ("业", "课堂作业", None, "#6b46c1"),
+        ])
+        form = tk.Frame(parent, bg=C_LIGHT)
+        form.pack(fill="x", padx=12, pady=(4, 0))
+        self._form_label(form, "命令路径")
+        self.e_cmd_path = ttk.Entry(form, textvariable=self.v_cmd_path, width=28)
+        self.e_cmd_path.pack(side="left", padx=(0, 8))
+        self._form_label(form, "命令参数")
+        self.e_para = ttk.Entry(form, textvariable=self.v_para, width=28)
+        self.e_para.pack(side="left", padx=(0, 8))
+        ttk.Button(form, text="执行命令", command=self.send_command).pack(side="left")
 
-        # ---- 5. 课堂纪律 ----
-        df = ttk.LabelFrame(discipline, text="课堂纪律", padding=8)
-        df.pack(fill="x")
-        for col in range(4):
-            df.columnconfigure(col, weight=1)
-        ttk.Button(df, text="黑屏肃静", command=lambda: self.send_black(True)).grid(
-            row=0, column=0, sticky="we", padx=2, pady=2)
-        ttk.Button(df, text="行为管控", command=self._open_behavior).grid(
-            row=0, column=1, sticky="we", padx=2, pady=2)
-        for idx, text in enumerate(("固定位置上机", "班级座位管理")):
-            b = ttk.Button(df, text=text, state="disabled")
-            b.grid(row=0, column=2 + idx, sticky="we", padx=2, pady=2)
-        ttk.Button(df, text="解除黑屏", command=lambda: self.send_black(False)).grid(
-            row=1, column=0, sticky="we", padx=2, pady=2)
-        ttk.Button(df, text="锁定键盘", command=lambda: self.send_keyboard(True)).grid(
-            row=1, column=1, sticky="we", padx=2, pady=2)
-        ttk.Button(df, text="解锁键盘", command=lambda: self.send_keyboard(False)).grid(
-            row=1, column=2, sticky="we", padx=2, pady=2)
-        labeled_entry(df, "黑屏提示语", self.v_black_text, width=24, row=2)
-        ttk.Label(discipline, text="行为管控配置在「行为管控 / 高级」页签；固定位置上机与座位管理尚未接入。",
-                  foreground="#666666", wraplength=560, justify="left").pack(
-            anchor="w", pady=(8, 0))
+    def _focus_remote(self):
+        try:
+            self.e_cmd_path.focus_set()
+        except Exception:
+            pass
 
-        # ---- 6. 学生考核 ----
-        ef = ttk.LabelFrame(exam, text="学生考核", padding=8)
-        ef.pack(fill="x")
-        for col in range(4):
-            ef.columnconfigure(col, weight=1)
-        exam_items = (("试题编辑", None), ("在线考试", None), ("电子抢答", None),
-                      ("下发试卷", None), ("收取试卷", self.send_exam_end),
-                      ("试卷查询", None), ("试题工具下载", None))
-        for idx, (text, cb) in enumerate(exam_items):
-            if cb is None:
-                b = ttk.Button(ef, text=text, state="disabled")
-            else:
-                b = ttk.Button(ef, text=text, command=cb)
-            b.grid(row=idx // 4, column=idx % 4, sticky="we", padx=2, pady=2)
-        ttk.Label(exam, text="「收取试卷」使用 cmd 0x35 结束考试；其余考核功能尚未接入。",
-                  foreground="#666666").pack(anchor="w", pady=(8, 0))
+    def _tab_discipline(self, parent):
+        self._tile_row(parent, [
+            ("屏", "黑屏肃静", lambda: self.send_black(True), "#c53030"),
+            ("解", "解除黑屏", lambda: self.send_black(False), "#2f855a"),
+            ("锁", "锁定键盘", lambda: self.send_keyboard(True), "#b7791f"),
+            ("开", "解锁键盘", lambda: self.send_keyboard(False), "#2b6cb0"),
+            ("控", "行为管控", self._open_behavior, "#6b46c1"),
+            ("位", "固定位置上机", None, "#c53030"),
+            ("座", "班级座位管理", None, "#c53030"),
+        ])
+        form = tk.Frame(parent, bg=C_LIGHT)
+        form.pack(fill="x", padx=12, pady=(4, 0))
+        self._form_label(form, "黑屏提示语")
+        ttk.Entry(form, textvariable=self.v_black_text, width=26).pack(side="left")
+        tk.Label(form, text="固定位置上机与班级座位管理尚未接入；行为管控在「高级设置」页配置。",
+                 bg=C_LIGHT, fg=C_MUTED, font=(self._family, 8)).pack(side="left", padx=(12, 0))
 
-        # ---- 7. 行为管控 / 高级（嵌套页签） ----
-        inner = ttk.Notebook(advanced)
-        inner.pack(fill="both", expand=True)
+    def _tab_exam(self, parent):
+        self._tile_row(parent, [
+            ("编", "试题编辑", None, "#2c7a7b"),
+            ("考", "在线考试", None, "#2c7a7b"),
+            ("答", "电子抢答", None, "#2c7a7b"),
+            ("发", "下发试卷", None, "#2c7a7b"),
+            ("收", "收取试卷", self.send_exam_end, "#c53030"),
+            ("查", "试卷查询", None, "#2c7a7b"),
+            ("具", "试题工具下载", None, "#2c7a7b"),
+        ])
+        tk.Label(parent, text="「收取试卷」使用 cmd 0x35 结束考试；其余考核功能尚未接入。",
+                 bg=C_LIGHT, fg=C_MUTED, font=(self._family, 9)).pack(
+            anchor="w", padx=12, pady=(6, 0))
+
+    def _tab_advanced(self, parent):
+        inner = ttk.Notebook(parent)
+        inner.pack(fill="both", expand=True, padx=4, pady=2)
         self.inner_nb = inner
-        pol_tab = ttk.Frame(inner, padding=8)
-        srv_tab = ttk.Frame(inner, padding=8)
-        cust_tab = ttk.Frame(inner, padding=8)
+        pol_tab = ttk.Frame(inner, padding=4)
+        srv_tab = ttk.Frame(inner, padding=4)
+        cust_tab = ttk.Frame(inner, padding=4)
         inner.add(pol_tab, text="行为管控")
         inner.add(srv_tab, text="服务端参数")
         inner.add(cust_tab, text="自定义帧")
 
-        pol = ttk.LabelFrame(pol_tab, text="行为管控策略", padding=8)
+        pol = ttk.LabelFrame(pol_tab, text="行为管控策略", padding=4)
         pol.pack(fill="both", expand=True)
         pol.columnconfigure(1, weight=1)
         pol.rowconfigure(5, weight=1)
-        ttk.Label(pol, text="常用方案").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Label(pol, text="常用方案").grid(row=0, column=0, sticky="w", pady=1)
         self.cb_preset = ttk.Combobox(pol, textvariable=self.v_preset,
                                       values=list(POL.PRESETS), state="readonly",
                                       width=20)
-        self.cb_preset.grid(row=0, column=1, sticky="w", pady=2)
+        self.cb_preset.grid(row=0, column=1, sticky="w", pady=1)
         self.cb_preset.bind("<<ComboboxSelected>>", lambda _e: self._apply_preset())
         ttk.Button(pol, text="重置", command=self._reset_policy).grid(
-            row=0, column=3, sticky="e", pady=2)
-        ttk.Label(pol, text="网络管控").grid(row=1, column=0, sticky="w", pady=2)
+            row=0, column=3, sticky="e", pady=1)
+        ttk.Label(pol, text="网络管控").grid(row=1, column=0, sticky="w", pady=1)
         ttk.Combobox(pol, textvariable=self.v_net, values=list(POL.NET_MODES),
-                     state="readonly", width=18).grid(row=1, column=1, sticky="w", pady=2)
-        ttk.Label(pol, text="程序管控").grid(row=2, column=0, sticky="w", pady=2)
+                     state="readonly", width=18).grid(row=1, column=1, sticky="w", pady=1)
+        ttk.Label(pol, text="程序管控").grid(row=2, column=0, sticky="w", pady=1)
         ttk.Combobox(pol, textvariable=self.v_app_mode, values=list(POL.APP_MODES),
-                     state="readonly", width=14).grid(row=2, column=1, sticky="w", pady=2)
-        ttk.Label(pol, text="程序动作").grid(row=2, column=2, sticky="w", padx=(8, 4), pady=2)
+                     state="readonly", width=14).grid(row=2, column=1, sticky="w", pady=1)
+        ttk.Label(pol, text="程序动作").grid(row=2, column=2, sticky="w", padx=(8, 4), pady=1)
         ttk.Combobox(pol, textvariable=self.v_app_act, values=list(POL.APP_ACTIONS),
-                     state="readonly", width=10).grid(row=2, column=3, sticky="w", pady=2)
-        ttk.Label(pol, text="USB 管控").grid(row=3, column=0, sticky="w", pady=2)
+                     state="readonly", width=10).grid(row=2, column=3, sticky="w", pady=1)
+        ttk.Label(pol, text="USB 管控").grid(row=3, column=0, sticky="w", pady=1)
         ttk.Combobox(pol, textvariable=self.v_usb, values=list(POL.USB_MODES),
-                     state="readonly", width=14).grid(row=3, column=1, sticky="w", pady=2)
-        ttk.Label(pol, text="外设开关").grid(row=3, column=2, sticky="w", padx=(8, 4), pady=2)
+                     state="readonly", width=14).grid(row=3, column=1, sticky="w", pady=1)
+        ttk.Label(pol, text="外设开关").grid(row=3, column=2, sticky="w", padx=(8, 4), pady=1)
         ttk.Combobox(pol, textvariable=self.v_fbd, values=list(POL.FBD_MODES),
-                     state="readonly", width=10).grid(row=3, column=3, sticky="w", pady=2)
+                     state="readonly", width=10).grid(row=3, column=3, sticky="w", pady=1)
         ttk.Label(pol, text="程序限制列表（每行一个程序路径）").grid(
-            row=4, column=0, columnspan=4, sticky="w", pady=(6, 2))
+            row=4, column=0, columnspan=4, sticky="w", pady=(2, 1))
         self.txt_apps = tk.Text(pol, height=3, wrap="none")
         self.txt_apps.grid(row=5, column=0, columnspan=4, sticky="nsew")
         self.txt_apps.bind("<KeyRelease>", lambda _e: self._update_policy_preview())
-        ttk.Label(pol, text="网页拦截提示").grid(row=6, column=0, sticky="w", pady=2)
+        ttk.Label(pol, text="网页拦截提示").grid(row=6, column=0, sticky="w", pady=1)
         ttk.Entry(pol, textvariable=self.v_tipinfo).grid(
-            row=6, column=1, columnspan=3, sticky="we", pady=2)
+            row=6, column=1, columnspan=3, sticky="we", pady=1)
         self.lbl_policy_preview = ttk.Label(pol, text="", foreground="#1f4e79",
                                             wraplength=520, justify="left")
         self.lbl_policy_preview.grid(row=7, column=0, columnspan=4, sticky="w",
-                                     pady=(6, 4))
+                                     pady=(2, 2))
         pol_btns = ttk.Frame(pol)
-        pol_btns.grid(row=8, column=0, columnspan=4, sticky="e", pady=(0, 2))
+        pol_btns.grid(row=8, column=0, columnspan=4, sticky="e", pady=(0, 1))
         ttk.Button(pol_btns, text="发送行为管控策略",
                    command=self.send_policy).pack(side="right")
         for _var in (self.v_net, self.v_app_mode, self.v_app_act, self.v_usb,
@@ -310,7 +439,7 @@ class TeacherTab(ttk.Frame):
             _var.trace_add("write", lambda *_a: self._update_policy_preview())
         self._update_policy_preview()
 
-        srvf = ttk.LabelFrame(srv_tab, text="服务端参数", padding=8)
+        srvf = ttk.LabelFrame(srv_tab, text="服务端参数", padding=6)
         srvf.pack(fill="x")
         labeled_entry(srvf, "学生 IP", self.v_sip, width=20, row=0)
         labeled_entry(srvf, "学生名", self.v_sname, width=20, row=1)
@@ -328,7 +457,7 @@ class TeacherTab(ttk.Frame):
         ttk.Checkbutton(srvf, text="单会话后退出", variable=self.v_once).grid(
             row=9, column=0, columnspan=2, sticky="w", pady=2)
 
-        custom = ttk.LabelFrame(cust_tab, text="自定义帧", padding=8)
+        custom = ttk.LabelFrame(cust_tab, text="自定义帧", padding=6)
         custom.pack(fill="x")
         custom.columnconfigure(1, weight=1)
         labeled_entry(custom, "cmd", self.v_ccmd, width=8, row=0)
@@ -343,14 +472,322 @@ class TeacherTab(ttk.Frame):
         ttk.Button(custom, text="发送自定义帧", command=self.send_custom).grid(
             row=6, column=0, columnspan=2, sticky="we", pady=4)
 
-        right = ttk.LabelFrame(self, text="日志", padding=4)
-        right.grid(row=0, column=2, sticky="nsew")
-        self.log = LogPanel(right)
-        self.log.pack(fill="both", expand=True)
-        ttk.Button(right, text="清空", command=self.log.clear).pack(anchor="e", pady=2)
+    def _on_tab_changed(self, _event=None):
+        """切到高级设置时把功能区拉高，保证行为管控/参数/自定义帧完整可见。"""
+        try:
+            idx = self.nb.index(self.nb.select())
+        except tk.TclError:
+            return
+        try:
+            self.func_area.configure(height=(350 if idx == 6 else 168))
+        except tk.TclError:
+            pass
 
+    # ================================================================ 学生区
+    def _build_students(self):
+        bottom = tk.Frame(self, bg=C_PANEL)
+        bottom.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
+        bottom.rowconfigure(0, weight=1)
+        bottom.columnconfigure(0, weight=1)
+        bottom.columnconfigure(1, weight=0)
+        bottom.columnconfigure(2, minsize=272, weight=0)
+        self._bottom = bottom
+        self._btn_hide = ttk.Button(bottom, text="收起", width=4,
+                                    command=self._toggle_right)
+        self._btn_hide.grid(row=0, column=1, sticky="n", padx=2, pady=10)
+        f = self._family
+
+        stu = tk.Frame(bottom, bg=C_PANEL)
+        stu.grid(row=0, column=0, sticky="nsew", padx=(8, 0), pady=4)
+        stu.rowconfigure(1, weight=1)
+        stu.columnconfigure(0, weight=1)
+        bar = tk.Frame(stu, bg=C_PANEL)
+        bar.grid(row=0, column=0, sticky="we", pady=(0, 4))
+        tk.Label(bar, text="频道 :", bg=C_PANEL, fg=C_TEXT,
+                 font=(f, 9)).pack(side="left", padx=(0, 4))
+        self.cbo_channel = ttk.Combobox(bar, values=("全部频道",),
+                                        state="disabled", width=10)
+        self.cbo_channel.set("全部频道")
+        self.cbo_channel.pack(side="left")
+        tk.Label(bar, text="总人数 :", bg=C_PANEL, fg=C_TEXT,
+                 font=(f, 9)).pack(side="left", padx=(14, 2))
+        self.lbl_total = tk.Label(bar, text="<0>", bg=C_PANEL, fg=C_SELECT,
+                                  font=(f, 10, "bold"))
+        self.lbl_total.pack(side="left")
+        tk.Label(bar, text="在线人数 :", bg=C_PANEL, fg=C_TEXT,
+                 font=(f, 9)).pack(side="left", padx=(10, 2))
+        self.lbl_online = tk.Label(bar, text="<0>", bg=C_PANEL, fg=C_SELECT,
+                                   font=(f, 10, "bold"))
+        self.lbl_online.pack(side="left")
+        self.lbl_student_state = ttk.Label(bar, text="等待学生连接",
+                                           foreground="#666666")
+        self.lbl_student_state.pack(side="left", padx=(12, 0))
+        ttk.Checkbutton(bar, text="全选/取消", variable=self.v_all,
+                        command=self._toggle_select_all).pack(side="left", padx=(10, 0))
+        ttk.Button(bar, text="刷新缩略图", command=self.send_thumbnail).pack(
+            side="right", padx=(6, 0))
+        ttk.Radiobutton(bar, text="列表", variable=self.v_view, value="list",
+                        command=self._apply_view,
+                        style="Segment.TRadiobutton").pack(side="right", padx=2)
+        ttk.Radiobutton(bar, text="缩略图", variable=self.v_view, value="thumb",
+                        command=self._apply_view,
+                        style="Segment.TRadiobutton").pack(side="right", padx=2)
+
+        self.stu_stack = tk.Frame(stu, bg="#ffffff", highlightbackground=C_BORDER,
+                                  highlightthickness=1)
+        self.stu_stack.grid(row=1, column=0, sticky="nsew")
+        self.stu_stack.rowconfigure(0, weight=1)
+        self.stu_stack.columnconfigure(0, weight=1)
+        self.thumb_frame = tk.Frame(self.stu_stack, bg="#f7faff")
+        self.thumb_frame.grid(row=0, column=0, sticky="nsew")
+        self.thumb_frame.rowconfigure(0, weight=1)
+        self.thumb_frame.columnconfigure(0, weight=1)
+        self.thumb_canvas = tk.Canvas(self.thumb_frame, bg="#f7faff",
+                                      highlightthickness=0, bd=0)
+        self.thumb_canvas.grid(row=0, column=0, sticky="nsew")
+        sb = ttk.Scrollbar(self.thumb_frame, orient="vertical",
+                           command=self.thumb_canvas.yview)
+        sb.grid(row=0, column=1, sticky="ns")
+        self.thumb_canvas.configure(yscrollcommand=sb.set)
+        self.thumb_inner = tk.Frame(self.thumb_canvas, bg="#f7faff")
+        self._thumb_win = self.thumb_canvas.create_window((0, 0),
+                                                          window=self.thumb_inner,
+                                                          anchor="nw")
+        self.thumb_inner.bind("<Configure>", lambda _e: self.thumb_canvas.configure(
+            scrollregion=self.thumb_canvas.bbox("all")))
+        self.thumb_canvas.bind("<Configure>", self._on_thumb_canvas_configure)
+        self.lbl_empty = tk.Label(
+            self.thumb_inner,
+            text="暂无学生连接\n启动服务后，学生机将在此处以缩略图展示",
+            bg="#f7faff", fg=C_MUTED, font=(f, 11), justify="center")
+        self.lbl_empty.grid(row=0, column=0, padx=80, pady=100)
+
+        self.list_frame = tk.Frame(self.stu_stack, bg="#ffffff")
+        self.list_frame.grid(row=0, column=0, sticky="nsew")
+        self.list_frame.rowconfigure(0, weight=1)
+        self.list_frame.columnconfigure(0, weight=1)
+        self.stu_tree = ttk.Treeview(
+            self.list_frame,
+            columns=("pc", "ip", "seat", "state", "user", "time"),
+            show="headings", height=8)
+        for col, title, width in (("pc", "主机名", 130), ("ip", "IP", 120),
+                                  ("seat", "座位", 60), ("state", "状态", 70),
+                                  ("user", "用户", 110), ("time", "登录时间", 140)):
+            self.stu_tree.heading(col, text=title)
+            self.stu_tree.column(col, width=width, anchor="w", stretch=True)
+        self.stu_tree.grid(row=0, column=0, sticky="nsew")
+        sb2 = ttk.Scrollbar(self.list_frame, orient="vertical",
+                            command=self.stu_tree.yview)
+        sb2.grid(row=0, column=1, sticky="ns")
+        self.stu_tree.configure(yscrollcommand=sb2.set)
+        self.stu_tree.bind("<<TreeviewSelect>>", self._on_tree_select)
+
+        foot = tk.Frame(stu, bg=C_PANEL)
+        foot.grid(row=2, column=0, sticky="we", pady=(4, 0))
+        tk.Label(foot, text="● 在线状态    ○ 离线状态    ■ 黑屏肃静",
+                 bg=C_PANEL, fg=C_MUTED, font=(f, 9)).pack(side="left")
+        self.lbl_clock = tk.Label(foot, text="已上课时间 : 00:00",
+                                  bg=C_PANEL, fg=C_TEXT, font=(f, 9))
+        self.lbl_clock.pack(side="right")
+
+        right = tk.Frame(bottom, bg=C_PANEL)
+        right.grid(row=0, column=2, sticky="nsew", padx=(2, 8), pady=4)
+        right.rowconfigure(1, weight=1)
+        right.columnconfigure(0, weight=1)
+        self._right_panel = right
+        sel = ttk.LabelFrame(right, text="选中学生", padding=6)
+        sel.grid(row=0, column=0, sticky="we")
+        self.lbl_student_detail = ttk.Label(
+            sel, text="用户：-  MAC：-\n登录时间：-", wraplength=240,
+            justify="left")
+        self.lbl_student_detail.pack(anchor="w")
+        logf = ttk.LabelFrame(right, text="日志", padding=4)
+        logf.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
+        logf.rowconfigure(0, weight=1)
+        logf.columnconfigure(0, weight=1)
+        self.log = LogPanel(logf)
+        self.log.grid(row=0, column=0, sticky="nsew")
+        ttk.Button(logf, text="清空", command=self.log.clear).grid(
+            row=1, column=0, sticky="e", pady=(2, 0))
+
+    def _apply_view(self):
+        """切换底部学生区视图：缩略图卡片（默认）或列表。"""
+        if self.v_view.get() == "list":
+            self._view = "list"
+            self.thumb_frame.grid_remove()
+            self.list_frame.grid()
+        else:
+            self._view = "thumb"
+            self.list_frame.grid_remove()
+            self.thumb_frame.grid()
+            self._reflow_cards()
+
+    def _toggle_right(self):
+        self._right_visible = not self._right_visible
+        if self._right_visible:
+            self._right_panel.grid()
+            self._bottom.columnconfigure(2, minsize=272)
+            self._btn_hide.configure(text="收起")
+        else:
+            self._right_panel.grid_remove()
+            self._bottom.columnconfigure(2, minsize=0)
+            self._btn_hide.configure(text="展开")
+
+    def _on_thumb_canvas_configure(self, event):
+        self._thumb_width = max(1, int(event.width))
+        try:
+            self.thumb_canvas.itemconfigure(self._thumb_win, width=event.width)
+        except tk.TclError:
+            pass
+        self._reflow_cards()
+
+    def _reflow_cards(self):
+        cards = [iid for iid in self._card_order if iid in self._cards]
+        width = self._thumb_width or 900
+        cols = max(1, width // (CARD_W + 14))
+        if not cards:
+            try:
+                self.lbl_empty.grid(row=0, column=0, columnspan=cols,
+                                    padx=max(40, (width - 280) // 2), pady=80)
+            except tk.TclError:
+                pass
+            return
+        try:
+            self.lbl_empty.grid_remove()
+        except tk.TclError:
+            pass
+        for idx, iid in enumerate(cards):
+            rec = self._cards.get(iid)
+            if not rec:
+                continue
+            row, col = divmod(idx, cols)
+            rec["frame"].grid(row=row, column=col, padx=7, pady=7, sticky="nw")
+
+    def _draw_thumb_placeholder(self, cv, text):
+        cv.delete("all")
+        w = int(cv.cget("width"))
+        h = int(cv.cget("height"))
+        cx, cy = w // 2, h // 2
+        cv.create_rectangle(cx - 28, cy - 22, cx + 28, cy + 18,
+                            outline="#3d5a80", width=2)
+        cv.create_line(cx - 10, cy + 18, cx + 10, cy + 18,
+                       fill="#3d5a80", width=2)
+        cv.create_line(cx, cy + 18, cx, cy + 24, fill="#3d5a80", width=2)
+        cv.create_line(cx - 14, cy + 24, cx + 14, cy + 24,
+                       fill="#3d5a80", width=2)
+        cv.create_text(cx, cy - 3, text=text, fill="#9db8d9",
+                       font=(self._family, 8), justify="center")
+
+    def _ensure_card(self, iid):
+        if iid in self._cards:
+            return self._cards[iid]
+        f = self._family
+        card = tk.Frame(self.thumb_inner, bg=C_CARD, width=CARD_W, height=CARD_H,
+                        highlightthickness=2, highlightbackground=C_BORDER, bd=0)
+        card.grid_propagate(False)
+        card.pack_propagate(False)
+        hdr = tk.Frame(card, bg=C_CARD, height=24)
+        hdr.pack(fill="x", padx=6, pady=(4, 0))
+        hdr.pack_propagate(False)
+        title = tk.Label(hdr, text="等待登录…", bg=C_CARD, fg=C_TEXT,
+                         font=(f, 10, "bold"), anchor="w")
+        title.pack(side="left", fill="x", expand=True)
+        seat = tk.Label(hdr, text="", bg=C_CARD, fg=C_MUTED, font=(f, 8))
+        seat.pack(side="right")
+        cv = tk.Canvas(card, width=IMG_W, height=IMG_H, bg="#12233d",
+                       highlightthickness=0, bd=0)
+        cv.pack(padx=8, pady=(2, 2))
+        self._draw_thumb_placeholder(cv, "等待缩略图")
+        info = tk.Label(card, text="", bg=C_CARD, fg=C_MUTED, font=(f, 8),
+                        anchor="w")
+        info.pack(fill="x", padx=8)
+        state = tk.Label(card, text="已连接", bg=C_CARD, fg=C_WARN,
+                         font=(f, 8), anchor="w")
+        state.pack(fill="x", padx=8)
+        rec = {"frame": card, "hdr": hdr, "title": title, "seat": seat,
+               "canvas": cv, "info": info, "state": state, "photo": None}
+        self._cards[iid] = rec
+        self._card_order.append(iid)
+        for w in (card, hdr, title, seat, cv, info, state):
+            w.bind("<Button-1>", lambda _e, p=iid: self._select_peer(p))
+        return rec
+
+    def _update_card(self, iid):
+        rec = self._cards.get(iid)
+        info = self._students.get(iid) or {}
+        if not rec:
+            return
+        rec["title"].configure(text=info.get("pc") or "等待登录…")
+        seat = info.get("seat")
+        rec["seat"].configure(text=("座位 %s" % seat) if seat else "")
+        rec["info"].configure(text="%s · %s" % (info.get("ip") or "-",
+                                                   info.get("user") or "-"))
+        if info.get("pc"):
+            text = "● 在线 · 已登录"
+            fg = C_ONLINE
+        else:
+            text = "● 已连接 · 等待登录"
+            fg = C_WARN
+        if info.get("thumb_time"):
+            text += " · 缩略图 " + info["thumb_time"]
+        rec["state"].configure(text=text, fg=fg)
+        selected = iid in self._selected
+        bg = "#fff4ea" if selected else C_CARD
+        rec["frame"].configure(highlightbackground=(C_SELECT if selected else C_BORDER),
+                               bg=bg)
+        for key in ("hdr", "title", "seat", "info", "state"):
+            rec[key].configure(bg=bg)
+
+    def _refresh_selection(self):
+        for iid in list(self._cards):
+            self._update_card(iid)
+        try:
+            keep = tuple(iid for iid in self._selected if self.stu_tree.exists(iid))
+            if keep:
+                self.stu_tree.selection_set(keep)
+            else:
+                self.stu_tree.selection_remove(self.stu_tree.selection())
+        except tk.TclError:
+            pass
+
+    def _select_peer(self, iid):
+        if iid not in self._students:
+            return
+        self._selected = {iid}
+        self._selected_peer = iid
+        self.v_all.set(len(self._selected) == len(self._students) and bool(self._students))
+        self._refresh_selection()
+        try:
+            if self.stu_tree.exists(iid):
+                self.stu_tree.selection_set(iid)
+                self.stu_tree.focus(iid)
+        except tk.TclError:
+            pass
+        self._show_student_detail()
+
+    def _on_tree_select(self, _event=None):
+        sel = self.stu_tree.selection()
+        if not sel:
+            return
+        iid = sel[0]
+        if iid == self._selected_peer and self._selected == {iid}:
+            return
+        self._select_peer(iid)
+
+    def _toggle_select_all(self):
+        if self.v_all.get():
+            self._selected = set(self._students.keys())
+            if self._selected and not self._selected_peer:
+                self._selected_peer = next(iter(self._students.keys()))
+        else:
+            self._selected.clear()
+            self._selected_peer = None
+        self._refresh_selection()
+        self._show_student_detail()
+
+    # ================================================================ 内部
     def _official_buttons(self, parent, labels, columns):
-        """按官方功能名生成灰色未接入按钮（布局占位，明确当前边界）。"""
+        """兼容旧调用：按官方功能名生成灰色未接入按钮。"""
         for col in range(columns):
             parent.columnconfigure(col, weight=1)
         for idx, text in enumerate(labels):
@@ -363,6 +800,7 @@ class TeacherTab(ttk.Frame):
         try:
             self.nb.select(self._advanced_tab)
             self.inner_nb.select(0)
+            self._on_tab_changed()
             self.txt_apps.focus_set()
         except Exception:
             pass
@@ -410,6 +848,8 @@ class TeacherTab(ttk.Frame):
                 lambda: self._on_session(peer, up)),
             on_student=lambda info, peer: self.app.bg.post(
                 lambda: self._on_student(info, peer)),
+            on_thumb=lambda peer, f1, payload: self.app.bg.post(
+                lambda p=peer, s=f1, d=payload: self._on_thumb(p, s, d)),
         )
         try:
             self.server.start()
@@ -417,21 +857,50 @@ class TeacherTab(ttk.Frame):
             self.log.log("启动失败: %s" % exc, "err")
             self.server = None
             return
-        self.lbl_state.config(text="监听中 %s" % opts.listen, foreground="#1e7b34")
+        self.lbl_state.config(text="监听中 %s" % opts.listen, foreground="#9fe6b5")
         self.log.log("教师端已启动 %s" % opts.listen, "done")
+        self._cancel_clock()
+        self._class_start = time.monotonic()
+        self._tick_clock()
 
     def stop(self):
+        self._cancel_clock()
+        self._class_start = None
         if self.server:
             self.server.stop()
             self.server = None
         self._online.clear()
         self._clear_students()
-        self.lbl_state.config(text="已停止", foreground="#666666")
+        self.lbl_state.config(text="已停止", foreground="#c8d8ef")
+        try:
+            self.lbl_clock.config(text="已上课时间 : 00:00")
+        except tk.TclError:
+            pass
         self.log.log("已停止", "info")
 
     def shutdown(self):
         """退出钩子（R36）：停掉教师端服务端与广播/会话线程。"""
         self.stop()
+
+    def _cancel_clock(self):
+        if self._clock_job is not None:
+            try:
+                self.after_cancel(self._clock_job)
+            except Exception:
+                pass
+            self._clock_job = None
+
+    def _tick_clock(self):
+        self._clock_job = None
+        if self._class_start is None:
+            return
+        elapsed = int(time.monotonic() - self._class_start)
+        try:
+            self.lbl_clock.config(text="已上课时间 : %02d:%02d" % (
+                elapsed // 60, elapsed % 60))
+        except tk.TclError:
+            return
+        self._clock_job = self.after(1000, self._tick_clock)
 
     @staticmethod
     def _peer_id(peer):
@@ -442,6 +911,21 @@ class TeacherTab(ttk.Frame):
 
     def _clear_students(self):
         self._students.clear()
+        self._selected.clear()
+        self._selected_peer = None
+        try:
+            self.v_all.set(False)
+        except Exception:
+            pass
+        for iid in list(self._card_order):
+            rec = self._cards.pop(iid, None)
+            if rec:
+                try:
+                    rec["frame"].destroy()
+                except tk.TclError:
+                    pass
+        self._cards.clear()
+        self._card_order.clear()
         if hasattr(self, "stu_tree"):
             for iid in list(self.stu_tree.get_children()):
                 self.stu_tree.delete(iid)
@@ -449,21 +933,30 @@ class TeacherTab(ttk.Frame):
             self.lbl_student_state.config(text="等待学生连接", foreground="#666666")
         if hasattr(self, "lbl_student_detail"):
             self.lbl_student_detail.config(text="用户：-  MAC：-\n登录时间：-")
+        if hasattr(self, "lbl_total"):
+            self.lbl_total.config(text="<0>")
+        if hasattr(self, "lbl_online"):
+            self.lbl_online.config(text="<0>")
+        if hasattr(self, "lbl_empty"):
+            self._reflow_cards()
 
     def _update_student_summary(self):
         total = len(self._online)
         logged = sum(1 for info in self._students.values() if info.get("pc"))
+        if hasattr(self, "lbl_total"):
+            self.lbl_total.config(text="<%d>" % total)
+        if hasattr(self, "lbl_online"):
+            self.lbl_online.config(text="<%d>" % logged)
         if not total:
             self.lbl_student_state.config(text="等待学生连接", foreground="#666666")
             return
         text = "已连接 %d 台学生" % total
         if logged != total:
             text += "（%d 台已登录）" % logged
-        self.lbl_student_state.config(text=text, foreground="#1e7b34")
+        self.lbl_student_state.config(text=text, foreground=C_ONLINE)
 
     def _show_student_detail(self):
-        sel = self.stu_tree.selection()
-        info = self._students.get(sel[0]) if sel else None
+        info = self._students.get(self._selected_peer) if self._selected_peer else None
         if not info:
             self.lbl_student_detail.config(text="用户：-  MAC：-\n登录时间：-")
             return
@@ -473,34 +966,93 @@ class TeacherTab(ttk.Frame):
                 info.get("time") or "-"))
 
     def _on_session(self, peer, up):
+        if self.server is None:
+            return
         iid = self._peer_id(peer)
         if up:
             self._online.add(peer)
+            if iid not in self._students:
+                self._students[iid] = {"ip": peer[0]}
             if not self.stu_tree.exists(iid):
                 self.stu_tree.insert("", "end", iid=iid,
-                                     values=("等待登录…", peer[0], "-", "已连接"))
-                self._students[iid] = {"ip": peer[0]}
+                                     values=("等待登录…", peer[0], "-", "已连接",
+                                             "-", "-"))
+            self._ensure_card(iid)
+            self._update_card(iid)
+            self._reflow_cards()
         else:
             self._online.discard(peer)
             if self.stu_tree.exists(iid):
                 self.stu_tree.delete(iid)
             self._students.pop(iid, None)
-            if not self._online:
-                self.lbl_student_detail.config(text="用户：-  MAC：-\n登录时间：-")
+            rec = self._cards.pop(iid, None)
+            if rec:
+                try:
+                    rec["frame"].destroy()
+                except tk.TclError:
+                    pass
+            if iid in self._card_order:
+                self._card_order.remove(iid)
+            self._selected.discard(iid)
+            if self._selected_peer == iid:
+                self._selected_peer = next(iter(self._selected), None)
+            self._reflow_cards()
+            self._refresh_selection()
         self._update_student_summary()
+        self._show_student_detail()
 
     def _on_student(self, info, peer):
+        if self.server is None:
+            return
         iid = self._peer_id(peer)
+        old = self._students.get(iid) or {}
+        merged = dict(info)
+        merged["ip"] = merged.get("ip") or peer[0]
+        for key in ("thumb", "thumb_time"):
+            if key in old and key not in merged:
+                merged[key] = old[key]
+        self._students[iid] = merged
         if not self.stu_tree.exists(iid):
             self.stu_tree.insert("", "end", iid=iid,
-                                 values=("-", info.get("ip") or peer[0], "-", "在线"))
-        self._students[iid] = dict(info)
+                                 values=("-", merged.get("ip") or peer[0],
+                                         "-", "在线", "-", "-"))
         self.stu_tree.item(iid, values=(
-            info.get("pc") or "-", info.get("ip") or peer[0],
-            info.get("seat") or "-", "在线"))
-        self.stu_tree.selection_set(iid)
-        self._show_student_detail()
+            merged.get("pc") or "-", merged.get("ip") or peer[0],
+            merged.get("seat") or "-", "在线",
+            merged.get("user") or "-", merged.get("time") or "-"))
+        self._ensure_card(iid)
+        self._update_card(iid)
+        self._reflow_cards()
+        self._select_peer(iid)
         self._update_student_summary()
+        # 默认缩略图视图：学生一登录就主动请求一张缩略图
+        if self.server and self.server.clients:
+            self.send_thumbnail()
+
+    def _on_thumb(self, peer, f1, payload):
+        if self.server is None:
+            return
+        iid = self._peer_id(peer)
+        info = self._students.get(iid)
+        if info is None:
+            info = {"ip": peer[0]}
+            self._students[iid] = info
+        data = bytes(payload)
+        info["thumb"] = data
+        info["thumb_time"] = time.strftime("%H:%M:%S")
+        rec = self._ensure_card(iid)
+        photo = _decode_image(data, IMG_W, IMG_H, self)
+        if photo is not None:
+            rec["photo"] = photo
+            cv = rec["canvas"]
+            cv.delete("all")
+            cv.create_image(IMG_W // 2, IMG_H // 2, image=photo)
+        else:
+            rec["photo"] = None
+            self._draw_thumb_placeholder(
+                rec["canvas"], "已收到缩略图\n%.1f KB" % (len(data) / 1024.0))
+        self._reflow_cards()
+        self._update_card(iid)
 
     def _on_frame(self, direction, cmd, f1, f2, f3, payload, note=""):
         line = P.frame_line(">>" if direction == "out" else "<<", cmd, f1, f2, f3, payload)

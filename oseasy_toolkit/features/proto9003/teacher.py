@@ -223,12 +223,13 @@ def parse_replay(path):
 # --------------------------------------------------------------------------
 class TeacherServer(object):
     def __init__(self, opts, on_log=None, on_frame=None, on_session=None,
-                 on_student=None):
+                 on_student=None, on_thumb=None):
         self.opts = opts
         self.on_log = on_log or (lambda text, tag="info": None)
         self.on_frame = on_frame or (lambda *a, **k: None)
         self.on_session = on_session or (lambda *a, **k: None)
         self.on_student = on_student or (lambda *a, **k: None)
+        self.on_thumb = on_thumb or (lambda *a, **k: None)
         self.lock = threading.Lock()
         self.clients = []
         self.frames_out = 0
@@ -445,6 +446,9 @@ class TeacherServer(object):
                             self.on_student(info, peer)
                         if login_evt is not None:
                             login_evt.set()
+                    elif cmd == 0x2B and payload:
+                        # 学生回传的桌面缩略图（f1=请求边长），交给界面按连接归档
+                        self.on_thumb(peer, f1, payload)
                     self.on_frame("in", cmd, f1, f2, f3, payload)
         finally:
             # EOF / 对端关闭 / stop() 都从这条路径收尾：关连接 + 从 clients 移除
