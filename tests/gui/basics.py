@@ -27,8 +27,11 @@ def run(app):
     tab = app.teacher
     assert app.nb.tab(1, "text") == "伪学生端", app.nb.tab(1, "text")
     assert app.nb.tab(2, "text") == "伪教师端", app.nb.tab(2, "text")
-    assert [tab.nb.tab(i, "text") for i in range(3)] == [
-        "常用功能", "行为管控", "高级 / 自定义帧"]
+    assert [tab.nb.tab(i, "text") for i in range(7)] == [
+        "常用功能", "广播教学", "课堂互动", "辅助教学", "课堂纪律",
+        "学生考核", "行为管控 / 高级"]
+    assert [tab.inner_nb.tab(i, "text") for i in range(3)] == [
+        "行为管控", "服务端参数", "自定义帧"]
     tab.v_listen.set("127.0.0.1:19004")
     tab.v_hs.set(True)
     tab.v_pol.set("解除行为管控")
@@ -65,9 +68,17 @@ def run(app):
     assert tab.send_text()
     assert tab.send_identity_request()
     assert tab.send_keyboard(True)
+    assert tab.send_command()
+    assert tab.send_exam_end()
     pump(app, 0.5)
     assert cli.seen.get(0x0A, 0) >= 1, cli.seen
     assert cli.seen.get(0x70, 0) >= 1, cli.seen
+    assert cli.seen.get(0x0D, 0) >= 1, cli.seen
+    assert cli.seen.get(0x35, 0) >= 1, cli.seen
+    # 「课堂纪律」的行为管控按钮切到配置页签
+    tab._open_behavior()
+    assert tab.nb.index(tab.nb.select()) == 6
+    assert tab.inner_nb.index(tab.inner_nb.select()) == 0
 
     cli.stop()
     tab.stop()

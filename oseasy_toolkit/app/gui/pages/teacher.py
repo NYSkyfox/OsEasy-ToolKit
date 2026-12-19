@@ -68,9 +68,9 @@ class TeacherTab(ttk.Frame):
         self.v_once = tk.BooleanVar(value=False)
         self.v_text = tk.StringVar(value="hello")
         self.v_path = tk.StringVar(value=r"C:\Windows")
+        self.v_cmd_path = tk.StringVar(value=r"C:\Windows\System32\cmd.exe")
         self.v_para = tk.StringVar(value="echo test")
         self.v_black_text = tk.StringVar(value="手动解锁")
-        # 行为管控业务字段
         self.v_preset = tk.StringVar(value=POL.PRESETS[0])
         self.v_net = tk.StringVar(value=POL.NET_MODES[0])
         self.v_app_mode = tk.StringVar(value=POL.APP_MODES[0])
@@ -78,14 +78,12 @@ class TeacherTab(ttk.Frame):
         self.v_usb = tk.StringVar(value=POL.USB_MODES[0])
         self.v_fbd = tk.StringVar(value=POL.FBD_MODES[0])
         self.v_tipinfo = tk.StringVar(value=POL.DEFAULT_TIP)
-        # 高级自定义帧
         self.v_ccmd = tk.StringVar(value="0x18")
         self.v_f1 = tk.StringVar(value="0")
         self.v_f2 = tk.StringVar(value="0")
         self.v_f3 = tk.StringVar(value="")
         self.v_mode = tk.StringVar(value="utf16")
         self.v_payload = tk.StringVar(value="")
-        # 兼容旧脚本/测试的快捷命令变量（界面上不暴露原始命令号）
         self.v_cmd = tk.StringVar(value=Q.QUICK_COMMANDS[0][1])
 
         self.columnconfigure(1, weight=1)
@@ -126,13 +124,22 @@ class TeacherTab(ttk.Frame):
         center.grid(row=0, column=1, sticky="nsew", padx=(0, 6))
         self.nb = center
         common = ttk.Frame(center, padding=8)
-        control = ttk.Frame(center, padding=8)
+        broadcast = ttk.Frame(center, padding=8)
+        interact = ttk.Frame(center, padding=8)
+        assist = ttk.Frame(center, padding=8)
+        discipline = ttk.Frame(center, padding=8)
+        exam = ttk.Frame(center, padding=8)
         advanced = ttk.Frame(center, padding=8)
         center.add(common, text="常用功能")
-        center.add(control, text="行为管控")
-        center.add(advanced, text="高级 / 自定义帧")
+        center.add(broadcast, text="广播教学")
+        center.add(interact, text="课堂互动")
+        center.add(assist, text="辅助教学")
+        center.add(discipline, text="课堂纪律")
+        center.add(exam, text="学生考核")
+        center.add(advanced, text="行为管控 / 高级")
+        self._advanced_tab = advanced
 
-        # ---- 常用功能：会话控制 ----
+        # ---- 1. 常用功能 ----
         conn = ttk.LabelFrame(common, text="会话控制", padding=8)
         conn.pack(fill="x")
         for col in range(4):
@@ -145,23 +152,13 @@ class TeacherTab(ttk.Frame):
             ttk.Button(conn, text=text, command=cb).grid(
                 row=0, column=idx, sticky="we", padx=2, pady=2)
 
-        # ---- 常用功能：屏幕与课堂 ----
-        screen = ttk.LabelFrame(common, text="屏幕与课堂", padding=8)
-        screen.pack(fill="x", pady=(8, 0))
-        for col in range(3):
-            screen.columnconfigure(col, weight=1)
-        screen_btns = (("请求缩略图", self.send_thumbnail),
-                       ("黑屏肃静", lambda: self.send_black(True)),
-                       ("解除黑屏", lambda: self.send_black(False)),
-                       ("锁定键盘", lambda: self.send_keyboard(True)),
-                       ("解锁键盘", lambda: self.send_keyboard(False)),
-                       ("结束考试", self.send_exam_end))
-        for idx, (text, cb) in enumerate(screen_btns):
-            ttk.Button(screen, text=text, command=cb).grid(
-                row=idx // 3, column=idx % 3, sticky="we", padx=2, pady=2)
-        labeled_entry(screen, "黑屏提示语", self.v_black_text, width=24, row=2)
+        mon = ttk.LabelFrame(common, text="屏幕与监控", padding=8)
+        mon.pack(fill="x", pady=(8, 0))
+        ttk.Button(mon, text="请求缩略图", command=self.send_thumbnail).pack(
+            side="left", padx=2, pady=2)
+        ttk.Label(mon, text="请求学生回传 64×64 桌面缩略图（cmd 0x59）",
+                  foreground="#666666").pack(side="left", padx=(8, 0))
 
-        # ---- 常用功能：消息与命令 ----
         msg = ttk.LabelFrame(common, text="消息与命令", padding=8)
         msg.pack(fill="x", pady=(8, 0))
         msg.columnconfigure(1, weight=1)
@@ -170,19 +167,97 @@ class TeacherTab(ttk.Frame):
                                                      padx=(0, 6), pady=2)
         ttk.Button(msg, text="发送消息", command=self.send_text).grid(
             row=0, column=2, pady=2)
-        ttk.Label(msg, text="远程命令").grid(row=1, column=0, sticky="w", pady=2)
-        ttk.Entry(msg, textvariable=self.v_para).grid(row=1, column=1, sticky="we",
-                                                     padx=(0, 6), pady=2)
-        ttk.Button(msg, text="执行命令", command=self.send_command).grid(
-            row=1, column=2, pady=2)
-        ttk.Label(msg, text="目录查询").grid(row=2, column=0, sticky="w", pady=2)
-        ttk.Entry(msg, textvariable=self.v_path).grid(row=2, column=1, sticky="we",
+        ttk.Label(msg, text="目录查询").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Entry(msg, textvariable=self.v_path).grid(row=1, column=1, sticky="we",
                                                      padx=(0, 6), pady=2)
         ttk.Button(msg, text="查询目录", command=self.send_path_query).grid(
-            row=2, column=2, pady=2)
+            row=1, column=2, pady=2)
+        ttk.Label(common, text="灰色按钮为官方教师端界面中存在、当前伪教师端尚未接入的功能。",
+                  foreground="#666666").pack(anchor="w", pady=(10, 0))
 
-        # ---- 行为管控 ----
-        pol = ttk.LabelFrame(control, text="行为管控策略", padding=8)
+        # ---- 2. 广播教学 ----
+        bf = ttk.LabelFrame(broadcast, text="广播教学", padding=8)
+        bf.pack(fill="x")
+        self._official_buttons(bf, ("屏幕广播", "区域广播", "影音广播",
+                                    "视频直播", "学生演示", "遥控转播"), 3)
+        ttk.Label(broadcast, text="官方广播教学功能；当前伪教师端已接入 9003 控制面，广播数据面尚未接入。",
+                  foreground="#666666", wraplength=560, justify="left").pack(
+            anchor="w", pady=(8, 0))
+
+        # ---- 3. 课堂互动 ----
+        itf = ttk.LabelFrame(interact, text="课堂互动", padding=8)
+        itf.pack(fill="x")
+        self._official_buttons(itf, ("遥控监看", "击鼓传花", "分组教学",
+                                     "电子抢答", "联机讨论", "音乐播放"), 3)
+        ttk.Label(interact, text="官方课堂互动功能；当前版本尚未接入这些互动协议。",
+                  foreground="#666666").pack(anchor="w", pady=(8, 0))
+
+        # ---- 4. 辅助教学 ----
+        af = ttk.LabelFrame(assist, text="辅助教学", padding=8)
+        af.pack(fill="x")
+        self._official_buttons(af, ("电子点名", "下发作业", "收取作业",
+                                    "屏幕录制", "屏幕回放", "电子白板",
+                                    "远程开机", "远程重启", "远程关机",
+                                    "一键关服务器", "课堂作业"), 4)
+        remote = ttk.LabelFrame(assist, text="远程命令", padding=8)
+        remote.pack(fill="x", pady=(8, 0))
+        labeled_entry(remote, "命令路径", self.v_cmd_path, width=28, row=0)
+        labeled_entry(remote, "命令参数", self.v_para, width=28, row=1)
+        ttk.Button(remote, text="执行命令", command=self.send_command).grid(
+            row=2, column=0, columnspan=2, sticky="we", pady=(4, 0))
+
+        # ---- 5. 课堂纪律 ----
+        df = ttk.LabelFrame(discipline, text="课堂纪律", padding=8)
+        df.pack(fill="x")
+        for col in range(4):
+            df.columnconfigure(col, weight=1)
+        ttk.Button(df, text="黑屏肃静", command=lambda: self.send_black(True)).grid(
+            row=0, column=0, sticky="we", padx=2, pady=2)
+        ttk.Button(df, text="行为管控", command=self._open_behavior).grid(
+            row=0, column=1, sticky="we", padx=2, pady=2)
+        for idx, text in enumerate(("固定位置上机", "班级座位管理")):
+            b = ttk.Button(df, text=text, state="disabled")
+            b.grid(row=0, column=2 + idx, sticky="we", padx=2, pady=2)
+        ttk.Button(df, text="解除黑屏", command=lambda: self.send_black(False)).grid(
+            row=1, column=0, sticky="we", padx=2, pady=2)
+        ttk.Button(df, text="锁定键盘", command=lambda: self.send_keyboard(True)).grid(
+            row=1, column=1, sticky="we", padx=2, pady=2)
+        ttk.Button(df, text="解锁键盘", command=lambda: self.send_keyboard(False)).grid(
+            row=1, column=2, sticky="we", padx=2, pady=2)
+        labeled_entry(df, "黑屏提示语", self.v_black_text, width=24, row=2)
+        ttk.Label(discipline, text="行为管控配置在「行为管控 / 高级」页签；固定位置上机与座位管理尚未接入。",
+                  foreground="#666666", wraplength=560, justify="left").pack(
+            anchor="w", pady=(8, 0))
+
+        # ---- 6. 学生考核 ----
+        ef = ttk.LabelFrame(exam, text="学生考核", padding=8)
+        ef.pack(fill="x")
+        for col in range(4):
+            ef.columnconfigure(col, weight=1)
+        exam_items = (("试题编辑", None), ("在线考试", None), ("电子抢答", None),
+                      ("下发试卷", None), ("收取试卷", self.send_exam_end),
+                      ("试卷查询", None), ("试题工具下载", None))
+        for idx, (text, cb) in enumerate(exam_items):
+            if cb is None:
+                b = ttk.Button(ef, text=text, state="disabled")
+            else:
+                b = ttk.Button(ef, text=text, command=cb)
+            b.grid(row=idx // 4, column=idx % 4, sticky="we", padx=2, pady=2)
+        ttk.Label(exam, text="「收取试卷」使用 cmd 0x35 结束考试；其余考核功能尚未接入。",
+                  foreground="#666666").pack(anchor="w", pady=(8, 0))
+
+        # ---- 7. 行为管控 / 高级（嵌套页签） ----
+        inner = ttk.Notebook(advanced)
+        inner.pack(fill="both", expand=True)
+        self.inner_nb = inner
+        pol_tab = ttk.Frame(inner, padding=8)
+        srv_tab = ttk.Frame(inner, padding=8)
+        cust_tab = ttk.Frame(inner, padding=8)
+        inner.add(pol_tab, text="行为管控")
+        inner.add(srv_tab, text="服务端参数")
+        inner.add(cust_tab, text="自定义帧")
+
+        pol = ttk.LabelFrame(pol_tab, text="行为管控策略", padding=8)
         pol.pack(fill="both", expand=True)
         pol.columnconfigure(1, weight=1)
         pol.rowconfigure(5, weight=1)
@@ -211,7 +286,7 @@ class TeacherTab(ttk.Frame):
                      state="readonly", width=10).grid(row=3, column=3, sticky="w", pady=2)
         ttk.Label(pol, text="程序限制列表（每行一个程序路径）").grid(
             row=4, column=0, columnspan=4, sticky="w", pady=(6, 2))
-        self.txt_apps = tk.Text(pol, height=4, wrap="none")
+        self.txt_apps = tk.Text(pol, height=3, wrap="none")
         self.txt_apps.grid(row=5, column=0, columnspan=4, sticky="nsew")
         self.txt_apps.bind("<KeyRelease>", lambda _e: self._update_policy_preview())
         ttk.Label(pol, text="网页拦截提示").grid(row=6, column=0, sticky="w", pady=2)
@@ -230,8 +305,7 @@ class TeacherTab(ttk.Frame):
             _var.trace_add("write", lambda *_a: self._update_policy_preview())
         self._update_policy_preview()
 
-        # ---- 高级 / 自定义帧 ----
-        srvf = ttk.LabelFrame(advanced, text="服务端参数", padding=8)
+        srvf = ttk.LabelFrame(srv_tab, text="服务端参数", padding=8)
         srvf.pack(fill="x")
         labeled_entry(srvf, "学生 IP", self.v_sip, width=20, row=0)
         labeled_entry(srvf, "学生名", self.v_sname, width=20, row=1)
@@ -249,8 +323,8 @@ class TeacherTab(ttk.Frame):
         ttk.Checkbutton(srvf, text="单会话后退出", variable=self.v_once).grid(
             row=9, column=0, columnspan=2, sticky="w", pady=2)
 
-        custom = ttk.LabelFrame(advanced, text="自定义帧", padding=8)
-        custom.pack(fill="x", pady=(8, 0))
+        custom = ttk.LabelFrame(cust_tab, text="自定义帧", padding=8)
+        custom.pack(fill="x")
         custom.columnconfigure(1, weight=1)
         labeled_entry(custom, "cmd", self.v_ccmd, width=8, row=0)
         labeled_entry(custom, "f1", self.v_f1, width=8, row=1)
@@ -269,6 +343,24 @@ class TeacherTab(ttk.Frame):
         self.log = LogPanel(right)
         self.log.pack(fill="both", expand=True)
         ttk.Button(right, text="清空", command=self.log.clear).pack(anchor="e", pady=2)
+
+    def _official_buttons(self, parent, labels, columns):
+        """按官方功能名生成灰色未接入按钮（布局占位，明确当前边界）。"""
+        for col in range(columns):
+            parent.columnconfigure(col, weight=1)
+        for idx, text in enumerate(labels):
+            ttk.Button(parent, text=text, state="disabled").grid(
+                row=idx // columns, column=idx % columns, sticky="we",
+                padx=2, pady=2)
+
+    def _open_behavior(self):
+        """点击官方「行为管控」按钮：切到行为管控配置页。"""
+        try:
+            self.nb.select(self._advanced_tab)
+            self.inner_nb.select(0)
+            self.txt_apps.focus_set()
+        except Exception:
+            pass
 
     # ================================================================ 控制
     def _policy_mode(self):
@@ -440,8 +532,8 @@ class TeacherTab(ttk.Frame):
         if not para:
             self.log.log("远程命令为空", "warn")
             return False
-        payload = P.remote_command_payload(
-            path=r"C:\Windows\System32\cmd.exe", para=para, tag=0)
+        path = self.v_cmd_path.get().strip() or r"C:\Windows\System32\cmd.exe"
+        payload = P.remote_command_payload(path=path, para=para, tag=0)
         return self._send(0x0D, 0, 0, payload, None, "远程命令")
 
     def send_path_query(self):
