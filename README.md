@@ -6,7 +6,7 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 1.48.6 |
+| 当前版本 | 1.48.7 |
 | 运行环境 | Python 3.8 及以上；Windows 为主要目标平台，Linux 可运行除 Win32 原语外的功能 |
 | 依赖 | 仅标准库；Windows 64 位内置 psutil（随包分发，无需安装）；伪学生端抓屏走 Windows 自带 GDI/GDI+；教师端学生缩略图、远程控制桌面预览与屏幕广播优先调用 ffmpeg（复用首页启动检测并缓存的 OsEasy 安装目录自带 `ffmpeg.exe`，其次默认安装目录 / `PATH`），不可用时回退 Tk 原生渲染；非 Windows 或内置抓屏失败时可选 Pillow/ffmpeg 后备；root 权限（二层帧、netns 实验） |
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
@@ -726,7 +726,7 @@ OsEasy-ToolKit/
 │   ├── vendor/             # 内置第三方依赖（psutil，原样保留）
 │   ├── reporting/          # 日志与表格渲染
 │   ├── regress/            # 回归编排与观测
-│   └── app/                # 装配层：图形界面与命令行
+│   └── app/                # 装配层：图形界面与命令行（gui/theme/ 放自绘主题控件）
 ├── tests/                  # 自检与界面冒烟
 ├── tools/                  # 分层检查、未定义名检查、CI 规格导出、截图脚本
 ├── scripts/                # 打包、截图调度、CI 辅助脚本

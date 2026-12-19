@@ -17,28 +17,27 @@ from oseasy_toolkit.features.proto9003 import teacher as T
 from oseasy_toolkit.features.proto9003 import policy as POL
 from oseasy_toolkit.features import ffmpeg as FFMPEG
 from oseasy_toolkit.app.gui.common.widgets import LogPanel, font_family, labeled_entry
+from oseasy_toolkit.app.gui.theme import palette as PAL
+from oseasy_toolkit.app.gui.theme.cards import (CARD_H, CARD_W, IMG_H, IMG_W,
+                                                ThumbCard)
+from oseasy_toolkit.app.gui.theme.header import HeaderBar
+from oseasy_toolkit.app.gui.theme.tiles import TileRow
 
 POLICY_CHOICES = {"不发送": "none", "解除行为管控": "clear", "默认策略": "default"}
 
-# ---- 仿官方教师端配色 ----------------------------------------------------
-C_DEEP = "#174a8b"
-C_DARK = "#103a70"
-C_MID = "#2562a8"
-C_LIGHT = "#eaf1fb"
-C_PANEL = "#e5ecf6"
-C_CARD = "#ffffff"
-C_BORDER = "#c4d4ea"
-C_SELECT = "#fb712d"
-C_TEXT = "#1f2d3d"
-C_MUTED = "#6b7c93"
-C_ONLINE = "#1e8e46"
-C_WARN = "#b7791f"
-
-#: 学生缩略图卡片的固定尺寸（卡片 / 预览区）
-CARD_W = 210
-CARD_H = 176
-IMG_W = 190
-IMG_H = 106
+# 页面配色统一来自 app/gui/theme/palette.py；保留短名给本页排版用
+C_DEEP = PAL.HEADER_BG
+C_DARK = PAL.HEADER_DARK
+C_MID = PAL.HEADER_MID
+C_LIGHT = PAL.SURFACE
+C_PANEL = PAL.PANEL
+C_CARD = PAL.CARD
+C_BORDER = PAL.BORDER
+C_SELECT = PAL.ACCENT
+C_TEXT = PAL.TEXT
+C_MUTED = PAL.MUTED
+C_ONLINE = PAL.ONLINE
+C_WARN = PAL.WARN
 
 
 def _decode_image(payload, width, height, master):
@@ -151,34 +150,29 @@ class TeacherTab(ttk.Frame):
 
     def _build_header(self):
         """顶部深蓝标题栏：左侧标题，右侧监听地址 / 教师 IP / 启动停止。"""
-        h = tk.Frame(self, bg=C_DEEP, height=44)
+        h = HeaderBar(self, "伪教师端", "Os-Easy 9003 教师端 · 课堂控制台",
+                      height=44, family=self._family)
         h.grid(row=0, column=0, sticky="we")
-        h.grid_propagate(False)
-        h.pack_propagate(False)
         f = self._family
-        tk.Label(h, text="伪教师端", bg=C_DEEP, fg="#ffffff",
-                 font=(f, 13, "bold")).pack(side="left", padx=(12, 8))
-        tk.Label(h, text="Os-Easy 9003 教师端 · 课堂控制台", bg=C_DEEP,
-                 fg="#b9d2f2", font=(f, 9)).pack(side="left")
-        self.lbl_state = tk.Label(h, text="未启动", bg=C_DEEP, fg="#c8d8ef",
-                                  font=(f, 9))
-        self.lbl_state.pack(side="right", padx=(6, 12))
-        ttk.Button(h, text="停止", command=self.stop, width=5).pack(
-            side="right", padx=2, pady=7)
-        ttk.Button(h, text="启动", command=self.start, width=5).pack(
-            side="right", padx=2, pady=7)
-        ttk.Checkbutton(h, text="连接后自动握手", variable=self.v_hs).pack(
-            side="right", padx=(6, 8), pady=7)
-        lbl_ip = tk.Label(h, text="教师 IP", bg=C_DEEP, fg="#dbe9fb",
-                          font=(f, 9))
+        self.lbl_state = tk.Label(h, text="未启动", bg=PAL.HEADER_BG,
+                                  fg=PAL.HEADER_STATE, font=(f, 9))
+        h.add_right(self.lbl_state, padx=(6, 12))
+        h.add_right(ttk.Button(h, text="停止", command=self.stop, width=5),
+                    padx=2, pady=7)
+        h.add_right(ttk.Button(h, text="启动", command=self.start, width=5),
+                    padx=2, pady=7)
+        h.add_right(ttk.Checkbutton(h, text="连接后自动握手", variable=self.v_hs),
+                    padx=(6, 8), pady=7)
+        lbl_ip = tk.Label(h, text="教师 IP", bg=PAL.HEADER_BG,
+                          fg=PAL.HEADER_LABEL, font=(f, 9))
         e_ip = ttk.Entry(h, textvariable=self.v_tip, width=14)
-        e_ip.pack(side="right", padx=(2, 8), pady=9)
-        lbl_ip.pack(side="right", padx=(8, 2), pady=9)
-        lbl_listen = tk.Label(h, text="监听", bg=C_DEEP, fg="#dbe9fb",
-                              font=(f, 9))
+        h.add_right(e_ip, padx=(2, 8), pady=9)
+        h.add_right(lbl_ip, padx=(8, 2), pady=9)
+        lbl_listen = tk.Label(h, text="监听", bg=PAL.HEADER_BG,
+                              fg=PAL.HEADER_LABEL, font=(f, 9))
         e_listen = ttk.Entry(h, textvariable=self.v_listen, width=15)
-        e_listen.pack(side="right", padx=2, pady=9)
-        lbl_listen.pack(side="right", padx=(8, 2), pady=9)
+        h.add_right(e_listen, padx=2, pady=9)
+        h.add_right(lbl_listen, padx=(8, 2), pady=9)
 
     def _build_functions(self):
         """顶部功能区：6 个官方页签 + 高级设置，图标式按钮 + 表单。"""
@@ -200,7 +194,6 @@ class TeacherTab(ttk.Frame):
             style.map("Segment.TRadiobutton",
                       background=[("selected", C_SELECT)],
                       foreground=[("selected", "#ffffff")])
-            style.configure("Tile.TButton", padding=(6, 2))
         except tk.TclError:
             pass
         self.nb = ttk.Notebook(self.func_area, style="Teacher.TNotebook")
@@ -231,25 +224,8 @@ class TeacherTab(ttk.Frame):
 
     def _tile_row(self, parent, items, padx=8):
         """一行官方风格的图标按钮：彩色字牌 + 文本按钮；cmd 为 None 时置灰。"""
-        row = tk.Frame(parent, bg=C_LIGHT)
+        row = TileRow(parent, items, bg=C_LIGHT, family=self._family)
         row.pack(fill="x", padx=padx, pady=(4, 1))
-        for glyph, label, cmd, color in items:
-            enabled = cmd is not None
-            tile = tk.Frame(row, bg=C_CARD, highlightbackground=C_BORDER,
-                            highlightthickness=1)
-            tile.pack(side="left", padx=3, pady=1)
-            badge = tk.Label(tile, text=glyph, width=2, height=1,
-                             bg=(color if enabled else "#b7c4d6"), fg="#ffffff",
-                             font=(self._family, 11, "bold"))
-            badge.pack(side="top", pady=(4, 0))
-            btn = ttk.Button(tile, text=label, width=10, style="Tile.TButton",
-                             command=cmd, state=("normal" if enabled else "disabled"))
-            btn.pack(side="top", padx=4, pady=(2, 4))
-            if enabled:
-                tile.configure(cursor="hand2")
-                badge.configure(cursor="hand2")
-                tile.bind("<Button-1>", lambda _e, c=cmd: c())
-                badge.bind("<Button-1>", lambda _e, c=cmd: c())
         return row
 
     def _form_label(self, parent, text):
@@ -641,71 +617,31 @@ class TeacherTab(ttk.Frame):
         except tk.TclError:
             pass
         for idx, iid in enumerate(cards):
-            rec = self._cards.get(iid)
-            if not rec:
+            card = self._cards.get(iid)
+            if not card:
                 continue
             row, col = divmod(idx, cols)
-            rec["frame"].grid(row=row, column=col, padx=7, pady=7, sticky="nw")
-
-    def _draw_thumb_placeholder(self, cv, text):
-        cv.delete("all")
-        w = int(cv.cget("width"))
-        h = int(cv.cget("height"))
-        cx, cy = w // 2, h // 2
-        cv.create_rectangle(cx - 28, cy - 22, cx + 28, cy + 18,
-                            outline="#3d5a80", width=2)
-        cv.create_line(cx - 10, cy + 18, cx + 10, cy + 18,
-                       fill="#3d5a80", width=2)
-        cv.create_line(cx, cy + 18, cx, cy + 24, fill="#3d5a80", width=2)
-        cv.create_line(cx - 14, cy + 24, cx + 14, cy + 24,
-                       fill="#3d5a80", width=2)
-        cv.create_text(cx, cy - 3, text=text, fill="#9db8d9",
-                       font=(self._family, 8), justify="center")
+            card.grid(row=row, column=col, padx=7, pady=7, sticky="nw")
 
     def _ensure_card(self, iid):
         if iid in self._cards:
             return self._cards[iid]
-        f = self._family
-        card = tk.Frame(self.thumb_inner, bg=C_CARD, width=CARD_W, height=CARD_H,
-                        highlightthickness=2, highlightbackground=C_BORDER, bd=0)
-        card.grid_propagate(False)
-        card.pack_propagate(False)
-        hdr = tk.Frame(card, bg=C_CARD, height=24)
-        hdr.pack(fill="x", padx=6, pady=(4, 0))
-        hdr.pack_propagate(False)
-        title = tk.Label(hdr, text="等待登录…", bg=C_CARD, fg=C_TEXT,
-                         font=(f, 10, "bold"), anchor="w")
-        title.pack(side="left", fill="x", expand=True)
-        seat = tk.Label(hdr, text="", bg=C_CARD, fg=C_MUTED, font=(f, 8))
-        seat.pack(side="right")
-        cv = tk.Canvas(card, width=IMG_W, height=IMG_H, bg="#12233d",
-                       highlightthickness=0, bd=0)
-        cv.pack(padx=8, pady=(2, 2))
-        self._draw_thumb_placeholder(cv, "等待缩略图")
-        info = tk.Label(card, text="", bg=C_CARD, fg=C_MUTED, font=(f, 8),
-                        anchor="w")
-        info.pack(fill="x", padx=8)
-        state = tk.Label(card, text="已连接", bg=C_CARD, fg=C_WARN,
-                         font=(f, 8), anchor="w")
-        state.pack(fill="x", padx=8)
-        rec = {"frame": card, "hdr": hdr, "title": title, "seat": seat,
-               "canvas": cv, "info": info, "state": state, "photo": None}
-        self._cards[iid] = rec
+        card = ThumbCard(self.thumb_inner, family=self._family)
+        self._cards[iid] = card
         self._card_order.append(iid)
-        for w in (card, hdr, title, seat, cv, info, state):
-            w.bind("<Button-1>", lambda _e, p=iid: self._select_peer(p))
-        return rec
+        card.bind_click(lambda p=iid: self._select_peer(p))
+        return card
 
     def _update_card(self, iid):
-        rec = self._cards.get(iid)
+        card = self._cards.get(iid)
         info = self._students.get(iid) or {}
-        if not rec:
+        if not card:
             return
-        rec["title"].configure(text=info.get("pc") or "等待登录…")
+        card.set_title(info.get("pc") or "等待登录…")
         seat = info.get("seat")
-        rec["seat"].configure(text=("座位 %s" % seat) if seat else "")
-        rec["info"].configure(text="%s · %s" % (info.get("ip") or "-",
-                                                   info.get("user") or "-"))
+        card.set_seat(("座位 %s" % seat) if seat else "")
+        card.set_info("%s · %s" % (info.get("ip") or "-",
+                                     info.get("user") or "-"))
         if info.get("pc"):
             text = "● 在线 · 已登录"
             fg = C_ONLINE
@@ -714,13 +650,8 @@ class TeacherTab(ttk.Frame):
             fg = C_WARN
         if info.get("thumb_time"):
             text += " · 缩略图 " + info["thumb_time"]
-        rec["state"].configure(text=text, fg=fg)
-        selected = iid in self._selected
-        bg = "#fff4ea" if selected else C_CARD
-        rec["frame"].configure(highlightbackground=(C_SELECT if selected else C_BORDER),
-                               bg=bg)
-        for key in ("hdr", "title", "seat", "info", "state"):
-            rec[key].configure(bg=bg)
+        card.set_state(text, fg)
+        card.set_selected(iid in self._selected)
 
     def _refresh_selection(self):
         for iid in list(self._cards):
@@ -905,7 +836,7 @@ class TeacherTab(ttk.Frame):
             rec = self._cards.pop(iid, None)
             if rec:
                 try:
-                    rec["frame"].destroy()
+                    rec.destroy()
                 except tk.TclError:
                     pass
         self._cards.clear()
@@ -972,7 +903,7 @@ class TeacherTab(ttk.Frame):
             rec = self._cards.pop(iid, None)
             if rec:
                 try:
-                    rec["frame"].destroy()
+                    rec.destroy()
                 except tk.TclError:
                     pass
             if iid in self._card_order:
@@ -1027,14 +958,10 @@ class TeacherTab(ttk.Frame):
         rec = self._ensure_card(iid)
         photo = _decode_image(data, IMG_W, IMG_H, self)
         if photo is not None:
-            rec["photo"] = photo
-            cv = rec["canvas"]
-            cv.delete("all")
-            cv.create_image(IMG_W // 2, IMG_H // 2, image=photo)
+            rec.set_photo(photo)
         else:
-            rec["photo"] = None
-            self._draw_thumb_placeholder(
-                rec["canvas"], "已收到缩略图\n%.1f KB" % (len(data) / 1024.0))
+            rec.set_placeholder(
+                "已收到缩略图\n%.1f KB" % (len(data) / 1024.0))
         self._reflow_cards()
         self._update_card(iid)
 

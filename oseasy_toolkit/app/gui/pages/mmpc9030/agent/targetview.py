@@ -28,7 +28,7 @@ from oseasy_toolkit.app.gui.pages.mmpc9030.agent.heartbeat import start as watch
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import FilesPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.log import LogPage
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.overview import OverviewPage
-from oseasy_toolkit.app.gui.pages.mmpc9030.agent.pagetabs import BG_BAR, PageTabs
+from oseasy_toolkit.app.gui.theme.tabs import BG_BAR, PageTabs
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.shutdownall import stop_with_timeout
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.xfer import XferMixin
 from oseasy_toolkit.config import ui
@@ -37,6 +37,9 @@ from oseasy_toolkit.features.udp import mmpc9030 as S
 
 #: 日志里提示「脚本多久回来一次」，与目标端脚本里的常量保持同一来源
 RECONNECT_HINT = RECONNECT_S
+
+#: 工作区页签栏末尾「＋」下拉菜单的两项（顺序即建页顺序；测试按这两句断言）
+MENU_NEW = (("cmd", "新建终端"), ("files", "新建文件窗格"))
 
 
 #: 单个目标的状态机；左侧目标列表按它显示文字与颜色
@@ -163,7 +166,8 @@ class TargetView(XferMixin, ttk.Frame):
         # 默认不再替用户开命令终端 / 文件浏览：黑底空终端对首次使用者没有信息量。
         self.page_tabs = PageTabs(split, on_new=self._new_page,
                                   on_close=self._close_page,
-                                  on_select=self._on_page_selected)
+                                  on_select=self._on_page_selected,
+                                  menu_items=MENU_NEW)
         # 兼容名：9030 外壳、回归测试与截图脚本都按 agent_nb 取页签
         self.agent_nb = self.page_tabs
         self.overview_page = OverviewPage(self.page_tabs.stack, self)

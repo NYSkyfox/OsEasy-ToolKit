@@ -574,3 +574,34 @@ def test_ffmpeg_shared_lookup():
         OSPATHS.clear_install_cache()
         if old_env is not None:
             os.environ["OSEASY_FFMPEG"] = old_env
+
+
+def test_theme_widgets_shared():
+    """自绘控件集中在 app/gui/theme；教师页与远程页签条复用主题目录。"""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    theme = os.path.join(root, "oseasy_toolkit", "app", "gui", "theme")
+    for name in ("__init__.py", "palette.py", "header.py", "tiles.py",
+                 "cards.py", "tabs.py"):
+        assert os.path.isfile(os.path.join(theme, name)), name
+
+    def read(*parts):
+        with open(os.path.join(*parts), encoding="utf-8") as fh:
+            return fh.read()
+
+    teacher = read(root, "oseasy_toolkit", "app", "gui", "pages", "teacher.py")
+    for token in ("HeaderBar(", "TileRow(", "ThumbCard("):
+        assert token in teacher, "教师页应复用主题控件 %s" % token
+    for token in ("class HeaderBar", "class IconTile", "class ThumbCard",
+                  "def _draw_thumb_placeholder"):
+        assert token not in teacher, "教师页不应再内联自绘控件实现: %s" % token
+
+    old = os.path.join(root, "oseasy_toolkit", "app", "gui", "pages",
+                       "mmpc9030", "agent", "pagetabs.py")
+    assert not os.path.exists(old), "旧页签条文件应已迁到 app/gui/theme/tabs.py"
+    target = read(root, "oseasy_toolkit", "app", "gui", "pages",
+                  "mmpc9030", "agent", "targetview.py")
+    assert "from oseasy_toolkit.app.gui.theme.tabs import" in target
+    assert "menu_items=MENU_NEW" in target
+    tabs = read(theme, "tabs.py")
+    assert "MENU_NEW" not in tabs and "新建终端" not in tabs, \
+        "PageTabs 应保持通用，不绑定具体页面菜单"

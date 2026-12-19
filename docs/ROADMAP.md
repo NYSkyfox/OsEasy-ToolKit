@@ -9,7 +9,7 @@
 
 ## 1. 让自绘页签条读取系统主题（uxtheme / msstyle）
 
-**现状**：`PageTabs`（`oseasy_toolkit/app/gui/pages/mmpc9030/agent/pagetabs.py`）是
+**现状**：`PageTabs`（`oseasy_toolkit/app/gui/theme/tabs.py`）是
 `tk.Frame` + `tk.Label` 自绘的。它**不经过 uxtheme**，所以无论系统装了什么主题（包括
 Rectify11 这类把 Win32 底片改成深色的魔改 msstyle），它都不会变 —— 而 `ttk` 的控件
 （`vsapi` 元素）会。这就是「Tk 程序整体变深、只有页签条还是浅蓝」的原因。

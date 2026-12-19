@@ -225,6 +225,7 @@ def main():
     check("工作区页签(自绘 ✕/＋, 概览页固定不可关)", test_agent_tabbar_ui)
     check("预览图渲染(ffmpeg优先/Pillow-free)", test_preview_ffmpeg_render)
     check("ffmpeg 模块统一查找/安装目录缓存", test_ffmpeg_shared_lookup)
+    check("自绘控件主题目录/页面复用", test_theme_widgets_shared)
     check("抓屏三处失败的提示(会话0/缺依赖/多屏)", test_agent_shot_hardening)
     check("CVE-2026-69451 构建号判定(受影响/已修复/缺UBR)", test_cve_2026_69451_gate)
     check("CVE-2026-69451 PoC 编排(命令拼接/输出判定/找不到提示)", test_fastprox_poc_pipeline)

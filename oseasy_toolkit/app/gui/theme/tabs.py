@@ -1,20 +1,13 @@
 # -*- coding: utf-8 -*-
-"""工作区页签条：自绘的页签行 + 页面栈，替代 ttk.Notebook。
+"""工作区页签条：自绘的页签行 + 页面栈（可复用主题控件）。
 
-为什么不用 ttk.Notebook（1.28.3）：
+为什么不用 ttk.Notebook：需要「页签文字右边一个 ✕」与「末尾一个 ＋ 下拉菜单」，
+ttk 页签由主题绘制，拿不到子控件也无法在末尾放控件，只能自绘：
+一条 tk 行，每个页签是小 tk.Frame（标题 + ✕ + 选中强调线），＋ 排在页签行之后，
+页面本体放在下面的栈里用 grid / tkraise 切换。
 
-  1. 需求要「页签文字右边一个 ✕」。ttk 的页签由主题绘制，拿不到子控件，只能把
-     "标题 ✕" 塞进页签文字、再按像素坐标猜点在哪一半；中英文混排 + DPI 缩放
-     下必然偏；
-  2. 需求要「在最后一个页签右侧一个 ＋，点开是 新建终端 / 新建文件窗格」。
-     ttk 页签条末尾没有可放控件的槽位，唯一办法是在 Notebook 上 place 一个浮层
-     并跟着最后一个页签的 bbox 漂移，窗口一动就得重算；
-  3. 于是自绘：一条 tk 行，每个页签是一个小 tk.Frame（标题 + ✕ + 选中时的强调
-     线），＋ 排在页签行之后（新增页签插在它前面，位置天然正确），页面本体放在
-     下面的栈里用 grid / tkraise 切换。
-
-对外接口照 ttk.Notebook 的叫法取名（tabs / tab / index / select / add / forget），
-9030 页外壳、回归测试与截图脚本按老名字取控件的地方不用改。
+对外接口照 ttk.Notebook 叫法（tabs / tab / index / select / add / forget）；
+＋ 菜单项由调用方通过 menu_items 传入，本模块不绑定具体页面业务。
 """
 from __future__ import annotations
 
@@ -39,9 +32,6 @@ ACCENT = "#2f6fb5"
 CLOSE_TEXT = "✕"
 PLUS_TEXT = "＋"
 
-#: ＋ 下拉菜单的两项（顺序即建页顺序；测试按这两句断言）
-MENU_NEW = (("cmd", "新建终端"), ("files", "新建文件窗格"))
-
 
 class PageTabs(ttk.Frame):
     """页签行 + 页面栈。页面必须建在 stack 下（add 时校验并给出明确报错）。
@@ -59,11 +49,13 @@ class PageTabs(ttk.Frame):
 「关闭此页」也是灰的。
     """
 
-    def __init__(self, parent, on_new=None, on_close=None, on_select=None):
+    def __init__(self, parent, on_new=None, on_close=None, on_select=None,
+                 menu_items=()):
         ttk.Frame.__init__(self, parent)
         self.on_new = on_new
         self.on_close = on_close
         self.on_select = on_select
+        self.menu_items = tuple(menu_items or ())
         self._tabs = []         # [dict(page/text/closable/box/row/lbl/close/accent)]
         self._current = None
         self._build()
@@ -77,17 +69,19 @@ class PageTabs(ttk.Frame):
         # 之后的独立控件，于是「＋ 永远在最后一个页签右侧」不需要任何重排。
         self._holder = tk.Frame(bar, bg=BG_BAR)
         self._holder.pack(side="left")
-        self.plus = tk.Label(bar, text=PLUS_TEXT, bg=BG_BAR, fg=FG_OFF,
-                             padx=9, pady=3, bd=0, cursor="hand2")
-        self.plus.pack(side="left", pady=(3, 0))
-        self.plus.bind("<Button-1>", self._open_new_menu)
-        self.plus.bind("<Enter>", lambda _e: self.plus.configure(bg=BG_HOVER))
-        self.plus.bind("<Leave>", lambda _e: self.plus.configure(bg=BG_BAR))
+        self.plus = None
+        if self.menu_items:
+            self.plus = tk.Label(bar, text=PLUS_TEXT, bg=BG_BAR, fg=FG_OFF,
+                                 padx=9, pady=3, bd=0, cursor="hand2")
+            self.plus.pack(side="left", pady=(3, 0))
+            self.plus.bind("<Button-1>", self._open_new_menu)
+            self.plus.bind("<Enter>", lambda _e: self.plus.configure(bg=BG_HOVER))
+            self.plus.bind("<Leave>", lambda _e: self.plus.configure(bg=BG_BAR))
         # 右侧留白区：外壳把计数（终端 N · 文件浏览 N）等次要信息 pack 进来
         self.trailing = tk.Frame(bar, bg=BG_BAR)
         self.trailing.pack(side="right")
         self.menu = tk.Menu(self, tearoff=False)
-        for kind, label in MENU_NEW:
+        for kind, label in self.menu_items:
             self.menu.add_command(label=label,
                                   command=lambda k=kind: self._new(k))
         self.stack = ttk.Frame(self)
@@ -290,6 +284,8 @@ class PageTabs(ttk.Frame):
         return True
 
     def _open_new_menu(self, event=None):
+        if not self.menu_items or self.plus is None:
+            return
         try:
             self.menu.tk_popup(self.plus.winfo_rootx(),
                                self.plus.winfo_rooty()
@@ -307,9 +303,10 @@ class PageTabs(ttk.Frame):
                          command=lambda p=page: self._ask_close(p),
                          state="normal" if entry and entry["closable"]
                                else "disabled")
-        menu.add_separator()
-        for kind, label in MENU_NEW:
-            menu.add_command(label=label, command=lambda k=kind: self._new(k))
+        if self.menu_items:
+            menu.add_separator()
+            for kind, label in self.menu_items:
+                menu.add_command(label=label, command=lambda k=kind: self._new(k))
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -319,5 +316,5 @@ class PageTabs(ttk.Frame):
                 pass
 
 
-__all__ = ["PageTabs", "MENU_NEW", "CLOSE_TEXT", "PLUS_TEXT", "BG_BAR",
+__all__ = ["PageTabs", "CLOSE_TEXT", "PLUS_TEXT", "BG_BAR",
            "BG_ON", "BG_OFF", "ACCENT", "FG_ON", "FG_OFF"]

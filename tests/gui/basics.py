@@ -75,8 +75,8 @@ def run(app):
     # 默认视图是缩略图卡片；学生登录后自动请求一张缩略图并归档到卡片
     assert tab.v_view.get() == "thumb" and tab._view == "thumb"
     assert _row in tab._cards, tab._cards.keys()
-    assert tab._cards[_row]["title"].cget("text") == "LAB2"
-    assert "在线" in tab._cards[_row]["state"].cget("text")
+    assert tab._cards[_row].title_label.cget("text") == "LAB2"
+    assert "在线" in tab._cards[_row].state_label.cget("text")
     assert pump_until(app, lambda: tab._students.get(_row, {}).get("thumb") == jpeg)
     tab.v_view.set("list")
     tab._apply_view()

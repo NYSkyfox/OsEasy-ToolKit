@@ -643,15 +643,21 @@ def test_agent_tabbar_ui():
     view = text_of("targetview.py")
     assert "ttk.Notebook(" not in view, "页签容器不该再用 ttk.Notebook"
     assert "PageTabs(" in view and "OverviewPage(" in view
+    assert "menu_items=MENU_NEW" in view, "页签条菜单项应由页面通过 menu_items 注入"
+    assert '新建终端' in view and '新建文件窗格' in view, "页面专属菜单不应留在主题控件里"
     assert "tab_tools" not in view, "顶部不该再有一行新建/关闭按钮"
     assert 'self._new_page("cmd")' not in view, "默认不该替用户打开终端"
     assert "closable=False" in view, "概览页必须标成不可关闭"
     assert len(view.splitlines()) <= 760, len(view.splitlines())
 
-    tabs = text_of("pagetabs.py")
+    theme = os.path.join(ROOT, "oseasy_toolkit", "app", "gui", "theme")
+    with open(os.path.join(theme, "tabs.py"), "r", encoding="utf-8") as fh:
+        tabs = fh.read()
     assert "class PageTabs" in tabs
-    for token in ("CLOSE_TEXT", "PLUS_TEXT", "MENU_NEW", "menu_labels"):
+    for token in ("CLOSE_TEXT", "PLUS_TEXT", "menu_labels"):
         assert token in tabs, "页签条缺少 %r" % token
+    assert "MENU_NEW" not in tabs and "新建终端" not in tabs, \
+        "PageTabs 应保持通用，不绑定具体页面菜单"
     assert len(tabs.splitlines()) <= 340, len(tabs.splitlines())
 
     over = text_of("overview.py")
@@ -675,8 +681,8 @@ def test_agent_tabbar_ui():
     assert len(shot.splitlines()) <= 320, len(shot.splitlines())
 
     # 菜单与接口：＋ 下必须是这两项；页签条要对得起 Notebook 那套叫法
-    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.pagetabs import (MENU_NEW,
-                                                                     PageTabs)
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetview import MENU_NEW
+    from oseasy_toolkit.app.gui.theme.tabs import PageTabs
     assert [label for _kind, label in MENU_NEW] == ["新建终端", "新建文件窗格"]
     for name in ("add", "forget", "select", "tabs", "tab", "index", "page_of"):
         assert callable(getattr(PageTabs, name)), "PageTabs 少了方法：%s" % name

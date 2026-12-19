@@ -10,6 +10,18 @@
 
 ## [未发布]
 
+## [1.48.7] - 2026-12-19
+
+### 变更
+- 新增 `app/gui/theme/` 主题目录，集中放置自绘 UI 控件：`palette.py`（语义配色）、`header.py`（深色标题栏 `HeaderBar`）、`tiles.py`（图标按钮 `IconTile` / 按钮行 `TileRow`）、`cards.py`（缩略图卡片 `ThumbCard` / 画布占位绘制）与 `tabs.py`（自绘页签条 `PageTabs`）。
+- 伪教师端页面改为复用 `HeaderBar`、`TileRow`、`ThumbCard` 与主题配色；页面文件只保留业务逻辑与布局，不再内联自绘卡片的创建、占位绘制与选中态样式。
+- 远程控制工作区的自绘页签条从 `pages/mmpc9030/agent/pagetabs.py` 迁到 `app/gui/theme/tabs.py`；移除其中硬编码的「新建终端 / 新建文件窗格」菜单，改由 `targetview.py` 通过 `menu_items=MENU_NEW` 注入，主题控件不再依赖具体页面业务。
+- 同步更新导入、回归测试与 ROADMAP 中的路径引用；重拍受影响的教师端与远程控制截图。
+
+### 验证
+- 已通过：新增主题目录/页面复用结构测试（主题文件齐全、教师页复用控件且不再内联实现、旧页签条文件已移除、PageTabs 不绑定页面菜单）；GUI 回归覆盖教师缩略图卡片与远程工作区页签条；smoke、arch 292/0、undefined 0、selftest、界面冒烟、截图一致、win_check、打包 1.48.7。
+- 未验证：后续整套 Tk UI 改为自绘时各页面复用主题控件的实际改造效果（本版只抽离当前已有的自绘元素）。
+
 ## [1.48.6] - 2026-12-19
 
 ### 变更
