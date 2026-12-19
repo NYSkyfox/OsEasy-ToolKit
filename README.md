@@ -32,6 +32,7 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 12. [安全与合规](#12-安全与合规)
 13. [开发与测试](#13-开发与测试)
 14. [版本策略与文档](#14-版本策略与文档)
+15. [参考项目](#15-参考项目)
 [附录 A：端口与协议速查](#附录-a端口与协议速查)
 [附录 B：常见问题](#附录-b常见问题)
 [许可](#许可)
@@ -851,6 +852,21 @@ Windows 侧的补丁校验通过 GitHub Actions 工作流执行，分静态、�
 分析报告；面向原理的系统性说明将另行整理。
 
 界面截图由 `scripts/shots.py` 生成并按源码指纹校验；界面改动后未重拍时自检失败。
+
+## 15. 参考项目
+
+以下项目在研究噢易教学系统协议、界面与客户端行为时提供了参考；各项目适配的 OsEasy 版本、
+平台与功能范围不同，具体以各自仓库说明为准。
+
+| 项目 | 说明 | 许可证 |
+| --- | --- | --- |
+| [ClassFree](https://github.com/sjonh3320-bot/ClassFree) | 适用于噢易云机房的免安装学生端脱控 GUI 工具，涉及进程查杀、驱动禁用与自动提权。 | Apache-2.0 |
+| [OsEasy_Cloud_ToolBox](https://github.com/kndxhz/OsEasy_Cloud_ToolBox) | 面向噢易云机房的解控软件，提供监控/网络限制解除等基础功能，已宣布进入 EOL 倒计时。 | GPL-3.0 |
+| [oseasy-helper](https://github.com/lihaoze123/oseasy-helper) | 基于 10.9.0.4820 研究的 Python CLI：学生端登录、缩略图应答、广播视频输出、文件接收与本机学生端启停。 | MIT |
+| [oseasy-helper-multi](https://github.com/aRay4403/oseasy-helper-multi) | 在 oseasy-helper 基础上增加多教室配置与启动器，保留原 CLI、广播窗口与真实桌面缩略图应答。 | MIT |
+| [OSeasy-Tool](https://github.com/handsomedogx/OSeasy-Tool) | Windows x86 学生端修复工具：把全屏广播变为可拖动缩放的普通窗口并恢复键盘鼠标与输入桌面。 | MIT |
+| [OsEasy-ToolBox](https://github.com/ZiHaoSaMa66/OsEasy-ToolBox) | 面向 V10.8.2.4411 / V10.9.0.4881 噢易学生端的 Windows 工具箱，含进程管理、键鼠/网络限制解除与广播窗口化。 | 未声明 |
+| [OsEasy-ToolBox-Lite](https://github.com/ZiHaoSaMa66/OsEasy-ToolBox-Lite) | OsEasy-ToolBox 的轻量版本，支持 Windows 7，提供基础解控与屏幕广播管理功能。 | 未声明 |
 
 ## 附录 A：端口与协议速查
 
