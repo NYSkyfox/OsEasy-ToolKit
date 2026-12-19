@@ -45,7 +45,7 @@ def run(app):
     tab.v_listen_port.set("19004")
     tab.v_hs.set(True)
     tab.v_pol.set("解除行为管控")
-    tab.v_hb.set("2.0")
+    tab.v_hb.set("0.5")
     tab.start()
     assert tab.server and tab.server.running, "teacher did not start"
     assert tab.server.opts.listen == "0.0.0.0:19004", tab.server.opts.listen

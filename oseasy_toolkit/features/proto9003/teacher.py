@@ -29,7 +29,7 @@ class TeacherOptions(object):
                  controller_port=8040, policy="none", policy_file=None,
                  ctrlcode=-1140850671, script=None, replay=None,
                  replay_interval=None, replay_timed=False, replay_speed=1.0,
-                 heartbeat=None, duration=0.0, once=False,
+                 heartbeat=None, heartbeat_delay=None, duration=0.0, once=False,
                  broadcast_channel=0, broadcast_ip=None, broadcast_port=7777,
                  broadcast_interval=None):
         self.listen = listen
@@ -52,6 +52,9 @@ class TeacherOptions(object):
         self.replay_speed = replay_speed
         self.heartbeat = float(heartbeat if heartbeat is not None
                                 else _timing("fake9003.heartbeat_s", 5.0))
+        # 官方 V10.9.1.5145 抓包：TCP 建连后约 3.0s 首次 0x59，此后每 5.0s 一次
+        self.heartbeat_delay = float(heartbeat_delay if heartbeat_delay is not None
+                                     else 3.0)
         self.duration = float(duration)
         self.once = once
         self.broadcast_channel = int(broadcast_channel)
@@ -380,6 +383,7 @@ class TeacherServer(object):
                 break
 
     def _handle(self, conn, peer):
+        started = time.monotonic()
         self.on_log("student connected from %s:%d" % (peer[0], peer[1]), "done")
         login_evt = threading.Event()
         reader = threading.Thread(target=self._reader, args=(conn, peer, login_evt),
@@ -406,7 +410,8 @@ class TeacherServer(object):
             if self.replay:
                 threading.Thread(target=self._replay_loop, args=(conn,), daemon=True).start()
             if self.opts.heartbeat > 0:
-                threading.Thread(target=self._heartbeat_loop, args=(conn,), daemon=True).start()
+                threading.Thread(target=self._heartbeat_loop, args=(conn, started),
+                                 daemon=True).start()
             # 会话何时结束由 reader 决定（收到 EOF / 对端关闭 / stop()），这里只等它
             reader.join()
         except OSError:
@@ -454,8 +459,13 @@ class TeacherServer(object):
             # EOF / 对端关闭 / stop() 都从这条路径收尾：关连接 + 从 clients 移除
             self._drop_client(conn)
 
-    def _heartbeat_loop(self, conn):
-        # 官方行为：连接就绪后教师端自动请求缩略图，之后按心跳间隔重复。
+    def _heartbeat_loop(self, conn, started=None):
+        # 官方 V10.9.1.5145：建连后 3.0s 首拍，此后每 5.0s 一次；f1 固定 64。
+        base = time.monotonic() if started is None else started
+        delay = min(self.opts.heartbeat_delay, self.opts.heartbeat)
+        remain = base + delay - time.monotonic()
+        if remain > 0 and self.stop_evt.wait(remain):
+            return
         while not self.stop_evt.is_set():
             try:
                 self.send_raw(conn, P.build_frame(0x59, 64, 0, 0), "heartbeat")

@@ -341,3 +341,45 @@ def test_port_table():
     assert P.normalize_ports(None) == set(P.PORT_SET)
     assert P.normalize_ports("", default=[1234]) == {1234}
     assert P.normalize_ports([7777]) == {7777}
+
+
+def test_teacher_heartbeat_cadence():
+    """官方缩略图请求节奏：建连后 3s 首拍，之后按心跳周期（默认 5s）重复。"""
+    from oseasy_toolkit.features.proto9003 import teacher as T
+
+    class _Stop(object):
+        def __init__(self):
+            self.calls = []
+            self.flag = False
+
+        def is_set(self):
+            return self.flag
+
+        def wait(self, timeout):
+            self.calls.append(round(float(timeout), 3))
+            if len(self.calls) >= 2:
+                self.flag = True
+                return True
+            return False
+
+    class _Srv(T.TeacherServer):
+        def __init__(self, opts):
+            self.opts = opts
+            self.stop_evt = _Stop()
+            self.sent = []
+
+        def send_raw(self, conn, wire, note=""):
+            self.sent.append((wire, note))
+
+    opts = T.TeacherOptions(heartbeat=5.0, heartbeat_delay=3.0)
+    assert abs(opts.heartbeat - 5.0) < 1e-9
+    assert abs(opts.heartbeat_delay - 3.0) < 1e-9
+    srv = _Srv(opts)
+    srv._heartbeat_loop("conn", time.monotonic())
+    assert len(srv.sent) == 1, srv.sent
+    assert srv.stop_evt.calls[0] > 2.8, srv.stop_evt.calls
+    assert abs(srv.stop_evt.calls[1] - 5.0) < 1e-6, srv.stop_evt.calls
+    # 小周期时首拍不超过周期，测试与自定义间隔都不会额外等 3 秒
+    srv2 = _Srv(T.TeacherOptions(heartbeat=0.2, heartbeat_delay=3.0))
+    srv2._heartbeat_loop("conn", time.monotonic())
+    assert srv2.stop_evt.calls[0] <= 0.2, srv2.stop_evt.calls
