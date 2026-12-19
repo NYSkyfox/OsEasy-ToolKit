@@ -122,7 +122,6 @@ class TeacherTab(ttk.Frame):
         self.v_gap = tk.StringVar(value=fmt_interval(timing.get("fake9003.handshake_s")))
         self.v_bch = tk.StringVar(value="0")
         self.v_bint = tk.StringVar(value=fmt_interval(timing.get("fake9003.broadcast_s")))
-        self.v_hs = tk.BooleanVar(value=True)
         self.v_pol = tk.StringVar(value="不发送")
         self.v_once = tk.BooleanVar(value=False)
         self.v_text = tk.StringVar(value="hello")
@@ -169,23 +168,34 @@ class TeacherTab(ttk.Frame):
         h.add_right(ThemeButton(h, "启动", self.start, variant="primary",
                                 width=5, bold=True, family=f, pady=4),
                     padx=2, pady=7)
-        h.add_right(ThemeCheckbox(
-            h, "连接后自动握手", variable=self.v_hs,
-            bg=PAL.HEADER_BG, fg=PAL.HEADER_LABEL, box_bg="#ffffff",
-            border="#8fb4e0", accent=PAL.ACCENT, family=f),
-            padx=(6, 8), pady=7)
         lbl_port = tk.Label(h, text="端口", bg=PAL.HEADER_BG,
                             fg=PAL.HEADER_LABEL, font=(f, 9))
-        e_port = ThemeEntry(h, textvariable=self.v_listen_port, width=6,
-                            family=f, dark=True, hint_key="端口")
-        h.add_right(e_port, padx=(2, 8), pady=9)
+        self.e_port = ThemeEntry(h, textvariable=self.v_listen_port, width=6,
+                                 family=f, dark=True, hint_key="端口")
+        self.e_port.configure(disabledbackground="#c8d8ea",
+                              disabledforeground="#5c6f86")
+        h.add_right(self.e_port, padx=(2, 8), pady=9)
         h.add_right(lbl_port, padx=(8, 2), pady=9)
         lbl_ip = tk.Label(h, text="教师机IP", bg=PAL.HEADER_BG,
                           fg=PAL.HEADER_LABEL, font=(f, 9))
-        e_ip = ThemeEntry(h, textvariable=self.v_tip, width=14, family=f,
-                          dark=True, hint_key="教师机IP")
-        h.add_right(e_ip, padx=(2, 8), pady=9)
+        self.e_tip = ThemeEntry(h, textvariable=self.v_tip, width=14, family=f,
+                                dark=True, hint_key="教师机IP")
+        self.e_tip.configure(disabledbackground="#c8d8ea",
+                             disabledforeground="#5c6f86")
+        h.add_right(self.e_tip, padx=(2, 8), pady=9)
         h.add_right(lbl_ip, padx=(8, 2), pady=9)
+
+    def _set_conn_fields_enabled(self, enabled):
+        """教师机IP/端口只在启动前可改；启动后禁用置灰，停止后恢复。"""
+        state = "normal" if enabled else "disabled"
+        for widget in (getattr(self, "e_tip", None),
+                       getattr(self, "e_port", None)):
+            if widget is None:
+                continue
+            try:
+                widget.configure(state=state)
+            except tk.TclError:
+                pass
 
     def _build_functions(self):
         """顶部功能区：6 个官方页签 + 高级设置，图标式按钮 + 表单。"""
@@ -815,13 +825,14 @@ class TeacherTab(ttk.Frame):
         if self.app.remote_ask('伪教师端', 'teacher --listen 0.0.0.0:9003'):
             return
         if self.server and self.server.running:
+            self._set_conn_fields_enabled(False)
             self.log.log("已在运行", "warn")
             return
         try:
             listen = self._listen_addr()
             opts = T.TeacherOptions(
                 listen=listen,
-                handshake=bool(self.v_hs.get()),
+                handshake=True,   # 官方固定行为：建连后自动握手，不提供界面开关
                 handshake_gap=_num(self.v_gap, float, 0.05, "握手间隔"),
                 teacher_ip=self.v_tip.get().strip() or None,
                 student_ip=self.v_sip.get().strip() or None,
@@ -859,6 +870,7 @@ class TeacherTab(ttk.Frame):
             self.log.log("启动失败: %s" % exc, "err")
             self.server = None
             return
+        self._set_conn_fields_enabled(False)
         self.lbl_state.config(text="监听中 %s" % opts.listen, foreground="#9fe6b5")
         self.log.log("教师端已启动 %s" % opts.listen, "done")
         self._cancel_clock()
@@ -873,6 +885,7 @@ class TeacherTab(ttk.Frame):
             self.server = None
         self._online.clear()
         self._clear_students()
+        self._set_conn_fields_enabled(True)
         self.lbl_state.config(text="已停止", foreground="#c8d8ef")
         try:
             self.lbl_clock.config(text="已上课时间 : 00:00")
@@ -895,6 +908,16 @@ class TeacherTab(ttk.Frame):
     def _tick_clock(self):
         self._clock_job = None
         if self._class_start is None:
+            return
+        if self.server is not None and not self.server.running:
+            self.server = None
+            self._class_start = None
+            self._set_conn_fields_enabled(True)
+            try:
+                self.lbl_state.config(text="已停止", foreground="#c8d8ef")
+                self.lbl_clock.config(text="已上课时间 : 00:00")
+            except tk.TclError:
+                pass
             return
         elapsed = int(time.monotonic() - self._class_start)
         try:

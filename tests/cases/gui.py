@@ -649,3 +649,5 @@ def test_teacher_ui_simplified():
     assert "刷新缩略图" not in src and "缩略图刷新（秒）" not in src
     assert "_btn_hide" not in src and "_toggle_right" not in src
     assert "收起" not in src and "展开" not in src
+    assert "v_hs" not in src and "连接后自动握手" not in src
+    assert "handshake=True" in src and "_set_conn_fields_enabled" in src

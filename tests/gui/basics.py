@@ -43,12 +43,13 @@ def run(app):
     assert [tab.inner_nb.tab(i, "text") for i in range(3)] == [
         "行为管控", "服务端参数", "自定义帧"]
     tab.v_listen_port.set("19004")
-    tab.v_hs.set(True)
     tab.v_pol.set("解除行为管控")
     tab.v_hb.set("0.5")
     tab.start()
     assert tab.server and tab.server.running, "teacher did not start"
     assert tab.server.opts.listen == "0.0.0.0:19004", tab.server.opts.listen
+    assert tab.server.opts.handshake is True, "官方固定连接后自动握手"
+    assert str(tab.e_tip.cget("state")) == "disabled" and str(tab.e_port.cget("state")) == "disabled"
     assert not hasattr(tab, "_btn_hide"), "收起按钮应已移除"
     assert not hasattr(tab, "send_thumbnail"), "手动请求缩略图应已移除"
     assert tab._right_panel.winfo_manager() == "grid", "右侧面板应常驻"
@@ -149,6 +150,7 @@ def run(app):
     cli.stop()
     tab.stop()
     pump(app, 0.2)
+    assert str(tab.e_tip.cget("state")) == "normal" and str(tab.e_port.cget("state")) == "normal"
     assert not tab.stu_tree.get_children(), tab.stu_tree.get_children()
     assert not tab._cards, tab._cards
     assert "等待学生连接" in tab.lbl_student_state.cget("text")
