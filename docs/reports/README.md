@@ -107,6 +107,7 @@
 | `01_FULL_REVERSE.md` | Teacher.exe 主逆向报告 |
 | `02_STUDENT_PASSWORD_DISTRIBUTION.md` | **教师端「学生端密码」设置与下发专题**：`SetMenu.xml` 的 `StudentPas1/2`（掩码）+「安全码快捷键查看」`CPassWordTipDlg`；本地写 `StuPassword`/`Password`；`FUN_00581250` 动态调用 `MainLogic.dll!SendStudentParaConfig`（导出 43）→ JSON `StuSet` + `/*//` → 学生端 `FUN_00493a80` 消息 `0x1C` 取 `StuPassword`→`0x499a40` 解密→写 `Password`；含 9003 抓包判据与残余未知 |
 | `03_9003_SESSION_MANAGEMENT.md` | **9003 会话与节点管理专题（服务端在 `MainLogic.dll`）**：`core.conf /ConnectPort/` → WORD 存 `Logic+0x58` → 监听器 `FUN_1009cbd0` → `AcceptEx`(`0x10136880`) → 完成回调 `FUN_1009f230`；**`AcceptEx` 接收缓冲=0 ⇒ TCP 握手完成即登记节点，不要求应用层握手**；节点表键=**对端 IP（`sin_port` 强制清零，`0x1008A3F0`）**⇒ 同一 IP 二次接入会**终止该 IP 上已有会话**（`0x1009F3C9` → `FUN_1009c1d0`，发 `0x56/f1=0` + `shutdown`）；新增帧 `0x56` 语义（`f1=1` 上线 / `f1=0` 下线）；keepalive 15 s/5 s、应用层无超时；连接计数泵缺陷（`cur++` 先于比较、拒绝分支不减回）；学生端两条断连路径（`0x56`→`Sleep(3000)`≈3 s；EOF/RST→立即≈1 s）且**无应用层心跳** |
+| `04_CLASSROOM_FEATURES.md` | **教师端课堂功能区：命令码、官方 XML 与外部组件调用**（2026-12-20）：`0x1D` 屏幕/区域广播与 `ScreenSender.exe` 17 键启动 JSON、`0x13` 演示、`0x51` 击鼓/音乐、`0x52` 电子抢答、`0x28/0x29` 电源、`0x71/0x61/0x67/0x19/0x68/0x32-0x35/0x6F/0x7B/0x0B` 简单帧；官方 `skin/*.xml` 二级弹窗对照、抓包未覆盖项与未接入功能清单 |
 | `35_FUNCTION_CATALOG.md` | Teacher.exe 全部函数逐条目录 |
 | `36_MAINLOGIC_CATALOG.md` | MainLogic.dll 全部函数逐条目录 |
 

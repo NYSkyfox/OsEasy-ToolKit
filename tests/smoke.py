@@ -47,7 +47,6 @@ from cases._shared import (_mount_domain, _mount_probe,  # noqa: E402
                            _mount_webdav, _mount_webdav_prefix)
 
 
-
 def main():
     check("Python 3.8 语法", test_py38_syntax)
     check("包导入", test_imports)
@@ -63,6 +62,8 @@ def main():
     check("9003 教师业务映射(策略/命令)", test_teacher_policy_and_commands)
     check("9003 教师缩略图心跳(首拍3秒/周期5秒)", test_teacher_heartbeat_cadence)
     check("9003 收发消息(0x10 文本/定向)", test_9003_chat_messages)
+    check("教师端课堂功能报文/启动器", test_classroom_protocol)
+    check("教师端 ScreenSender 启动/停止", test_classroom_launch)
     check("伪教师端简化(固定监听/无收起/无手动缩略图)", test_teacher_ui_simplified)
     check("9003 伪学生端(登录/缩略图/目录/重连)", test_student_9003_client)
     check("9003 伪学生端·断线自动重连", test_student_9003_reconnect)

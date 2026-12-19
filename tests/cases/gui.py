@@ -656,5 +656,7 @@ def test_teacher_ui_simplified():
     assert "高级设置" not in src and "inner_nb" not in src
     for token in ("RemoteCommandDialog", "LockScreenDialog",
                   "BehaviorControlDialog", "SessionConfigDialog",
-                  "SettingsDialog", "open_settings"):
+                  "SettingsDialog", "open_settings", "ScreenBroadcastDialog",
+                  "StudentDemoDialog", "CallSignDialog", "ExamControlDialog",
+                  "RemotePowerDialog", "WhiteboardDialog"):
         assert token in src, "教师页缺少二级弹窗入口: %s" % token

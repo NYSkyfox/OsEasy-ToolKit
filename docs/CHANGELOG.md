@@ -10,6 +10,24 @@
 
 ## [未发布]
 
+## [1.48.16] - 2026-12-20
+
+### 新增
+- 伪教师端课堂功能区批量接入：屏幕/区域广播（`cmd 0x1D` + `ScreenSender.exe`）、学生演示/遥控转播（`0x13`）、遥控监看（`0x7B`）、击鼓传花/音乐播放（`0x51`）、电子抢答（`0x52` JSON）、电子点名（`0x0B`）、作业/试卷通知（`0x19/0x68`）、收取作业（`0x61/0x67`）、电子白板（`0x71`）、屏幕录制（`0x6E/0x75`）、远程关机/重启（`0x28/0x29`）、远程开机（Wake-on-LAN）、固定位置上机（`0x6F` JSON）、在线考试（`0x32-0x35`）。
+- 新增 `oseasy_toolkit/features/proto9003/classroom.py` 报文构造与 `ScreenSender.exe` 启动器（17 键官方 JSON，支持区域矩形与进程回收）。
+- 新增 `oseasy_toolkit/app/gui/dialog/classroom_dialogs.py`：按官方 `skin/*.xml` 建模的 15 类二级弹窗（BroadCast/BroadCastRect、DemoFromStu/DemoRemoteControl、RemoteWatch/RemoteSetDlg、TeaMusicalWnd、TeaElectronicAnswerWnd、CallSignWnd、FixedPosition、RemoteShutDownWnd、ExamSendExaminationWnd、ScreenRecordPlayback 等）。
+- 新增分析报告 `docs/reports/teacher/04_CLASSROOM_FEATURES.md`：功能→官方 XML→9003 报文总表、ScreenSender 启动契约、抓包未覆盖项与未接入功能清单。
+- 新增 `tests/cases/classroom.py`、`tests/gui/classroom.py`，覆盖协议字节、启动器替身与真实 9003 回环下的弹窗发送。
+
+### 变更
+- 伪教师端广播教学/课堂互动/辅助教学/课堂纪律/学生考核页中已核实为简单报文的按钮由置灰改为可点击；具体配置改由对应官方风格二级弹窗承载。
+- `stop()` 会终止本页拉起的 `ScreenSender.exe`；找不到该组件时仍发送 `0x1D` 控制帧并记录提示。
+- 更新悬停说明、README 伪教师端章节、结构断言与截图脚本。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 301/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（36 张）、win_check OK、打包 1.48.16。
+- 未验证：Windows 真机 `ScreenSender.exe` 实际推流与 `0x1D` 学生端渲染（本机在 Linux/Xvfb 下用协议回环与启动器替身验证）；`MultiRender.exe` 本地预览与影音广播/视频直播等未接入项见 `docs/reports/teacher/04_CLASSROOM_FEATURES.md`。
+
 ## [1.48.15] - 2026-12-20
 
 ### 新增

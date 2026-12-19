@@ -7,6 +7,9 @@
 """
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 import time
 import tkinter as tk
 from tkinter import ttk
@@ -15,6 +18,7 @@ from oseasy_toolkit.core import channel as CHANNEL
 from oseasy_toolkit.core import protocol as P
 from oseasy_toolkit.features.proto9003 import teacher as T
 from oseasy_toolkit.features.proto9003 import policy as POL
+from oseasy_toolkit.features.proto9003 import classroom as CLS
 from oseasy_toolkit.features import ffmpeg as FFMPEG
 from oseasy_toolkit.app.gui.common.widgets import font_family
 from oseasy_toolkit.app.gui.theme import palette as PAL
@@ -32,6 +36,12 @@ from oseasy_toolkit.app.gui.theme.tiles import TileRow
 from oseasy_toolkit.app.gui.dialog.teacher_dialogs import (
     BehaviorControlDialog, LockScreenDialog, RemoteCommandDialog,
     SessionConfigDialog, SettingsDialog)
+from oseasy_toolkit.app.gui.dialog.classroom_dialogs import (
+    CallSignDialog, DrumDialog, ElectronicAnswerDialog, ExamControlDialog,
+    ExamSendDialog, FixedPositionDialog, HomeworkDialog, MusicDialog,
+    RemotePowerDialog, RemoteWatchDialog, ScreenBroadcastDialog,
+    ScreenPlaybackDialog, ScreenRecordDialog, StudentDemoDialog,
+    WhiteboardDialog)
 
 POLICY_CHOICES = {"不发送": "none", "解除行为管控": "clear", "默认策略": "default"}
 
@@ -104,6 +114,23 @@ class TeacherTab(ttk.Frame):
         self._remote_dialog = None
         self._lock_dialog = None
         self._session_dialog = None
+        self._screen_dialog = None
+        self._demo_dialog = None
+        self._watch_dialog = None
+        self._drum_dialog = None
+        self._answer_dialog = None
+        self._music_dialog = None
+        self._sign_dialog = None
+        self._fixed_dialog = None
+        self._power_dialog = None
+        self._hw_dialog = None
+        self._exam_dialog = None
+        self._exam_send_dialog = None
+        self._whiteboard_dialog = None
+        self._record_dialog = None
+        self._playback_dialog = None
+        self._screen_proc = None
+        self._screen_mode = None
         self._black_job = None
         self.txt_apps = None
         self.lbl_policy_preview = None
@@ -112,6 +139,41 @@ class TeacherTab(ttk.Frame):
         self.settings_nb = None
         self._apps_cache = ""
         self._build()
+
+    def _init_classroom_vars(self):
+        """课堂功能区的官方参数与弹窗控件变量。"""
+        self.v_bcast_mode = tk.StringVar(value="全屏")
+        self.v_bcast_group = tk.StringVar(value=CLS.broadcast_group())
+        self.v_bcast_port = tk.StringVar(value=str(CLS.MULTICAST_PORT))
+        self.v_bcast_encoder = tk.StringVar(value="h264")
+        self.v_bcast_verity = tk.StringVar(value=str(CLS.SCREEN_VERITY_PORT))
+        self.v_bcast_left = tk.StringVar(value="0")
+        self.v_bcast_top = tk.StringVar(value="0")
+        self.v_bcast_width = tk.StringVar(value="1280")
+        self.v_bcast_height = tk.StringVar(value="720")
+        self.v_bcast_start_sound = tk.BooleanVar(value=False)
+        self.v_bcast_local_sound = tk.BooleanVar(value=False)
+        self.v_demo_show = tk.StringVar(value="显示窗口")
+        self.v_demo_sound = tk.BooleanVar(value=True)
+        self.v_demo_wsize = tk.BooleanVar(value=False)
+        self.v_watch_mode = tk.StringVar(value="全部监看")
+        self.v_watch_interval = tk.StringVar(value="0")
+        self.v_watch_count = tk.StringVar(value="1")
+        self.v_drum_skip = tk.BooleanVar(value=False)
+        self.v_answer_question = tk.StringVar(value="")
+        self.v_music_path = tk.StringVar(value="")
+        self.v_hw_path = tk.StringVar(value="")
+        self.v_exam_path = tk.StringVar(value="")
+        self.v_power_mode = tk.StringVar(value="提示")
+        self.v_power_text = tk.StringVar(value="您的机器将在倒计时完成后关闭")
+        self.v_power_second = tk.StringVar(value="30")
+        self.v_fixed_class = tk.StringVar(value="当前班级")
+        self.v_fixed_autosign = tk.StringVar(value="是")
+        self.v_fixed_shownum = tk.StringVar(value="学号")
+        self.v_sign_num = tk.BooleanVar(value=False)
+        self.v_sign_dept = tk.BooleanVar(value=False)
+        self.v_playback_mode = tk.StringVar(value="屏幕回放")
+        self.v_playback_path = tk.StringVar(value="")
 
     # ================================================================ 构建
     def _build(self):
@@ -168,6 +230,7 @@ class TeacherTab(ttk.Frame):
         self.v_payload = tk.StringVar(value="")
         self.v_view = tk.StringVar(value="thumb")
         self.v_all = tk.BooleanVar(value=False)
+        self._init_classroom_vars()
 
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
@@ -268,36 +331,36 @@ class TeacherTab(ttk.Frame):
 
     def _tab_broadcast(self, parent):
         self._tile_row(parent, [
-            ("screen_broadcast", "屏", "屏幕广播", None, "#2b6cb0"),
-            ("area_broadcast", "域", "区域广播", None, "#2b6cb0"),
+            ("screen_broadcast", "屏", "屏幕广播", self._open_screen_broadcast, "#2b6cb0"),
+            ("area_broadcast", "域", "区域广播", self._open_area_broadcast, "#2b6cb0"),
             ("media_broadcast", "影", "影音广播", None, "#2b6cb0"),
             ("live_video", "播", "视频直播", None, "#2b6cb0"),
-            ("student_demo", "演", "学生演示", None, "#2b6cb0"),
-            ("remote_rebroadcast", "转", "遥控转播", None, "#2b6cb0"),
+            ("student_demo", "演", "学生演示", lambda: self._open_student_demo("xsys"), "#2b6cb0"),
+            ("remote_rebroadcast", "转", "遥控转播", lambda: self._open_student_demo("ykzb"), "#2b6cb0"),
         ])
 
     def _tab_interact(self, parent):
         self._tile_row(parent, [
-            ("remote_watch", "看", "遥控监看", None, "#2f855a"),
-            ("drum_pass", "花", "击鼓传花", None, "#2f855a"),
+            ("remote_watch", "看", "遥控监看", self._open_remote_watch, "#2f855a"),
+            ("drum_pass", "花", "击鼓传花", self._open_drum, "#2f855a"),
             ("group_teach", "组", "分组教学", None, "#2f855a"),
-            ("quiz_buzzer", "答", "电子抢答", None, "#2f855a"),
+            ("quiz_buzzer", "答", "电子抢答", self._open_electronic_answer, "#2f855a"),
             ("online_discuss", "论", "联机讨论", None, "#2f855a"),
-            ("music_play", "乐", "音乐播放", None, "#2f855a"),
+            ("music_play", "乐", "音乐播放", self._open_music, "#2f855a"),
         ])
 
     def _tab_assist(self, parent):
         self._tile_row(parent, [
-            ("roll_call", "点", "电子点名", None, "#6b46c1"),
-            ("assign_homework", "发", "下发作业", None, "#6b46c1"),
-            ("collect_homework", "收", "收取作业", None, "#6b46c1"),
+            ("roll_call", "点", "电子点名", self._open_call_sign, "#6b46c1"),
+            ("assign_homework", "发", "下发作业", self._open_homework, "#6b46c1"),
+            ("collect_homework", "收", "收取作业", lambda: self.send_collect_homework(), "#6b46c1"),
             ("remote_cmd", "令", "远程命令", self._open_remote_command, "#2b6cb0"),
-            ("screen_record", "录", "屏幕录制", None, "#6b46c1"),
-            ("screen_playback", "放", "屏幕回放", None, "#6b46c1"),
-            ("whiteboard", "板", "电子白板", None, "#6b46c1"),
-            ("remote_power_on", "开", "远程开机", None, "#6b46c1"),
-            ("remote_restart", "重", "远程重启", None, "#6b46c1"),
-            ("remote_power_off", "关", "远程关机", None, "#6b46c1"),
+            ("screen_record", "录", "屏幕录制", self._open_screen_record, "#6b46c1"),
+            ("screen_playback", "放", "屏幕回放", self._open_screen_playback, "#6b46c1"),
+            ("whiteboard", "板", "电子白板", self._open_whiteboard, "#6b46c1"),
+            ("remote_power_on", "开", "远程开机", self.send_remote_power_on, "#6b46c1"),
+            ("remote_restart", "重", "远程重启", lambda: self._open_remote_power("restart"), "#6b46c1"),
+            ("remote_power_off", "关", "远程关机", lambda: self._open_remote_power("shutdown"), "#6b46c1"),
             ("shutdown_server", "服", "一键关服务器", None, "#6b46c1"),
             ("class_homework", "业", "课堂作业", None, "#6b46c1"),
         ])
@@ -308,16 +371,16 @@ class TeacherTab(ttk.Frame):
             ("lock_keyboard", "锁", "锁定键盘", lambda: self.send_keyboard(True), "#b7791f"),
             ("unlock_keyboard", "开", "解锁键盘", lambda: self.send_keyboard(False), "#2b6cb0"),
             ("behavior", "控", "行为管控", self._open_behavior, "#6b46c1"),
-            ("fixed_seat", "位", "固定位置上机", None, "#c53030"),
+            ("fixed_seat", "位", "固定位置上机", self._open_fixed_position, "#c53030"),
             ("seat_manage", "座", "班级座位管理", None, "#c53030"),
         ])
 
     def _tab_exam(self, parent):
         self._tile_row(parent, [
             ("question_edit", "编", "试题编辑", None, "#2c7a7b"),
-            ("online_exam", "考", "在线考试", None, "#2c7a7b"),
-            ("quiz_buzzer", "答", "电子抢答", None, "#2c7a7b"),
-            ("issue_paper", "发", "下发试卷", None, "#2c7a7b"),
+            ("online_exam", "考", "在线考试", self._open_exam_control, "#2c7a7b"),
+            ("quiz_buzzer", "答", "电子抢答", self._open_electronic_answer, "#2c7a7b"),
+            ("issue_paper", "发", "下发试卷", self._open_exam_send, "#2c7a7b"),
             ("collect_paper", "收", "收取试卷", self.send_exam_end, "#c53030"),
             ("paper_query", "查", "试卷查询", None, "#2c7a7b"),
             ("exam_tool", "具", "试题工具下载", None, "#2c7a7b"),
@@ -478,14 +541,14 @@ class TeacherTab(ttk.Frame):
             row=3, column=0, columnspan=4, sticky="w", padx=(12, 0),
             pady=(8, 10))
 
-    def _open_dialog(self, attr, cls):
+    def _open_dialog(self, attr, cls, *args, **kw):
         old = getattr(self, attr, None)
         if old is not None:
             try:
                 old.destroy()
             except tk.TclError:
                 pass
-        dlg = cls(self, self)
+        dlg = cls(self, self, *args, **kw)
         setattr(self, attr, dlg)
         return dlg
 
@@ -503,6 +566,54 @@ class TeacherTab(ttk.Frame):
 
     def open_settings(self):
         return self._open_dialog("_settings_dialog", SettingsDialog)
+
+    def _open_screen_broadcast(self):
+        return self._open_dialog("_screen_dialog", ScreenBroadcastDialog, "screen")
+
+    def _open_area_broadcast(self):
+        return self._open_dialog("_screen_dialog", ScreenBroadcastDialog, "area")
+
+    def _open_student_demo(self, kind="xsys"):
+        return self._open_dialog("_demo_dialog", StudentDemoDialog, kind)
+
+    def _open_remote_watch(self):
+        return self._open_dialog("_watch_dialog", RemoteWatchDialog)
+
+    def _open_drum(self):
+        return self._open_dialog("_drum_dialog", DrumDialog)
+
+    def _open_electronic_answer(self):
+        return self._open_dialog("_answer_dialog", ElectronicAnswerDialog)
+
+    def _open_music(self):
+        return self._open_dialog("_music_dialog", MusicDialog)
+
+    def _open_call_sign(self):
+        return self._open_dialog("_sign_dialog", CallSignDialog)
+
+    def _open_homework(self):
+        return self._open_dialog("_hw_dialog", HomeworkDialog)
+
+    def _open_fixed_position(self):
+        return self._open_dialog("_fixed_dialog", FixedPositionDialog)
+
+    def _open_remote_power(self, kind="shutdown"):
+        return self._open_dialog("_power_dialog", RemotePowerDialog, kind)
+
+    def _open_exam_control(self):
+        return self._open_dialog("_exam_dialog", ExamControlDialog)
+
+    def _open_exam_send(self):
+        return self._open_dialog("_exam_send_dialog", ExamSendDialog)
+
+    def _open_whiteboard(self):
+        return self._open_dialog("_whiteboard_dialog", WhiteboardDialog)
+
+    def _open_screen_record(self):
+        return self._open_dialog("_record_dialog", ScreenRecordDialog)
+
+    def _open_screen_playback(self):
+        return self._open_dialog("_playback_dialog", ScreenPlaybackDialog)
 
     # ================================================================ 学生区
     def _build_students(self):
@@ -898,6 +1009,10 @@ class TeacherTab(ttk.Frame):
     def stop(self):
         self._cancel_clock()
         self._cancel_black_timer()
+        if getattr(self, "_screen_proc", None) is not None:
+            CLS.stop_process(self._screen_proc)
+            self._screen_proc = None
+            self._screen_mode = None
         self._class_start = None
         if self.server:
             self.server.stop()
@@ -1325,6 +1440,209 @@ class TeacherTab(ttk.Frame):
     def send_keyboard(self, enable=True):
         return self._send(0x70, 0 if enable else 1, 0, b"", None,
                           "锁定键盘" if enable else "解锁键盘")
+
+    def _send_frame(self, frame, label=""):
+        cmd, f1, f2, f3, payload = frame
+        return self._send(cmd, f1, f2, payload, f3, label)
+
+    def _student_infos(self):
+        return [info for _iid, info in list(self._students.items()) if info.get("peer")]
+
+    def start_screen_broadcast(self, kind="screen"):
+        if not (self.server and self.server.clients):
+            self.log.log("没有学生连接", "err")
+            return False, "没有学生连接"
+        try:
+            group = self.v_bcast_group.get().strip() or CLS.broadcast_group(
+                self.v_tip.get().strip())
+            port = _num(self.v_bcast_port, int, CLS.MULTICAST_PORT, "广播端口")
+            verity = _num(self.v_bcast_verity, int, CLS.SCREEN_VERITY_PORT, "校验端口")
+            left = _num(self.v_bcast_left, int, 0, "左")
+            top = _num(self.v_bcast_top, int, 0, "上")
+            width = _num(self.v_bcast_width, int, 1280, "宽")
+            height = _num(self.v_bcast_height, int, 720, "高")
+        except ValueError as exc:
+            self.log.log("参数错误: %s" % exc, "err")
+            return False, str(exc)
+        encoder = self.v_bcast_encoder.get().strip() or "h264"
+        mode = self.v_bcast_mode.get()
+        if kind == "area" or mode == "区域":
+            mode = "rect"
+        elif mode == "窗口":
+            mode = "window"
+        else:
+            mode = "full"
+        frame = CLS.screen_broadcast_frame(mode, True, group, port, encoder, verity)
+        if not self._send_frame(frame, "屏幕广播" if mode != "rect" else "区域广播"):
+            return False, "发送广播控制帧失败"
+        if self._screen_proc is not None:
+            CLS.stop_process(self._screen_proc)
+            self._screen_proc = None
+        local = self.v_tip.get().strip() or P.local_ip()
+        config = CLS.screen_sender_config(
+            remote=group, port=port, local=local, encoder=encoder,
+            data_source="display", transfer_type="multicast", verity_port=verity,
+            quality=1, mouse=1, outer_port=0, host=local, waitseconds=80,
+            extend_string="", left=left, top=top, width=width, height=height)
+        proc, err = CLS.launch_screen_sender(config)
+        self._screen_proc = proc
+        self._screen_mode = mode
+        if not proc:
+            self.log.log(err, "warn")
+            return True, "控制帧已发送；" + err
+        self.log.log("已拉起 ScreenSender.exe（%s）" % mode, "done")
+        return True, "广播已开始（%s）" % mode
+
+    def stop_screen_broadcast(self):
+        proc = self._screen_proc
+        self._screen_proc = None
+        self._screen_mode = None
+        killed = CLS.stop_process(proc)
+        ok = False
+        if self.server and self.server.clients:
+            ok = self._send(0x1D, 1, 0, b"", None, "停止屏幕广播")
+        elif proc is None:
+            self.log.log("没有学生连接", "warn")
+        return bool(ok or killed), "已停止广播" if (ok or killed) else "没有可停止的广播"
+
+    def start_student_demo(self, kind="xsys"):
+        frame = CLS.student_demo_frame(kind, True)
+        label = "遥控转播" if kind == "ykzb" else "学生演示"
+        if not self._send_frame(frame, label):
+            return False, "发送失败"
+        self._send(0x1F, 1, 0, b"", None, "开始远程控制")
+        return True, "已开始" + label
+
+    def stop_student_demo(self):
+        ok = self._send_frame(CLS.student_demo_frame("xsys", False), "停止学生演示")
+        return ok, "已停止学生演示" if ok else "发送失败"
+
+    def send_remote_watch(self, start=True):
+        return self._send_frame(CLS.remote_watch_frame(start),
+                                "开始遥控监看" if start else "停止遥控监看")
+
+    def send_drum(self, start=True):
+        return self._send_frame(CLS.drum_frame(start),
+                                "开始击鼓传花" if start else "停止击鼓传花")
+
+    def send_electronic_answer(self, action="start"):
+        cur_name = ""
+        if self._selected_peer:
+            info = self._students.get(self._selected_peer) or {}
+            cur_name = info.get("user") or info.get("pc") or ""
+        frame = CLS.electronic_answer_frame(
+            action, question=self.v_answer_question.get(), cur_name=cur_name)
+        return self._send_frame(frame, "电子抢答")
+
+    def send_music(self, path=None):
+        path = self.v_music_path.get().strip() if path is None else str(path).strip()
+        if not path:
+            return self._send_frame(CLS.music_frame(None), "停止音乐播放")
+        return self._send_frame(CLS.music_frame(path), "音乐播放")
+
+    def send_call_sign(self):
+        if not (self.server and self.server.clients):
+            self.log.log("没有学生连接", "err")
+            return False
+        sent = 0
+        for info in self._student_infos():
+            frame = CLS.call_sign_frame(info)
+            try:
+                if self.server.send_to_peer(info.get("peer"), frame[0], frame[1],
+                                           frame[2], frame[3], frame[4]):
+                    sent += 1
+            except Exception as exc:
+                self.log.log("点名发送失败: %s" % exc, "warn")
+        if sent:
+            self.log.log("已向 %d 名学生发送点名" % sent, "done")
+        else:
+            self.log.log("没有可点名的学生", "warn")
+        return sent > 0
+
+    def send_collect_homework(self, auto_path=None):
+        frame = CLS.collect_homework_frame(auto_path)
+        label = "一键收取作业" if auto_path else "收取作业"
+        return self._send_frame(frame, label)
+
+    def send_whiteboard(self, enable=True):
+        return self._send_frame(CLS.whiteboard_frame(enable),
+                                "开启电子白板" if enable else "关闭电子白板")
+
+    def send_remote_power(self, kind="shutdown", text="", second=0):
+        if len(text or "") > 255:
+            self.log.log("提示信息过长（最多255字符）", "warn")
+            return False
+        frame = CLS.remote_power_frame(kind, text, second)
+        label = "远程重启" if kind == "restart" else "远程关机"
+        return self._send_frame(frame, label)
+
+    def send_remote_power_on(self):
+        infos = self._student_infos()
+        if not infos:
+            self.log.log("没有可远程开机的学生", "warn")
+            return False
+        sent = 0
+        for info in infos:
+            try:
+                CLS.send_wake_on_lan(info.get("mac"))
+                sent += 1
+            except Exception as exc:
+                self.log.log("远程开机失败: %s" % exc, "warn")
+        if sent:
+            self.log.log("已向 %d 台学生机发送 Wake-on-LAN" % sent, "done")
+        return sent > 0
+
+    def send_fixed_position(self, autosign=False, shownum=True):
+        if not (self.server and self.server.clients):
+            self.log.log("没有学生连接", "err")
+            return False
+        sent = 0
+        for info in self._student_infos():
+            frame = CLS.fixed_position_frame(info, shownum=shownum, autosign=autosign)
+            try:
+                if self.server.send_to_peer(info.get("peer"), frame[0], frame[1],
+                                           frame[2], frame[3], frame[4]):
+                    sent += 1
+            except Exception as exc:
+                self.log.log("固定位置发送失败: %s" % exc, "warn")
+        if sent:
+            self.log.log("已向 %d 名学生下发固定位置" % sent, "done")
+        return sent > 0
+
+    def send_homework_notify(self):
+        return self._send_frame(CLS.homework_notify_frame(), "下发作业通知")
+
+    def send_exam_control(self, action="start"):
+        names = {"start": "开始考试", "pause": "暂停考试",
+                 "continue": "继续考试", "end": "结束考试"}
+        return self._send_frame(CLS.exam_control_frame(action),
+                                names.get(action, action))
+
+    def send_exam_file_notify(self):
+        return self._send_frame(CLS.exam_file_notify_frame(), "下发试卷通知")
+
+    def send_screen_record(self, start=True):
+        if start:
+            return self._send(0x6E, 0, 0, b"", None, "开始屏幕录制")
+        return self._send(0x75, 0, 0, b"", None, "停止屏幕录制")
+
+    def open_playback(self, path):
+        path = (path or "").strip()
+        if not path:
+            return False, "请选择录屏文件"
+        if not os.path.isfile(path):
+            return False, "文件不存在"
+        try:
+            if hasattr(os, "startfile"):
+                os.startfile(path)  # noqa: S606
+            elif shutil.which("xdg-open"):
+                subprocess.Popen(["xdg-open", path])
+            else:
+                return False, "当前平台无法打开文件"
+        except Exception as exc:
+            return False, "打开失败: %s" % exc
+        self.log.log("打开回放文件: %s" % path, "done")
+        return True, "已打开"
 
     def send_exam_end(self):
         return self._send(0x35, 0, 0, b"", None, "结束考试")
