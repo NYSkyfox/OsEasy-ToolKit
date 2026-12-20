@@ -191,7 +191,34 @@ def _set_option_defaults(root, colors):
             pass
 
 
+def _install_tab_underline(style):
+    """选中页签下方画 3px 橙色横条（与伪教师端 ThemeTabs 一致），而不是方块背景。"""
+    if getattr(style, "_oseasy_tab_accent", False):
+        return
+    try:
+        root = style.master
+        accent = tk.PhotoImage(master=root, width=1, height=3)
+        accent.put(PAL.ACCENT, to=(0, 0, 1, 3))
+        blank = tk.PhotoImage(master=root, width=1, height=3)
+        style.element_create("Oseasy.TabAccent", "image", accent,
+                             ("!selected", blank), sticky="we")
+        style.layout("TNotebook.Tab", [
+            ("Notebook.tab", {"sticky": "nswe", "children": [
+                ("Notebook.padding", {"side": "top", "sticky": "nswe",
+                                      "children": [
+                    ("Notebook.focus", {"side": "top", "sticky": "nswe",
+                                        "children": [
+                        ("Notebook.label", {"side": "top",
+                                            "sticky": ""})]})]}),
+                ("Oseasy.TabAccent", {"side": "bottom", "sticky": "we"})]})])
+        style._oseasy_tab_accent = True
+        style._oseasy_images = (accent, blank)
+    except tk.TclError:
+        pass
+
+
 def _configure_custom(style, family):
+    _install_tab_underline(style)
     font = (family, ui.BASE_FONT_SIZE)
     # 全局默认（所有未单独覆盖的 ttk 样式都从这里继承）
     style.configure(".", background=PAL.CARD, foreground=PAL.TEXT,
@@ -309,16 +336,18 @@ def _configure_custom(style, family):
     style.configure("TNotebook", background=PAL.SURFACE,
                     bordercolor=PAL.BORDER, lightcolor=PAL.BORDER,
                     darkcolor=PAL.BORDER, tabmargins="2 2 0 0")
-    style.configure("TNotebook.Tab", background=PAL.PANEL,
-                    foreground=PAL.MUTED, bordercolor=PAL.BORDER,
-                    lightcolor=PAL.PANEL, darkcolor=PAL.BORDER,
-                    padding=(10, 5), font=font)
+    # 页签：与伪教师端顶部导航一致——无方块背景，选中项下方橙色横条
+    style.configure("TNotebook.Tab", background=PAL.SURFACE,
+                    foreground=PAL.MUTED, bordercolor=PAL.SURFACE,
+                    lightcolor=PAL.SURFACE, darkcolor=PAL.SURFACE,
+                    padding=(12, 7), font=font)
     style.map("TNotebook.Tab",
-              background=[("selected", PAL.CARD), ("active", PAL.HOVER)],
+              background=[("selected", PAL.SURFACE), ("active", PAL.HOVER)],
               foreground=[("selected", PAL.HEADER_DARK),
                           ("disabled", PAL.TEXT_DISABLED)],
-              lightcolor=[("selected", PAL.CARD)],
-              darkcolor=[("selected", PAL.BORDER)])
+              font=[("selected", (family, ui.BASE_FONT_SIZE, "bold"))],
+              lightcolor=[("selected", PAL.SURFACE)],
+              darkcolor=[("selected", PAL.SURFACE)])
 
     # 数据表 / 树表：白底、浅蓝表头、浅色选中行
     style.configure("Treeview", background=PAL.CARD,
@@ -483,6 +512,11 @@ def _restyle_plain_widgets(root, mode, colors):
 
     def walk(widget):
         for child in widget.winfo_children():
+            if hasattr(child, "_sync_accent"):
+                try:
+                    child._sync_accent(mode)
+                except Exception:
+                    pass
             _style_plain_colors(child, colors, mode)
             if child.winfo_class() == "Menu":
                 _walk_menus(root, child, colors, mode, seen_menus)
@@ -564,6 +598,88 @@ def _ensure_custom(root, style, family):
         pass
 
 
+_ORIG_LABELFRAME = ttk.LabelFrame
+_LABELFRAME_PATCHED = False
+
+
+class _AccentedLabelframe(_ORIG_LABELFRAME):
+    """ttk.LabelFrame 包装：自绘主题下标题左侧加橙色竖杠，原生主题下退回普通标题。"""
+
+    def __init__(self, master=None, **kw):
+        raw = kw.get("text", "")
+        self._accent_text = "" if raw is None else str(raw)
+        self._accent_custom = bool(kw.get("labelwidget"))
+        self._accent_widget = None
+        self._accent_bar = None
+        self._accent_label = None
+        if "text" in kw and kw.get("text") is None:
+            kw["text"] = ""
+        if kw.get("labelwidget") is None:
+            kw.pop("labelwidget", None)
+        _ORIG_LABELFRAME.__init__(self, master, **kw)
+        if self._accent_text and not self._accent_custom:
+            try:
+                mode = current_mode(self._root())
+            except Exception:
+                mode = MODE_NATIVE
+            self._sync_accent(mode)
+
+    def _build_accent(self):
+        root = self._root()
+        try:
+            family = tkfont.nametofont("TkDefaultFont", root).actual("family")
+        except Exception:
+            family = "TkDefaultFont"
+        w = tk.Frame(self, bg=PAL.PANEL_HEADER)
+        bar = tk.Frame(w, bg=PAL.ACCENT, width=3, height=14)
+        bar.pack(side="left", padx=(8, 6), pady=4)
+        bar.pack_propagate(False)
+        lbl = tk.Label(w, text=self._accent_text, bg=PAL.PANEL_HEADER,
+                       fg=PAL.HEADER_DARK,
+                       font=(family, ui.BASE_FONT_SIZE, "bold"))
+        lbl.pack(side="left", padx=(0, 8), pady=3)
+        self._accent_widget, self._accent_bar, self._accent_label = w, bar, lbl
+
+    def _sync_accent(self, mode):
+        if self._accent_custom or not self._accent_text:
+            return
+        try:
+            if mode != MODE_CUSTOM:
+                if str(self.cget("labelwidget") or ""):
+                    self.configure(labelwidget="")
+                return
+            if self._accent_widget is None:
+                self._build_accent()
+            root = self._root()
+            try:
+                family = tkfont.nametofont("TkDefaultFont", root).actual("family")
+            except Exception:
+                family = "TkDefaultFont"
+            self._accent_widget.configure(bg=PAL.PANEL_HEADER)
+            self._accent_bar.configure(bg=PAL.ACCENT)
+            self._accent_label.configure(bg=PAL.PANEL_HEADER,
+                                         fg=PAL.HEADER_DARK,
+                                         text=self._accent_text,
+                                         font=(family, ui.BASE_FONT_SIZE, "bold"))
+            if not str(self.cget("labelwidget") or ""):
+                self.configure(labelwidget=self._accent_widget)
+        except tk.TclError:
+            pass
+
+
+def _install_accent_labelframes():
+    global _LABELFRAME_PATCHED
+    if _LABELFRAME_PATCHED:
+        return
+    if ttk.LabelFrame is _ORIG_LABELFRAME:
+        ttk.LabelFrame = _AccentedLabelframe
+        try:
+            ttk.Labelframe = _AccentedLabelframe
+        except Exception:
+            pass
+    _LABELFRAME_PATCHED = True
+
+
 def setup(root, mode=MODE_CUSTOM):
     """初始化主题引擎，创建 oseasy 主题并应用 mode；返回 (显示名, Style)。"""
     style = ttk.Style(root)
@@ -575,6 +691,7 @@ def setup(root, mode=MODE_CUSTOM):
              "defaults": defaults, "mode": None}
     root._theme_state = state
     _ensure_custom(root, style, family)
+    _install_accent_labelframes()
     name = apply(root, normalize_mode(mode), style=style)
     return name, style
 

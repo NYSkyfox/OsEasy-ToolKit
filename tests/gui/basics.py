@@ -398,6 +398,9 @@ def run(app):
     assert isinstance(app.oseasy_config.nb, _ttk.Notebook)
     assert isinstance(app.oseasy_config.core.btn_save, _ttk.Button)
     assert isinstance(app.oseasy_config.log, _LogPanel)
+    assert app.oseasy_config.core.log is app.oseasy_config.log
+    assert app.oseasy_config.service.log is app.oseasy_config.log
+    assert int(app.oseasy_config.log.master.grid_info()["column"]) == 1
     # 两个子页：配置 / 服务；MMPC 控制必须在「服务」里（不在配置里）
     assert [app.oseasy_config.nb.tab(i, "text") for i in (0, 1)] == ["配置", "服务"]
     svc_path = str(app.oseasy_config.service.btn_restart)

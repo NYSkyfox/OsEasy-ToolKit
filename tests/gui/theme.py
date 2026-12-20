@@ -32,6 +32,14 @@ def run(app):
         PAL.CARD.lower()
     assert str(app.style.lookup("TLabelframe.Label", "foreground")).lower() == \
         PAL.HEADER_DARK.lower()
+    # 选中页签下方是橙色横条元素（不是方块背景）
+    tab_layout = str(app.style.layout("TNotebook.Tab"))
+    assert "Oseasy.TabAccent" in tab_layout, tab_layout
+    # 自绘模式下 LabelFrame 标题挂带橙色竖杠的 labelwidget；切原生后自动退回普通标题
+    lfs = [w for w in app.home.winfo_children()
+           if w.winfo_class() == "TLabelframe"]
+    assert lfs and str(lfs[0].cget("labelwidget")) != "", \
+        "自绘模式下标题应带左侧竖杠"
 
     # 纯 tk 控件（Text）跟随主题：新建控件应拿到自绘配色，切原生后还原
     probe = tk.Text(app, height=1, width=8)
@@ -51,6 +59,8 @@ def run(app):
     native_btn_bg = str(app.style.lookup("TButton", "background")).lower()
     assert native_btn_bg != custom_btn_bg, (native_btn_bg, custom_btn_bg)
     assert bar.v_theme.get() == "原生"
+    assert all(str(w.cget("labelwidget") or "") == "" for w in lfs), \
+        "原生模式下标题应退回普通 ttk 标题"
     assert str(probe.cget("foreground")).lower() != PAL.TEXT.lower(), \
         "纯 tk Text 应随主题恢复原生配色"
 
@@ -61,6 +71,8 @@ def run(app):
     assert bar.v_theme.get() == "自绘" and "自绘" in app.env_text.get()
     assert str(app.style.lookup("TButton", "background")).lower() == custom_btn_bg
     assert str(probe.cget("foreground")).lower() == PAL.TEXT.lower()
+    assert all(str(w.cget("labelwidget") or "") != "" for w in lfs), \
+        "切回自绘后标题竖杠应恢复"
     assert prefs.get("theme_mode") == "custom", prefs.get("theme_mode")
     probe.destroy()
     pump(app, 0.05)

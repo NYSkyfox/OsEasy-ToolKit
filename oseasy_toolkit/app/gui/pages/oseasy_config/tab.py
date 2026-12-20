@@ -26,15 +26,15 @@ class OsConfigTab(ttk.Frame):
         self._build_dir()
         self._build_log()          # 先建日志：两个子页的操作结果都写进去
         self._build_pages()
-        self.rowconfigure(1, weight=4)
-        self.rowconfigure(2, weight=2)
-        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
+        self.columnconfigure(0, weight=4)
+        self.columnconfigure(1, weight=1, minsize=300)
         self.reload(silent=True)   # 首次装配还没选目录，读不到不报错
 
     # ---- 安装目录（两个子页共用） ---------------------------------------
     def _build_dir(self):
         top = ttk.LabelFrame(self, text="安装目录", padding=4)
-        top.grid(row=0, column=0, sticky="we")
+        top.grid(row=0, column=0, columnspan=2, sticky="we")
         self.v_dir = tk.StringVar(value=self._guess_dir())
         labeled_entry(top, "目录", self.v_dir, width=54, row=0)
         ttk.Button(top, text="浏览…", command=self._browse).grid(row=0, column=2, padx=4)
@@ -120,7 +120,7 @@ class OsConfigTab(ttk.Frame):
     # ---- 日志 ----------------------------------------------------------
     def _build_log(self):
         logf = ttk.LabelFrame(self, text="日志", padding=4)
-        logf.grid(row=2, column=0, sticky="nsew", pady=(4, 0))
+        logf.grid(row=1, column=1, sticky="nsew", padx=(4, 0), pady=(4, 0))
         self.log = LogPanel(logf, height=5)
         self.log.pack(fill="both", expand=True)
         bar = ttk.Frame(logf)

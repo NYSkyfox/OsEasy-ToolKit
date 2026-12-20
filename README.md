@@ -6,7 +6,7 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 1.49.3 |
+| 当前版本 | 1.49.4 |
 | 运行环境 | Python 3.8 及以上；Windows 为主要目标平台，Linux 可运行除 Win32 原语外的功能 |
 | 依赖 | 仅标准库；Windows 64 位内置 psutil（随包分发，无需安装）；伪学生端抓屏走 Windows 自带 GDI/GDI+；教师端学生缩略图、远程控制桌面预览与屏幕广播优先调用 ffmpeg（复用首页启动检测并缓存的 OsEasy 安装目录自带 `ffmpeg.exe`，其次默认安装目录 / `PATH`），不可用时回退 Tk 原生渲染；非 Windows 或内置抓屏失败时可选 Pillow/ffmpeg 后备；root 权限（二层帧、netns 实验） |
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
@@ -192,7 +192,8 @@ OsEasy-ToolKit 1.28.26 启动
 ttk.Checkbutton / ttk.Radiobutton / ttk.Notebook / ttk.Treeview / ttk.Scrollbar /
 ttk.Spinbox / ttk.Progressbar` 等标准控件由主题统一换肤，页面代码保持标准控件类不变。
 通用页与 OsEasy 配置页/伪教师端统一为白卡片风格：白色底、浅色分组标题条与深蓝标题、
-橙色勾选/单选强调、白色表格与滚动条轨道；分页页签使用浅蓝栏 + 白色选中页。
+橙色勾选/单选强调、白色表格与滚动条轨道。分页页签与伪教师端顶部导航一致：选中项不画
+方块底，而是在标签下方显示橙色横条；每个 `ttk.LabelFrame` 标题左侧自动带橙色竖杠。
 顶栏最右侧的「主题」下拉可在「自绘 / 原生」之间实时切换：原生使用系统 ttk 主题
 （Windows vista / Linux clam），底栏「主题」文案同步更新，选择写入 `prefs.json`，下次启动沿用。
 纯 tk 控件（Text / Listbox / Entry / Menu / Toplevel）也随主题刷新；教师端
@@ -504,7 +505,7 @@ Windows 未安装 Npcap 时，环境检查右侧提供「运行官方安装器�
 
 编辑学生端配置 `<安装目录>/skin/core.conf`，实现与厂商配置工具 `MultiMediaConfigForTradition.exe`
 对齐。两个子页（配置 / 服务）全部使用标准 ttk 控件，不再单独套用自绘卡片，外观跟随全局
-主题（顶栏「主题」可在自绘 / 原生之间切换）。页面分为两个子页：
+主题（顶栏「主题」可在自绘 / 原生之间切换）。日志区固定在最右侧，两个子页共用同一块日志：
 
 | 子页 | 内容 |
 | --- | --- |

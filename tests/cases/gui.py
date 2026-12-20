@@ -650,7 +650,8 @@ def test_theme_widgets_shared():
                   "option_add(", "MODE_CUSTOM", "MODE_NATIVE", "def apply(",
                   "TButton", "TEntry", "TCombobox", "TCheckbutton",
                   "TRadiobutton", "TNotebook", "Treeview", "TScrollbar",
-                  "TSpinbox", "TProgressbar", "TLabelframe", "TLabelframe.Label"):
+                  "TSpinbox", "TProgressbar", "TLabelframe", "TLabelframe.Label",
+                  "Oseasy.TabAccent", "_AccentedLabelframe"):
         assert token in style_theme, "自绘 ttk 主题缺少 %s" % token
     globalbar = read(root, "oseasy_toolkit", "app", "gui", "shell", "globalbar.py")
     assert "cb_theme" in globalbar and "_theme_changed" in globalbar, \

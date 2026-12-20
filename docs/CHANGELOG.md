@@ -10,6 +10,17 @@
 
 ## [未发布]
 
+## [1.49.4] - 2026-12-20
+
+### 变更
+- OsEasy 配置页日志区由底部移到右侧，配置 / 服务两个子页共用同一日志面板；左侧配置区获得完整纵向空间，页面布局不再被底部日志挤压。
+- 自绘 ttk 主题细节对齐伪教师端：`TNotebook.Tab` 改为无方块背景、选中项下方 3px 橙色横条（自定义图片元素 `Oseasy.TabAccent`）；`ttk.LabelFrame` 标题自动带左侧橙色竖杠（`labelwidget`），切到原生主题时自动退回普通标题。
+- 同步补充 GUI/静态测试（共享日志、右侧布局、页签下划线、标题竖杠切换）、README 与 CHANGELOG，并重拍全部 57 张截图。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 302/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（57 张）、win_check OK、打包 1.49.4。
+- 未验证：Windows 真机 vista 原生主题 ↔ oseasy 自绘主题切换后的控件尺寸与视觉检查（本机在 Linux/Xvfb 下验证 clam 原生与 oseasy 自绘切换）。
+
 ## [1.49.3] - 2026-12-20
 
 ### 变更
