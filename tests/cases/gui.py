@@ -605,7 +605,6 @@ def test_theme_widgets_shared():
 
     icons_code = read(theme, "icons.py")
     assert "ICON_SOURCES" in icons_code and "cached_install_dir" in icons_code
-
     teacher = read(root, "oseasy_toolkit", "app", "gui", "pages", "teacher.py")
     for token in ("HeaderBar(", "TileRow(", "ThumbCard(", "ThemeTabs(",
                   "ThemeButton(", "ThemeEntry(", "ThemeSelect(",

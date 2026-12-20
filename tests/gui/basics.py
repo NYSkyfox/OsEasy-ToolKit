@@ -37,6 +37,8 @@ def run(app):
     tab = app.teacher
     assert app.nb.tab(1, "text") == "伪学生端", app.nb.tab(1, "text")
     assert app.nb.tab(2, "text") == "伪教师端", app.nb.tab(2, "text")
+    assert app.nb.tab(3, "text") == "OsEasy 配置", app.nb.tab(3, "text")
+    assert app.nb.tab(4, "text") == "9030 命令", app.nb.tab(4, "text")
     assert [tab.nb.tab(i, "text") for i in range(6)] == [
         "常用功能", "广播教学", "课堂互动", "辅助教学", "课堂纪律",
         "学生考核"]

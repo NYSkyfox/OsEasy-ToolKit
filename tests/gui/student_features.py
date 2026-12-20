@@ -43,7 +43,13 @@ def run(app):
     from oseasy_toolkit.app.gui.theme.panels import ThemedLog
     from oseasy_toolkit.app.gui.theme.controls import ThemeSelect, ThemeEntry
     from oseasy_toolkit.app.gui.theme.table import DataTable
+    from oseasy_toolkit.app.gui.theme.icons import load_icon
+    from oseasy_toolkit.app.gui.theme.tiles import IconTile
+    from oseasy_toolkit.core import ospaths
+    from gui._util import SAMPLE
+    import tkinter as tk
 
+    ospaths.remember_install_dir(SAMPLE, "测试样本")
     stu = app.student
     app.nb.select(stu)
     pump(app, 0.1)
@@ -58,6 +64,21 @@ def run(app):
     assert isinstance(stu.log, ThemedLog)
     assert stu.log_save.cget("text") == "保存"
     assert stu.log_clear.cget("text") == "清空"
+    # 功能列图标优先读取 OsEasy skin（官方 func_list.png 裁剪 + 独立 PNG）
+    assert load_icon("student_message", app) is not None
+    assert load_icon("student_ranking", app) is not None
+    for name in ("收发消息", "电子白板", "奖励排行榜", "屏幕录制",
+                 "设置", "关于"):
+        assert stu.tiles[name].photo is not None, name
+    # 读不到图标时回退汉字字牌
+    holder = tk.Frame(app)
+    try:
+        fallback = IconTile(holder, icon="not_a_skin_icon", text="测试",
+                            command=lambda: None, glyph="回")
+        assert fallback.photo is None
+        assert fallback.badge_content.cget("text") == "回"
+    finally:
+        holder.destroy()
     # 静态门禁：数据表格与日志都在右侧列（列 2），日志在策略下方
     assert stu.log.master.winfo_toplevel() is not None
 

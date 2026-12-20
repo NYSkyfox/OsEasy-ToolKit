@@ -203,6 +203,26 @@ def test_student_9003_client():
     assert by_cmd[0x0B][4] == P.utf16("$1234$1244$$$AUTO$"), by_cmd[0x0B]
     assert cli2.hand_up_count == 1 and cli2.signed_in is True
 
+    # 学生端功能列图标：与教师端同走 skin/，支持 func_list.png 雪碧图裁剪
+    def _read(*parts):
+        with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
+            return fh.read()
+
+    icons_code = _read("oseasy_toolkit", "app", "gui", "theme", "icons.py")
+    assert "ICON_CROPS" in icons_code and "element/func_list.png" in icons_code
+    keys = ("student_message", "student_hand_up", "student_submit",
+            "student_screen_record", "student_whiteboard",
+            "student_internet", "student_receive_homework",
+            "student_receive_dir", "student_ranking",
+            "student_sign_in", "student_settings", "student_about")
+    for key in keys:
+        assert key in icons_code, "缺少学生端图标映射: %s" % key
+    student = _read("oseasy_toolkit", "app", "gui", "pages", "student.py")
+    for key in keys:
+        assert key in student, "学生页应使用皮肤图标: %s" % key
+    assert '("student_message", "消", "收发消息"' in student, \
+        "学生端图标读取失败时应回退汉字字牌"
+
 
 def test_student_9003_reconnect():
     from oseasy_toolkit.core import protocol as P

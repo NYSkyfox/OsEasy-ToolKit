@@ -6,7 +6,7 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 1.49.6 |
+| 当前版本 | 1.49.7 |
 | 运行环境 | Python 3.8 及以上；Windows 为主要目标平台，Linux 可运行除 Win32 原语外的功能 |
 | 依赖 | 仅标准库；Windows 64 位内置 psutil（随包分发，无需安装）；伪学生端抓屏走 Windows 自带 GDI/GDI+；教师端学生缩略图、远程控制桌面预览与屏幕广播优先调用 ffmpeg（复用首页启动检测并缓存的 OsEasy 安装目录自带 `ffmpeg.exe`，其次默认安装目录 / `PATH`），不可用时回退 Tk 原生渲染；非 Windows 或内置抓屏失败时可选 Pillow/ffmpeg 后备；root 权限（二层帧、netns 实验） |
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
@@ -408,7 +408,7 @@ ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内
 | --- | --- |
 | 顶部 HeaderBar | 「伪学生端」标题、连接状态、设置 / 连接 / 断开 |
 | 左列 | 连接教师机（本机频道、建议教师机、教师机下拉）；本机身份（机器名/用户/IP/MAC/座位/姓名/签到/红花）；默认收起的高级设置（座位、端口、手动教师机、固定缩略图、9100 接收目录、重连间隔、0x0D 执行、启动/停止文件接收） |
-| 中列 | 学生端功能按钮：收发消息、电子举手、电子白板、提交作业、打开接收作业、打开接收目录、奖励排行榜、屏幕录制、访问因特网、签到应答、设置、关于；下方消息提示列表 |
+| 中列 | 学生端功能按钮：收发消息、电子举手、电子白板、提交作业、打开接收作业、打开接收目录、奖励排行榜、屏幕录制、访问因特网、签到应答、设置、关于；图标与伪教师端功能区一致，运行时从 OsEasy 安装目录 `skin/` 读取（官方 `element/func_list.png` 雪碧图及独立 PNG），读取失败回退汉字字牌；下方消息提示列表 |
 | 右上 | 策略：0x1F4 策略帧数量、命令执行/缩略图计数、已收命令表（命令/名称/次数）、最近策略预览 |
 | 右下 | 日志：与伪教师端同款自绘日志卡片，底部带「保存 / 清空」 |
 
@@ -429,101 +429,37 @@ ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内
 
 ![伪学生端](docs/assets/images/screenshot-student.png)
 
-### 5.4 9030 命令
+二级弹窗（按功能顺序；无弹窗的功能直接执行，不硬截）：
 
-三栏布局：左侧为目标与批量设置、扫描入口、19 条命令表；中间为预设组合、命令参数（含该命令的
-发送方与触发条件）、报文正文；右侧为发送按钮与日志。批量发送仅适用于无状态 UDP 命令，
-相关语法见 [6.1](#61-批量目标)。
+收发消息弹窗：
 
-![9030](docs/assets/images/screenshot-9030.png)
+![伪学生端 · 收发消息弹窗](docs/assets/images/screenshot-student-dialog-chat.png)
 
-### 5.5 远程控制
+电子白板弹窗：
 
-目标端代理的投放与操作界面。投放参数包括目标、端口（自动 / 脚本 HTTP / 反连）、目标端模式
-（Python 或 PowerShell）、解释器、出口与授权确认；未勾选授权时不会投放。
+![伪学生端 · 电子白板弹窗](docs/assets/images/screenshot-student-dialog-whiteboard.png)
 
-支持多目标并行：每个目标在左侧列表中独立成行，右侧工作区随选中目标切换，终端、文件浏览、
-会话日志与传输进度各自独立。
+提交作业弹窗：
 
-| 工作区 | 内容 |
-| --- | --- |
-| 信息概览 | 默认页且不可关闭；自动读取主机名、登录身份、会话 ID、操作系统、当前目录，并显示目标地址、端口与上线时间；左列依次为设备信息与本次连接，右侧「桌面预览」按可调间隔（默认 0.5 秒）自动抓取，优先用 ffmpeg 缩放并转 PPM 渲染，ffmpeg 不可用时退回 Tk 原生 PNG 渲染；可用「保存一张截图」导出当前帧原始 PNG |
-| 文件浏览 | 双击进入目录或下载，自动显示大小，支持上传至当前目录并显示进度 |
-| 命令终端 | 页签栏末尾的 ＋ 新建终端或文件窗格，页签右侧的 ✕ 关闭；会话日志常驻下方 |
+![伪学生端 · 提交作业弹窗](docs/assets/images/screenshot-student-dialog-submit.png)
 
-![远程控制 · 信息概览](docs/assets/images/screenshot-agent.png)
+奖励排行榜弹窗：
 
-![远程控制 · 文件浏览](docs/assets/images/screenshot-agent-files.png)
+![伪学生端 · 奖励排行榜弹窗](docs/assets/images/screenshot-student-dialog-ranking.png)
 
-![远程控制 · 命令终端与会话日志](docs/assets/images/screenshot-agent-log.png)
+屏幕录制弹窗：
 
-![远程控制 · 多目标](docs/assets/images/screenshot-agent-multi.png)
+![伪学生端 · 屏幕录制弹窗](docs/assets/images/screenshot-student-dialog-record.png)
 
-### 5.6 8045 LissHelper
+设置弹窗：
 
-与 9030 相同的三栏版式，命令表为 6 条 LissHelper 命令，并提供探针（监听者、进程快照、副作用）
-与回包契约判定。
+![伪学生端 · 设置弹窗](docs/assets/images/screenshot-student-dialog-settings.png)
 
-![8045](docs/assets/images/screenshot-8045.png)
+关于弹窗：
 
-### 5.7 ARP 二层
+![伪学生端 · 关于弹窗](docs/assets/images/screenshot-student-dialog-about.png)
 
-发送二层原始帧。Linux 使用 `AF_PACKET`（需 root），Windows 通过已安装的 Npcap 驱动
-（`wpcap.dll`，需管理员），两者均不依赖 Python 第三方包。页面顶部的环境检查显示当前可用性，
-不可用时禁用执行按钮并说明原因。
-
-功能效果为中断指定方向的可达性；需要中转流量的场景请在 Linux 上自行开启内核转发。
-报文内容的查看使用抓包页。
-
-| 场景 | 冒充对象 | 效果 | 恢复 |
-| --- | --- | --- | --- |
-| 断开外网 | 网关 | 无法访问外网，同网段互通 | 单向 |
-| 断开上下行 | 网关与受害机 | 双向不通，对端仍认为网关在线 | 双向 |
-| 断开教师机 | 教师机 | 广播、点名、下发中断，外网正常 | 单向 |
-| 冒充任意 IP | 指定 IP | 发往该 IP 的流量进入本机后被丢弃 | 单向 |
-| 中间人（仅 Linux） | 网关与受害机 | 流量经本机转发，不断网 | 双向并关闭转发 |
-
-操作流程：环境检查 → 选择场景 → 选择网卡、受害机（可多选，支持扫描网段）、网关、教师机 IP →
-试运行（只构造帧）→ 开始投毒 → 停止 → 恢复。默认启用「停止后自动恢复」，关闭窗口时也会执行一次恢复。
-
-![ARP 二层](docs/assets/images/screenshot-arp.png)
-
-![ARP 二层 · 双向](docs/assets/images/screenshot-arp-both.png)
-
-投毒不生效的常见原因：对端已做静态 ARP 绑定；跨 VLAN 或跨网段；交换机启用 DAI 与 DHCP Snooping；
-无线网络存在客户端隔离；对端使用 IPv6（需针对 NDP）；发送帧数不足（投毒需持续发送以维持）。
-
-Windows 未安装 Npcap 时，环境检查右侧提供「运行官方安装器」与「撤销」两个按钮：前者以静默方式
-运行安装目录内的 Npcap 安装器（会触发 UAC，无需重启），后者停止并删除驱动服务。早期尝试的
-「解包免装」方案在 Windows 上启动服务报 error 31，已从界面移除，相关代码保留用于诊断。
-
-### 5.8 补丁
-
-顶部为安装目录与体检摘要（总数、可应用、已修改、文件缺失、异常），下方为七个子页签。
-文件补丁与内存补丁版式一致：左侧表格，右侧详情与日志。
-
-| 子页签 | 作用 |
-| --- | --- |
-| 内存 patch | 运行时修改进程内存，勾选启用、取消还原；详情列示每个写入点的 RVA 与原/新字节 |
-| 文件 patch | 修改磁盘文件，写入前备份 `.bak`，可逐条或整体还原 |
-| 备份管理 | 列出安装目录内的 `.bak`，可回滚或删除 |
-| 假截图 | 用 shellcode 替换 `StudentLogic.dll` 的截图函数，改为上报本地 BMP；默认禁用 |
-| 广播窗口化 | 对 `MultiClient.exe` 打字节补丁，使屏幕广播以普通窗口显示，输出为 `MultiClient.patched.exe`，不修改原文件 |
-| ffmpeg 补丁 | 修改 `SDL_UpdateRect` 的四元组，使每帧整窗刷新；仅 16 字节变化，原地修改并保留 `.bak` |
-
-![补丁 · 内存 patch](docs/assets/images/screenshot-patch-memory.png)
-
-![补丁 · 文件 patch](docs/assets/images/screenshot-patch.png)
-
-![补丁 · 备份管理](docs/assets/images/screenshot-patch-backup.png)
-
-![补丁 · 假截图](docs/assets/images/screenshot-patch-fakescreen.png)
-
-![补丁 · 广播窗口化](docs/assets/images/screenshot-patch-broadcast.png)
-
-![补丁 · ffmpeg 补丁](docs/assets/images/screenshot-patch-ffmpeg.png)
-
-### 5.9 OsEasy 配置
+### 5.4 OsEasy 配置
 
 编辑学生端配置 `<安装目录>/skin/core.conf`，实现与厂商配置工具 `MultiMediaConfigForTradition.exe`
 对齐。两个子页（配置 / 服务）全部使用标准 ttk 控件，不再单独套用自绘卡片，外观跟随全局
@@ -556,6 +492,100 @@ Windows 未安装 Npcap 时，环境检查右侧提供「运行官方安装器�
 ![OsEasy 配置 · 配置](docs/assets/images/screenshot-oseasy-config.png)
 
 ![OsEasy 配置 · 服务](docs/assets/images/screenshot-oseasy-config-service.png)
+
+### 5.5 9030 命令
+
+三栏布局：左侧为目标与批量设置、扫描入口、19 条命令表；中间为预设组合、命令参数（含该命令的
+发送方与触发条件）、报文正文；右侧为发送按钮与日志。批量发送仅适用于无状态 UDP 命令，
+相关语法见 [6.1](#61-批量目标)。
+
+![9030](docs/assets/images/screenshot-9030.png)
+
+### 5.6 远程控制
+
+目标端代理的投放与操作界面。投放参数包括目标、端口（自动 / 脚本 HTTP / 反连）、目标端模式
+（Python 或 PowerShell）、解释器、出口与授权确认；未勾选授权时不会投放。
+
+支持多目标并行：每个目标在左侧列表中独立成行，右侧工作区随选中目标切换，终端、文件浏览、
+会话日志与传输进度各自独立。
+
+| 工作区 | 内容 |
+| --- | --- |
+| 信息概览 | 默认页且不可关闭；自动读取主机名、登录身份、会话 ID、操作系统、当前目录，并显示目标地址、端口与上线时间；左列依次为设备信息与本次连接，右侧「桌面预览」按可调间隔（默认 0.5 秒）自动抓取，优先用 ffmpeg 缩放并转 PPM 渲染，ffmpeg 不可用时退回 Tk 原生 PNG 渲染；可用「保存一张截图」导出当前帧原始 PNG |
+| 文件浏览 | 双击进入目录或下载，自动显示大小，支持上传至当前目录并显示进度 |
+| 命令终端 | 页签栏末尾的 ＋ 新建终端或文件窗格，页签右侧的 ✕ 关闭；会话日志常驻下方 |
+
+![远程控制 · 信息概览](docs/assets/images/screenshot-agent.png)
+
+![远程控制 · 文件浏览](docs/assets/images/screenshot-agent-files.png)
+
+![远程控制 · 命令终端与会话日志](docs/assets/images/screenshot-agent-log.png)
+
+![远程控制 · 多目标](docs/assets/images/screenshot-agent-multi.png)
+
+### 5.7 8045 LissHelper
+
+与 9030 相同的三栏版式，命令表为 6 条 LissHelper 命令，并提供探针（监听者、进程快照、副作用）
+与回包契约判定。
+
+![8045](docs/assets/images/screenshot-8045.png)
+
+### 5.8 ARP 二层
+
+发送二层原始帧。Linux 使用 `AF_PACKET`（需 root），Windows 通过已安装的 Npcap 驱动
+（`wpcap.dll`，需管理员），两者均不依赖 Python 第三方包。页面顶部的环境检查显示当前可用性，
+不可用时禁用执行按钮并说明原因。
+
+功能效果为中断指定方向的可达性；需要中转流量的场景请在 Linux 上自行开启内核转发。
+报文内容的查看使用抓包页。
+
+| 场景 | 冒充对象 | 效果 | 恢复 |
+| --- | --- | --- | --- |
+| 断开外网 | 网关 | 无法访问外网，同网段互通 | 单向 |
+| 断开上下行 | 网关与受害机 | 双向不通，对端仍认为网关在线 | 双向 |
+| 断开教师机 | 教师机 | 广播、点名、下发中断，外网正常 | 单向 |
+| 冒充任意 IP | 指定 IP | 发往该 IP 的流量进入本机后被丢弃 | 单向 |
+| 中间人（仅 Linux） | 网关与受害机 | 流量经本机转发，不断网 | 双向并关闭转发 |
+
+操作流程：环境检查 → 选择场景 → 选择网卡、受害机（可多选，支持扫描网段）、网关、教师机 IP →
+试运行（只构造帧）→ 开始投毒 → 停止 → 恢复。默认启用「停止后自动恢复」，关闭窗口时也会执行一次恢复。
+
+![ARP 二层](docs/assets/images/screenshot-arp.png)
+
+![ARP 二层 · 双向](docs/assets/images/screenshot-arp-both.png)
+
+投毒不生效的常见原因：对端已做静态 ARP 绑定；跨 VLAN 或跨网段；交换机启用 DAI 与 DHCP Snooping；
+无线网络存在客户端隔离；对端使用 IPv6（需针对 NDP）；发送帧数不足（投毒需持续发送以维持）。
+
+Windows 未安装 Npcap 时，环境检查右侧提供「运行官方安装器」与「撤销」两个按钮：前者以静默方式
+运行安装目录内的 Npcap 安装器（会触发 UAC，无需重启），后者停止并删除驱动服务。早期尝试的
+「解包免装」方案在 Windows 上启动服务报 error 31，已从界面移除，相关代码保留用于诊断。
+
+### 5.9 补丁
+
+顶部为安装目录与体检摘要（总数、可应用、已修改、文件缺失、异常），下方为七个子页签。
+文件补丁与内存补丁版式一致：左侧表格，右侧详情与日志。
+
+| 子页签 | 作用 |
+| --- | --- |
+| 内存 patch | 运行时修改进程内存，勾选启用、取消还原；详情列示每个写入点的 RVA 与原/新字节 |
+| 文件 patch | 修改磁盘文件，写入前备份 `.bak`，可逐条或整体还原 |
+| 备份管理 | 列出安装目录内的 `.bak`，可回滚或删除 |
+| 假截图 | 用 shellcode 替换 `StudentLogic.dll` 的截图函数，改为上报本地 BMP；默认禁用 |
+| 广播窗口化 | 对 `MultiClient.exe` 打字节补丁，使屏幕广播以普通窗口显示，输出为 `MultiClient.patched.exe`，不修改原文件 |
+| ffmpeg 补丁 | 修改 `SDL_UpdateRect` 的四元组，使每帧整窗刷新；仅 16 字节变化，原地修改并保留 `.bak` |
+
+![补丁 · 内存 patch](docs/assets/images/screenshot-patch-memory.png)
+
+![补丁 · 文件 patch](docs/assets/images/screenshot-patch.png)
+
+![补丁 · 备份管理](docs/assets/images/screenshot-patch-backup.png)
+
+![补丁 · 假截图](docs/assets/images/screenshot-patch-fakescreen.png)
+
+![补丁 · 广播窗口化](docs/assets/images/screenshot-patch-broadcast.png)
+
+![补丁 · ffmpeg 补丁](docs/assets/images/screenshot-patch-ffmpeg.png)
 
 ### 5.10 VOI 还原
 

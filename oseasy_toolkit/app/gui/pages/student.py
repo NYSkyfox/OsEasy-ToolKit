@@ -327,22 +327,24 @@ class StudentTab(tk.Frame):
         grid.columnconfigure(0, weight=1, uniform="stu")
         grid.columnconfigure(1, weight=1, uniform="stu")
         items = (
-            ("消", "收发消息", self.open_chat, PAL.PRIMARY),
-            ("举", "电子举手", self.do_hand_up, PAL.ACCENT),
-            ("板", "电子白板", self.open_whiteboard, PAL.ONLINE),
-            ("交", "提交作业", self.open_submit, PAL.PRIMARY),
-            ("收", "打开接收作业", self.open_received_homework, PAL.ONLINE),
-            ("夹", "打开接收目录", self.open_receive_dir, PAL.PRIMARY),
-            ("榜", "奖励排行榜", self.open_ranking, PAL.WARN),
-            ("录", "屏幕录制", self.open_record, PAL.DANGER),
-            ("网", "访问因特网", self.open_internet, PAL.PRIMARY),
-            ("签", "签到应答", self.do_sign_in, PAL.ONLINE),
-            ("设", "设置", self.open_settings, PAL.MUTED),
-            ("关", "关于", self.open_about, PAL.MUTED),
+            ("student_message", "消", "收发消息", self.open_chat, PAL.PRIMARY),
+            ("student_hand_up", "举", "电子举手", self.do_hand_up, PAL.ACCENT),
+            ("student_whiteboard", "板", "电子白板", self.open_whiteboard, PAL.ONLINE),
+            ("student_submit", "交", "提交作业", self.open_submit, PAL.PRIMARY),
+            ("student_receive_homework", "收", "打开接收作业",
+             self.open_received_homework, PAL.ONLINE),
+            ("student_receive_dir", "夹", "打开接收目录",
+             self.open_receive_dir, PAL.PRIMARY),
+            ("student_ranking", "榜", "奖励排行榜", self.open_ranking, PAL.WARN),
+            ("student_screen_record", "录", "屏幕录制", self.open_record, PAL.DANGER),
+            ("student_internet", "网", "访问因特网", self.open_internet, PAL.PRIMARY),
+            ("student_sign_in", "签", "签到应答", self.do_sign_in, PAL.ONLINE),
+            ("student_settings", "设", "设置", self.open_settings, PAL.MUTED),
+            ("student_about", "关", "关于", self.open_about, PAL.MUTED),
         )
         self.tiles = {}
-        for idx, (glyph, text, cmd, color) in enumerate(items):
-            tile = IconTile(grid, icon=None, text=text, command=cmd,
+        for idx, (icon, glyph, text, cmd, color) in enumerate(items):
+            tile = IconTile(grid, icon=icon, text=text, command=cmd,
                             color=color, bg=PAL.CARD, family=f,
                             button_width=8, glyph=glyph)
             tile.grid(row=idx // 2, column=idx % 2, sticky="nsew",

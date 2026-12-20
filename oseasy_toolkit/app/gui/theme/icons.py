@@ -59,6 +59,34 @@ ICON_SOURCES = {
     "collect_paper": "ksjk.png",
     "paper_query": "lsjl.png",
     "exam_tool": "examedittool.png",
+    # 学生端功能列：前 9 个取自官方 StudentMainDlg 的 element/func_list.png
+    # 雪碧图（ICON_CROPS 指定 48x48 单元），其余取 skin 中对应小图标
+    "student_message": "element/func_list.png",
+    "student_hand_up": "element/func_list.png",
+    "student_submit": "element/func_list.png",
+    "student_screen_record": "element/func_list.png",
+    "student_whiteboard": "element/func_list.png",
+    "student_internet": "element/func_list.png",
+    "student_receive_homework": "element/func_list.png",
+    "student_receive_dir": "element/func_list.png",
+    "student_ranking": "element/func_list.png",
+    "student_sign_in": "dzdm.png",
+    "student_settings": "set1.png",
+    "student_about": "about1.png",
+}
+
+#: 需要从雪碧图裁出的图标：主题图标名 -> (x1, y1, x2, y2) 像素矩形
+#: 与官方 StudentMainDlg.xml 的 source 坐标一致（每格 48x48）。
+ICON_CROPS = {
+    "student_message": (0, 0, 48, 48),          # sendmsg
+    "student_hand_up": (96, 0, 144, 48),        # handsup
+    "student_submit": (192, 0, 240, 48),        # submitfile
+    "student_screen_record": (288, 0, 336, 48), # screen
+    "student_whiteboard": (384, 0, 432, 48),    # Whiteboard
+    "student_internet": (480, 0, 528, 48),      # surfInternet
+    "student_receive_homework": (576, 0, 624, 48),  # openfile
+    "student_receive_dir": (768, 0, 816, 48),   # openfloder
+    "student_ranking": (864, 0, 912, 48),       # rewardRanking
 }
 
 #: 图标显示尺寸目标（像素，徽章 30x30 内居中）
@@ -111,6 +139,20 @@ def _fit_photo(photo, target=ICON_SIZE):
         return photo
 
 
+def _crop_photo(photo, box, master=None):
+    """从雪碧图裁出 box=(x1,y1,x2,y2) 子图；失败时返回原图。"""
+    x1, y1, x2, y2 = box
+    width = max(1, x2 - x1)
+    height = max(1, y2 - y1)
+    try:
+        out = tk.PhotoImage(master=master, width=width, height=height)
+        out.tk.call(str(out), "copy", str(photo), "-from", x1, y1, x2, y2,
+                    "-to", 0, 0)
+        return out
+    except tk.TclError:
+        return photo
+
+
 def load_icon(name, master=None, install_dir=None):
     """从 OsEasy skin 读取图标并缩放到约 24px；任何失败返回 None。"""
     path = icon_path(name, install_dir)
@@ -120,8 +162,11 @@ def load_icon(name, master=None, install_dir=None):
         photo = tk.PhotoImage(master=master, file=path)
     except tk.TclError:
         return None
+    box = ICON_CROPS.get(name)
+    if box:
+        photo = _crop_photo(photo, box, master)
     return _fit_photo(photo)
 
 
-__all__ = ["ICON_SOURCES", "ICON_SIZE", "resolve_skin_dir", "icon_path",
-           "load_icon"]
+__all__ = ["ICON_SOURCES", "ICON_CROPS", "ICON_SIZE", "resolve_skin_dir",
+           "icon_path", "load_icon"]
