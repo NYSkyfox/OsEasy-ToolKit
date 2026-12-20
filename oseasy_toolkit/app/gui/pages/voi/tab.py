@@ -13,7 +13,8 @@ import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.app.gui.common.log_area import LogArea
+from oseasy_toolkit.app.gui.common.widgets import labeled_entry
 from oseasy_toolkit.app.gui.pages.voi.mode import ModePage
 from oseasy_toolkit.app.gui.pages.voi.policy import PolicyPage
 from oseasy_toolkit.app.gui.pages.voi.state import StatePage
@@ -68,13 +69,9 @@ class VoiTab(ttk.Frame):
         self.nb.add(self.tools, text="组件与日志")
 
     def _build_log(self):
-        box = ttk.LabelFrame(self, text="日志", padding=4)
-        box.grid(row=1, column=1, sticky="nsew", pady=(4, 0))
-        self.panel = LogPanel(box, height=28)
-        self.panel.pack(fill="both", expand=True)
-        bar = ttk.Frame(box)
-        bar.pack(side="bottom", fill="x")
-        ttk.Button(bar, text="清空", command=self.panel.clear).pack(side="right")
+        self.log_area = LogArea(self, height=28, initialfile="voi.log")
+        self.log_area.grid(row=1, column=1, sticky="nsew", pady=(4, 0))
+        self.panel = self.log_area.panel
 
     # ---- 日志转发（子页只拿容器，不直接拿面板） ----
     def log(self, text, tag="info"):

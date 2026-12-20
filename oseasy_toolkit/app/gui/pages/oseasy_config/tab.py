@@ -6,7 +6,8 @@ import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.app.gui.common.log_area import LogArea
+from oseasy_toolkit.app.gui.common.widgets import labeled_entry
 from oseasy_toolkit.app.gui.pages.oseasy_config.core_config import CoreConfigPage
 from oseasy_toolkit.app.gui.pages.oseasy_config.service import ServicePage
 from oseasy_toolkit.core import ospaths as OSPATHS
@@ -119,13 +120,8 @@ class OsConfigTab(ttk.Frame):
 
     # ---- 日志 ----------------------------------------------------------
     def _build_log(self):
-        logf = ttk.LabelFrame(self, text="日志", padding=4)
-        logf.grid(row=1, column=1, sticky="nsew", padx=(4, 0), pady=(4, 0))
-        self.log = LogPanel(logf, height=5)
-        self.log.pack(fill="both", expand=True)
-        bar = ttk.Frame(logf)
-        bar.pack(side="bottom", fill="x")
-        ttk.Button(bar, text="清空", command=self.log.clear).pack(side="right")
+        self.log = LogArea(self, height=5, initialfile="oseasy_config.log")
+        self.log.grid(row=1, column=1, sticky="nsew", padx=(4, 0), pady=(4, 0))
 
     def shutdown(self):
         self._closing = True

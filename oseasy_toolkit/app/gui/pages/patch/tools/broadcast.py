@@ -6,7 +6,8 @@ import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from oseasy_toolkit.app.gui.common.widgets import add_log_panel, labeled_entry
+from oseasy_toolkit.app.gui.common.log_area import LogArea
+from oseasy_toolkit.app.gui.common.widgets import labeled_entry
 from oseasy_toolkit.app.gui.pages.patch.tools.files_io import read_bytes
 from oseasy_toolkit.features.patch import broadcast
 
@@ -45,10 +46,10 @@ class BroadcastPage(ttk.Frame):
                    command=self.revert).grid(row=4, column=2, sticky="w")
         # 本页原来下方一大片空白，而且"应用/校验"的结果只出现在别的页签日志里；
         # 补一块自己的日志格，操作完能当场看到写入路径与改动点数。
-        logf = ttk.LabelFrame(self, text="日志", padding=4)
-        logf.grid(row=5, column=0, columnspan=3, sticky="nsew", pady=(8, 0))
-        self.log_panel = add_log_panel(self.log, logf)
-        self.log_panel.pack(fill="both", expand=True)
+        self.log_area = LogArea(self, log=self.log, height=8,
+                                initialfile="patch_broadcast.log")
+        self.log_area.grid(row=5, column=0, columnspan=3, sticky="nsew", pady=(8, 0))
+        self.log_panel = self.log_area.panel
         self.rowconfigure(5, weight=1)
 
     def _derive(self, name):

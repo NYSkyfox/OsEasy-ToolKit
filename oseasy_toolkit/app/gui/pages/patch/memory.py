@@ -17,7 +17,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.app.gui.common.interval import IntervalField
-from oseasy_toolkit.app.gui.common.widgets import LogPanel
+from oseasy_toolkit.app.gui.common.log_area import LogArea
 from oseasy_toolkit.features.patch import memory, procwatch, tables
 
 #: 表格列（编号列已移除；proc = 进程名，pstate = 进程是否在跑，run = 运行时状态）
@@ -149,15 +149,10 @@ class MemoryPage(ttk.Frame):
         det.rowconfigure(0, weight=1)
         det.columnconfigure(0, weight=1)
 
-        logf = ttk.LabelFrame(right, text="日志", padding=4)
-        right.add(logf, weight=2)
-        btns = ttk.Frame(logf)
-        btns.pack(side="bottom", fill="x", pady=(2, 0))
-        ttk.Button(btns, text="清空", command=self._clear_log).pack(side="right")
-        if self._save_log is not None:
-            ttk.Button(btns, text="保存", command=self._save_log).pack(side="right", padx=4)
-        self.log_panel = LogPanel(logf, height=8)
-        self.log_panel.pack(fill="both", expand=True)
+        self.log_area = LogArea(right, log=self.log, height=8,
+                                initialfile="patch_memory.log")
+        right.add(self.log_area, weight=2)
+        self.log_panel = self.log_area.panel
 
     # ---- 填充 ----------------------------------------------------------
     def fill(self, rep):
@@ -431,9 +426,8 @@ class MemoryPage(ttk.Frame):
     # ---- 详情 / 日志 ----------------------------------------------------
     def _clear_log(self):
         """清空日志：有共享日志就一起清，保证两页内容始终一致。"""
-        target = self.log if hasattr(self.log, "clear") else self.log_panel
         try:
-            target.clear()
+            self.log_area.clear()
         except Exception:            # noqa: BLE001 - 清日志失败不该影响操作
             pass
 

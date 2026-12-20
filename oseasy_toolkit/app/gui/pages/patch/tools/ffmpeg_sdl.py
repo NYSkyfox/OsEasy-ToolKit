@@ -10,7 +10,8 @@ import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from oseasy_toolkit.app.gui.common.widgets import add_log_panel, labeled_entry
+from oseasy_toolkit.app.gui.common.log_area import LogArea
+from oseasy_toolkit.app.gui.common.widgets import labeled_entry
 from oseasy_toolkit.features.patch import ffmpeg_sdl
 
 
@@ -41,10 +42,10 @@ class FfmpegSdlPage(ttk.Frame):
                    command=self.dry).grid(row=4, column=1, sticky="w")
         ttk.Button(self, text="从 .bak 还原",
                    command=self.restore).grid(row=4, column=2, sticky="w")
-        logf = ttk.LabelFrame(self, text="日志", padding=4)
-        logf.grid(row=5, column=0, columnspan=3, sticky="nsew", pady=(8, 0))
-        self.log_panel = add_log_panel(self.log, logf)
-        self.log_panel.pack(fill="both", expand=True)
+        self.log_area = LogArea(self, log=self.log, height=8,
+                                initialfile="patch_ffmpeg.log")
+        self.log_area.grid(row=5, column=0, columnspan=3, sticky="nsew", pady=(8, 0))
+        self.log_panel = self.log_area.panel
         self.rowconfigure(5, weight=1)
 
     def _derive(self, name):

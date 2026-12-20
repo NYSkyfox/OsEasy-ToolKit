@@ -13,6 +13,7 @@ import os
 import tkinter as tk
 from tkinter import ttk
 
+from oseasy_toolkit.app.gui.common.widgets import LogPanel, save_text_dialog
 from oseasy_toolkit.features.voi import logs as VLOGS
 from oseasy_toolkit.platform.win import voi_ctl
 
@@ -80,11 +81,14 @@ class ToolsPage(ttk.Frame):
         ttk.Button(pick, text="读取", command=self.load_log).pack(side="left", padx=(10, 0))
         ttk.Button(pick, text="打开日志目录", command=self.open_logs).pack(
             side="left", padx=(6, 0))
-        self.txt = tk.Text(log, height=12, wrap="none", state="disabled")
-        self.txt.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
-        scroll = ttk.Scrollbar(log, orient="vertical", command=self.txt.yview)
-        self.txt.configure(yscrollcommand=scroll.set)
-        scroll.grid(row=1, column=1, sticky="ns")
+        self.panel = LogPanel(log, height=12)
+        self.panel.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(4, 0))
+        self.txt = self.panel.text
+        self.txt.configure(wrap="none")
+        bar = ttk.Frame(log)
+        bar.grid(row=2, column=0, columnspan=2, sticky="e", pady=(4, 0))
+        ttk.Button(bar, text="清空", command=self.clear_log).pack(side="right")
+        ttk.Button(bar, text="保存", command=self.save_log).pack(side="right", padx=(0, 4))
 
     # ---- 刷新 ----
     def refresh(self, base=""):
@@ -115,6 +119,19 @@ class ToolsPage(ttk.Frame):
         self.txt.delete("1.0", "end")
         self.txt.insert("end", text)
         self.txt.configure(state="disabled")
+
+    def clear_log(self):
+        self._write_text("")
+
+    def save_log(self):
+        path, err = save_text_dialog(
+            self, self.txt.get("1.0", "end"), self.v_file.get() or "VOI.log",
+            defaultextension=".log", title="保存日志")
+        if err:
+            self.holder.log("保存失败：%s" % err, "warn")
+        elif path:
+            self.holder.log("日志已保存到 %s" % path, "done")
+        return path
 
     def load_log(self):
         """读选中日志的尾部，按筛选条件过滤。"""

@@ -11,7 +11,8 @@ from tkinter import filedialog, ttk
 from oseasy_toolkit.features.capture import live
 from oseasy_toolkit.features.capture.uploader import DEFAULT_UPLOAD_URL
 from oseasy_toolkit.app.gui.common.collapse import CollapsibleNotes
-from oseasy_toolkit.app.gui.common.widgets import LogPanel, labeled_entry
+from oseasy_toolkit.app.gui.common.log_area import LogArea
+from oseasy_toolkit.app.gui.common.widgets import labeled_entry
 
 #: 实时表格最多保留多少行（再多就丢最旧的，避免长时间抓包把界面拖死）
 MAX_ROWS = 2000
@@ -128,14 +129,10 @@ class CaptureTab(ttk.Frame):
         self.tree.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
 
-        log_box = ttk.LabelFrame(right, text="日志", padding=4)
-        log_box.pack(fill="both", expand=False, pady=(6, 0))
-        self.log = LogPanel(log_box, height=10)
-        self.log.pack(fill="both", expand=True)
-        row = ttk.Frame(log_box)
-        row.pack(fill="x")
-        ttk.Button(row, text="打开输出目录", command=self._open_dir).pack(side="left")
-        ttk.Button(row, text="清空表格", command=self._clear).pack(side="right")
+        self.log = LogArea(right, height=10, initialfile="capture.log")
+        self.log.pack(fill="both", expand=False, pady=(6, 0))
+        self.log.add_button("打开输出目录", self._open_dir, side="left")
+        self.log.add_button("清空表格", self._clear, side="left")
 
         self.columnconfigure(1, weight=1)
         self.rowconfigure(0, weight=1)

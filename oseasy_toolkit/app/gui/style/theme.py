@@ -680,6 +680,11 @@ def _install_accent_labelframes():
     _LABELFRAME_PATCHED = True
 
 
+def install_accent_labelframes():
+    """供其它模块在定义 LabelFrame 子类前确保装饰补丁已安装。"""
+    _install_accent_labelframes()
+
+
 def setup(root, mode=MODE_CUSTOM):
     """初始化主题引擎，创建 oseasy 主题并应用 mode；返回 (显示名, Style)。"""
     style = ttk.Style(root)
@@ -698,4 +703,5 @@ def setup(root, mode=MODE_CUSTOM):
 
 __all__ = ["NAMED_FONTS", "CUSTOM_THEME", "MODE_CUSTOM", "MODE_NATIVE",
            "MODE_LABELS", "normalize_mode", "mode_label", "mode_from_label",
-           "current_mode", "native_theme", "display_name", "apply", "setup"]
+           "current_mode", "native_theme", "display_name", "apply", "setup",
+           "install_accent_labelframes"]

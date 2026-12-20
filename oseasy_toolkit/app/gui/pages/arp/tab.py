@@ -17,7 +17,7 @@ import time
 import tkinter as tk
 from tkinter import ttk
 
-from oseasy_toolkit.app.gui.common.widgets import LogPanel
+from oseasy_toolkit.app.gui.common.log_area import LogArea
 from oseasy_toolkit.app.gui.pages.arp.env import EnvSection
 from oseasy_toolkit.app.gui.pages.arp.run import RunSection
 from oseasy_toolkit.app.gui.pages.arp.target import ScenarioSection, TargetSection
@@ -78,10 +78,8 @@ class ArpTab(ttk.Frame):
         self.target.sync_rows()
 
     def _build_log(self):
-        self.log_frame = ttk.LabelFrame(self, text="日志", padding=4)
-        self.panel = LogPanel(self.log_frame, height=8)
-        self.panel.pack(fill="both", expand=True)
-        ttk.Button(self.log_frame, text="清空", command=self.panel.clear).pack(anchor="e")
+        self.log_frame = LogArea(self, height=8, initialfile="arp.log")
+        self.panel = self.log_frame.panel
         # 便捷别名：其余代码一律 self.log(文本, 级别)；面板本身只在清空/排版时用到
         self.log = self.panel.log
 

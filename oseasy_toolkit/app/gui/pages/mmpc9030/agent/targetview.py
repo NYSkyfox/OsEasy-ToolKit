@@ -178,11 +178,9 @@ class TargetView(XferMixin, ttk.Frame):
         self.lbl_pages = tk.Label(self.page_tabs.trailing, text="",
                                   bg=BG_BAR, fg=ui.COLOR_MUTED)
         self.lbl_pages.pack(side="right", padx=(10, 0))
-        logbox = ttk.Labelframe(split, text="会话日志", padding=(4, 2))
-        self.log_page = LogPage(logbox, height=6)
-        self.log_page.pack(fill="both", expand=True)
+        self.log_page = LogPage(split, height=6, title="会话日志", padding=(4, 2))
         split.add(self.page_tabs, weight=3)
-        split.add(logbox, weight=1)
+        split.add(self.log_page, weight=1)
         # ttk 的 weight 只在「多余空间」分配时生效，初始位置取决于两个面板的请求
         # 高度。这里显式把分隔条放到 82%，主工作区拿大头；只做一次。
         self.after_idle(self._place_sash)

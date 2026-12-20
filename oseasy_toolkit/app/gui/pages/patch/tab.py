@@ -8,8 +8,8 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.core import ospaths as OSPATHS
 from oseasy_toolkit.features.patch import procwatch, report_export, tables, verify
-from oseasy_toolkit.app.gui.common.widgets import (LogFanout, LogPanel, labeled_entry,
-                                                  save_text_dialog)
+from oseasy_toolkit.app.gui.common.log_area import LogArea
+from oseasy_toolkit.app.gui.common.widgets import LogFanout, labeled_entry
 from oseasy_toolkit.app.gui.pages.patch.files import FILTERS, FilesPage
 from oseasy_toolkit.app.gui.pages.patch.memory import MemoryPage
 from oseasy_toolkit.app.gui.pages.patch.tools import (BackupPage, BroadcastPage,
@@ -147,14 +147,10 @@ class PatchTab(ttk.Frame):
         self.btn_one_restore.pack(side="left")
         det.rowconfigure(0, weight=1)
         det.columnconfigure(0, weight=1)
-        logf = ttk.LabelFrame(right, text="日志", padding=4)
-        right.add(logf, weight=2)
-        btns = ttk.Frame(logf)
-        btns.pack(side="bottom", fill="x", pady=(2, 0))   # 先占住底部，日志再吃剩余高度
-        self.log_panel = self.log.add(LogPanel(logf, height=8))
-        self.log_panel.pack(fill="both", expand=True)
-        ttk.Button(btns, text="清空", command=self.log.clear).pack(side="right")
-        ttk.Button(btns, text="保存", command=self._save_log).pack(side="right", padx=4)
+        self.log_area = LogArea(right, log=self.log, height=8,
+                                initialfile="patch.log")
+        right.add(self.log_area, weight=2)
+        self.log_panel = self.log_area.panel
         self.files = FilesPage(paned, self.app, self.v_dir, self.log, self.detail,
                                self._log_cb, self._run_batch,
                                on_change=self._sync_actions)
@@ -274,11 +270,7 @@ class PatchTab(ttk.Frame):
         self.app.bg.post(lambda: self.log.log(text, tag))
 
     def _save_log(self):
-        path, err = save_text_dialog(self, self.log.dump(), "patch_log.txt")
-        if err:
-            self.log.log("保存失败: %s" % err, "err")
-        elif path:
-            self.log.log("日志已保存 %s" % path, "done")
+        return self.log_area.save()
 
     def _sync_paths(self, *_args):
         """安装目录变化时同步各子页默认路径（修掉此前路径不跟随的问题）。"""

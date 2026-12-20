@@ -6,7 +6,8 @@ import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from oseasy_toolkit.app.gui.common.widgets import add_log_panel, labeled_entry
+from oseasy_toolkit.app.gui.common.log_area import LogArea
+from oseasy_toolkit.app.gui.common.widgets import labeled_entry
 from oseasy_toolkit.features.patch import engine, shellcode
 
 
@@ -35,10 +36,10 @@ class FakeScreenPage(ttk.Frame):
                              "文件模式会先备份。", foreground="#666666").grid(
             row=2, column=0, columnspan=3, sticky="w")
         # 与其它子页一致：本页自己的日志格（写盘/写内存的进度都落在这里）
-        logf = ttk.LabelFrame(self, text="日志", padding=4)
-        logf.grid(row=3, column=0, columnspan=3, sticky="nsew", pady=(6, 0))
-        self.log_panel = add_log_panel(self.log, logf)
-        self.log_panel.pack(fill="both", expand=True)
+        self.log_area = LogArea(self, log=self.log, height=8,
+                                initialfile="patch_fake_screen.log")
+        self.log_area.grid(row=3, column=0, columnspan=3, sticky="nsew", pady=(6, 0))
+        self.log_panel = self.log_area.panel
         self.rowconfigure(3, weight=1)
 
     def _pick_bmp(self):

@@ -9,7 +9,8 @@ from tkinter import ttk
 
 from oseasy_toolkit.core import net as NET
 from oseasy_toolkit.app.gui.dialog.scan import ScanDialog
-from oseasy_toolkit.app.gui.common.widgets import CommandTable, FormBuilder, LogPanel
+from oseasy_toolkit.app.gui.common.log_area import LogArea
+from oseasy_toolkit.app.gui.common.widgets import CommandTable, FormBuilder
 
 
 class UdpBatchTab(ttk.Frame):
@@ -132,14 +133,8 @@ class UdpBatchTab(ttk.Frame):
         ttk.Checkbutton(line1, text="等待回包", variable=self.v_want).pack(side="left", padx=6)
         self._build_preset_area(send_box)
 
-        log_box = ttk.LabelFrame(right, text="日志", padding=4)
-        log_box.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
-        log_box.rowconfigure(0, weight=1)
-        log_box.columnconfigure(0, weight=1)
-        self.log = LogPanel(log_box, height=18)
-        self.log.grid(row=0, column=0, sticky="nsew")
-        ttk.Button(log_box, text="清空", command=self.log.clear).grid(
-            row=1, column=0, sticky="e", pady=(2, 0))
+        self.log = LogArea(right, height=18, initialfile="udp.log")
+        self.log.grid(row=1, column=0, sticky="nsew", pady=(6, 0))
 
         self.rowconfigure(0, weight=1)
         # 中列是干活的地方（预设组合 + 参数 + 报文正文）。原来只有中/右两列各
@@ -417,4 +412,3 @@ class UdpBatchTab(ttk.Frame):
     def shutdown(self):
         """退出钩子（R36）：本页只有一次性发送任务，没有长驻服务/线程。"""
         return None
-

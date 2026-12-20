@@ -22,7 +22,7 @@ from oseasy_toolkit.features.proto9003 import policy as POL
 from oseasy_toolkit.features.proto9003 import classroom as CLS
 from oseasy_toolkit.features.proto9003 import filetransfer as FT
 from oseasy_toolkit.features import ffmpeg as FFMPEG
-from oseasy_toolkit.app.gui.common.widgets import font_family
+from oseasy_toolkit.app.gui.common.widgets import font_family, save_text_dialog
 from oseasy_toolkit.app.gui.theme import palette as PAL
 from oseasy_toolkit.app.gui.theme.cards import (CARD_H, CARD_W, IMG_H, IMG_W,
                                                 ThumbCard)
@@ -751,9 +751,23 @@ class TeacherTab(ttk.Frame):
         self.log.configure(height=96)
         self.log.grid_propagate(False)
         self.log.grid(row=0, column=0, sticky="ew", padx=(6, 4), pady=(4, 2))
-        ThemeButton(log_card.body, "清空", command=self.log.clear,
-                    variant="secondary", family=f, padx=12, pady=2).grid(
-            row=1, column=0, sticky="e", padx=(0, 6), pady=(0, 4))
+        log_bar = tk.Frame(log_card.body, bg=PAL.CARD)
+        log_bar.grid(row=1, column=0, sticky="e", padx=(0, 6), pady=(0, 4))
+        ThemeButton(log_bar, "清空", command=self.log.clear,
+                    variant="secondary", family=f, padx=12, pady=2).pack(
+            side="right")
+        ThemeButton(log_bar, "保存", self._save_log,
+                    variant="secondary", family=f, padx=12, pady=2).pack(
+            side="right", padx=(6, 0))
+
+    def _save_log(self):
+        path, err = save_text_dialog(self, self.log.dump(), "teacher.log",
+                                     defaultextension=".log", title="保存日志")
+        if err:
+            self.log.log("保存失败：%s" % err, "err")
+        elif path:
+            self.log.log("日志已保存到 %s" % path, "done")
+        return path
 
     def _build_chat(self, parent):
         """右侧「收发消息」页：消息历史 + 发送到 + 消息内容 + 发送/清空。"""

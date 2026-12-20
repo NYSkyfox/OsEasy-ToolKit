@@ -14,7 +14,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.app.gui.common.interval import IntervalField
-from oseasy_toolkit.app.gui.common.widgets import LogPanel
+from oseasy_toolkit.app.gui.common.log_area import LogArea
 from oseasy_toolkit.domain import unlock_plan
 from oseasy_toolkit.features.unlock import LoopRunner, actions, validate_interval
 
@@ -101,14 +101,8 @@ class UnlockTab(ttk.Frame):
         left.rowconfigure(1, weight=1)
         left.columnconfigure(0, weight=1)
 
-        log_box = ttk.LabelFrame(right, text='日志', padding=4)
-        log_box.pack(fill='both', expand=True)
-        self.log = LogPanel(log_box, height=24)
+        self.log = LogArea(right, height=24, initialfile="unlock.log")
         self.log.pack(fill='both', expand=True)
-        bar = ttk.Frame(log_box)
-        bar.pack(fill='x', pady=(2, 0))
-        ttk.Button(bar, text='清空', command=self.log.clear).pack(side='right')
-        ttk.Button(bar, text='保存', command=self.save_log).pack(side='right', padx=4)
 
         for key in unlock_plan.default_keys():
             if key in self.vars:
@@ -147,18 +141,7 @@ class UnlockTab(ttk.Frame):
             pass
 
     def save_log(self):
-        default = 'unlock_%s.log' % _ts()
-        path = filedialog.asksaveasfilename(parent=self, title='保存日志',
-                                            initialfile=default, defaultextension='.log')
-        if not path:
-            return
-        try:
-            with open(path, 'w', encoding='utf-8') as fh:
-                fh.write(self.log.dump())
-        except OSError as exc:
-            self._log('保存失败：%s' % exc, 'err')
-            return
-        self._log('日志已保存到 %s' % path, 'done')
+        return self.log.save()
 
     # ---------------------------------------------------------- 状态
     def refresh(self):

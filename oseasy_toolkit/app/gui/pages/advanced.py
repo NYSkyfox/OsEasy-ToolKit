@@ -13,7 +13,7 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.app.gui.common.collapse import CollapsibleNotes
 from oseasy_toolkit.app.gui.common.picker import TeacherIpPicker
-from oseasy_toolkit.app.gui.common.widgets import LogPanel
+from oseasy_toolkit.app.gui.common.log_area import LogArea
 from oseasy_toolkit.domain import crashpayload as CP
 from oseasy_toolkit.features.crash import CrashEngine, CrashOptions
 from oseasy_toolkit.features.crash.source import SourceAddress
@@ -123,14 +123,8 @@ class AdvancedTab(ttk.Frame):
                 row=i, column=0, sticky="w")
 
         # ---------------- 日志
-        right = ttk.LabelFrame(self, text="日志", padding=4)
-        right.grid(row=0, column=1, sticky="nsew")
-        self.log = LogPanel(right, height=26)
-        self.log.pack(fill="both", expand=True)
-        bar = ttk.Frame(right)
-        bar.pack(fill="x", pady=(2, 0))
-        ttk.Button(bar, text="清空", command=self.log.clear).pack(side="right")
-        ttk.Button(bar, text="保存", command=self.save_log).pack(side="right", padx=4)
+        self.log = LogArea(self, height=26, initialfile="advanced.log")
+        self.log.grid(row=0, column=1, sticky="nsew")
 
         ttk.Label(left,
                   text="每轮生成一条随机路径，转成十六进制文本后发出，再发一条固定的 188 字节第二包；\n"
@@ -165,19 +159,7 @@ class AdvancedTab(ttk.Frame):
             self._log(text, tag)
 
     def save_log(self):
-        default = "advanced_%s.log" % _ts()
-        path = filedialog.asksaveasfilename(parent=self, title="保存日志",
-                                           initialfile=default,
-                                           defaultextension=".log")
-        if not path:
-            return
-        try:
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(self.log.dump())
-        except OSError as exc:
-            self._log("保存失败：%s" % exc, "err")
-            return
-        self._log("日志已保存到 %s" % path, "done")
+        return self.log.save()
 
     # ------------------------------------------------------------ 预览
     def preview(self):

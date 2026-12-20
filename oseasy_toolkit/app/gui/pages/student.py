@@ -15,7 +15,7 @@ from oseasy_toolkit.core import protocol as P
 from oseasy_toolkit.features.preferences import timing
 from oseasy_toolkit.features.proto9003 import student as S
 from oseasy_toolkit.app.gui.common.interval import IntervalField
-from oseasy_toolkit.app.gui.common.widgets import LogPanel
+from oseasy_toolkit.app.gui.common.log_area import LogArea
 
 #: 9003 教师端默认端口（在高级设置里修改）
 TEACHER_PORT = 9003
@@ -233,13 +233,8 @@ class StudentTab(ttk.Frame):
             self.tree.heading(col, text=title)
             self.tree.column(col, width=width, anchor="w")
         self.tree.pack(fill="both", expand=True)
-        right_log = ttk.LabelFrame(panes, text="日志", padding=4)
-        right_log.grid(row=0, column=1, sticky="nsew", padx=(4, 0))
-        self.log = LogPanel(right_log)
-        self.log.pack(fill="both", expand=True)
-        bar = ttk.Frame(right_log)
-        bar.pack(fill="x", pady=(2, 0))
-        ttk.Button(bar, text="清空", command=self.log.clear).pack(side="right")
+        self.log = LogArea(panes, height=20, initialfile="student.log")
+        self.log.grid(row=0, column=1, sticky="nsew", padx=(4, 0))
 
     # ================================================================ 自动缓存
     @staticmethod

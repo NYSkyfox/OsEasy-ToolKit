@@ -19,7 +19,7 @@ from tkinter import filedialog, ttk
 
 from oseasy_toolkit.app.gui.common.picker import TeacherIpPicker
 from oseasy_toolkit.app.gui.common.interval import IntervalField
-from oseasy_toolkit.app.gui.common.widgets import LogPanel, save_text_dialog
+from oseasy_toolkit.app.gui.common.log_area import LogArea
 from oseasy_toolkit.app.gui import cast_window as CASTWIN
 from oseasy_toolkit.domain import netplan as NETPLAN
 from oseasy_toolkit.features.screencast import live as LIVECAST
@@ -80,14 +80,8 @@ class OtherTab(CastMixin, NetMixin, ttk.Frame):
         self.sub.add(cast_tab, text="投屏")
         self.sub.add(net_tab, text="本机 IP")
 
-        right = ttk.LabelFrame(self, text="日志", padding=4)
-        right.grid(row=0, column=1, sticky="nsew")
-        self.log = LogPanel(right, height=20)
-        self.log.pack(fill="both", expand=True)
-        bar = ttk.Frame(right)
-        bar.pack(fill="x")
-        ttk.Button(bar, text="清空", command=self.log.clear).pack(side="right")
-        ttk.Button(bar, text="保存", command=self._save_log).pack(side="right", padx=4)
+        self.log = LogArea(self, height=20, initialfile="other.log")
+        self.log.grid(row=0, column=1, sticky="nsew")
 
 
         self.columnconfigure(0, weight=3)
@@ -107,12 +101,7 @@ class OtherTab(CastMixin, NetMixin, ttk.Frame):
         except tk.TclError:
             pass
     def _save_log(self):
-        path, err = save_text_dialog(self, self.log.dump(), "other.log",
-                                     defaultextension=".log", title="保存日志")
-        if err:
-            self._log("保存失败：%s" % err, "err")
-        elif path:
-            self._log("日志已保存到 %s" % path, "done")
+        return self.log.save()
     def _check_env(self):
         if not NETCFG.IS_WINDOWS:
             self._log("当前不是 Windows：本页只能预览 IP 命令，不能真正设置 IP", "warn")

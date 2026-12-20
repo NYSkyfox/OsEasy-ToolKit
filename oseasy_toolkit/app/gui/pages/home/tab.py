@@ -17,7 +17,7 @@ import time
 import tkinter as tk
 from tkinter import ttk
 
-from oseasy_toolkit.app.gui.common.widgets import LogPanel
+from oseasy_toolkit.app.gui.common.log_area import LogArea
 from oseasy_toolkit.features.discovery import arp as ARP
 from oseasy_toolkit.features.home import status
 from oseasy_toolkit.platform.win import netuse
@@ -104,19 +104,15 @@ class HomeTab(ttk.Frame):
 
         # 日志默认收起：这一页是只读总览，正常用的时候日志一直是空的，
         # 却固定占掉底部 150 像素；任何一条消息进来会自动展开（1.37.0）
-        self.logbox = ttk.LabelFrame(self, text="日志", padding=4)
+        self.logbox = LogArea(self, height=7, initialfile="home.log",
+                              collapsible=True, expanded=False,
+                              auto_expand=True, on_toggle=self._on_log_toggle)
         self.logbox.grid(row=5, column=0, columnspan=2, sticky="nsew", pady=(6, 0))
-        self.logbox.columnconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
         self.rowconfigure(5, weight=0)
-        self.v_log_open = tk.BooleanVar(value=False)
-        self.btn_log = ttk.Checkbutton(self.logbox, text="展开日志",
-                                      variable=self.v_log_open,
-                                      command=self._toggle_log)
-        self.btn_log.grid(row=0, column=0, sticky="w")
-        self.panel = LogPanel(self.logbox, height=7)
-        self.panel.grid(row=1, column=0, sticky="nsew")
-        self.panel.grid_remove()
+        self.v_log_open = self.logbox.v_log_open
+        self.btn_log = self.logbox.btn_log
+        self.panel = self.logbox.panel
 
     def _card(self, row, column, key):
         frame = ttk.LabelFrame(self, text=CARD_TITLES[key], padding=6)
@@ -153,27 +149,19 @@ class HomeTab(ttk.Frame):
     def log(self, text, tag="info"):
         def show():
             self._auto_open_log()          # 有消息才展开：收起时也不吞消息
-            self.panel.log(text, tag)
+            self.logbox.log(text, tag)
         self.app.bg.post(show)
+
+    def _on_log_toggle(self, opened):
+        self.rowconfigure(5, weight=1 if opened else 0)
 
     def _toggle_log(self):
         """日志展开/收起：收起时把第 5 行的伸缩权重让给上面的卡片。"""
-        opened = bool(self.v_log_open.get())
-        if opened:
-            self.panel.grid()
-            self.logbox.rowconfigure(1, weight=1)
-            self.rowconfigure(5, weight=1)
-            self.btn_log.configure(text="收起日志")
-        else:
-            self.panel.grid_remove()
-            self.logbox.rowconfigure(1, weight=0)
-            self.rowconfigure(5, weight=0)
-            self.btn_log.configure(text="展开日志")
+        self.logbox.set_expanded(bool(self.v_log_open.get()))
 
     def _auto_open_log(self):
         if not self.v_log_open.get():
-            self.v_log_open.set(True)
-            self._toggle_log()
+            self.logbox.expand()
 
     def _set(self, card, field, text):
         label = self._labels.get((card, field))

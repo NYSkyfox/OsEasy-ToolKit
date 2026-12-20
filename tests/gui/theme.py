@@ -77,5 +77,35 @@ def run(app):
     probe.destroy()
     pump(app, 0.05)
 
+    # ---- 统一日志区：独立 LogArea，页面日志均带保存/清空按钮 ----
+    from oseasy_toolkit.app.gui.common.log_area import LogArea
+    areas = [app.home.logbox, app.student.log, app.unlock.log, app.other.log,
+             app.advanced.log, app.capture.log, app.arp.log_frame,
+             app.voi.log_area, app.oseasy_config.log, app.mount.logbox,
+             app.patch.log_area, app.patch.memory.log_area,
+             app.patch.backup.log_area, app.patch.broadcast.log_area,
+             app.patch.fake_screen.log_area, app.patch.ffmpeg_sdl.log_area]
+    for area in areas:
+        assert isinstance(area, LogArea), type(area)
+        assert area.btn_save.cget("text") == "保存", area.btn_save.cget("text")
+        assert area.btn_clear.cget("text") == "清空", area.btn_clear.cget("text")
+    # 日志区自带的保存/清空确实作用在同一块面板上
+    box = app.advanced.log
+    box.clear()
+    assert box.dump().strip() == ""
+    box.log("统一日志区测试", "info")
+    assert "统一日志区测试" in box.dump()
+    import os as _os, tempfile as _tempfile
+    from oseasy_toolkit.app.gui.common import widgets as _cw
+    _tmp = _os.path.join(_tempfile.mkdtemp(), "logarea.log")
+    _orig_save = _cw.filedialog.asksaveasfilename
+    _cw.filedialog.asksaveasfilename = lambda **_kw: _tmp
+    try:
+        assert box.save() == _tmp
+    finally:
+        _cw.filedialog.asksaveasfilename = _orig_save
+    assert "统一日志区测试" in open(_tmp, encoding="utf-8").read()
+    box.clear()
+
 
 __all__ = ["run"]
