@@ -44,7 +44,7 @@ def _shot(self, _rest):
 
 FakeAgent._cmd_shot = _shot        # 只在本截图脚本里生效
 BS = chr(92)
-OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-agent.png"))
+OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "assets", "images", "screenshot-agent.png"))
 
 
 def pump(app, seconds):
@@ -110,7 +110,7 @@ try:
 
     # 第二张：文件浏览子页
     files_out = os.environ.get("SHOT_OUT_FILES",
-                               os.path.join(ROOT, "docs", "screenshot-agent-files.png"))
+                               os.path.join(ROOT, "docs", "assets", "images", "screenshot-agent-files.png"))
     _panel.ensure_page("files")
     tab.agent_nb.select(tab.agent_panel.files_page)
     tab.v_remote_path.set("C:" + BS + "Windows" + BS + "Temp")
@@ -130,7 +130,7 @@ try:
 
     # 第三张：会话日志子页（同一个假会话，日志里有握手/命令/文件三段的记录）
     log_out = os.environ.get("SHOT_OUT_LOG",
-                             os.path.join(ROOT, "docs", "screenshot-agent-log.png"))
+                             os.path.join(ROOT, "docs", "assets", "images", "screenshot-agent-log.png"))
     # 会话日志是底部常驻面板（不再是一个页签）：回到命令终端，
     # 把日志面板拉大，让这张图专注展示日志内容。
     _panel.ensure_page("cmd")
@@ -165,7 +165,7 @@ try:
     pump(app, 1.5)
     multi_out = os.environ.get(
         "SHOT_OUT_MULTI",
-        os.path.join(ROOT, "docs", "screenshot-agent-multi.png"))
+        os.path.join(ROOT, "docs", "assets", "images", "screenshot-agent-multi.png"))
     tab.v_ahost.set("10.13.0.58")      # 输入框对齐当前选中的目标
     tab.v_cmd.set("whoami")
     tab._exec()

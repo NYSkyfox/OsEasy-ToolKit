@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import threading
 import time
 import tkinter as tk
 from tkinter import ttk
@@ -19,6 +20,7 @@ from oseasy_toolkit.core import protocol as P
 from oseasy_toolkit.features.proto9003 import teacher as T
 from oseasy_toolkit.features.proto9003 import policy as POL
 from oseasy_toolkit.features.proto9003 import classroom as CLS
+from oseasy_toolkit.features.proto9003 import filetransfer as FT
 from oseasy_toolkit.features import ffmpeg as FFMPEG
 from oseasy_toolkit.app.gui.common.widgets import font_family
 from oseasy_toolkit.app.gui.theme import palette as PAL
@@ -131,6 +133,9 @@ class TeacherTab(ttk.Frame):
         self._playback_dialog = None
         self._screen_proc = None
         self._screen_mode = None
+        self._ft_server = None
+        self._hw_result = []
+        self._hw_done = threading.Event()
         self._black_job = None
         self.txt_apps = None
         self.lbl_policy_preview = None
@@ -163,6 +168,8 @@ class TeacherTab(ttk.Frame):
         self.v_answer_question = tk.StringVar(value="")
         self.v_music_path = tk.StringVar(value="")
         self.v_hw_path = tk.StringVar(value="")
+        self.v_hw_dir = tk.StringVar(value=r"C:\Users\Administrator\Desktop")
+        self.v_hw_target = tk.StringVar(value="所有学生")
         self.v_exam_path = tk.StringVar(value="")
         self.v_power_mode = tk.StringVar(value="提示")
         self.v_power_text = tk.StringVar(value="您的机器将在倒计时完成后关闭")
@@ -1013,6 +1020,9 @@ class TeacherTab(ttk.Frame):
             CLS.stop_process(self._screen_proc)
             self._screen_proc = None
             self._screen_mode = None
+        if getattr(self, "_ft_server", None) is not None:
+            self._ft_server.stop()
+            self._ft_server = None
         self._class_start = None
         if self.server:
             self.server.stop()
@@ -1609,8 +1619,105 @@ class TeacherTab(ttk.Frame):
             self.log.log("已向 %d 名学生下发固定位置" % sent, "done")
         return sent > 0
 
-    def send_homework_notify(self):
-        return self._send_frame(CLS.homework_notify_frame(), "下发作业通知")
+    def _student_target_label(self, info):
+        name = info.get("pc") or info.get("user") or "学生"
+        return "%s (%s)" % (name, info.get("ip") or "-")
+
+    def student_target_labels(self):
+        labels = ["所有学生"]
+        for info in self._student_infos():
+            label = self._student_target_label(info)
+            if label not in labels:
+                labels.append(label)
+        return labels
+
+    def _select_targets(self, label):
+        infos = self._student_infos()
+        if not label or label == "所有学生":
+            return infos
+        return [info for info in infos
+                if self._student_target_label(info) == label]
+
+    def _log_threadsafe(self, text, tag="info"):
+        try:
+            self.app.bg.post(lambda: self.log.log(text, tag))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _ensure_ft_server(self):
+        if getattr(self, "_ft_server", None) is not None:
+            return self._ft_server
+        srv = FT.FileTransferServer(
+            on_log=lambda text, tag="info": self._log_threadsafe(text, tag))
+        try:
+            srv.start()
+        except OSError as exc:
+            self.log.log("8555 文件控制端启动失败: %s" % exc, "warn")
+            return None
+        self._ft_server = srv
+        return srv
+
+    def send_homework_file(self, path, target_dir=None, target_label="所有学生",
+                           notify=True, timeout=6.0, data_port=FT.DATA_PORT,
+                           wait_control=1.5):
+        """按抓包流程下发文件：0x19 通知 -> 8555 清单 -> 9100 数据。"""
+        path = (path or "").strip()
+        if not path or not os.path.isfile(path):
+            self._log_threadsafe("下发文件不存在: %s" % path, "err")
+            return []
+        target_dir = (target_dir or self.v_hw_dir.get() or
+                      r"C:\Users\Administrator\Desktop").strip()
+        targets = self._select_targets(target_label)
+        if not targets:
+            self._log_threadsafe("没有可下发的学生", "warn")
+            return []
+        srv = self._ensure_ft_server()
+        if notify and self.server and self.server.clients:
+            try:
+                if len(targets) == 1 and target_label != "所有学生":
+                    peer = targets[0].get("peer")
+                    self.server.send_to_peer(peer, 0x19, 1, 0, 0, b"")
+                else:
+                    self.server.send(0x19, 1, 0, 0, b"")
+            except Exception as exc:  # noqa: BLE001
+                self._log_threadsafe("下发作业通知失败: %s" % exc, "warn")
+        results = []
+        for info in targets:
+            ip = info.get("ip") or ((info.get("peer") or ("", 0))[0])
+            if not ip:
+                continue
+            result = FT.send_file(
+                ip, path, server=srv, remote_dir=target_dir,
+                data_port=data_port, wait_control=wait_control, timeout=timeout,
+                on_log=lambda text, tag="info": self._log_threadsafe(text, tag))
+            result["label"] = self._student_target_label(info)
+            results.append(result)
+        self._hw_result = results
+        self._hw_done.set()
+        ok_count = sum(1 for item in results if item.get("ok"))
+        if ok_count:
+            self._log_threadsafe("文件下发完成：%d/%d 成功"
+                                 % (ok_count, len(results)), "done")
+        else:
+            self._log_threadsafe("文件下发失败：0/%d 成功" % len(results), "err")
+        return results
+
+    def start_homework_transfer(self, path, target_dir=None,
+                                target_label="所有学生", on_done=None):
+        self._hw_done.clear()
+
+        def worker():
+            results = self.send_homework_file(path, target_dir, target_label)
+            if on_done is not None:
+                try:
+                    self.app.bg.post(lambda: on_done(results))
+                except Exception:  # noqa: BLE001
+                    pass
+
+        thread = threading.Thread(target=worker, name="homework-send",
+                                  daemon=True)
+        thread.start()
+        return thread
 
     def send_exam_control(self, action="start"):
         names = {"start": "开始考试", "pause": "暂停考试",

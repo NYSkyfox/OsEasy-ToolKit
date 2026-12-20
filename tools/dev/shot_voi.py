@@ -62,7 +62,7 @@ def main():
         app.update()
         for _ in range(15):
             app.update()
-        out = os.path.join(ROOT, 'docs', 'screenshot-voi.png')
+        out = os.path.join(ROOT, 'docs', 'assets', 'images', 'screenshot-voi.png')
         grab(app, out)
         print('saved', out)
 
@@ -75,7 +75,7 @@ def main():
         app.update()
         for _ in range(15):
             app.update()
-        out2 = os.path.join(ROOT, 'docs', 'screenshot-voi-mode.png')
+        out2 = os.path.join(ROOT, 'docs', 'assets', 'images', 'screenshot-voi-mode.png')
         grab(app, out2)
         print('saved', out2)
     finally:

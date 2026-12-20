@@ -82,10 +82,27 @@ def seed_teacher_demo(tab):
     tab.server = old_server
 
 
+IMAGES = os.path.join(ROOT, "docs", "assets", "images")
+
+
 def shot(app, name):
     pump(app, 0.45)
-    grab(app, os.path.join(ROOT, "docs", name))
+    os.makedirs(IMAGES, exist_ok=True)
+    grab(app, os.path.join(IMAGES, name))
     print("saved", name)
+
+
+def dialog_shot(app, tab, name, opener, tab_index=None):
+    if tab_index is not None:
+        tab.nb.select(tab_index)
+        pump(app, 0.05)
+    dlg = opener()
+    shot(app, name)
+    try:
+        dlg.destroy()
+    except Exception:
+        pass
+    pump(app, 0.05)
 
 
 app = ToolKitApp()
@@ -106,15 +123,65 @@ try:
         tab.nb.select(idx)
         shot(app, name)
 
-    # ---- 二级弹窗：行为管控 / 设置（服务端参数、自定义帧） ----
-    dlg = tab._open_behavior()
-    shot(app, "screenshot-teacher-advanced-policy.png")
-    dlg.destroy()
+    # ---- 二级弹窗：全部功能逐张截图 ----
+    tab.v_answer_question.set("1 + 1 = ?")
+    tab.v_music_path.set(r"C:\Users\Administrator\Desktop\music.mp3")
+    tab.v_hw_path.set(r"C:\Users\Administrator\Desktop\作业样例.docx")
+    tab.v_hw_dir.set(r"C:\Users\Administrator\Desktop")
+    tab.v_exam_path.set(r"C:\Users\Administrator\Desktop\期中试卷.exam")
+    tab.v_playback_path.set(r"C:\Users\Administrator\Desktop\录屏.mp4")
+    dialog_shot(app, tab, "screenshot-teacher-dialog-remote-command.png",
+                tab._open_remote_command, 3)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-lock.png",
+                tab._open_lock_screen, 4)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-session.png",
+                tab._open_session_config, 0)
+    dialog_shot(app, tab, "screenshot-teacher-advanced-policy.png",
+                tab._open_behavior, 0)
+    tab.nb.select(0)
+    pump(app, 0.05)
     dlg = tab.open_settings()
     shot(app, "screenshot-teacher-advanced-server.png")
     dlg.nb.select(1)
     shot(app, "screenshot-teacher-advanced-custom.png")
     dlg.destroy()
+    pump(app, 0.05)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-broadcast.png",
+                tab._open_screen_broadcast, 1)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-area.png",
+                tab._open_area_broadcast, 1)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-demo.png",
+                lambda: tab._open_student_demo("xsys"), 1)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-rebroadcast.png",
+                lambda: tab._open_student_demo("ykzb"), 1)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-watch.png",
+                tab._open_remote_watch, 2)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-drum.png",
+                tab._open_drum, 2)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-answer.png",
+                tab._open_electronic_answer, 2)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-music.png",
+                tab._open_music, 2)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-callsign.png",
+                tab._open_call_sign, 3)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-fixed.png",
+                tab._open_fixed_position, 4)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-shutdown.png",
+                lambda: tab._open_remote_power("shutdown"), 3)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-restart.png",
+                lambda: tab._open_remote_power("restart"), 3)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-homework.png",
+                tab._open_homework, 3)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-exam.png",
+                tab._open_exam_control, 5)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-exam-send.png",
+                tab._open_exam_send, 5)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-whiteboard.png",
+                tab._open_whiteboard, 3)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-record.png",
+                tab._open_screen_record, 3)
+    dialog_shot(app, tab, "screenshot-teacher-dialog-playback.png",
+                tab._open_screen_playback, 3)
 
     # ---- 学生列表视图 ----
     tab.nb.select(0)

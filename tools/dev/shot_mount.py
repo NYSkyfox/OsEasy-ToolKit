@@ -30,7 +30,7 @@ def main():
         print("mount page ready")
         from PIL import ImageGrab
         from shot_util import grab
-        out = os.path.join(ROOT, "docs", "screenshot-mount.png")
+        out = os.path.join(ROOT, "docs", "assets", "images", "screenshot-mount.png")
         grab(app, out)
         print("saved", out)
     finally:

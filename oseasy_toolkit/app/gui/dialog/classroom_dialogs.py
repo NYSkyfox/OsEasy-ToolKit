@@ -2,6 +2,7 @@
 """教师端二级弹窗：按官方 skin XML 建模，调用 classroom 报文与启动器。"""
 from __future__ import annotations
 
+import os
 import tkinter as tk
 from tkinter import filedialog
 
@@ -501,42 +502,79 @@ class RemotePowerDialog(_BaseDialog):
 
 
 class HomeworkDialog(_BaseDialog):
-    """下发作业：选择文件并发送 0x19 通知（FileTransfer 弹窗前置）。"""
+    """官方 FileTransfer.xml：选择文件/目标/存放路径后走 8555/9100 下发。"""
 
     def __init__(self, parent, tab):
-        _BaseDialog.__init__(self, parent, tab, "下发作业", min_width=540)
+        _BaseDialog.__init__(self, parent, tab, "下发作业", min_width=600)
         self.tab = tab
+        self._busy = False
         family = self._family
-        card = SectionCard(self.body, "下发作业", family=family)
+        card = SectionCard(self.body, "文件下发", family=family)
         card.pack(fill="x")
         form = card.body
         form.columnconfigure(1, weight=1)
         _label(form, "作业文件:", family).grid(row=0, column=0, sticky="e",
                                               padx=(12, 6), pady=5)
-        ThemeEntry(form, textvariable=tab.v_hw_path, width=36,
+        ThemeEntry(form, textvariable=tab.v_hw_path, width=38,
                    family=family, hint_key="作业文件").grid(
             row=0, column=1, sticky="we", pady=5)
         ThemeButton(form, "浏览...", self._browse, variant="secondary",
                     family=family, padx=8, pady=2).grid(
             row=0, column=2, padx=(6, 12), pady=5)
-        _label(form, "说明：下发流程先通知学生进入接收状态（0x19），文件数据面（8555/9100）由后续版本接入。",
-               family, fg=PAL.MUTED, wraplength=470, justify="left").grid(
-            row=1, column=0, columnspan=3, sticky="w", padx=12, pady=(8, 4))
-        _foot(self, "下发", self.confirm, family)
+        _label(form, "接收对象:", family).grid(row=1, column=0, sticky="e",
+                                              padx=(12, 6), pady=5)
+        labels = tab.student_target_labels()
+        if tab.v_hw_target.get() not in labels:
+            tab.v_hw_target.set("所有学生")
+        self.cbo_target = ThemeSelect(
+            form, textvariable=tab.v_hw_target, values=tuple(labels),
+            width=26, family=family, hint_key="接收对象")
+        self.cbo_target.grid(row=1, column=1, columnspan=2, sticky="w", pady=5)
+        _label(form, "存放路径:", family).grid(row=2, column=0, sticky="e",
+                                              padx=(12, 6), pady=5)
+        ThemeEntry(form, textvariable=tab.v_hw_dir, width=38,
+                   family=family, hint_key="存放路径").grid(
+            row=2, column=1, columnspan=2, sticky="we", pady=5,
+            padx=(0, 12))
+        _label(form, "流程：0x19 通知 -> 学生连 8555 收文件清单 -> 教师连 9100 推送数据。",
+               family, fg=PAL.MUTED, wraplength=540, justify="left").grid(
+            row=3, column=0, columnspan=3, sticky="w", padx=12, pady=(8, 4))
+        _foot(self, "开始下发", self.confirm, family)
         self.place_near(parent)
 
     def _browse(self):
-        path = filedialog.askopenfilename(parent=self, title="选择作业文件")
+        path = filedialog.askopenfilename(parent=self, title="选择要下发的文件")
         if path:
             self.tab.v_hw_path.set(path)
 
     def confirm(self):
-        ok = self.tab.send_homework_notify()
-        self.lbl_status.config(text="已发送下发通知" if ok else "发送失败",
-                               fg=PAL.ONLINE if ok else PAL.DANGER)
-        if ok:
-            self.destroy()
-        return ok
+        path = self.tab.v_hw_path.get().strip()
+        if not path or not os.path.isfile(path):
+            self.lbl_status.config(text="请选择存在的文件", fg=PAL.DANGER)
+            return False
+        if self._busy:
+            return False
+        self._busy = True
+        self.lbl_status.config(text="正在下发 %s…" % os.path.basename(path),
+                               fg=PAL.MUTED)
+        target = self.tab.v_hw_target.get() or "所有学生"
+        self.tab.start_homework_transfer(
+            path, self.tab.v_hw_dir.get(), target, on_done=self._done)
+        return True
+
+    def _done(self, results):
+        self._busy = False
+        if not self.winfo_exists():
+            return
+        ok = sum(1 for item in results if item.get("ok"))
+        total = len(results)
+        if total and ok == total:
+            text, color = "下发完成：%d/%d" % (ok, total), PAL.ONLINE
+        elif ok:
+            text, color = "部分成功：%d/%d" % (ok, total), PAL.WARN
+        else:
+            text, color = "下发失败：0/%d" % total, PAL.DANGER
+        self.lbl_status.config(text=text, fg=color)
 
     def destroy(self):
         self.tab._hw_dialog = None

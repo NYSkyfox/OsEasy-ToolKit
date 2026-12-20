@@ -33,7 +33,6 @@ def check(name, fn):
         failures.append((name, exc))
         print("[FAIL] %s: %s" % (name, exc))
 
-
 import os as _os
 import sys as _sys
 
@@ -45,7 +44,6 @@ from cases import *  # noqa: E402,F401,F403
 from cases._shared import (_mount_domain, _mount_probe,  # noqa: E402
                            _mount_service_webdav, _mount_webclient_policy,
                            _mount_webdav, _mount_webdav_prefix)
-
 
 def main():
     check("Python 3.8 语法", test_py38_syntax)
@@ -64,6 +62,8 @@ def main():
     check("9003 收发消息(0x10 文本/定向)", test_9003_chat_messages)
     check("教师端课堂功能报文/启动器", test_classroom_protocol)
     check("教师端 ScreenSender 启动/停止", test_classroom_launch)
+    check("文件下发 TLV/8555/9100", test_filetransfer_protocol)
+    check("文件下发端到端回环", test_filetransfer_roundtrip)
     check("伪教师端简化(固定监听/无收起/无手动缩略图)", test_teacher_ui_simplified)
     check("9003 伪学生端(登录/缩略图/目录/重连)", test_student_9003_client)
     check("9003 伪学生端·断线自动重连", test_student_9003_reconnect)

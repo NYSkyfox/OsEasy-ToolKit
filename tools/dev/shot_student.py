@@ -11,7 +11,7 @@ from oseasy_toolkit.app.gui.app import ToolKitApp
 
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
 
-OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-student.png"))
+OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "assets", "images", "screenshot-student.png"))
 
 def pump(app, seconds):
     end = time.time() + seconds

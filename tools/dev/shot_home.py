@@ -35,7 +35,7 @@ def main():
         print("home page ready（%s）" % tab.lbl_state.cget("text"))
         from PIL import ImageGrab  # noqa: F401  （shot_util.grab 内部用）
         from shot_util import grab
-        out = os.path.join(ROOT, "docs", "screenshot-home.png")
+        out = os.path.join(ROOT, "docs", "assets", "images", "screenshot-home.png")
         grab(app, out)
         print("saved", out)
     finally:

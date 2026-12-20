@@ -22,6 +22,7 @@ from cases.student9003 import *  # noqa: F401,F403
 from cases.channels import *  # noqa: F401,F403
 from cases.teacher_channel import *  # noqa: F401,F403
 from cases.classroom import *  # noqa: F401,F403
+from cases.filetransfer import *  # noqa: F401,F403
 from cases.bcast_watchdog import *  # noqa: F401,F403
 from cases.crash import *  # noqa: F401,F403
 from cases.catalog import *  # noqa: F401,F403

@@ -29,7 +29,7 @@ _ARP.mac_of = lambda ip, iface=None: {"10.13.0.1": "02:00:4C:4F:4F:5F"}.get(
 
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
 
-OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-arp.png"))
+OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "assets", "images", "screenshot-arp.png"))
 
 def pump(app, seconds):
     end = time.time() + seconds

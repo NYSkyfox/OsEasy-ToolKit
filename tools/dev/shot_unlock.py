@@ -9,7 +9,7 @@ sys.path.insert(0, ROOT)
 
 from oseasy_toolkit.app.gui.app import ToolKitApp
 
-OUT = os.path.join(ROOT, "docs", "screenshot-unlock.png")
+OUT = os.path.join(ROOT, "docs", "assets", "images", "screenshot-unlock.png")
 
 app = ToolKitApp()
 app.update()

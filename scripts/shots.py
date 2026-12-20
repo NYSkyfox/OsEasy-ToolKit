@@ -10,7 +10,7 @@
     python3 scripts/shots.py -k patch   # 名字匹配的几张（调试用）
     python3 scripts/shots.py --adopt    # 不重拍，把当前截图认作最新（迁移/手工修图后）
 
-为什么需要它：界面上动了控件，docs/*.png 就会比程序旧，读者看到的是幻想图。
+为什么需要它：界面上动了控件，docs/assets/images/*.png 就会比程序旧，读者看到的是幻想图。
 这里把「界面源码 + 截图脚本」的指纹记进 docs/.shots.json，--check 与之比对；
 tests/smoke.py 会调它，所以忘了重拍会直接让门禁变红。
 
@@ -30,6 +30,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
+IMAGES = os.path.join(DOCS, "assets", "images")
 MANIFEST = os.path.join(DOCS, ".shots.json")
 XVFB_ARGS = ["-a", "-s", "-screen 0 1500x950x24"]
 #: 清单格式版本：2 = 按脚本分组记指纹（1 是全量单指纹，已不认）
@@ -54,6 +55,48 @@ SHOTS = (
     ("teacher-advanced-custom", "shot_teacher.py",
      "screenshot-teacher-advanced-custom.png"),
     ("teacher-list", "shot_teacher.py", "screenshot-teacher-list.png"),
+    ("teacher-dialog-remote-command", "shot_teacher.py",
+     "screenshot-teacher-dialog-remote-command.png"),
+    ("teacher-dialog-lock", "shot_teacher.py",
+     "screenshot-teacher-dialog-lock.png"),
+    ("teacher-dialog-session", "shot_teacher.py",
+     "screenshot-teacher-dialog-session.png"),
+    ("teacher-dialog-broadcast", "shot_teacher.py",
+     "screenshot-teacher-dialog-broadcast.png"),
+    ("teacher-dialog-area", "shot_teacher.py",
+     "screenshot-teacher-dialog-area.png"),
+    ("teacher-dialog-demo", "shot_teacher.py",
+     "screenshot-teacher-dialog-demo.png"),
+    ("teacher-dialog-rebroadcast", "shot_teacher.py",
+     "screenshot-teacher-dialog-rebroadcast.png"),
+    ("teacher-dialog-watch", "shot_teacher.py",
+     "screenshot-teacher-dialog-watch.png"),
+    ("teacher-dialog-drum", "shot_teacher.py",
+     "screenshot-teacher-dialog-drum.png"),
+    ("teacher-dialog-answer", "shot_teacher.py",
+     "screenshot-teacher-dialog-answer.png"),
+    ("teacher-dialog-music", "shot_teacher.py",
+     "screenshot-teacher-dialog-music.png"),
+    ("teacher-dialog-callsign", "shot_teacher.py",
+     "screenshot-teacher-dialog-callsign.png"),
+    ("teacher-dialog-fixed", "shot_teacher.py",
+     "screenshot-teacher-dialog-fixed.png"),
+    ("teacher-dialog-shutdown", "shot_teacher.py",
+     "screenshot-teacher-dialog-shutdown.png"),
+    ("teacher-dialog-restart", "shot_teacher.py",
+     "screenshot-teacher-dialog-restart.png"),
+    ("teacher-dialog-homework", "shot_teacher.py",
+     "screenshot-teacher-dialog-homework.png"),
+    ("teacher-dialog-exam", "shot_teacher.py",
+     "screenshot-teacher-dialog-exam.png"),
+    ("teacher-dialog-exam-send", "shot_teacher.py",
+     "screenshot-teacher-dialog-exam-send.png"),
+    ("teacher-dialog-whiteboard", "shot_teacher.py",
+     "screenshot-teacher-dialog-whiteboard.png"),
+    ("teacher-dialog-record", "shot_teacher.py",
+     "screenshot-teacher-dialog-record.png"),
+    ("teacher-dialog-playback", "shot_teacher.py",
+     "screenshot-teacher-dialog-playback.png"),
     # ---- 9003 学生 ----
     ("student", "shot_student.py", "screenshot-student.png"),
     # ---- 9030 命令/Agent（子页签：9030 命令 → SYSTEM Agent）----
@@ -280,7 +323,7 @@ def stale_images():
 
 def missing_images():
     return [image for _key, _script, image in SHOTS
-            if not os.path.isfile(os.path.join(DOCS, image))]
+            if not os.path.isfile(os.path.join(IMAGES, image))]
 
 
 # ---------------------------------------------------------------- 检查 / 生成

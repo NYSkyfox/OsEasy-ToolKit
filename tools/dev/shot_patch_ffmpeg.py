@@ -12,7 +12,7 @@ from oseasy_toolkit.app.gui.app import ToolKitApp
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
 WIN_DIR = r"C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system"
 OUT = os.environ.get("SHOT_OUT",
-                    os.path.join(ROOT, "docs", "screenshot-patch-ffmpeg.png"))
+                    os.path.join(ROOT, "docs", "assets", "images", "screenshot-patch-ffmpeg.png"))
 
 
 def pump(app, seconds):

@@ -473,6 +473,17 @@ class FileReceiver(object):
         fh = None
         expect = 0        # 文件头里声明的总长度
         written = 0       # 实际写入的字节数（用于和 expected 比对）
+        sent_ready = False
+        sent_done = False
+
+        def send_word(value):
+            """官方 9100 流内确认：4 字节小端 u32（1=数据就绪，2=完成）。"""
+            try:
+                conn.sendall(struct.pack("<I", int(value)))
+                return True
+            except OSError:
+                return False
+
         conn.settimeout(0.5)
         while not self.stop_evt.is_set():
             try:
@@ -515,15 +526,22 @@ class FileReceiver(object):
                     fh = open(path, "wb")
                     expect = size
                     written = 0
+                    sent_ready = False
                     self.files.append(path)
                     self.on_log("接收文件 %s (%d B)" % (name, size), "info")
+                    if expect == 0 and not sent_ready:
+                        sent_ready = send_word(1)
                 elif rtype == 2 and fh is not None and len(payload) >= 4:
                     size = struct.unpack_from("<I", payload, 0)[0]
                     data = payload[4:4 + size]
                     fh.write(data)
                     written += len(data)
+                    if expect and written >= expect and not sent_ready:
+                        sent_ready = send_word(1)
                 elif rtype == 4:
                     if fh:
+                        if sent_ready and not sent_done:
+                            sent_done = send_word(2)
                         fh.close()
                         fh = None
                         if written != expect:
@@ -531,6 +549,8 @@ class FileReceiver(object):
                                         % (expect, written), "err")
                         else:
                             self.on_log("文件接收完成（%d B）" % written, "done")
+                    elif not sent_done:
+                        sent_done = send_word(2)
         if fh:
             fh.close()
         try:

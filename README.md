@@ -6,7 +6,7 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 1.48.16 |
+| 当前版本 | 1.49.0 |
 | 运行环境 | Python 3.8 及以上；Windows 为主要目标平台，Linux 可运行除 Win32 原语外的功能 |
 | 依赖 | 仅标准库；Windows 64 位内置 psutil（随包分发，无需安装）；伪学生端抓屏走 Windows 自带 GDI/GDI+；教师端学生缩略图、远程控制桌面预览与屏幕广播优先调用 ffmpeg（复用首页启动检测并缓存的 OsEasy 安装目录自带 `ffmpeg.exe`，其次默认安装目录 / `PATH`），不可用时回退 Tk 原生渲染；非 Windows 或内置抓屏失败时可选 Pillow/ffmpeg 后备；root 权限（二层帧、netns 实验） |
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
@@ -57,7 +57,7 @@ Os-Easy 教学系统由教师端、学生端与若干常驻服务组成，通信
 | 功能域 | 能力 | 图形界面 | 命令行 |
 | --- | --- | --- | --- |
 | 9003 伪学生端 | 身份上报（主机名/IP/MAC/座位）、自动回传桌面缩略图、目录应答、策略接收、远程命令（可选）、断线重连、文件接收、零文件回传 | 伪学生端 | `student`、`zero` |
-| 伪教师端 | 握手、策略下发、黑屏/键盘锁、右侧收发消息（学生互发文本）、远程命令、心跳、缩略图多学生视图、7777 广播、脚本重放、自定义帧；课堂功能区支持屏幕/区域广播（拉起 ScreenSender.exe）、学生演示、遥控监看、击鼓传花、电子抢答、音乐播放、电子点名、作业/试卷通知、电子白板、屏幕录制/回放、远程开关机与固定位置上机 | 伪教师端 | `teacher` |
+| 伪教师端 | 握手、策略下发、黑屏/键盘锁、右侧收发消息（学生互发文本）、远程命令、心跳、缩略图多学生视图、7777 广播、脚本重放、自定义帧；课堂功能区支持屏幕/区域广播（拉起 ScreenSender.exe）、学生演示、遥控监看、击鼓传花、电子抢答、音乐播放、电子点名、作业文件下发（8555/9100 完整推送）、试卷通知、电子白板、屏幕录制/回放、远程开关机与固定位置上机 | 伪教师端 | `teacher` |
 | 9030 命令 | 19 条命令的单项与批量发送、回包校验、5 组预设、导出 | 9030 命令 | `mmpc`、`mmpc-regress` |
 | 远程控制 | 目标端代理投放、命令终端、文件浏览、多目标并行、断线重连 | 远程控制 | `agent` |
 | 8045 命令 | 6 条命令、回包契约判定、监听者与进程快照探针 | 8045 LissHelper | `liss` |
@@ -189,8 +189,8 @@ OsEasy-ToolKit 1.28.26 启动
 
 窗口内页签自左向右依次为：首页、伪学生端、伪教师端、9030 命令、远程控制、8045 LissHelper、
 ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内嵌套的子页签随该页显示。
-下文截图由 `python3 scripts/shots.py` 在 xvfb 下按当前版本生成，界面改动后未重拍时
-`tests/smoke.py` 会失败。
+下文截图由 `python3 scripts/shots.py` 在 xvfb 下按当前版本生成，统一存放在
+`docs/assets/images/`；界面改动后未重拍时 `tests/smoke.py` 会失败。
 
 ### 5.1 首页
 
@@ -215,7 +215,7 @@ ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内
 高级「崩溃教师端」页的教师机 IP 自动取自该缓存，不再提供独立的获取按钮。
 文件类读取缓存 5 秒。
 
-![首页](docs/screenshot-home.png)
+![首页](docs/assets/images/screenshot-home.png)
 
 ### 5.2 伪教师端
 
@@ -228,7 +228,7 @@ ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内
   - **常用功能**：发送握手、请求学生身份、开启功能、发送会话配置、行为管控入口。
   - **广播教学**：屏幕广播（全屏/窗口/区域，`0x1D` 控制帧 + `ScreenSender.exe`）、区域广播（矩形 `0x1D f1=3` + `ScreenSender.exe`）、学生演示（`0x13 f1=1 f2=0`）、遥控转播（`0x13 f1=1 f2=2`）；影音广播、视频直播仍为灰色占位。
   - **课堂互动**：遥控监看（`0x7B` 开始/停止）、击鼓传花（`0x51 f1=1 f2=1/0`）、电子抢答（`0x52` JSON）、音乐播放（`0x51` 路径帧）；分组教学、联机讨论仍为灰色占位（官方 `MainInterface.xml` 中为隐藏项）。
-  - **辅助教学**：电子点名（`0x0B` 逐学生）、下发作业通知（`0x19 f1=1`）、收取作业（`0x61`）、远程命令、屏幕录制（`0x6E/0x75`）、屏幕回放、电子白板（`0x71`）、远程开机（Wake-on-LAN）、远程重启（`0x29`）、远程关机（`0x28`）；一键关服务器、课堂作业仍为灰色占位。
+  - **辅助教学**：电子点名（`0x0B` 逐学生）、下发作业（`0x19` 通知 + 8555 文件清单 + 9100 文件数据完整推送）、收取作业（`0x61`）、远程命令、屏幕录制（`0x6E/0x75`）、屏幕回放、电子白板（`0x71`）、远程开机（Wake-on-LAN）、远程重启（`0x29`）、远程关机（`0x28`）；一键关服务器、课堂作业仍为灰色占位。
   - **课堂纪律**：黑屏肃静（弹窗配置）、解除黑屏、锁定/解锁键盘、行为管控弹窗入口、固定位置上机（`0x6F` JSON）；班级座位管理仍为灰色占位。
   - **学生考核**：在线考试（`0x32/0x33/0x34/0x35`）、电子抢答（`0x52`）、下发试卷通知（`0x68 f1=1`）、收取试卷（`0x35`）；试题编辑、试卷查询、试题工具下载仍为灰色占位。
 - **二级弹窗**：功能的具体配置按官方 `skin/` 对话框布局由弹窗承载，点击功能按钮打开：
@@ -257,43 +257,129 @@ ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内
 
 常用功能：
 
-![伪教师端 · 常用功能](docs/screenshot-teacher.png)
+![伪教师端 · 常用功能](docs/assets/images/screenshot-teacher.png)
 
 广播教学：
 
-![伪教师端 · 广播教学](docs/screenshot-teacher-broadcast.png)
+![伪教师端 · 广播教学](docs/assets/images/screenshot-teacher-broadcast.png)
 
 课堂互动：
 
-![伪教师端 · 课堂互动](docs/screenshot-teacher-interact.png)
+![伪教师端 · 课堂互动](docs/assets/images/screenshot-teacher-interact.png)
 
 辅助教学：
 
-![伪教师端 · 辅助教学](docs/screenshot-teacher-assist.png)
+![伪教师端 · 辅助教学](docs/assets/images/screenshot-teacher-assist.png)
 
 课堂纪律：
 
-![伪教师端 · 课堂纪律](docs/screenshot-teacher-discipline.png)
+![伪教师端 · 课堂纪律](docs/assets/images/screenshot-teacher-discipline.png)
 
 学生考核：
 
-![伪教师端 · 学生考核](docs/screenshot-teacher-exam.png)
+![伪教师端 · 学生考核](docs/assets/images/screenshot-teacher-exam.png)
+
+二级弹窗（按功能顺序）：
+
+远程命令弹窗：
+
+![伪教师端 · 远程命令弹窗](docs/assets/images/screenshot-teacher-dialog-remote-command.png)
+
+黑屏肃静弹窗：
+
+![伪教师端 · 黑屏肃静弹窗](docs/assets/images/screenshot-teacher-dialog-lock.png)
+
+会话配置弹窗：
+
+![伪教师端 · 会话配置弹窗](docs/assets/images/screenshot-teacher-dialog-session.png)
 
 行为管控弹窗：
 
-![伪教师端 · 行为管控弹窗](docs/screenshot-teacher-advanced-policy.png)
+![伪教师端 · 行为管控弹窗](docs/assets/images/screenshot-teacher-advanced-policy.png)
 
 设置弹窗 · 服务端参数：
 
-![伪教师端 · 设置 · 服务端参数](docs/screenshot-teacher-advanced-server.png)
+![伪教师端 · 设置 · 服务端参数](docs/assets/images/screenshot-teacher-advanced-server.png)
 
 设置弹窗 · 自定义帧：
 
-![伪教师端 · 设置 · 自定义帧](docs/screenshot-teacher-advanced-custom.png)
+![伪教师端 · 设置 · 自定义帧](docs/assets/images/screenshot-teacher-advanced-custom.png)
+
+屏幕广播弹窗：
+
+![伪教师端 · 屏幕广播弹窗](docs/assets/images/screenshot-teacher-dialog-broadcast.png)
+
+区域广播弹窗：
+
+![伪教师端 · 区域广播弹窗](docs/assets/images/screenshot-teacher-dialog-area.png)
+
+学生演示弹窗：
+
+![伪教师端 · 学生演示弹窗](docs/assets/images/screenshot-teacher-dialog-demo.png)
+
+遥控转播弹窗：
+
+![伪教师端 · 遥控转播弹窗](docs/assets/images/screenshot-teacher-dialog-rebroadcast.png)
+
+遥控监看弹窗：
+
+![伪教师端 · 遥控监看弹窗](docs/assets/images/screenshot-teacher-dialog-watch.png)
+
+击鼓传花弹窗：
+
+![伪教师端 · 击鼓传花弹窗](docs/assets/images/screenshot-teacher-dialog-drum.png)
+
+电子抢答弹窗：
+
+![伪教师端 · 电子抢答弹窗](docs/assets/images/screenshot-teacher-dialog-answer.png)
+
+音乐播放弹窗：
+
+![伪教师端 · 音乐播放弹窗](docs/assets/images/screenshot-teacher-dialog-music.png)
+
+电子点名弹窗：
+
+![伪教师端 · 电子点名弹窗](docs/assets/images/screenshot-teacher-dialog-callsign.png)
+
+学生固定位置上机弹窗：
+
+![伪教师端 · 学生固定位置上机弹窗](docs/assets/images/screenshot-teacher-dialog-fixed.png)
+
+远程关机弹窗：
+
+![伪教师端 · 远程关机弹窗](docs/assets/images/screenshot-teacher-dialog-shutdown.png)
+
+远程重启弹窗：
+
+![伪教师端 · 远程重启弹窗](docs/assets/images/screenshot-teacher-dialog-restart.png)
+
+下发作业弹窗：
+
+![伪教师端 · 下发作业弹窗](docs/assets/images/screenshot-teacher-dialog-homework.png)
+
+在线考试弹窗：
+
+![伪教师端 · 在线考试弹窗](docs/assets/images/screenshot-teacher-dialog-exam.png)
+
+下发试卷弹窗：
+
+![伪教师端 · 下发试卷弹窗](docs/assets/images/screenshot-teacher-dialog-exam-send.png)
+
+电子白板弹窗：
+
+![伪教师端 · 电子白板弹窗](docs/assets/images/screenshot-teacher-dialog-whiteboard.png)
+
+屏幕录制弹窗：
+
+![伪教师端 · 屏幕录制弹窗](docs/assets/images/screenshot-teacher-dialog-record.png)
+
+屏幕回放弹窗：
+
+![伪教师端 · 屏幕回放弹窗](docs/assets/images/screenshot-teacher-dialog-playback.png)
 
 学生列表视图：
 
-![伪教师端 · 列表视图](docs/screenshot-teacher-list.png)
+![伪教师端 · 列表视图](docs/assets/images/screenshot-teacher-list.png)
 
 ### 5.3 伪学生端
 
@@ -307,7 +393,7 @@ Windows 自带的 GDI/GDI+（标准库 `ctypes`，无需 ffmpeg/Pillow）抓取�
 f1），内置抓屏失败时才回退 ffmpeg/Pillow；断线后自动重连。右侧为运行摘要、已收命令表与日志；座位、
 固定缩略图默认不启用；启用后必须选择有效的 JPEG 文件，之后每次请求都固定回传该文件，不再抓取桌面。
 
-![伪学生端](docs/screenshot-student.png)
+![伪学生端](docs/assets/images/screenshot-student.png)
 
 ### 5.4 9030 命令
 
@@ -315,7 +401,7 @@ f1），内置抓屏失败时才回退 ffmpeg/Pillow；断线后自动重连。�
 发送方与触发条件）、报文正文；右侧为发送按钮与日志。批量发送仅适用于无状态 UDP 命令，
 相关语法见 [6.1](#61-批量目标)。
 
-![9030](docs/screenshot-9030.png)
+![9030](docs/assets/images/screenshot-9030.png)
 
 ### 5.5 远程控制
 
@@ -331,20 +417,20 @@ f1），内置抓屏失败时才回退 ffmpeg/Pillow；断线后自动重连。�
 | 文件浏览 | 双击进入目录或下载，自动显示大小，支持上传至当前目录并显示进度 |
 | 命令终端 | 页签栏末尾的 ＋ 新建终端或文件窗格，页签右侧的 ✕ 关闭；会话日志常驻下方 |
 
-![远程控制 · 信息概览](docs/screenshot-agent.png)
+![远程控制 · 信息概览](docs/assets/images/screenshot-agent.png)
 
-![远程控制 · 文件浏览](docs/screenshot-agent-files.png)
+![远程控制 · 文件浏览](docs/assets/images/screenshot-agent-files.png)
 
-![远程控制 · 命令终端与会话日志](docs/screenshot-agent-log.png)
+![远程控制 · 命令终端与会话日志](docs/assets/images/screenshot-agent-log.png)
 
-![远程控制 · 多目标](docs/screenshot-agent-multi.png)
+![远程控制 · 多目标](docs/assets/images/screenshot-agent-multi.png)
 
 ### 5.6 8045 LissHelper
 
 与 9030 相同的三栏版式，命令表为 6 条 LissHelper 命令，并提供探针（监听者、进程快照、副作用）
 与回包契约判定。
 
-![8045](docs/screenshot-8045.png)
+![8045](docs/assets/images/screenshot-8045.png)
 
 ### 5.7 ARP 二层
 
@@ -366,9 +452,9 @@ f1），内置抓屏失败时才回退 ffmpeg/Pillow；断线后自动重连。�
 操作流程：环境检查 → 选择场景 → 选择网卡、受害机（可多选，支持扫描网段）、网关、教师机 IP →
 试运行（只构造帧）→ 开始投毒 → 停止 → 恢复。默认启用「停止后自动恢复」，关闭窗口时也会执行一次恢复。
 
-![ARP 二层](docs/screenshot-arp.png)
+![ARP 二层](docs/assets/images/screenshot-arp.png)
 
-![ARP 二层 · 双向](docs/screenshot-arp-both.png)
+![ARP 二层 · 双向](docs/assets/images/screenshot-arp-both.png)
 
 投毒不生效的常见原因：对端已做静态 ARP 绑定；跨 VLAN 或跨网段；交换机启用 DAI 与 DHCP Snooping；
 无线网络存在客户端隔离；对端使用 IPv6（需针对 NDP）；发送帧数不足（投毒需持续发送以维持）。
@@ -391,17 +477,17 @@ Windows 未安装 Npcap 时，环境检查右侧提供「运行官方安装器�
 | 广播窗口化 | 对 `MultiClient.exe` 打字节补丁，使屏幕广播以普通窗口显示，输出为 `MultiClient.patched.exe`，不修改原文件 |
 | ffmpeg 补丁 | 修改 `SDL_UpdateRect` 的四元组，使每帧整窗刷新；仅 16 字节变化，原地修改并保留 `.bak` |
 
-![补丁 · 内存 patch](docs/screenshot-patch-memory.png)
+![补丁 · 内存 patch](docs/assets/images/screenshot-patch-memory.png)
 
-![补丁 · 文件 patch](docs/screenshot-patch.png)
+![补丁 · 文件 patch](docs/assets/images/screenshot-patch.png)
 
-![补丁 · 备份管理](docs/screenshot-patch-backup.png)
+![补丁 · 备份管理](docs/assets/images/screenshot-patch-backup.png)
 
-![补丁 · 假截图](docs/screenshot-patch-fakescreen.png)
+![补丁 · 假截图](docs/assets/images/screenshot-patch-fakescreen.png)
 
-![补丁 · 广播窗口化](docs/screenshot-patch-broadcast.png)
+![补丁 · 广播窗口化](docs/assets/images/screenshot-patch-broadcast.png)
 
-![补丁 · ffmpeg 补丁](docs/screenshot-patch-ffmpeg.png)
+![补丁 · ffmpeg 补丁](docs/assets/images/screenshot-patch-ffmpeg.png)
 
 ### 5.9 OsEasy 配置
 
@@ -423,9 +509,9 @@ Windows 未安装 Npcap 时，环境检查右侧提供「运行官方安装器�
 学生端密码用于退出、卸载与修改受保护设置，当前密码自动读取，新密码经
 `Crypto++ Mash + DES-EDE2-CBC + HMAC-SHA1` 处理后写入。
 
-![OsEasy 配置 · 配置](docs/screenshot-oseasy-config.png)
+![OsEasy 配置 · 配置](docs/assets/images/screenshot-oseasy-config.png)
 
-![OsEasy 配置 · 服务](docs/screenshot-oseasy-config-service.png)
+![OsEasy 配置 · 服务](docs/assets/images/screenshot-oseasy-config-service.png)
 
 ### 5.10 VOI 还原
 
@@ -446,21 +532,21 @@ VOI 课堂的还原方式是内核驱动维护的磁盘元数据，不是 ini �
 
 限制：还原类型是服务端按桌面下发的策略，联网启动会被覆盖；要留住改动需要「策略与补丁」子页的 ImageManageHelper 补丁（6 处写入点改 NOP）。该 DLL 位于受还原保护的系统盘，重启还原后补丁会消失，需重新打。
 
-![VOI 还原 · 概览](docs/screenshot-voi.png)
+![VOI 还原 · 概览](docs/assets/images/screenshot-voi.png)
 
-![VOI 还原 · 还原模式](docs/screenshot-voi-mode.png)
+![VOI 还原 · 还原模式](docs/assets/images/screenshot-voi-mode.png)
 
 ### 5.11 抓包
 
 实时抓取指定端口的流量并逐包识别载荷类型。端口与 IP 两个过滤维度相互独立，可叠加使用。
 
-![抓包](docs/screenshot-capture.png)
+![抓包](docs/assets/images/screenshot-capture.png)
 
 ### 5.12 高级
 
 包含远程崩溃实验（解析目标、发送帧、观察进程退出）与教师机 IP 发现控件。
 
-![高级](docs/screenshot-advanced.png)
+![高级](docs/assets/images/screenshot-advanced.png)
 
 ### 5.13 解锁
 
@@ -469,7 +555,7 @@ VOI 课堂的还原方式是内核驱动维护的磁盘元数据，不是 ini �
 停止两个反制驱动）。每行右侧的标记表示本机当前是否可执行，顶部「刷新状态」重新体检。
 本页只改变运行时状态，不修改磁盘文件。
 
-![解锁](docs/screenshot-unlock.png)
+![解锁](docs/assets/images/screenshot-unlock.png)
 
 ### 5.14 挂载
 
@@ -485,14 +571,14 @@ VOI 课堂的还原方式是内核驱动维护的磁盘元数据，不是 ini �
 失败信息按「原因、下一步、`net use` 原文」三段输出，可用「诊断」一次性收集平台、权限、端口、
 既有 SMB 会话、盘符占用、WebClient 配置与代理状态，并复制完整报告。
 
-![挂载](docs/screenshot-mount.png)
+![挂载](docs/assets/images/screenshot-mount.png)
 
 ### 5.15 其他
 
 本机 IP 修改：按座位号生成 IP、掩码、网关与 DNS 建议值，并显示将要执行的命令；另有广播画面
 直连播放（不经过 ScreenRender）与其自身的监听间隔设置。
 
-![其他](docs/screenshot-other.png)
+![其他](docs/assets/images/screenshot-other.png)
 
 ### 5.16 菜单与快捷键
 
@@ -512,7 +598,7 @@ VOI 课堂的还原方式是内核驱动维护的磁盘元数据，不是 ini �
 由各页「扫描」按钮打开的对话框。扫描完成后手动勾选目标，支持仅显示 Os-Easy 设备；
 勾选状态以 ☑ 与 ☐ 表示。
 
-![扫描](docs/screenshot-scan.png)
+![扫描](docs/assets/images/screenshot-scan.png)
 ## 6. 关键操作
 
 ### 6.1 批量目标
@@ -781,7 +867,8 @@ OsEasy-ToolKit/
 ├── tests/                  # 自检与界面冒烟
 ├── tools/                  # 分层检查、未定义名检查、CI 规格导出、截图脚本
 ├── scripts/                # 打包、截图调度、CI 辅助脚本
-├── docs/                   # 架构说明、分析报告、变更日志与截图
+├── docs/                   # 架构说明、分析报告、变更日志
+│   └── assets/images/      # 全部界面截图（README 引用，scripts/shots.py 生成）
 ├── dist/                   # 交付包产物（git 忽略）
 ├── outputs/                # 运行产物：VOI 备份、导出 dump 等（git 忽略）
 ├── captures/               # 抓包产物（git 忽略）

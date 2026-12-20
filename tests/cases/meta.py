@@ -331,7 +331,7 @@ def test_doc_structure():
     assert heads == list(range(1, len(heads) + 1)), heads
     assert "§" not in readme, "README 不应再出现 § 编号"
 
-    shots = re.findall(r"\]\((docs/screenshot-[^)\s]+\.png)\)", readme)
+    shots = re.findall(r"\]\((docs/assets/images/screenshot-[^)\s]+\.png)\)", readme)
     assert len(shots) >= 20, len(shots)
     for name in shots:
         assert os.path.isfile(os.path.join(ROOT, name)), name

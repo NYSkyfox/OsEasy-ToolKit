@@ -55,13 +55,13 @@ try:
     pump(app, 0.5)
     select_command(pane, "daemon")
     pump(app, 0.8)
-    grab(os.path.join(ROOT, "docs", "screenshot-9030.png"))
+    grab(os.path.join(ROOT, "docs", "assets", "images", "screenshot-9030.png"))
 
     # ---- 8045：选 support-use-device-control（报文正文最长，能体现实质）
     app.nb.select(app.liss)
     pump(app, 0.5)
     select_command(app.liss, "support-use-device-control")
     pump(app, 0.8)
-    grab(os.path.join(ROOT, "docs", "screenshot-8045.png"))
+    grab(os.path.join(ROOT, "docs", "assets", "images", "screenshot-8045.png"))
 finally:
     app.destroy()

@@ -59,7 +59,7 @@
 附录放置端口表与命令参考。
 
 界面章节按页签顺序组织，每节包含：用途、主要字段、操作步骤、限制。截图使用相对路径
-`docs/screenshot-*.png`，与 `scripts/shots.py` 的产物一一对应。
+`docs/assets/images/screenshot-*.png`，与 `scripts/shots.py` 的产物一一对应。
 
 ## 4. 校验
 

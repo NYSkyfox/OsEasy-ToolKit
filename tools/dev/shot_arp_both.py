@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 from oseasy_toolkit.app.gui.app import ToolKitApp
 
 OUT = os.environ.get("SHOT_OUT",
-                     os.path.join(ROOT, "docs", "screenshot-arp-both.png"))
+                     os.path.join(ROOT, "docs", "assets", "images", "screenshot-arp-both.png"))
 
 
 def pump(app, seconds):

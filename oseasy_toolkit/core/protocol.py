@@ -490,8 +490,8 @@ def file_offer_payload(name="OsEasyPatchTool.py",
     return name16 + b"\x00\x00" + fields + utf16(path) + b"\x00\x00"
 
 
-def file_data_header_record(filesize, name="OsEasyPatchTool.py"):
-    name_raw = name.encode("latin1", "replace")
+def file_data_header_record(filesize, name="OsEasyPatchTool.py", encoding="latin1"):
+    name_raw = name.encode(encoding, "replace")
     return tlv_record(0, struct.pack("<III", filesize, 0, len(name_raw)) + name_raw)
 
 

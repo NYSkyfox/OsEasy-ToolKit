@@ -12,7 +12,7 @@ from oseasy_toolkit.app.gui.app import ToolKitApp
 from oseasy_toolkit.app.gui.dialog.scan import ScanDialog
 
 OUT = os.environ.get(
-    "SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-scan.png"))
+    "SHOT_OUT", os.path.join(ROOT, "docs", "assets", "images", "screenshot-scan.png"))
 
 app = ToolKitApp()
 app.update()

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 
 from oseasy_toolkit.features.proto9003 import classroom as CLS
 from oseasy_toolkit.features.proto9003 import student as S
@@ -221,10 +223,6 @@ def run(app):
         assert tab.send_collect_homework()
         assert pump_until(app, lambda: bool(_take(frames, 0x61))), frames
         frames[:] = []
-        assert tab.send_homework_notify()
-        assert pump_until(app, lambda: bool(_take(frames, 0x19))), frames
-        assert _take(frames, 0x19)[-1][2] == 1
-        frames[:] = []
         assert tab.send_exam_file_notify()
         assert pump_until(app, lambda: bool(_take(frames, 0x68))), frames
         assert _take(frames, 0x68)[-1][2] == 1
@@ -262,6 +260,38 @@ def run(app):
         assert tab.send_remote_power("restart", "", 0)
         assert pump_until(app, lambda: bool(_take(frames, 0x29))), frames
         assert _take(frames, 0x29)[-1][2] == 0
+
+        # ---- 文件下发：0x19 通知 + 9100 数据面 + 弹窗
+        tmp = tempfile.mkdtemp(prefix="oseasy_gui_ft_")
+        src = os.path.join(tmp, "作业样例.txt")
+        data = ("gui-file-transfer\n" * 400).encode("utf-8")
+        with open(src, "wb") as fh:
+            fh.write(data)
+        rx = S.FileReceiver(port=19100, out_dir=os.path.join(tmp, "rx"))
+        rx.start()
+        try:
+            tab.v_hw_path.set(src)
+            tab.v_hw_dir.set(r"C:\Users\Administrator\Desktop")
+            tab.v_hw_target.set("所有学生")
+            dlg = tab._open_homework()
+            pump(app, 0.1)
+            assert dlg.winfo_exists() and "下发作业" in dlg.title()
+            assert "所有学生" in dlg.cbo_target.cget("values")
+            frames[:] = []
+            results = tab.send_homework_file(
+                src, tab.v_hw_dir.get(), "所有学生",
+                data_port=19100, wait_control=0.0)
+            assert results and results[0]["ok"], results
+            assert pump_until(app, lambda: bool(_take(frames, 0x19))), frames
+            dest = os.path.join(tmp, "rx", "作业样例.txt")
+            assert pump_until(app, lambda: os.path.isfile(dest) and
+                              os.path.getsize(dest) == len(data))
+            with open(dest, "rb") as fh:
+                assert fh.read() == data
+            dlg.destroy()
+            pump(app, 0.1)
+        finally:
+            rx.stop()
 
         # ---- 远程开机：WOL 使用登录帧 MAC
         assert tab.send_remote_power_on() and wol

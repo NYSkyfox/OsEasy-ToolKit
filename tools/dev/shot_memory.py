@@ -11,7 +11,7 @@ from oseasy_toolkit.app.gui.app import ToolKitApp
 
 SAMPLE = os.environ.get("OSESAMPLE", "/opt/dockers/ghidra/ghidra/samples/os-easy")
 WIN_DIR = r"C:\Program Files (x86)\Os-Easy\os-easy multicast teaching system"   # 截图里显示的安装目录（文档默认值），不暴露本机构建路径
-OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "screenshot-patch-memory.png"))
+OUT = os.environ.get("SHOT_OUT", os.path.join(ROOT, "docs", "assets", "images", "screenshot-patch-memory.png"))
 
 
 def pump(app, seconds):

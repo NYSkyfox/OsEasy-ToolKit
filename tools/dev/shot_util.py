@@ -10,6 +10,8 @@ README 里那些图右侧的黑条不是界面的一部分，纯粹是没裁。
 """
 from __future__ import annotations
 
+import os
+
 #: 小于这个像素尺寸就认为窗口还没映射
 _MIN_SIDE = 200
 
@@ -17,6 +19,9 @@ _MIN_SIDE = 200
 def grab(root, path):
     """把主窗口（root）截到 path，返回 path。"""
     from PIL import ImageGrab
+    parent = os.path.dirname(os.path.abspath(path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     try:
         root.update_idletasks()
         root.update()
