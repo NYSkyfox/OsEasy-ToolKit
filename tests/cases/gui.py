@@ -639,6 +639,22 @@ def test_theme_widgets_shared():
     for name, src in oc_srcs.items():
         assert "ttk" not in src, "OsEasy 配置页仍混用原生 ttk 控件: %s" % name
 
+    # 全界面 ttk 主题：页面继续使用 ttk.Button/ttk.Entry 等标准控件，由 oseasy 主题统一接管
+    style_theme = read(root, "oseasy_toolkit", "app", "gui", "style", "theme.py")
+    for token in ("CUSTOM_THEME = \"oseasy\"", "theme_create(", "theme_use(",
+                  "option_add(", "MODE_CUSTOM", "MODE_NATIVE", "def apply(",
+                  "TButton", "TEntry", "TCombobox", "TCheckbutton",
+                  "TRadiobutton", "TNotebook", "Treeview", "TScrollbar",
+                  "TSpinbox", "TProgressbar", "TLabelframe", "TLabelframe.Label"):
+        assert token in style_theme, "自绘 ttk 主题缺少 %s" % token
+    globalbar = read(root, "oseasy_toolkit", "app", "gui", "shell", "globalbar.py")
+    assert "cb_theme" in globalbar and "_theme_changed" in globalbar, \
+        "顶栏应提供自绘/原生主题切换"
+    window_src = read(root, "oseasy_toolkit", "app", "gui", "shell", "window.py")
+    assert "def set_theme(" in window_src and "theme_mode" in window_src
+    status_src = read(root, "oseasy_toolkit", "app", "gui", "shell", "statusbar.py")
+    assert "def sync_theme(" in status_src
+
     old = os.path.join(root, "oseasy_toolkit", "app", "gui", "pages",
                        "mmpc9030", "agent", "pagetabs.py")
     assert not os.path.exists(old), "旧页签条文件应已迁到 app/gui/theme/tabs.py"

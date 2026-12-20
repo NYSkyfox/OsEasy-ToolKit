@@ -26,6 +26,7 @@ class _BaseDialog(tk.Toplevel):
 
     def __init__(self, parent, owner, title, min_width=420):
         tk.Toplevel.__init__(self, parent)
+        self._theme_preserve = True      # 自绘弹窗颜色由调色板管理，不随 ttk 主题重刷
         self.owner = owner
         self.title(title)
         self.configure(bg=PAL.PANEL)

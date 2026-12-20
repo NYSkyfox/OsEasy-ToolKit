@@ -29,10 +29,11 @@ def build_status(app):
     label = ttk.Label(bar, textvariable=app.bar_text, foreground=ui.COLOR_STRONG,
                       anchor="w")
     label.grid(row=0, column=0, sticky="we", padx=6)
-    env_text = ui.STATUS_ENV_TEMPLATE.format(theme=app.theme_name,
-                                             python=sys.version.split()[0])
-    ttk.Label(bar, text=env_text,
-              foreground=ui.COLOR_MUTED).grid(row=0, column=1, padx=(0, 8))
+    app.env_text = tk.StringVar(value=_env_text(app))
+    env_label = ttk.Label(bar, textvariable=app.env_text,
+                          foreground=ui.COLOR_MUTED)
+    env_label.grid(row=0, column=1, padx=(0, 8))
+    app.env_label = env_label
     ttk.Label(bar, text=app_info.USAGE_NOTICE, foreground=ui.COLOR_NOTICE).grid(
         row=0, column=2, padx=(0, 6))
 
@@ -61,4 +62,19 @@ def set_status(app, text):
         pass
 
 
-__all__ = ["build_status", "set_status"]
+def _env_text(app):
+    return ui.STATUS_ENV_TEMPLATE.format(theme=getattr(app, "theme_name", "未知"),
+                                         python=sys.version.split()[0])
+
+
+def sync_theme(app):
+    """主题切换后刷新底栏「主题 X · Python Y」文案。"""
+    var = getattr(app, "env_text", None)
+    if var is not None:
+        try:
+            var.set(_env_text(app))
+        except tk.TclError:
+            pass
+
+
+__all__ = ["build_status", "set_status", "sync_theme"]

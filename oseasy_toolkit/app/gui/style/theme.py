@@ -1,56 +1,583 @@
 # -*- coding: utf-8 -*-
-"""ttk 主题：优先 vista，失败回退 clam / default。"""
+"""ttk 主题引擎：自绘主题（oseasy）与原生主题切换。
+
+1.49.2 起整个 GUI 的 ttk 控件（Button/Entry/Combobox/Checkbutton/
+Radiobutton/Notebook/Treeview/Scrollbar/Spinbox/Progressbar/...）统一由
+``oseasy`` 主题接管，页面代码不需要改控件类；顶栏可实时切回系统原生主题。
+
+设计要点：
+  * 以 clam 为父主题创建 ``oseasy``，只覆盖配色/边框/字体/状态映射；
+  * 主题配置按 ttk 主题隔离保存，切回原生主题不会残留自绘颜色；
+  * 纯 tk 控件（Text/Listbox/Entry/Menu/Toplevel）没有 ttk 主题，通过
+    option database + 控件树重刷来跟随当前主题；显式深色终端与自绘控件保留。
+"""
 from __future__ import annotations
 
+import tkinter as tk
 from tkinter import font as tkfont
 from tkinter import ttk
 
-# 这些是 Tk 的「命名字体」对象名，不是字体族名，不能直接放进 font=(...)
+from oseasy_toolkit.app.gui.theme import palette as PAL
+from oseasy_toolkit.config import ui
+
+#: 这些是 Tk 的「命名字体」对象名，不是字体族名，不能直接放进 font=(...)
 NAMED_FONTS = ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont")
 
+CUSTOM_THEME = "oseasy"
+MODE_CUSTOM = "custom"
+MODE_NATIVE = "native"
+MODE_LABELS = ((MODE_CUSTOM, "自绘"), (MODE_NATIVE, "原生"))
 
-def _family_for(root, chosen):
+_DARK_TEXT_BG = ("#0c0c0c", "#1e1e1e", "#000000", "black")
+_CUSTOM_PALETTE_BG = None
+
+
+def normalize_mode(mode):
+    """把界面文案/配置值归一成 custom / native；未知值回退自绘。"""
+    text = str(mode or "").strip().lower()
+    if text in ("native", "system", "原生", "系统"):
+        return MODE_NATIVE
+    return MODE_CUSTOM
+
+
+def mode_label(mode):
+    return "原生" if normalize_mode(mode) == MODE_NATIVE else "自绘"
+
+
+def mode_from_label(label):
+    return MODE_NATIVE if str(label).strip() in ("原生", "系统") else MODE_CUSTOM
+
+
+def _family_for(root, chosen="custom"):
     """挑一个真实存在的族名；Windows 下优先雅黑。"""
     default = None
     try:
         default = tkfont.nametofont("TkDefaultFont", root).actual("family")
     except Exception:
         default = None
-    if chosen in ("vista", "winnative"):
-        try:
-            if "Microsoft YaHei UI" in tkfont.families(root):
-                return "Microsoft YaHei UI"
-        except Exception:
-            pass
-    return default
+    try:
+        families = tkfont.families(root)
+        if ui.UI_FAMILY_WINDOWS in families:
+            return ui.UI_FAMILY_WINDOWS
+    except Exception:
+        pass
+    return default or "TkDefaultFont"
 
 
-def setup(root):
-    style = ttk.Style(root)
-    chosen = "default"
-    for name in ("vista", "winnative", "clam", "alt", "default"):
+def _configure_named_fonts(root, family):
+    for name in NAMED_FONTS:
         try:
-            if name in style.theme_names():
-                style.theme_use(name)
-                chosen = name
-                break
+            tkfont.nametofont(name, root).configure(family=family,
+                                                     size=ui.BASE_FONT_SIZE)
         except Exception:
             continue
-    family = _family_for(root, chosen)
-    if family:
-        # R68：原先写 font=("TkDefaultFont", 9)，把命名字体当成了族名；非 Windows 下
-        # Tk 找不到这个"族"就静默回退，整段字号/加粗配置等于没生效。
-        # 正确做法：先把命名字体本身改成目标族名，再在 style 里用真实族名。
-        for name in NAMED_FONTS:
-            try:
-                tkfont.nametofont(name, root).configure(family=family, size=9)
-            except Exception:
-                continue
+
+
+def _native_theme_name(style):
+    names = style.theme_names()
+    for name in ui.THEME_PRIORITY:
+        if name in names:
+            return name
+    return "default"
+
+
+def _capture_native_defaults(root):
+    """启动时抓一份系统原生颜色/边框，供切回「原生」主题时恢复纯 tk 控件。"""
+    out = {"window_bg": str(root.cget("background")),
+           "text": {}, "listbox": {}, "entry": {}, "menu": {}}
+    probes = (
+        (tk.Text, "text", ("background", "foreground", "insertbackground",
+                           "selectbackground", "selectforeground", "relief",
+                           "borderwidth", "highlightthickness",
+                           "highlightbackground", "highlightcolor")),
+        (tk.Listbox, "listbox", ("background", "foreground",
+                                 "selectbackground", "selectforeground",
+                                 "relief", "borderwidth",
+                                 "highlightthickness", "highlightbackground",
+                                 "highlightcolor")),
+        (tk.Entry, "entry", ("background", "foreground",
+                             "insertbackground", "selectbackground",
+                             "selectforeground", "disabledbackground",
+                             "disabledforeground", "readonlybackground",
+                             "relief", "borderwidth", "highlightthickness",
+                             "highlightbackground", "highlightcolor")),
+        (tk.Menu, "menu", ("background", "foreground",
+                           "activebackground", "activeforeground",
+                           "disabledforeground", "selectcolor", "relief",
+                           "borderwidth")),
+    )
+    for cls, key, opts in probes:
         try:
-            style.configure(".", font=(family, 9))
-            style.configure("Treeview", rowheight=20)
-            style.configure("Treeview.Heading", font=(family, 9, "bold"))
-            style.configure("Head.TLabel", font=(family, 10, "bold"))
+            probe = cls(root)
+            out[key] = {opt: str(probe.cget(opt)) for opt in opts}
+            probe.destroy()
         except Exception:
+            out[key] = {}
+    return out
+
+
+def _custom_plain_colors():
+    return {
+        "window_bg": PAL.SURFACE,
+        "text": {
+            "background": PAL.INPUT_BG, "foreground": PAL.TEXT,
+            "insertbackground": PAL.TEXT,
+            "selectbackground": PAL.SELECT_INPUT_BG,
+            "selectforeground": PAL.TEXT, "relief": "flat",
+            "borderwidth": 0, "highlightthickness": 1,
+            "highlightbackground": PAL.BORDER,
+            "highlightcolor": PAL.INPUT_FOCUS,
+        },
+        "listbox": {
+            "background": PAL.INPUT_BG, "foreground": PAL.TEXT,
+            "selectbackground": PAL.SELECT_INPUT_BG,
+            "selectforeground": PAL.TEXT, "relief": "flat",
+            "borderwidth": 0, "highlightthickness": 1,
+            "highlightbackground": PAL.BORDER,
+            "highlightcolor": PAL.INPUT_FOCUS,
+        },
+        "entry": {
+            "background": PAL.INPUT_BG, "foreground": PAL.TEXT,
+            "insertbackground": PAL.TEXT,
+            "selectbackground": PAL.SELECT_INPUT_BG,
+            "selectforeground": PAL.TEXT,
+            "disabledbackground": PAL.INPUT_DISABLED_BG,
+            "disabledforeground": PAL.TEXT_DISABLED,
+            "readonlybackground": PAL.INPUT_DISABLED_BG,
+            "relief": "flat", "borderwidth": 0, "highlightthickness": 1,
+            "highlightbackground": PAL.BORDER,
+            "highlightcolor": PAL.INPUT_FOCUS,
+        },
+        "menu": {
+            "background": PAL.CARD, "foreground": PAL.TEXT,
+            "activebackground": PAL.SELECT_BG,
+            "activeforeground": PAL.PRIMARY_PRESS,
+            "disabledforeground": PAL.TEXT_DISABLED,
+            "selectcolor": PAL.ACCENT, "relief": "solid",
+            "borderwidth": 1,
+        },
+    }
+
+
+def _native_plain_colors(state):
+    defaults = state.get("defaults") or {}
+    return {
+        "window_bg": defaults.get("window_bg") or "#d9d9d9",
+        "text": dict(defaults.get("text") or {}),
+        "listbox": dict(defaults.get("listbox") or {}),
+        "entry": dict(defaults.get("entry") or {}),
+        "menu": dict(defaults.get("menu") or {}),
+    }
+
+
+def _set_option_defaults(root, colors):
+    patterns = []
+    for opt, value in colors.get("text", {}).items():
+        patterns.append(("*Text." + opt, value))
+    for opt, value in colors.get("listbox", {}).items():
+        patterns.append(("*Listbox." + opt, value))
+        patterns.append(("*TCombobox*Listbox." + opt, value))
+    for opt, value in colors.get("entry", {}).items():
+        patterns.append(("*Entry." + opt, value))
+    for opt, value in colors.get("menu", {}).items():
+        patterns.append(("*Menu." + opt, value))
+    patterns.append(("*Toplevel.background", colors.get("window_bg")))
+    for pattern, value in patterns:
+        if value is None:
+            continue
+        try:
+            root.option_add(pattern, value)
+        except tk.TclError:
             pass
-    return chosen, style
+
+
+def _configure_custom(style, family):
+    font = (family, ui.BASE_FONT_SIZE)
+    # 全局默认（所有未单独覆盖的 ttk 样式都从这里继承）
+    style.configure(".", background=PAL.SURFACE, foreground=PAL.TEXT,
+                    font=font, bordercolor=PAL.BORDER, lightcolor=PAL.CARD,
+                    darkcolor=PAL.BORDER, focuscolor=PAL.ACCENT,
+                    troughcolor=PAL.PANEL, fieldbackground=PAL.INPUT_BG,
+                    selectbackground=PAL.SELECT_INPUT_BG,
+                    selectforeground=PAL.TEXT, relief="flat")
+    style.configure("TFrame", background=PAL.SURFACE)
+    style.configure("TLabel", background=PAL.SURFACE, foreground=PAL.TEXT,
+                    font=font)
+    style.configure("Head.TLabel", background=PAL.SURFACE, foreground=PAL.TEXT,
+                    font=(family, ui.BASE_FONT_SIZE + 1, "bold"))
+
+    # 按钮：白底细描边，悬停浅蓝、按下浅蓝底；禁用态统一灰蓝
+    style.configure("TButton", background=PAL.CARD, foreground=PAL.TEXT,
+                    bordercolor=PAL.BORDER, lightcolor=PAL.CARD,
+                    darkcolor=PAL.CARD, relief="solid", borderwidth=1,
+                    padding=(10, 4), font=font)
+    style.map("TButton",
+              background=[("pressed", PAL.PRIMARY_SOFT),
+                          ("active", PAL.HOVER),
+                          ("disabled", "#f1f5fb")],
+              foreground=[("disabled", PAL.TEXT_DISABLED)],
+              bordercolor=[("pressed", PAL.PRIMARY),
+                           ("active", PAL.BORDER_STRONG),
+                           ("disabled", PAL.BORDER)],
+              lightcolor=[("pressed", PAL.PRIMARY_SOFT),
+                          ("active", PAL.HOVER),
+                          ("disabled", "#f1f5fb")],
+              darkcolor=[("pressed", PAL.PRIMARY_SOFT),
+                         ("active", PAL.HOVER),
+                         ("disabled", "#f1f5fb")])
+
+    # 输入框 / 下拉框 / 数值框：白底、1px 描边、聚焦蓝边
+    entry_args = dict(background=PAL.INPUT_BG, fieldbackground=PAL.INPUT_BG,
+                      foreground=PAL.TEXT, bordercolor=PAL.INPUT_BORDER,
+                      lightcolor=PAL.INPUT_BORDER,
+                      darkcolor=PAL.INPUT_BORDER, relief="solid",
+                      borderwidth=1, padding=(6, 4), font=font)
+    style.configure("TEntry", **entry_args)
+    style.map("TEntry",
+              fieldbackground=[("readonly", PAL.INPUT_BG),
+                               ("disabled", PAL.INPUT_DISABLED_BG)],
+              foreground=[("disabled", PAL.TEXT_DISABLED)],
+              bordercolor=[("focus", PAL.INPUT_FOCUS),
+                           ("disabled", PAL.BORDER)],
+              lightcolor=[("focus", PAL.INPUT_FOCUS),
+                          ("disabled", PAL.BORDER)],
+              darkcolor=[("focus", PAL.INPUT_FOCUS),
+                         ("disabled", PAL.BORDER)])
+
+    style.configure("TCombobox", **entry_args)
+    style.map("TCombobox",
+              fieldbackground=[("disabled", PAL.INPUT_DISABLED_BG),
+                               ("readonly", PAL.INPUT_BG)],
+              foreground=[("disabled", PAL.TEXT_DISABLED),
+                          ("readonly", "focus", PAL.TEXT),
+                          ("readonly", PAL.TEXT)],
+              background=[("active", PAL.HOVER),
+                          ("pressed", PAL.PRIMARY_SOFT),
+                          ("disabled", PAL.INPUT_DISABLED_BG)],
+              arrowcolor=[("disabled", PAL.TEXT_DISABLED)],
+              bordercolor=[("focus", PAL.INPUT_FOCUS),
+                           ("disabled", PAL.BORDER)],
+              lightcolor=[("focus", PAL.INPUT_FOCUS),
+                          ("disabled", PAL.BORDER)],
+              darkcolor=[("focus", PAL.INPUT_FOCUS),
+                         ("disabled", PAL.BORDER)],
+              selectbackground=[("readonly", PAL.SELECT_INPUT_BG)],
+              selectforeground=[("readonly", PAL.TEXT)])
+
+    style.configure("TSpinbox", **entry_args)
+    style.map("TSpinbox",
+              fieldbackground=[("readonly", PAL.INPUT_BG),
+                               ("disabled", PAL.INPUT_DISABLED_BG)],
+              background=[("active", PAL.HOVER),
+                          ("disabled", PAL.INPUT_DISABLED_BG)],
+              foreground=[("disabled", PAL.TEXT_DISABLED)],
+              arrowcolor=[("disabled", PAL.TEXT_DISABLED)],
+              bordercolor=[("focus", PAL.INPUT_FOCUS),
+                           ("disabled", PAL.BORDER)])
+
+    # 复选框 / 单选框：白底方框 + 勾选时蓝色实心
+    for name in ("TCheckbutton", "TRadiobutton"):
+        style.configure(name, background=PAL.SURFACE, foreground=PAL.TEXT,
+                        indicatorbackground=PAL.INPUT_BG,
+                        indicatorforeground=PAL.PRIMARY,
+                        upperbordercolor=PAL.INPUT_BORDER,
+                        lowerbordercolor=PAL.INPUT_BORDER,
+                        padding=2, font=font)
+        style.map(name,
+                  background=[("active", PAL.HOVER)],
+                  foreground=[("disabled", PAL.TEXT_DISABLED)],
+                  indicatorbackground=[("selected", PAL.PRIMARY),
+                                       ("pressed", PAL.PRIMARY_SOFT),
+                                       ("disabled", PAL.INPUT_DISABLED_BG)],
+                  indicatorforeground=[("selected", "#ffffff"),
+                                       ("disabled", PAL.TEXT_DISABLED)],
+                  upperbordercolor=[("selected", PAL.PRIMARY),
+                                    ("disabled", PAL.BORDER)],
+                  lowerbordercolor=[("selected", PAL.PRIMARY),
+                                    ("disabled", PAL.BORDER)])
+
+    # 分组框 / 页签（浅色工作区风格）
+    style.configure("TLabelframe", background=PAL.SURFACE,
+                    foreground=PAL.TEXT, bordercolor=PAL.BORDER,
+                    lightcolor=PAL.SURFACE, darkcolor=PAL.BORDER,
+                    relief="solid", borderwidth=1, labelmargins="0 0 0 4",
+                    labeloutside=True)
+    style.configure("TLabelframe.Label", background=PAL.SURFACE,
+                    foreground=PAL.PRIMARY,
+                    font=(family, ui.BASE_FONT_SIZE, "bold"))
+    style.configure("TNotebook", background=PAL.SURFACE,
+                    bordercolor=PAL.BORDER, lightcolor=PAL.BORDER,
+                    darkcolor=PAL.BORDER, tabmargins="2 2 0 0")
+    style.configure("TNotebook.Tab", background=PAL.PANEL,
+                    foreground=PAL.MUTED, bordercolor=PAL.BORDER,
+                    lightcolor=PAL.PANEL, darkcolor=PAL.BORDER,
+                    padding=(10, 5), font=font)
+    style.map("TNotebook.Tab",
+              background=[("selected", PAL.CARD), ("active", PAL.HOVER)],
+              foreground=[("selected", PAL.PRIMARY),
+                          ("disabled", PAL.TEXT_DISABLED)],
+              lightcolor=[("selected", PAL.CARD)],
+              darkcolor=[("selected", PAL.BORDER)])
+
+    # 数据表 / 树表：白底、浅蓝表头、浅色选中行
+    style.configure("Treeview", background=PAL.CARD,
+                    fieldbackground=PAL.CARD, foreground=PAL.TEXT,
+                    bordercolor=PAL.BORDER, lightcolor=PAL.BORDER,
+                    darkcolor=PAL.BORDER, relief="solid", borderwidth=1,
+                    rowheight=24, font=font)
+    style.map("Treeview",
+              background=[("selected", PAL.PRIMARY_SOFT)],
+              foreground=[("selected", PAL.PRIMARY_PRESS),
+                          ("disabled", PAL.TEXT_DISABLED)],
+              fieldbackground=[("disabled", PAL.INPUT_DISABLED_BG)])
+    style.configure("Treeview.Heading", background=PAL.PANEL_HEADER,
+                    foreground=PAL.PRIMARY, bordercolor=PAL.BORDER,
+                    lightcolor=PAL.PANEL_HEADER, darkcolor=PAL.BORDER,
+                    relief="flat", padding=(6, 4),
+                    font=(family, ui.BASE_FONT_SIZE, "bold"))
+    style.map("Treeview.Heading",
+              background=[("active", PAL.HOVER)],
+              foreground=[("disabled", PAL.TEXT_DISABLED)])
+    style.configure("Patch.Treeview", rowheight=24)
+
+    # 滚动条 / 进度条 / 分隔条 / 分隔窗格 / 滑块
+    for name in ("Vertical.TScrollbar", "Horizontal.TScrollbar"):
+        style.configure(name, background=PAL.BORDER_STRONG,
+                        troughcolor=PAL.SURFACE,
+                        bordercolor=PAL.SURFACE,
+                        lightcolor=PAL.SURFACE,
+                        darkcolor=PAL.SURFACE,
+                        arrowcolor=PAL.MUTED, arrowsize=9,
+                        relief="flat", borderwidth=0)
+        style.map(name,
+                  background=[("pressed", PAL.PRIMARY),
+                              ("active", PAL.SCROLL_THUMB_HOVER),
+                              ("disabled", PAL.SURFACE)])
+    for name in ("Horizontal.TProgressbar", "Vertical.TProgressbar"):
+        style.configure(name, background=PAL.PRIMARY,
+                        troughcolor=PAL.PANEL, bordercolor=PAL.BORDER,
+                        lightcolor=PAL.PRIMARY, darkcolor=PAL.PRIMARY)
+    style.configure("TSeparator", background=PAL.BORDER)
+    style.configure("TPanedwindow", background=PAL.PANEL)
+    for name in ("Horizontal.TScale", "Vertical.TScale"):
+        style.configure(name, background=PAL.CARD,
+                        troughcolor=PAL.PANEL, bordercolor=PAL.BORDER,
+                        lightcolor=PAL.CARD, darkcolor=PAL.BORDER)
+
+
+def _configure_native(style, family):
+    font = (family, ui.BASE_FONT_SIZE)
+    try:
+        style.configure(".", font=font)
+        style.configure("Treeview", rowheight=20)
+        style.configure("Treeview.Heading", font=(family, ui.BASE_FONT_SIZE, "bold"))
+        style.configure("Head.TLabel", font=(family, ui.BASE_FONT_SIZE + 1, "bold"))
+        style.configure("Patch.Treeview", rowheight=22)
+    except tk.TclError:
+        pass
+
+
+def _is_preserved(widget):
+    if getattr(widget, "_theme_preserve", False):
+        return True
+    mod = getattr(widget.__class__, "__module__", "") or ""
+    return (mod.startswith("oseasy_toolkit.app.gui.theme.")
+            or mod in ("oseasy_toolkit.app.gui.cast_window",))
+
+
+def _apply_options(widget, opts):
+    if not opts:
+        return
+    try:
+        widget.configure(**opts)
+    except tk.TclError:
+        pass
+
+
+def _palette_bgs():
+    global _CUSTOM_PALETTE_BG
+    if _CUSTOM_PALETTE_BG is None:
+        _CUSTOM_PALETTE_BG = {
+            str(PAL.INPUT_BG).lower(), str(PAL.CARD).lower(),
+            str(PAL.LOG_BG).lower(), str(PAL.SURFACE).lower(),
+            str(PAL.PANEL).lower(), str(PAL.PANEL_HEADER).lower(),
+        }
+    return _CUSTOM_PALETTE_BG
+
+
+def _style_plain_colors(widget, colors, mode):
+    """按当前模式刷新纯 tk 控件颜色；深色终端与自绘控件不动。"""
+    try:
+        cls = widget.winfo_class()
+    except tk.TclError:
+        return
+    if _is_preserved(widget):
+        return
+    try:
+        bg = str(widget.cget("background")).lower()
+    except tk.TclError:
+        bg = ""
+    if cls in ("Text", "Listbox", "Entry"):
+        if cls == "Text" and bg in _DARK_TEXT_BG:
+            return
+        key = {"Text": "text", "Listbox": "listbox", "Entry": "entry"}[cls]
+        if mode == MODE_NATIVE:
+            # 只恢复被自绘主题改过的控件；显式日志底色等保持不变
+            if "_theme_orig" in widget.__dict__:
+                _apply_options(widget, widget.__dict__["_theme_orig"])
+                widget.__dict__.pop("_theme_orig", None)
+            elif bg in _palette_bgs():
+                _apply_options(widget, colors.get(key, {}))
+        else:
+            if "_theme_orig" not in widget.__dict__:
+                widget.__dict__["_theme_orig"] = {
+                    k: str(widget.cget(k))
+                    for k in ("background", "foreground", "relief",
+                              "borderwidth", "highlightthickness",
+                              "highlightbackground", "highlightcolor")
+                    if k in colors.get(key, {})}
+            _apply_options(widget, colors.get(key, {}))
+    elif cls == "Menu":
+        _apply_options(widget, colors.get("menu", {}))
+    elif cls == "Toplevel":
+        if mode == MODE_CUSTOM:
+            if "_theme_orig_bg" not in widget.__dict__:
+                try:
+                    widget.__dict__["_theme_orig_bg"] = str(
+                        widget.cget("background"))
+                except tk.TclError:
+                    pass
+            _apply_options(widget, {"background": colors.get("window_bg")})
+        else:
+            orig = widget.__dict__.pop("_theme_orig_bg", None)
+            if orig:
+                _apply_options(widget, {"background": orig})
+            elif bg in _palette_bgs():
+                _apply_options(widget, {"background": colors.get("window_bg")})
+
+
+def _walk_menus(root, menu, colors, mode, seen):
+    if menu is None or str(menu) in seen:
+        return
+    seen.add(str(menu))
+    if not _is_preserved(menu):
+        _apply_options(menu, colors.get("menu", {}))
+    try:
+        end = menu.index("end")
+    except tk.TclError:
+        end = None
+    if end is None:
+        return
+    for index in range(end + 1):
+        try:
+            if menu.type(index) == "cascade":
+                path = menu.entrycget(index, "menu")
+                _walk_menus(root, root.nametowidget(path), colors, mode, seen)
+        except (tk.TclError, KeyError):
+            continue
+
+
+def _restyle_plain_widgets(root, mode, colors):
+    seen_menus = set()
+
+    def walk(widget):
+        for child in widget.winfo_children():
+            _style_plain_colors(child, colors, mode)
+            if child.winfo_class() == "Menu":
+                _walk_menus(root, child, colors, mode, seen_menus)
+            walk(child)
+
+    walk(root)
+    try:
+        bar = root.cget("menu")
+        if bar:
+            _walk_menus(root, root.nametowidget(bar), colors, mode, seen_menus)
+    except (tk.TclError, KeyError):
+        pass
+
+
+def _state(root):
+    state = getattr(root, "_theme_state", None)
+    if state is None:
+        raise RuntimeError("主题未初始化：先调用 style.setup(root)")
+    return state
+
+
+def current_mode(root):
+    return _state(root).get("mode") or MODE_CUSTOM
+
+
+def native_theme(root):
+    return _state(root).get("native") or "clam"
+
+
+def display_name(mode, native="clam"):
+    mode = normalize_mode(mode)
+    return "自绘" if mode == MODE_CUSTOM else "原生(%s)" % native
+
+
+def apply(root, mode=MODE_CUSTOM, style=None):
+    """切换到 custom/native 主题；返回显示用主题名。"""
+    state = _state(root)
+    mode = normalize_mode(mode)
+    style = style or state.get("style") or ttk.Style(root)
+    target = CUSTOM_THEME if mode == MODE_CUSTOM else state["native"]
+    try:
+        style.theme_use(target)
+    except tk.TclError:
+        if mode == MODE_CUSTOM:
+            _ensure_custom(root, style, state["family"])
+            style.theme_use(CUSTOM_THEME)
+        else:
+            style.theme_use(state["native"])
+    if mode == MODE_CUSTOM:
+        _ensure_custom(root, style, state["family"])
+        _configure_custom(style, state["family"])
+    else:
+        _configure_native(style, state["family"])
+    colors = _custom_plain_colors() if mode == MODE_CUSTOM \
+        else _native_plain_colors(state)
+    _set_option_defaults(root, colors)
+    _restyle_plain_widgets(root, mode, colors)
+    try:
+        root.configure(bg=colors.get("window_bg"))
+    except tk.TclError:
+        pass
+    state["mode"] = mode
+    try:
+        root.event_generate("<<ThemeChanged>>")
+    except tk.TclError:
+        pass
+    return display_name(mode, state["native"])
+
+
+def _ensure_custom(root, style, family):
+    if CUSTOM_THEME in style.theme_names():
+        return
+    names = style.theme_names()
+    parent = "clam" if "clam" in names else (
+        "default" if "default" in names else names[0])
+    try:
+        style.theme_create(CUSTOM_THEME, parent=parent, settings={})
+    except tk.TclError:
+        pass
+
+
+def setup(root, mode=MODE_CUSTOM):
+    """初始化主题引擎，创建 oseasy 主题并应用 mode；返回 (显示名, Style)。"""
+    style = ttk.Style(root)
+    native = _native_theme_name(style)
+    family = _family_for(root)
+    _configure_named_fonts(root, family)
+    defaults = _capture_native_defaults(root)
+    state = {"style": style, "native": native, "family": family,
+             "defaults": defaults, "mode": None}
+    root._theme_state = state
+    _ensure_custom(root, style, family)
+    name = apply(root, normalize_mode(mode), style=style)
+    return name, style
+
+
+__all__ = ["NAMED_FONTS", "CUSTOM_THEME", "MODE_CUSTOM", "MODE_NATIVE",
+           "MODE_LABELS", "normalize_mode", "mode_label", "mode_from_label",
+           "current_mode", "native_theme", "display_name", "apply", "setup"]

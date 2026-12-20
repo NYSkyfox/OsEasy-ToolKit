@@ -10,6 +10,22 @@
 
 ## [未发布]
 
+## [1.49.2] - 2026-12-20
+
+### 新增
+- 新增自绘 ttk 主题 `oseasy`（`app/gui/style/theme.py`，以 clam 为父主题）：统一接管全部 ttk 控件（Button/Entry/Combobox/Spinbox/Checkbutton/Radiobutton/Notebook/Tab/Treeview/Scrollbar/Progressbar/Labelframe/Separator/Panedwindow/Scale），页面继续使用标准 `ttk.*` 控件类即可整体换肤。
+- 顶栏新增「主题」下拉（自绘 / 原生），支持运行中实时切换；底栏环境文案同步，选择写入 `prefs.json` 并在下次启动沿用。
+- 纯 tk 控件（Text/Listbox/Entry/Menu/Toplevel）跟随主题：通过 option database 与控件树重刷切换配色；深色终端与自绘弹窗/卡片保持自身配色。
+
+### 变更
+- `ToolKitApp` 新增 `set_theme()`，`statusbar` 新增 `sync_theme()`，`globalbar` 新增主题下拉与同步逻辑；默认主题为自绘，系统原生主题作为可切换项保留。
+- 主题引擎改为「原生主题名 + oseasy 主题」双主题结构，ttk 样式按主题隔离保存，切回原生不残留自绘颜色。
+- 更新悬停说明、GUI 冒烟新增主题切换场景、静态主题测试补齐；README 第 5 节补充主题切换说明，全部 57 张截图按新主题重拍。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 302/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（57 张）、win_check OK、打包 1.49.2。
+- 未验证：Windows 真机 vista 原生主题 ↔ oseasy 自绘主题切换后的控件尺寸与视觉检查（本机在 Linux/Xvfb 下验证 clam 原生与 oseasy 自绘切换）。
+
 ## [1.49.1] - 2026-12-20
 
 ### 新增

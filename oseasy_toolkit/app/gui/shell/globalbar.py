@@ -13,6 +13,8 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
+from oseasy_toolkit.app.gui import style as _theme
+
 #: 刷新周期（毫秒）：连接/断开由面板维护，这里只做低成本轮询
 TICK_MS = 3000
 
@@ -27,6 +29,8 @@ class GlobalBar(ttk.Frame):
         self._labels = []
         self.v_mode = tk.StringVar(value="local")
         self.v_dev = tk.StringVar(value="")
+        self.v_theme = tk.StringVar(
+            value=_theme.mode_label(getattr(app, "theme_mode", "custom")))
         self._info_text = ""
         self._teachers_busy = False
         self._build()
@@ -58,9 +62,19 @@ class GlobalBar(ttk.Frame):
         self.btn_teachers.pack(side="left")
         self.lbl = ttk.Label(self, text="", foreground="#666666")
         self.lbl.pack(side="left", padx=(10, 0))
+        # 主题切换（1.49.2）：自绘 ttk 主题 ↔ 系统原生主题；实时生效并记住选择
+        self.cb_theme = ttk.Combobox(
+            self, textvariable=self.v_theme, state="readonly", width=5,
+            values=[label for _mode, label in _theme.MODE_LABELS])
+        self.cb_theme.pack(side="right", padx=(4, 6))
+        self.cb_theme.hint_key = "界面主题"
+        self.cb_theme.bind("<<ComboboxSelected>>", self._theme_changed)
+        ttk.Label(self, text="主题").pack(side="right")
+        ttk.Separator(self, orient="vertical").pack(side="right", fill="y",
+                                                      padx=(8, 6))
         # 右侧常驻摘要：当前设备（本机地址、当前教师机、频道）。只读缓存，不扫端口。
         self.lbl_info = ttk.Label(self, text="", foreground="#1f4e79")
-        self.lbl_info.pack(side="right")
+        self.lbl_info.pack(side="right", padx=(0, 6))
 
     # ------------------------------------------------------------------ 设备
     def devices(self):
@@ -201,6 +215,18 @@ class GlobalBar(ttk.Frame):
         self.after(TICK_MS, self._tick)
 
     # ------------------------------------------------------------------ 切换
+    def _theme_changed(self, _event=None):
+        mode = _theme.mode_from_label(self.v_theme.get())
+        self.app.set_theme(mode)
+
+    def sync_theme(self):
+        """主题切换后把下拉框同步到当前模式（避免外部切换后不同步）。"""
+        try:
+            self.v_theme.set(_theme.mode_label(
+                getattr(self.app, "theme_mode", "custom")))
+        except tk.TclError:
+            pass
+
     def _changed(self, quiet=False):
         ex = self.app.executor
         remote = self.v_mode.get() == "remote"

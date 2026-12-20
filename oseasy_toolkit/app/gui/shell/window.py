@@ -32,7 +32,10 @@ class ToolKitApp(tk.Tk):
         # 不动的话 125%/150% 机器上字号会偏小（系统已经不再放大窗口了）
         from oseasy_toolkit.platform.win import dpi as _dpi
         self.dpi_scaling = _dpi.apply_scaling(self)
-        self.theme_name, self.style = style.setup(self)
+        from oseasy_toolkit.features.preferences import settings as _prefs
+        _mode = style.normalize_mode(_prefs.get("theme_mode", style.MODE_CUSTOM))
+        self.theme_name, self.style = style.setup(self, _mode)
+        self.theme_mode = style.current_mode(self)
         log.mark("主题与字体（%s）" % self.theme_name, indent=1)
         # 回调自身的异常交给 report_internal_error（状态栏 + 日志 + stderr），不再静默
         self.bg = Background(self, on_internal_error=self._on_internal_error)
@@ -175,6 +178,29 @@ class ToolKitApp(tk.Tk):
         raise AttributeError("ToolKitApp 没有属性 %r" % (name,))
 
     # ---- 公共动作（转发到 shell.actions） ------------------------------
+    def set_theme(self, mode):
+        """在自绘主题（oseasy）与系统原生主题之间切换；实时生效并记住选择。"""
+        target = style.normalize_mode(mode)
+        if target == getattr(self, "theme_mode", None):
+            return True
+        self.theme_name = style.apply(self, target, style=self.style)
+        self.theme_mode = style.current_mode(self)
+        try:
+            from oseasy_toolkit.features.preferences import settings as _prefs
+            _prefs.put("theme_mode", target)
+        except Exception:            # noqa: BLE001 - 偏好写失败不影响本次切换
+            pass
+        try:
+            statusbar.sync_theme(self)
+            statusbar.set_status(
+                self, "界面主题已切换为：%s" % style.mode_label(target))
+        except Exception:            # noqa: BLE001
+            pass
+        bar = getattr(self, "globalbar", None)
+        if bar is not None and hasattr(bar, "sync_theme"):
+            bar.sync_theme()
+        return True
+
     def confirm(self, text):
         return actions.confirm(self, text)
 

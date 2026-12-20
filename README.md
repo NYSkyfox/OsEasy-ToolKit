@@ -6,7 +6,7 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 
 | 项目 | 说明 |
 | --- | --- |
-| 当前版本 | 1.49.1 |
+| 当前版本 | 1.49.2 |
 | 运行环境 | Python 3.8 及以上；Windows 为主要目标平台，Linux 可运行除 Win32 原语外的功能 |
 | 依赖 | 仅标准库；Windows 64 位内置 psutil（随包分发，无需安装）；伪学生端抓屏走 Windows 自带 GDI/GDI+；教师端学生缩略图、远程控制桌面预览与屏幕广播优先调用 ffmpeg（复用首页启动检测并缓存的 OsEasy 安装目录自带 `ffmpeg.exe`，其次默认安装目录 / `PATH`），不可用时回退 Tk 原生渲染；非 Windows 或内置抓屏失败时可选 Pillow/ffmpeg 后备；root 权限（二层帧、netns 实验） |
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
@@ -66,6 +66,7 @@ Os-Easy 教学系统由教师端、学生端与若干常驻服务组成，通信
 | 抓包 | 实时抓取指定端口流量、逐包载荷识别、raw 模式写 pcap | 抓包 | `capture` |
 | 局域网发现 | 网段识别、ICMP/TCP/协议指纹探测、ARP 补 MAC、并发扫描 | 局域网扫描对话框 | `scan` |
 | 配置编辑 | 自绘主题配置页；`core.conf` 键值读写、密码重签、角色写入；MMPC 服务状态检测、启动/停止/重启/停止并删除/创建服务 | OsEasy 配置 | `osconfig` |
+| 界面主题 | 全 GUI 自绘 ttk 主题（oseasy）；顶栏「主题」下拉可在自绘与系统原生之间实时切换并记住选择 | 顶栏「主题」 | — |
 | 挂载 | 以 WebDAV、SMB 或代理方式把目标机目录映射为本地盘符 | 挂载 | `mount` |
 | 解锁 | 十个键盘/桌面解锁动作，按驱动行为实现 | 解锁 | — |
 | VOI 还原 | 还原方式读取与修改、策略写入点补丁、重启客户端、日志查看 | VOI 还原 | — |
@@ -186,6 +187,14 @@ OsEasy-ToolKit 1.28.26 启动
 实时同步「远程控制」页已连接目标，不再提供手动刷新按钮。「刷新教师机列表」清掉
 教师机列表缓存后重新监听 7777 广播，结果同步到首页教师机卡片与各页的教师机输入框。
 管理员提权统一收在左上角菜单「文件 → 尝试提权」，与 SYSTEM / TrustedInstaller 同级。
+
+界面默认使用自绘 ttk 主题 `oseasy`：所有 `ttk.Button / ttk.Entry / ttk.Combobox /
+ttk.Checkbutton / ttk.Radiobutton / ttk.Notebook / ttk.Treeview / ttk.Scrollbar /
+ttk.Spinbox / ttk.Progressbar` 等标准控件由主题统一换肤，页面代码保持标准控件类不变。
+顶栏最右侧的「主题」下拉可在「自绘 / 原生」之间实时切换：原生使用系统 ttk 主题
+（Windows vista / Linux clam），底栏「主题」文案同步更新，选择写入 `prefs.json`，下次启动沿用。
+纯 tk 控件（Text / Listbox / Entry / Menu / Toplevel）也随主题刷新；教师端、OsEasy 配置页
+等纯自绘卡片/页签控件与深色终端保持自身配色。
 
 窗口内页签自左向右依次为：首页、伪学生端、伪教师端、9030 命令、远程控制、8045 LissHelper、
 ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内嵌套的子页签随该页显示。

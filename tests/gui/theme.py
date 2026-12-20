@@ -1,0 +1,65 @@
+# -*- coding: utf-8 -*-
+"""界面主题：自绘 ttk 主题（oseasy）、顶栏切换、底栏同步、偏好保存与纯 tk 跟随。"""
+from __future__ import annotations
+
+import tkinter as tk
+
+from gui._util import pump
+
+
+def run(app):
+    """自绘/原生主题切换要实时生效、可来回切，且不影响已建页面。"""
+    from oseasy_toolkit.app.gui import style as T
+    from oseasy_toolkit.app.gui.theme import palette as PAL
+    from oseasy_toolkit.features.preferences import settings as prefs
+
+    bar = app.globalbar
+    assert hasattr(bar, "cb_theme") and hasattr(bar, "v_theme"), \
+        "顶栏缺少主题切换下拉框"
+    assert list(bar.cb_theme.cget("values")) == ["自绘", "原生"], \
+        bar.cb_theme.cget("values")
+    assert bar.cb_theme.hint_key == "界面主题"
+    # 默认自绘主题：ttk 控件由 oseasy 接管
+    assert app.theme_mode == "custom", app.theme_mode
+    assert app.style.theme_use() == T.CUSTOM_THEME == "oseasy"
+    assert bar.v_theme.get() == "自绘", bar.v_theme.get()
+    assert "自绘" in app.env_text.get(), app.env_text.get()
+    custom_btn_bg = str(app.style.lookup("TButton", "background")).lower()
+    assert custom_btn_bg == PAL.CARD.lower(), custom_btn_bg
+    assert str(app.style.lookup("TFrame", "background")).lower() == \
+        PAL.SURFACE.lower()
+
+    # 纯 tk 控件（Text）跟随主题：新建控件应拿到自绘配色，切原生后还原
+    probe = tk.Text(app, height=1, width=8)
+    probe.pack()
+    pump(app, 0.1)
+    assert str(probe.cget("foreground")).lower() == PAL.TEXT.lower(), \
+        probe.cget("foreground")
+
+    # 通过顶栏下拉切到原生主题
+    bar.v_theme.set("原生")
+    bar._theme_changed()
+    pump(app, 0.2)
+    assert app.theme_mode == "native" and T.current_mode(app) == "native"
+    assert app.style.theme_use() == T.native_theme(app)
+    assert app.style.theme_use() != T.CUSTOM_THEME
+    assert "原生" in app.theme_name and "原生" in app.env_text.get()
+    native_btn_bg = str(app.style.lookup("TButton", "background")).lower()
+    assert native_btn_bg != custom_btn_bg, (native_btn_bg, custom_btn_bg)
+    assert bar.v_theme.get() == "原生"
+    assert str(probe.cget("foreground")).lower() != PAL.TEXT.lower(), \
+        "纯 tk Text 应随主题恢复原生配色"
+
+    # 再切回自绘：底栏/顶栏/ttk 样式/纯 tk 控件一起恢复，偏好落盘
+    assert app.set_theme("custom") is True
+    pump(app, 0.2)
+    assert app.theme_mode == "custom" and app.style.theme_use() == T.CUSTOM_THEME
+    assert bar.v_theme.get() == "自绘" and "自绘" in app.env_text.get()
+    assert str(app.style.lookup("TButton", "background")).lower() == custom_btn_bg
+    assert str(probe.cget("foreground")).lower() == PAL.TEXT.lower()
+    assert prefs.get("theme_mode") == "custom", prefs.get("theme_mode")
+    probe.destroy()
+    pump(app, 0.05)
+
+
+__all__ = ["run"]

@@ -1,5 +1,14 @@
 # -*- coding: utf-8 -*-
-"""GUI 主题/样式：优先 vista，失败回退 clam / default。"""
-from oseasy_toolkit.app.gui.style.theme import NAMED_FONTS, setup
+"""GUI 主题/样式：自绘 ttk 主题（oseasy）与系统原生主题切换。"""
+from oseasy_toolkit.app.gui.style.theme import (CUSTOM_THEME, MODE_CUSTOM,
+                                               MODE_LABELS, MODE_NATIVE,
+                                               NAMED_FONTS, apply,
+                                               current_mode, display_name,
+                                               mode_from_label, mode_label,
+                                               native_theme, normalize_mode,
+                                               setup)
 
-__all__ = ["setup", "NAMED_FONTS"]
+__all__ = ["setup", "NAMED_FONTS", "CUSTOM_THEME", "MODE_CUSTOM",
+           "MODE_NATIVE", "MODE_LABELS", "apply", "normalize_mode",
+           "mode_label", "mode_from_label", "current_mode", "native_theme",
+           "display_name"]
