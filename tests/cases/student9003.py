@@ -210,6 +210,8 @@ def test_student_9003_client():
 
     icons_code = _read("oseasy_toolkit", "app", "gui", "theme", "icons.py")
     assert "ICON_CROPS" in icons_code and "element/func_list.png" in icons_code
+    assert "ICON_TINTS" in icons_code and "ICON_OUTLINES" in icons_code
+    assert "student_sign_in" in icons_code
     keys = ("student_message", "student_hand_up", "student_submit",
             "student_screen_record", "student_whiteboard",
             "student_internet", "student_receive_homework",

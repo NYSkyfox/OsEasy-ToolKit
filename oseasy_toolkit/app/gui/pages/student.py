@@ -346,7 +346,7 @@ class StudentTab(tk.Frame):
         for idx, (icon, glyph, text, cmd, color) in enumerate(items):
             tile = IconTile(grid, icon=icon, text=text, command=cmd,
                             color=color, bg=PAL.CARD, family=f,
-                            button_width=8, glyph=glyph)
+                            button_width=None, glyph=glyph, bare_icon=True)
             tile.grid(row=idx // 2, column=idx % 2, sticky="nsew",
                       padx=3, pady=2)
             self.tiles[text] = tile

@@ -29,7 +29,7 @@ class IconTile(tk.Frame):
                  color=PAL.PRIMARY,
                  disabled_color=PAL.TILE_DISABLED,
                  bg=PAL.CARD, border=PAL.BORDER, family=None,
-                 button_width=10, glyph=None):
+                 button_width=10, glyph=None, bare_icon=False):
         tk.Frame.__init__(self, parent, bg=bg, highlightbackground=border,
                           highlightthickness=1, bd=0)
         self.enabled = command is not None
@@ -39,8 +39,12 @@ class IconTile(tk.Frame):
         self.border = border
         if not self.enabled:
             self.configure(bg="#f7fafd", highlightbackground="#e0e8f3")
-        badge_bg = color if self.enabled else disabled_color
         self.photo = load_icon(icon, self) if icon else None
+        if bare_icon and self.photo is not None:
+            # 原始皮肤图标自带颜色：直接展示，不再叠彩色方块底
+            badge_bg = bg if self.enabled else "#f7fafd"
+        else:
+            badge_bg = color if self.enabled else disabled_color
         self.badge = tk.Frame(self, width=30, height=30, bg=badge_bg, bd=0,
                               highlightthickness=0)
         self.badge.pack_propagate(False)

@@ -1,4 +1,4 @@
-# 伪学生端功能对照与实现（1.49.7）
+# 伪学生端功能对照与实现（1.49.8）
 
 > 依据：`skin/StudentMainDlg.xml`、`StudentWnd*.xml`、`Stu*.xml`、`docs/reports/student/01_FULL_REVERSE.md`（StudentLogic 导出表与 0x76160 分派）、`docs/reports/chat/01_TEACHER_STUDENT_MESSAGE.md`、`docs/reports/teacher/04_CLASSROOM_FEATURES.md`、现场双点抓包 9003 帧。
 
@@ -31,7 +31,7 @@
 
 与伪教师端同一套自绘主题：顶部深蓝 `HeaderBar`，左列连接/身份/高级设置，中列 12 个功能按钮 + 消息提示，右上策略（命令计数/最近策略预览），右下自绘日志卡片（保存/清空）。
 
-功能列图标与伪教师端功能区同机制：`theme/icons.py` 从 OsEasy 安装目录 `skin/` 读取，缺失时回退汉字字牌。9 个功能图标取自官方 `StudentMainDlg.xml` 使用的 `element/func_list.png` 雪碧图（`ICON_CROPS` 按 48×48 单元裁剪）：
+功能列图标与伪教师端功能区同机制：`theme/icons.py` 从 OsEasy 安装目录 `skin/` 读取，原始皮肤图标自带颜色，`IconTile(..., bare_icon=True)` 直接展示而不叠加彩色方块底；签到应答 `dzdm.png` 原图是白色实心方块 + 镂空手势，加载时用纯标准库 PNG 解码提取可见轮廓并重新着色为绿色线条（`ICON_TINTS` + `ICON_OUTLINES`，不改安装目录原文件）；缺失时才回退彩色汉字字牌。功能按钮文字自适应宽度，不截断 6 字按钮文案。9 个功能图标取自官方 `StudentMainDlg.xml` 使用的 `element/func_list.png` 雪碧图（`ICON_CROPS` 按 48×48 单元裁剪）：
 
 | 功能 | 雪碧图坐标 (x1,y1,x2,y2) | 官方控件名 |
 | --- | --- | --- |

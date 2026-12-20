@@ -45,6 +45,7 @@ def run(app):
     from oseasy_toolkit.app.gui.theme.table import DataTable
     from oseasy_toolkit.app.gui.theme.icons import load_icon
     from oseasy_toolkit.app.gui.theme.tiles import IconTile
+    from oseasy_toolkit.app.gui.theme import palette as PAL
     from oseasy_toolkit.core import ospaths
     from gui._util import SAMPLE
     import tkinter as tk
@@ -68,15 +69,30 @@ def run(app):
     assert load_icon("student_message", app) is not None
     assert load_icon("student_ranking", app) is not None
     for name in ("收发消息", "电子白板", "奖励排行榜", "屏幕录制",
-                 "设置", "关于"):
+                 "设置", "关于", "签到应答"):
         assert stu.tiles[name].photo is not None, name
-    # 读不到图标时回退汉字字牌
+    # 原始彩色图标直接展示，不叠彩色方块底（含白色线条重着色的签到应答）
+    for name in ("收发消息", "电子白板", "奖励排行榜", "屏幕录制",
+                 "设置", "关于", "签到应答"):
+        tile = stu.tiles[name]
+        assert str(tile.badge.cget("bg")) == PAL.CARD, name
+        assert str(tile.badge_content.cget("bg")) == PAL.CARD, name
+    # 签到应答 dzdm.png 原图是白色线条：加载时重新着色为绿色
+    sign_photo = stu.tiles["签到应答"].photo
+    colors = {sign_photo.get(x, y) for y in range(sign_photo.height())
+              for x in range(sign_photo.width())}
+    assert (30, 142, 70) in colors, sorted(colors)[:8]
+    # 长文字按钮不固定宽度，避免 6 个汉字左右被截断
+    for name in ("打开接收作业", "打开接收目录"):
+        assert int(stu.tiles[name].button.cget("width")) == 0, name
+    # 读不到图标时仍回退彩色汉字字牌
     holder = tk.Frame(app)
     try:
         fallback = IconTile(holder, icon="not_a_skin_icon", text="测试",
-                            command=lambda: None, glyph="回")
+                            command=lambda: None, glyph="回", bare_icon=True)
         assert fallback.photo is None
         assert fallback.badge_content.cget("text") == "回"
+        assert str(fallback.badge.cget("bg")) == PAL.PRIMARY
     finally:
         holder.destroy()
     # 静态门禁：数据表格与日志都在右侧列（列 2），日志在策略下方
