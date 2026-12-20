@@ -110,6 +110,44 @@ def decode_command_json(payload):
         raise ValueError("JSON 解析失败: %s" % exc)
 
 
+def _decode_event_text(payload):
+    """解码事件载荷：有 NUL 字节按 UTF-16LE，否则先按 UTF-8。"""
+    raw = bytes(payload or b"")
+    if not raw:
+        return ""
+    head = raw[:min(24, len(raw))]
+    encodings = (("utf-16-le", "utf-8") if (b"\x00" in head or raw[:2] == b"\xff\xfe")
+                 else ("utf-8", "utf-16-le"))
+    for enc in encodings:
+        try:
+            text = raw.decode(enc).lstrip("\ufeff").rstrip("\x00")
+        except (UnicodeDecodeError, ValueError):
+            continue
+        if text.strip():
+            return text
+    return raw.decode("utf-8", "replace")
+
+
+def _event_json(text):
+    """尽力把事件文本解析成 JSON 对象；失败返回 None。"""
+    if not text:
+        return None
+    raw = text.strip()
+    try:
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else None
+    except ValueError:
+        pass
+    left, right = raw.find("{"), raw.rfind("}")
+    if 0 <= left < right:
+        try:
+            data = json.loads(raw[left:right + 1])
+            return data if isinstance(data, dict) else None
+        except ValueError:
+            return None
+    return None
+
+
 def run_remote_command(para, timeout=30.0):
     """按真实学生端行为执行 cmd 0x0D 的 Para。"""
     t0 = time.time()
@@ -137,14 +175,24 @@ def run_remote_command(para, timeout=30.0):
 
 class StudentClient(object):
     def __init__(self, opts, on_log=None, on_frame=None, on_state=None,
-                 on_message=None):
+                 on_message=None, on_profile=None, on_event=None):
         self.opts = opts
         self.on_log = on_log or (lambda text, tag="info": None)
         self.on_frame = on_frame or (lambda *a, **k: None)
         self.on_state = on_state or (lambda **k: None)
         #: 收到教师文本消息（cmd 0x10 / 0x0A）：on_message(cmd, text)
         self.on_message = on_message or (lambda *a, **k: None)
+        #: 教师 0x74 学生信息/红花：on_profile(profile_dict)
+        self.on_profile = on_profile or (lambda *a, **k: None)
+        #: 其它教师事件：on_event(kind, data)（白板/排行/答题/录制/黑屏等）
+        self.on_event = on_event or (lambda *a, **k: None)
         self.messages = []
+        self.profile = {}
+        self.ranking = ""
+        self.notices = []
+        self.pending_submit = ""
+        self.hand_up_count = 0
+        self.signed_in = False
         self.sock = None
         self.stop_evt = threading.Event()
         self.seen = {}
@@ -306,11 +354,7 @@ class StudentClient(object):
             if f1 == 0:
                 self._reconnect_delay_s = 3.0
         elif cmd == 0x0B:                   # 教师请求名单 -> 旧抓包固定应答
-            data = P.utf16("$1234$1244$$$AUTO$")
-            try:
-                self.send(0x0B, 0, 0, len(data), data)
-            except OSError:
-                pass
+            self.respond_sign_in()
         elif cmd == 0x59:                   # 教师请求缩略图 -> cmd 0x2B（f1=边长）
             if f1 <= 0:
                 self.on_log("收到缩略图请求但 f1<=0，忽略", "warn")
@@ -382,12 +426,94 @@ class StudentClient(object):
                         break
             except Exception as exc:
                 self.on_log("0x0D parse/exec failed: %s" % exc, "err")
+        elif cmd == 0x74:                   # 学生信息 / 奖励红花 JSON
+            text = _decode_event_text(payload)
+            data = _event_json(text)
+            if isinstance(data, dict):
+                self.profile.update(data)
+            self.profile.setdefault("text", text)
+            self.on_profile(dict(self.profile))
+            self.on_event("flower", text)
+            self.on_log("收到学生信息/红花(0x74): %s" % text[:200], "info")
+        elif cmd == 0x73:                   # 发布排行榜
+            text = _decode_event_text(payload)
+            self.ranking = text
+            self.on_event("ranking", text)
+            self.on_log("收到奖励排行榜(0x73)", "info")
+        elif cmd == 0x71:                   # 电子白板开/关
+            self.on_event("whiteboard", {"open": bool(f1), "f1": f1,
+                                         "text": _decode_event_text(payload)})
+            self.on_log("电子白板：%s" % ("打开" if f1 else "关闭"), "info")
+        elif cmd == 0x52:                   # 电子答题
+            text = _decode_event_text(payload)
+            self.on_event("answer", text)
+            self.on_log("收到电子答题(0x52): %s" % text[:200], "info")
+        elif cmd == 0x51:                   # 音乐播放
+            text = _decode_event_text(payload)
+            self.on_event("music", text)
+            self.on_log("音乐播放(0x51): %s" % text[:120], "info")
+        elif cmd == 0x6E:                   # 屏幕录制开始
+            self.on_event("record_start", _decode_event_text(payload))
+        elif cmd == 0x75:                   # 屏幕录制停止
+            self.on_event("record_stop", _decode_event_text(payload))
+        elif cmd == 0x0C:                   # 黑屏肃静
+            text = _decode_event_text(payload)
+            self.on_event("black_screen", text)
+            self.on_log("收到黑屏肃静(0x0C): %s" % text[:120], "warn")
+        elif cmd == 0x70:                   # 键盘锁
+            self.on_event("keyboard_lock", f1)
+        elif cmd in (0x61, 0x67):           # 接受提交请求 / 自动提交
+            self.on_event("submit_accept" if cmd == 0x61 else "submit_auto",
+                          _decode_event_text(payload))
+        elif cmd == 0x68:
+            self.on_event("exam_notice", _decode_event_text(payload))
 
     # ---- 屏幕源 ----------------------------------------------------------
     def send_text(self, text):
         """回发文本消息给教师端：官方学生端用 cmd 0x10，f3=载荷长度。"""
         data = P.text_message_payload(text)
         return self.send(0x10, 0, 0, len(data), data)
+
+    # ---- 学生主动功能（导出函数对应） ----------------------------------
+    def send_message(self, text):
+        return self.send_text(text)
+
+    def send_hand_up(self):
+        """电子举手：StudentLogic!RequestHandUp → cmd 0x11，空载荷。"""
+        wire = self.send(0x11, 0, 0, 0, b"")
+        self.hand_up_count += 1
+        self.on_log("已向教师端举手(0x11)", "done")
+        return wire
+
+    def respond_sign_in(self, info=None):
+        """签到/点名应答：StudentLogic!RespondSignIn → cmd 0x0B。"""
+        data = P.utf16(info or "$1234$1244$$$AUTO$")
+        try:
+            wire = self.send(0x0B, 0, 0, len(data), data)
+            self.signed_in = True
+            self.on_log("已发送签到应答(0x0B)", "done")
+            self.on_event("signin", True)
+            return wire
+        except OSError:
+            return b""
+
+    def request_submit_file(self, path=""):
+        """提交作业请求：StudentLogic!RequestSubmitFile → cmd 0x60。
+
+        抓包未包含该命令；按导出函数语义发送 0x60，并把选中的本地路径以
+        UTF-16LE 附带在载荷中，方便对端记录/回显（无路径时为空载荷）。
+        """
+        self.pending_submit = str(path or "")
+        data = P.utf16(self.pending_submit) if self.pending_submit else b""
+        wire = self.send(0x60, 0, 0, len(data), data)
+        self.on_log("已发送提交作业请求(0x60)：%s" % (self.pending_submit or "（未附路径）"),
+                    "done")
+        return wire
+
+    def send_file_bytes(self, payload):
+        """发送文件数据（StudentLogic!SendFile → cmd 0x2f）。"""
+        data = bytes(payload or b"")
+        return self.send(0x2F, 0, 0, len(data), data)
 
     def screen_jpeg(self, size=None):
         if self.opts.jpeg_path and os.path.isfile(self.opts.jpeg_path):
@@ -428,10 +554,11 @@ def _decode_name(raw):
 
 
 class FileReceiver(object):
-    def __init__(self, port=9100, out_dir="received", on_log=None):
+    def __init__(self, port=9100, out_dir="received", on_log=None, on_done=None):
         self.port = int(port)
         self.out_dir = out_dir
         self.on_log = on_log or (lambda text, tag="info": None)
+        self.on_done = on_done or (lambda *a, **k: None)
         self.stop_evt = threading.Event()
         self._srv = None
         self.files = []
@@ -549,6 +676,10 @@ class FileReceiver(object):
                                         % (expect, written), "err")
                         else:
                             self.on_log("文件接收完成（%d B）" % written, "done")
+                            try:
+                                self.on_done(path)
+                            except Exception:      # noqa: BLE001 - 回调失败不毁接收
+                                pass
                     elif not sent_done:
                         sent_done = send_word(2)
         if fh:
@@ -557,3 +688,109 @@ class FileReceiver(object):
             conn.close()
         except OSError:
             pass
+
+
+class FileControlClient(object):
+    """8555 文件控制客户端：连教师 8555 发 ready/ack，收 file-offer(3)，
+    文件收完后回 response(5)（抓包：首 u32=3）。"""
+
+    def __init__(self, host, port=8555, on_offer=None, on_log=None):
+        self.host = str(host)
+        self.port = int(port)
+        self.on_offer = on_offer or (lambda *a, **k: None)
+        self.on_log = on_log or (lambda text, tag="info": None)
+        self.stop_evt = threading.Event()
+        self.sock = None
+        self.offers = []
+        self._thread = None
+        self._warned = False
+
+    def start(self):
+        self._thread = threading.Thread(target=self._loop, name="ft-8555-cli",
+                                        daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self.stop_evt.set()
+        sock, self.sock = self.sock, None
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+    @staticmethod
+    def _offer_name(payload):
+        try:
+            text = payload.decode("utf-16-le", "ignore").split("\x00")[0].strip()
+            if text:
+                return os.path.basename(text.replace("\\", "/"))
+        except Exception:              # noqa: BLE001
+            pass
+        return ""
+
+    def _loop(self):
+        from oseasy_toolkit.features.proto9003 import filetransfer as FT
+        while not self.stop_evt.is_set():
+            try:
+                sock = socket.create_connection((self.host, self.port), timeout=3.0)
+            except OSError as exc:
+                if not self._warned:
+                    self._warned = True
+                    self.on_log("文件控制端 %s:%d 暂不可连：%s" % (
+                        self.host, self.port, exc), "warn")
+                if self.stop_evt.wait(1.5):
+                    break
+                continue
+            self._warned = False
+            self.sock = sock
+            sock.settimeout(0.5)
+            try:
+                sock.sendall(P.tlv_record(FT.TYPE_READY, b""))
+                sock.sendall(P.tlv_record(FT.TYPE_ACK, b""))
+                self.on_log("文件控制已连接 %s:%d（8555 ready/ack）" % (
+                    self.host, self.port), "info")
+                buf = b""
+                while not self.stop_evt.is_set():
+                    try:
+                        chunk = sock.recv(65536)
+                    except socket.timeout:
+                        continue
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    buf += chunk
+                    recs, buf = FT.parse_records(buf)
+                    for rtype, payload in recs:
+                        if rtype == FT.TYPE_FILE_OFFER_CTRL:
+                            name = self._offer_name(payload)
+                            self.offers.append({"name": name,
+                                                "len": len(payload)})
+                            self.on_offer(name, payload)
+                            self.on_log("收到教师文件清单：%s" % (name or "未知文件"),
+                                        "info")
+            except OSError:
+                pass
+            finally:
+                self.sock = None
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+            if self.stop_evt.wait(1.0):
+                break
+
+    def send_response(self, status=3, total=1320):
+        """回执 response(type=5)：抓包总长 1320B，首 u32=3（成功）。"""
+        sock = self.sock
+        if sock is None:
+            return False
+        size = max(4, int(total) - 8)
+        payload = struct.pack("<I", int(status)) + b"\x00" * (size - 4)
+        try:
+            sock.sendall(P.tlv_record(5, payload))
+            return True
+        except OSError:
+            return False

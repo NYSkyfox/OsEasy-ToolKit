@@ -97,6 +97,7 @@
 |---|---|
 | `01_FULL_REVERSE.md` | Student.exe 主逆向报告（12,090 函数全量 + StudentLogic.dll 20,562 函数） |
 | `02_PASSWORD_CHAIN.md` | **学生端退出密码链路专题**：托盘 `quit` → `CSafeQuitDlg`（`StuSafePassWord.xml`）→ `FUN_004b5460` 校验 → 错误弹 `Tip`/`WrongPassword`、正确 `Close(1)` → `FUN_00493280` → `TerminateProcess`；存储 `core.conf` `/Password/`（Crypto++ `DefaultEncryptorWithMAC`，825 字符硬编码密钥 0x576b48）与 `/MD5/` 签名，**实测明文 `OSeasy`**；含 patchtool 对应点核对与残余未知 |
+| `03_FAKE_STUDENT_GUI_FEATURES.md` | **伪学生端功能对照与实现**：官方 StudentMainDlg 按钮 → 9003 命令（0x10/0x11/0x60/0x2F/0x0B/0x71/0x73/0x74 等）+ 8555/9100 文件接收 + 自绘主题布局与未验证项 |
 | `35_FUNCTION_CATALOG.md` | Student.exe 全部函数逐条目录 |
 | `36_STUDENTLOGIC_CATALOG.md` | StudentLogic.dll 全部函数逐条目录 |
 

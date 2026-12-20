@@ -76,6 +76,39 @@ def test_filetransfer_roundtrip():
             assert os.path.isfile(os.path.join(tmp, "direct", "作业样例.txt"))
         finally:
             rx2.stop()
+        # 8555 学生控制客户端：ready/ack → 收 file-offer(3) → 回 response(5)
+        srv2 = FT.FileTransferServer(port=18556)
+        srv2.start()
+        offers = []
+        cli2 = S.FileControlClient(
+            "127.0.0.1", port=18556,
+            on_offer=lambda name, _payload: offers.append(name))
+        cli2.start()
+        try:
+            assert srv2.wait_for_client("127.0.0.1", 2.0)
+            assert srv2.send_offer("127.0.0.1", src, remote_dir=r"C:\Temp")
+            deadline = time.time() + 2
+            while time.time() < deadline and not offers:
+                time.sleep(0.02)
+            assert offers and offers[0] == "作业样例.txt", offers
+            deadline = time.time() + 2
+            sent = False
+            while time.time() < deadline and not sent:
+                sent = cli2.send_response(3)
+                time.sleep(0.02)
+            assert sent, "8555 response 未发出"
+            deadline = time.time() + 2
+            resp = []
+            while time.time() < deadline:
+                resp = [rec for rec in srv2.records if rec[1] == FT.TYPE_RESPONSE]
+                if resp:
+                    break
+                time.sleep(0.02)
+            assert resp and FT.response_status(resp[0][2]) == 3, resp
+            assert len(resp[0][2]) == 1312, len(resp[0][2])
+        finally:
+            cli2.stop()
+            srv2.stop()
     finally:
         if ctrl is not None:
             ctrl.close()

@@ -24,7 +24,7 @@ from oseasy_toolkit.app.gui.app import ToolKitApp  # noqa: E402
 from gui import (advanced, agent_connect, agent_files, agent_remote, arp,  # noqa: E402
                  basics, chat, teacher_dialogs, classroom,
                  capture, dpi, home, menu, mount, other, startup, tooltips, unlock,
-                 voi, theme)
+                 voi, theme, student_features)
 from gui._util import SAMPLE, pump, pump_until  # noqa: E402,F401
 
 #: 场景执行顺序 = 拆分前 main() 里的先后（勿调换，理由见模块说明）
@@ -49,6 +49,7 @@ SCENES = (
     mount.run,           # 挂载
     voi.run,             # VOI 还原（四子页 + 写入/回滚 + 补丁）
     theme.run,           # 自绘/原生界面主题切换
+    student_features.run, # 伪学生端：功能按钮/弹窗/协议交互
 )
 
 

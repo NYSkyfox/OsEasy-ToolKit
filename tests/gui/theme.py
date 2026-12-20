@@ -79,7 +79,7 @@ def run(app):
 
     # ---- 统一日志区：独立 LogArea，页面日志均带保存/清空按钮 ----
     from oseasy_toolkit.app.gui.common.log_area import LogArea
-    areas = [app.home.logbox, app.student.log, app.unlock.log, app.other.log,
+    areas = [app.home.logbox, app.unlock.log, app.other.log,
              app.advanced.log, app.capture.log, app.arp.log_frame,
              app.voi.log_area, app.oseasy_config.log, app.mount.logbox,
              app.patch.log_area, app.patch.memory.log_area,
@@ -89,6 +89,11 @@ def run(app):
         assert isinstance(area, LogArea), type(area)
         assert area.btn_save.cget("text") == "保存", area.btn_save.cget("text")
         assert area.btn_clear.cget("text") == "清空", area.btn_clear.cget("text")
+    # 伪学生端与伪教师端一致：使用独立自绘日志卡片，同样带保存/清空
+    from oseasy_toolkit.app.gui.theme.panels import ThemedLog
+    assert isinstance(app.student.log, ThemedLog)
+    assert app.student.log_save.cget("text") == "保存"
+    assert app.student.log_clear.cget("text") == "清空"
     # 日志区自带的保存/清空确实作用在同一块面板上
     box = app.advanced.log
     box.clear()

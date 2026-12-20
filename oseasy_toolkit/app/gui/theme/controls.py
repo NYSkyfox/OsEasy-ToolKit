@@ -154,6 +154,10 @@ class ThemeButton(tk.Label):
             return self._state
         return tk.Label.cget(self, key)
 
+    def state(self):
+        """兼容 ttk.Widget.state()：返回状态元组。"""
+        return (str(self._state),)
+
 
 # ====================================================================== 输入框
 class ThemeEntry(tk.Entry):
@@ -182,6 +186,12 @@ class ThemeEntry(tk.Entry):
                           bg=bg, fg=fg, **kw)
         if hint_key:
             self.hint_key = hint_key
+
+    def state(self):
+        try:
+            return (str(self.cget("state")),)
+        except tk.TclError:
+            return ("normal",)
 
 
 # ====================================================================== 数值框
@@ -297,6 +307,9 @@ class ThemeSpinbox(tk.Frame):
         if key == "increment":
             return self._increment
         return tk.Frame.cget(self, key)
+
+    def state(self):
+        return (str(self._state),)
 
 
 # ====================================================================== 下拉框
@@ -456,6 +469,9 @@ class ThemeSelect(tk.Frame):
         if key == "textvariable":
             return str(self.variable)
         return tk.Frame.cget(self, key)
+
+    def state(self):
+        return (str(self._state),)
 
 
 # ====================================================================== 复选框

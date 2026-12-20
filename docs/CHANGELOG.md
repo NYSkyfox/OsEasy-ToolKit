@@ -10,6 +10,22 @@
 
 ## [未发布]
 
+## [1.49.6] - 2026-12-20
+
+### 新增
+- 伪学生端页面改版为伪教师端同款自绘主题：深蓝 `HeaderBar` + 三栏布局；中列为 12 个学生端功能按钮（icon tile）+ 消息提示，右上为策略（0x1F4 策略帧/命令统计/最近策略预览），右下为自绘日志卡片（保存/清空），左侧为连接教师机、本机身份（含学号/姓名/签到/红花）与默认收起的高级设置。
+- 新增学生端自绘弹窗 `app/gui/dialog/student_dialogs.py`：收发消息（StuSendMsgWnd 风格，Enter/Ctrl+Enter）、电子白板画布、奖励排行榜、提交作业、屏幕录制（本地 JPEG 序列）、学生端设置、关于。
+- 协议层新增：`StudentClient.send_hand_up()`（0x11）、`request_submit_file()`（0x60）、`respond_sign_in()`（0x0B）、`send_file_bytes()`（0x2F）、0x74 学生信息/红花与 0x73/0x71/0x52/0x51/0x6E/0x75/0x0C/0x70/0x61/0x67/0x68 事件回调；新增 `FileControlClient`（8555 ready/ack/file-offer/response），`FileReceiver` 增加完成回调；连接后自动启动 9100 接收端与 8555 控制客户端。
+
+### 变更
+- 「打开接收作业」打开最近收到的文件（无记录时取接收目录最新文件）；「打开接收目录」打开 9100 目录；断线/退出同时回收 8555/9100 客户端。
+- 补充学生后端协议测试（0x11/0x10/0x60/0x0B + 0x74/0x73/0x71 事件、8555 文件控制回环）与 GUI 场景 `tests/gui/student_features.py`；更新 README 第 5.3 节、悬停说明与截图脚本，重拍全部 57 张截图。
+- 新增 `docs/reports/student/03_FAKE_STUDENT_GUI_FEATURES.md` 功能对照报告并登记到报告索引。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 303/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（57 张）、win_check OK、打包 1.49.6。
+- 未验证：Windows 真机官方学生端/教师端对 0x11、0x60、0x2F 的完整交互（现场抓包只含学生上行 0x06/0x0D/0x10/0x2B/0x58，其余按 StudentLogic 导出与教师端 MainLogic 分支实现；0x60 附带路径与 0x2F 文件内容为兼容性扩展）；屏幕录制为本地 JPEG 序列而非视频编码。
+
 ## [1.49.5] - 2026-12-20
 
 ### 新增

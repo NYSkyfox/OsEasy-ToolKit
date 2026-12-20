@@ -133,6 +133,76 @@ def test_student_9003_client():
     assert data[0x283A8:0x283A8 + len(P.utf16(path))] == P.utf16(path)
     assert cli.thumb_count == 2, cli.thumb_count
 
+    # ---- 学生主动功能 + 教师事件回调（举手/消息/提交/签到 + 0x74/73/71）----
+    import json
+    srv2 = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv2.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv2.bind(("127.0.0.1", 0))
+    srv2.listen(2)
+    port2 = srv2.getsockname()[1]
+    got = {"active": []}
+
+    def teacher2():
+        try:
+            conn, _peer = srv2.accept()
+            try:
+                conn.sendall(P.build_frame(0x5C, 0, 0, 0))
+                _recv_frames(conn, lambda fs: any(f[0] == 6 for f in fs))
+                msg = P.utf16("你好")
+                conn.sendall(P.build_frame(0x10, 0, 0, len(msg), msg))
+                prof = json.dumps({"name": "小明", "curflowernum": 3,
+                                   "totalflowernum": 9}).encode("utf-8")
+                conn.sendall(P.build_frame(0x74, 0, 0, len(prof), prof))
+                rank = P.utf16("1 小明 3")
+                conn.sendall(P.build_frame(0x73, 0, 0, len(rank), rank))
+                conn.sendall(P.build_frame(0x71, 1, 0, 0))
+                got["active"] = _recv_frames(
+                    conn, lambda fs: {0x11, 0x10, 0x60, 0x0B} <= {f[0] for f in fs},
+                    6.0)
+            finally:
+                conn.close()
+        finally:
+            srv2.close()
+
+    events, profiles, messages = [], [], []
+    th2 = threading.Thread(target=teacher2, daemon=True)
+    th2.start()
+    cli2 = S.StudentClient(S.StudentOptions(
+        server="127.0.0.1:%d" % port2, ip="10.0.0.10", user="student",
+        pc="LAB-PC010", mac="02:00:00:00:00:10", seat=10, heartbeat=0,
+        reconnect_ms=0),
+        on_log=lambda *_a, **_k: None,
+        on_message=lambda cmd, text: messages.append((cmd, text)),
+        on_profile=lambda p: profiles.append(dict(p)),
+        on_event=lambda kind, data=None: events.append((kind, data)))
+    cli2.start()
+    try:
+        deadline = time.time() + 5.0
+        while time.time() < deadline and not profiles:
+            time.sleep(0.05)
+        cli2.send_hand_up()
+        cli2.send_message("hi")
+        cli2.request_submit_file(r"C:\hw\a.txt")
+        cli2.respond_sign_in()
+        th2.join(6.0)
+        assert not th2.is_alive(), "fake teacher(2) did not finish"
+    finally:
+        cli2.stop()
+    assert any(cmd == 0x10 and text == "你好" for cmd, text in messages), messages
+    assert profiles and profiles[0].get("name") == "小明" \
+        and profiles[0].get("curflowernum") == 3, profiles
+    kinds = [k for k, _d in events]
+    assert "flower" in kinds and "ranking" in kinds and "whiteboard" in kinds, kinds
+    assert any(k == "whiteboard" and d.get("open") for k, d in events), events
+    active = got.get("active") or []
+    by_cmd = {f[0]: f for f in active}
+    assert set(by_cmd) >= {0x11, 0x10, 0x60, 0x0B}, [hex(c) for c in by_cmd]
+    assert by_cmd[0x11][3] == 0 and by_cmd[0x11][4] == b"", by_cmd[0x11]
+    assert by_cmd[0x10][4] == P.utf16("hi"), by_cmd[0x10]
+    assert by_cmd[0x60][4] == P.utf16(r"C:\hw\a.txt"), by_cmd[0x60]
+    assert by_cmd[0x0B][4] == P.utf16("$1234$1244$$$AUTO$"), by_cmd[0x0B]
+    assert cli2.hand_up_count == 1 and cli2.signed_in is True
+
 
 def test_student_9003_reconnect():
     from oseasy_toolkit.core import protocol as P

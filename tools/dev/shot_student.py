@@ -49,6 +49,27 @@ try:
     app.student.v_rxdir.set(r"C:\Users\student\Desktop\received")   # 别把构建机的绝对路径带进截图
     app.nb.select(app.student)
     app.student.refresh_auto()
+    # 截图展示一组代表性状态（不建立真实连接）
+    stu = app.student
+    stu._handle_profile({"name": "王小明", "curflowernum": 3, "totalflowernum": 8})
+    stu._mark_signed()
+    stu._set_state(True, "10.13.0.57")
+    stu.btn_connect.config(state="disabled")
+    stu.btn_disconnect.config(state="normal")
+    stu.seen.set("策略 3 帧 / 命令执行 1 次 / 缩略图 8 次")
+    for _cmd, _name, _count in ((0x5C, "身份请求", 1), (0x59, "缩略图请求", 8),
+                                (0x1F4, "策略下发", 3), (0x10, "文本消息", 1)):
+        stu.tree.insert("", "end", values=("0x%x" % _cmd, _name, _count))
+    stu.policy_text.configure(state="normal")
+    stu.policy_text.delete("1.0", "end")
+    stu.policy_text.insert("1.0", "最近策略（259 B）：\n{\"net_limit\": 0, "
+                           "\"usb\": 0, \"app_limit\": 0, \"site_limit\": 0}")
+    stu.policy_text.configure(state="disabled")
+    stu._on_message(0x10, "请同学们打开课本第 12 页。")
+    stu._append_hint("[09:30:05] 教师打开了电子白板")
+    stu.log.log("已连接 10.13.0.57", "done")
+    stu.log.log("identity frame sent", "info")
+    stu.log.log("文件控制已连接 10.13.0.57:8555（8555 ready/ack）", "info")
     app.globalbar.sync_info()
     pump(app, 0.5)
     grab(OUT)
