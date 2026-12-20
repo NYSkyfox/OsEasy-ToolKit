@@ -192,16 +192,18 @@ def _set_option_defaults(root, colors):
 
 
 def _install_tab_underline(style):
-    """选中页签下方画 3px 橙色横条（与伪教师端 ThemeTabs 一致），而不是方块背景。"""
+    """在页签底部预留 3px 空白元素；实际下划线由 tab_anim 动画层绘制。
+
+    ttk 自身只能画静态选中条，做不到「切换时滑动 / 悬停伸缩 / 未选中灰条」；
+    这里保留 Oseasy.TabAccent 元素占位（保证页签高度与底边对齐），图片用透明图，
+    动画条由覆盖在 Notebook 上的兄弟 Frame 绘制。
+    """
     if getattr(style, "_oseasy_tab_accent", False):
         return
     try:
         root = style.master
-        accent = tk.PhotoImage(master=root, width=1, height=3)
-        accent.put(PAL.ACCENT, to=(0, 0, 1, 3))
         blank = tk.PhotoImage(master=root, width=1, height=3)
-        style.element_create("Oseasy.TabAccent", "image", accent,
-                             ("!selected", blank), sticky="we")
+        style.element_create("Oseasy.TabAccent", "image", blank, sticky="we")
         style.layout("TNotebook.Tab", [
             ("Notebook.tab", {"sticky": "nswe", "children": [
                 ("Notebook.padding", {"side": "top", "sticky": "nswe",
@@ -212,7 +214,7 @@ def _install_tab_underline(style):
                                             "sticky": ""})]})]}),
                 ("Oseasy.TabAccent", {"side": "bottom", "sticky": "we"})]})])
         style._oseasy_tab_accent = True
-        style._oseasy_images = (accent, blank)
+        style._oseasy_images = (blank,)
     except tk.TclError:
         pass
 
@@ -685,6 +687,33 @@ def install_accent_labelframes():
     _install_accent_labelframes()
 
 
+_ORIG_NOTEBOOK = ttk.Notebook
+_NOTEBOOK_PATCHED = False
+
+
+class _AnimatedNotebook(_ORIG_NOTEBOOK):
+    """ttk.Notebook 包装：自动挂载 Office 风格页签下划线动画。"""
+
+    def __init__(self, master=None, **kw):
+        _ORIG_NOTEBOOK.__init__(self, master, **kw)
+        self._tab_underline = None
+        try:
+            from oseasy_toolkit.app.gui.theme.tab_anim import attach_notebook
+            self._tab_underline = attach_notebook(self)
+        except Exception:                # noqa: BLE001 - 动画失败不影响页面
+            self._tab_underline = None
+
+
+def _install_animated_notebooks():
+    """让后续创建的 ttk.Notebook 都带上页签下划线动画。"""
+    global _NOTEBOOK_PATCHED
+    if _NOTEBOOK_PATCHED:
+        return
+    if ttk.Notebook is _ORIG_NOTEBOOK:
+        ttk.Notebook = _AnimatedNotebook
+    _NOTEBOOK_PATCHED = True
+
+
 def setup(root, mode=MODE_CUSTOM):
     """初始化主题引擎，创建 oseasy 主题并应用 mode；返回 (显示名, Style)。"""
     style = ttk.Style(root)
@@ -697,6 +726,7 @@ def setup(root, mode=MODE_CUSTOM):
     root._theme_state = state
     _ensure_custom(root, style, family)
     _install_accent_labelframes()
+    _install_animated_notebooks()
     name = apply(root, normalize_mode(mode), style=style)
     return name, style
 

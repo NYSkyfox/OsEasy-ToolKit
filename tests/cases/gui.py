@@ -582,7 +582,7 @@ def test_theme_widgets_shared():
     theme = os.path.join(root, "oseasy_toolkit", "app", "gui", "theme")
     for name in ("__init__.py", "palette.py", "header.py", "tiles.py",
                  "cards.py", "tabs.py", "controls.py", "notebook.py",
-                 "panels.py", "scroll.py", "table.py", "icons.py"):
+                 "panels.py", "scroll.py", "table.py", "icons.py", "tab_anim.py"):
         assert os.path.isfile(os.path.join(theme, name)), name
     assert not os.path.isdir(os.path.join(theme, "icons")), \
         "图标不应内置进工具箱"

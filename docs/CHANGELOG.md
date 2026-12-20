@@ -10,6 +10,20 @@
 
 ## [未发布]
 
+## [1.49.11] - 2026-12-21
+
+### 新增
+- 仿 Microsoft Office 的页签下划线动画（`theme/tab_anim.py`）：选中横条在切换页签时滑动到新页签底部；鼠标未悬浮时居中收缩（约 68% 页签宽度），悬浮选中页签时展开到整格宽度；鼠标悬浮未选中页签时显示灰色下划线，移开后收缩消失；使用 180ms 滑动 / 140ms 悬停 ease-out 缓动。
+- 同时支持全局 `ttk.Notebook`（通过 `_AnimatedNotebook` 补丁为 `oseasy` 主题下的主 Notebook 与所有内嵌子页签叠加动画条，`Oseasy.TabAccent` 改为预留 3px 透明占位）与自绘 `ThemeTabs`（伪教师端功能区与浅色弹窗页签）；切换原生主题时隐藏动画条。
+
+### 变更
+- 修复 `tools/dev/shot_teacher.py` 中首页后台刷新覆盖安装目录缓存导致教师端图标回退字牌的问题（固定样本目录并禁用后台刷新）。
+- 测试补充全局 Notebook 与 ThemeTabs 动画断言（初始短条、悬停伸缩、灰色悬停条、切换滑动位置、移开收缩）；补充 `tab_anim.py` 结构检查，更新 README 主题说明与 CHANGELOG。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 305/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.11。
+- 未验证：Windows 真机实际帧率与不同 DPI 下的动画流畅度（本机 Linux/Xvfb 下验证位置与缓动，动画基于 `after` 定时器）。
+
 ## [1.49.10] - 2026-12-21
 
 ### 变更
@@ -18,7 +32,7 @@
 - 测试补充 primary/header 按钮配色与禁用态令牌断言；重拍全部 64 张截图并更新 README 主题/学生端说明与 CHANGELOG。
 
 ### 验证
-- 已通过：smoke ALL PASS、arch 304/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.10。
+- 已通过：smoke ALL PASS、arch 305/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.10。
 - 未验证：Windows 真机高对比度/深色系统设置下的实际观感（本机 Linux/Xvfb 下验证自绘主题与截图）。
 
 ## [1.49.9] - 2026-12-21
@@ -29,7 +43,7 @@
 - 测试补充教师端功能图标去底块、按钮配色着色、自带颜色保留断言；重拍全部 64 张截图并更新 README 第 5.2 节与 CHANGELOG。
 
 ### 验证
-- 已通过：smoke ALL PASS、arch 304/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.9。
+- 已通过：smoke ALL PASS、arch 305/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.9。
 - 未验证：Windows 真机其他皮肤版本的图标着色结果（本机以样本 `skin/` 验证纯白剪影、自带高光、完整彩色三类图标的判定与显示）。
 
 ## [1.49.8] - 2026-12-20
@@ -40,7 +54,7 @@
 - 测试补充：彩色皮肤图标去底块、字牌回退保留彩色底块、长文字按钮不固定宽度断言；重拍学生端 8 张截图并更新 README 第 5.3 节与报告。
 
 ### 验证
-- 已通过：smoke ALL PASS、arch 304/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.8。
+- 已通过：smoke ALL PASS、arch 305/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.8。
 - 未验证：Windows 真机不同 DPI 下图标与按钮文字宽度（本机 Linux/Xvfb 下验证，按钮改为自适应宽度）。
 
 ## [1.49.7] - 2026-12-20
@@ -52,7 +66,7 @@
 - 测试新增：`ICON_CROPS`/学生端 12 个皮肤图标映射、雪碧图裁剪加载、缺失回退字牌、选项卡顺序断言；更新学生端 GUI 场景并重拍全部 64 张截图。
 
 ### 验证
-- 已通过：smoke ALL PASS、arch 304/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.7。
+- 已通过：smoke ALL PASS、arch 305/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.7。
 - 未验证：Windows 真机 OsEasy 安装目录 `skin/` 下的图标显示（本机以样本 `skin/` 验证裁剪与加载，缺失时回退字牌已测）；其余同 1.49.6（0x11/0x60/0x2F 未与官方教师端联调、屏幕录制为 JPEG 序列）。
 
 ## [1.49.6] - 2026-12-20

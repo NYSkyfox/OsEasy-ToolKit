@@ -124,6 +124,66 @@ def run(app):
     assert "统一日志区测试" in open(_tmp, encoding="utf-8").read()
     box.clear()
 
+    # ---- 页签下划线动画：全局 ttk.Notebook 与教师端自绘 ThemeTabs ----
+    from oseasy_toolkit.app.gui.theme.tab_anim import TtkNotebookUnderline
+    anim = app.nb._tab_underline
+    assert isinstance(anim, TtkNotebookUnderline)
+    app.nb.select(2)
+    pump(app, 0.3)
+    anim.set_hover(None)
+    pump(app, 0.3)
+    cur = anim._current
+    assert cur is not None and cur in anim._rects
+    rect = anim._rects[cur]
+    idle_w = max(4.0, rect[2] * anim.idle_scale)
+    assert abs(anim._active.width - idle_w) <= 1.5, (anim._active.width, idle_w)
+    anim.set_hover(cur)
+    pump(app, 0.3)
+    assert abs(anim._active.width - rect[2]) <= 1.5, (anim._active.width, rect[2])
+    other = 0 if cur != 0 else 1
+    anim.set_hover(other)
+    pump(app, 0.3)
+    assert anim._hoverbar.visible
+    assert abs(anim._hoverbar.width - anim._rects[other][2]) <= 1.5
+    assert str(anim._hoverbar.bar.cget("bg")) == PAL.TAB_HOVER_BAR
+    anim.set_hover(None)
+    pump(app, 0.35)
+    assert not anim._hoverbar.visible
+    new_idx = 1 if cur != 1 else 2
+    app.nb.select(new_idx)
+    pump(app, 0.35)
+    assert anim._current == anim._current_index()
+    geom = anim._abs_geom(anim._current, False)
+    assert geom is not None
+    assert abs(anim._active.x - geom[0]) <= 1.5, (anim._active.x, geom[0])
+    assert abs(anim._active.width - geom[2]) <= 1.5
+
+    tb = app.teacher.nb
+    pages = tb.pages()
+    assert tb._active_bar.visible
+    tb._set_hover_page(None)
+    pump(app, 0.3)
+    box0 = tb.entry_of(pages[0])["box"]
+    idle = max(4.0, box0.winfo_width() * tb._style["accent_scale"])
+    assert abs(tb._active_bar.width - idle) <= 1.5
+    tb.select(pages[1])
+    pump(app, 0.35)
+    geom = tb._entry_geom(tb.entry_of(pages[1]), False)
+    assert geom is not None
+    assert abs(tb._active_bar.x - geom[0]) <= 1.5
+    assert abs(tb._active_bar.width - geom[2]) <= 1.5
+    box1 = tb.entry_of(pages[1])["box"]
+    tb._set_hover_page(pages[1])
+    pump(app, 0.3)
+    assert abs(tb._active_bar.width - box1.winfo_width()) <= 1.5
+    tb._set_hover_page(pages[0])
+    pump(app, 0.3)
+    assert tb._hover_bar.visible
+    assert abs(tb._hover_bar.width - box0.winfo_width()) <= 1.5
+    tb._set_hover_page(None)
+    pump(app, 0.35)
+    assert not tb._hover_bar.visible
+
     # ---- 教师端功能区图标：去彩色方块；白图标按按钮配色，自带颜色保持原色 ----
     from oseasy_toolkit.app.gui.theme.tiles import IconTile
     app.nb.select(app.teacher)

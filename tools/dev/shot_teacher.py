@@ -107,8 +107,12 @@ def dialog_shot(app, tab, name, opener, tab_index=None):
 
 app = ToolKitApp()
 try:
+    # 首页后台刷新会把安装目录缓存写成空（Linux 无 C:\Program Files），
+    # 先禁用刷新并指定样本目录，避免教师端图标回退成汉字字牌。
+    app.home.refresh = lambda *a, **k: None
     if os.path.isdir(os.path.join(SAMPLE, "skin")):
         OSPATHS.remember_install_dir(SAMPLE, "截图样本")
+        app.home.set_install_dir(SAMPLE)
     app.nb.select(app.teacher)
     tab = app.teacher
     seed_teacher_demo(tab)
