@@ -174,11 +174,129 @@ class ThemeEntry(tk.Entry):
         kw.setdefault("selectbackground", PAL.SELECT_INPUT_BG)
         kw.setdefault("selectforeground", PAL.TEXT)
         kw.setdefault("insertbackground", fg)
+        kw.setdefault("disabledbackground", PAL.INPUT_DISABLED_BG)
+        kw.setdefault("disabledforeground", PAL.TEXT_DISABLED)
+        kw.setdefault("readonlybackground", PAL.INPUT_DISABLED_BG)
         kw.setdefault("font", (f, font_size))
         tk.Entry.__init__(self, parent, textvariable=textvariable, width=width,
                           bg=bg, fg=fg, **kw)
         if hint_key:
             self.hint_key = hint_key
+
+
+# ====================================================================== 数值框
+class ThemeSpinbox(tk.Frame):
+    """主题数值框：输入框 + 上下步进按钮（替代 ttk.Spinbox）。"""
+
+    def __init__(self, parent, textvariable=None, from_=0, to=10, increment=1,
+                 width=6, command=None, state="normal", family=None,
+                 font_size=9, hint_key=None, **kw):
+        self.variable = textvariable or tk.StringVar(master=parent)
+        self._from = from_
+        self._to = to
+        self._increment = increment
+        self._command = command
+        self._state = state
+        self._family = _resolve_family(parent, family)
+        self._bg = kw.pop("bg", PAL.INPUT_BG)
+        self._enabled = state != "disabled"
+        tk.Frame.__init__(self, parent, bg=self._bg, highlightthickness=1,
+                          highlightbackground=PAL.INPUT_BORDER, bd=0, **kw)
+        self.entry = ThemeEntry(self, textvariable=self.variable, width=width,
+                                family=family, font_size=font_size,
+                                hint_key=hint_key)
+        self.entry.configure(highlightthickness=0, bd=0)
+        self.entry.pack(side="left", fill="both", expand=True)
+        arrows = tk.Frame(self, bg=self._bg)
+        arrows.pack(side="right", fill="y")
+        af = (self._family, max(5, font_size - 4))
+        self.up = tk.Label(arrows, text="▲", bg=self._bg, fg=PAL.MUTED,
+                           padx=3, pady=0, font=af, bd=0)
+        self.up.pack(side="top", fill="x")
+        self.down = tk.Label(arrows, text="▼", bg=self._bg, fg=PAL.MUTED,
+                             padx=3, pady=0, font=af, bd=0)
+        self.down.pack(side="bottom", fill="x")
+        self._arrows = arrows
+        if hint_key:
+            self.hint_key = hint_key
+            self.entry.hint_key = hint_key
+            self.up.hint_key = hint_key
+            self.down.hint_key = hint_key
+        self.up.bind("<Button-1>", lambda _e: self._step(1))
+        self.down.bind("<Button-1>", lambda _e: self._step(-1))
+        for arrow in (self.up, self.down):
+            arrow.bind("<Enter>", lambda e: self._hover(e, True))
+            arrow.bind("<Leave>", lambda e: self._hover(e, False))
+        self._apply_state()
+
+    def _apply_state(self):
+        self._enabled = self._state != "disabled"
+        bg = self._bg if self._enabled else PAL.INPUT_DISABLED_BG
+        border = PAL.INPUT_BORDER if self._enabled else PAL.BORDER
+        self.configure(bg=bg, highlightbackground=border)
+        self._arrows.configure(bg=bg)
+        self.entry.configure(state=self._state)
+        fg = PAL.MUTED if self._enabled else PAL.TEXT_DISABLED
+        for arrow in (self.up, self.down):
+            arrow.configure(bg=bg, fg=fg,
+                            cursor=("hand2" if self._enabled else ""))
+
+    def _hover(self, event, inside):
+        if not self._enabled:
+            return
+        event.widget.configure(fg=PAL.PRIMARY if inside else PAL.MUTED)
+
+    def _step(self, direction):
+        if not self._enabled:
+            return "break"
+        raw = (self.variable.get() or "").strip()
+        try:
+            value = int(float(raw))
+        except (TypeError, ValueError):
+            value = self._from
+        value = max(self._from, min(self._to,
+                                    value + self._increment * direction))
+        self.variable.set(str(value))
+        if self._command is not None:
+            self._command()
+        return "break"
+
+    def get(self):
+        return self.variable.get()
+
+    def set(self, value):
+        self.variable.set("" if value is None else str(value))
+
+    def configure(self, cnf=None, **kw):
+        if isinstance(cnf, dict):
+            kw = dict(cnf, **kw)
+            cnf = None
+        if "state" in kw:
+            self._state = kw.pop("state")
+            self._apply_state()
+        if "textvariable" in kw:
+            var = kw.pop("textvariable")
+            if var is not None:
+                self.variable = var
+                self.entry.configure(textvariable=var)
+        if cnf is None and not kw:
+            return None
+        return tk.Frame.configure(self, cnf, **kw)
+
+    config = configure
+
+    def cget(self, key):
+        if key == "state":
+            return self._state
+        if key == "textvariable":
+            return str(self.variable)
+        if key == "from":
+            return self._from
+        if key == "to":
+            return self._to
+        if key == "increment":
+            return self._increment
+        return tk.Frame.cget(self, key)
 
 
 # ====================================================================== 下拉框
@@ -446,7 +564,7 @@ class SegmentedControl(tk.Frame):
         self.variable = variable
         self._command = command
         self._items = list(options)
-        self._bg = PAL.PANEL
+        self._bg = bg if bg is not None else PAL.PANEL
         self._active_bg = active_bg
         self._active_fg = active_fg
         self._fg = fg
@@ -497,5 +615,5 @@ class SegmentedControl(tk.Frame):
                       "bold" if active else "normal"))
 
 
-__all__ = ["ThemeButton", "ThemeEntry", "ThemeSelect", "ThemeCheckbox",
+__all__ = ["ThemeButton", "ThemeEntry", "ThemeSpinbox", "ThemeSelect", "ThemeCheckbox",
            "SegmentedControl"]

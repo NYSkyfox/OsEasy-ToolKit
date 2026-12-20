@@ -547,7 +547,7 @@ def test_tooltips_tables():
     for page, key in (("teacher", "启动"), ("capture", "开始抓包"),
                       ("unlock", "键盘放行一次"),
                       ("patch", "自动 Patch（全部内存补丁）"),
-                      ("oseasy_config", "重启 MMPC 服务")):
+                      ("oseasy_config", "重新启动")):
         assert key in T.HINTS[page], (page, key)
     for key in ("文件", "帮助", "退出", "关于", "快捷键一览", "诊断信息（可复制）"):
         assert key in T.MENU, key

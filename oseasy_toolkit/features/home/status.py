@@ -218,8 +218,9 @@ def services_of(query=None):
                 "text": "非 Windows：服务状态只在目标机上有效"}
     rows = []
     try:
-        state = MMPC_SVC.status()
-        rows.append({"name": MMPC_SVC.SERVICE, "state": state.get("state", "?"),
+        state = MMPC_SVC.query()
+        rows.append({"name": MMPC_SVC.SERVICE,
+                     "state": state.get("text") or state.get("state", "?"),
                      "text": state.get("text") or ""})
     except Exception as exc:         # noqa: BLE001 - 查不到也要显示一行
         rows.append({"name": MMPC_SVC.SERVICE, "state": "?", "text": str(exc)})

@@ -625,6 +625,20 @@ def test_theme_widgets_shared():
                   "ttk.Treeview", "ttk.LabelFrame", "ttk.Scrollbar"):
         assert token not in teacher, "教师页仍混用原生控件: %s" % token
 
+    oc_dir = os.path.join(root, "oseasy_toolkit", "app", "gui", "pages",
+                          "oseasy_config")
+    oc_names = ("tab.py", "core_config.py", "form.py", "network.py",
+                "password.py", "service.py")
+    oc_srcs = {name: open(os.path.join(oc_dir, name), encoding="utf-8").read()
+               for name in oc_names}
+    for token in ("ThemeTabs(", "SectionCard(", "ThemeButton(", "ThemeEntry(",
+                  "ThemeSelect(", "ThemeCheckbox(", "SegmentedControl(",
+                  "ThemeSpinbox(", "ThemedLog(", "ScrollFrame("):
+        assert any(token in src for src in oc_srcs.values()), \
+            "OsEasy 配置页应复用主题控件 %s" % token
+    for name, src in oc_srcs.items():
+        assert "ttk" not in src, "OsEasy 配置页仍混用原生 ttk 控件: %s" % name
+
     old = os.path.join(root, "oseasy_toolkit", "app", "gui", "pages",
                        "mmpc9030", "agent", "pagetabs.py")
     assert not os.path.exists(old), "旧页签条文件应已迁到 app/gui/theme/tabs.py"

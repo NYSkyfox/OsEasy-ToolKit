@@ -110,4 +110,69 @@ class ThemedLog(tk.Frame):
         return self.text.get("1.0", "end")
 
 
-__all__ = ["SectionCard", "ThemeText", "ThemedLog"]
+class ScrollFrame(tk.Frame):
+    """主题化滚动容器：画布 + 内部 Frame + 细滚动条，内容放在 ``inner``。"""
+
+    def __init__(self, parent, bg=PAL.SURFACE, **kw):
+        tk.Frame.__init__(self, parent, bg=bg, **kw)
+        self.bg = bg
+        self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
+        self.scroll = SlimScrollbar(self, command=self.canvas.yview, bg=bg)
+        self.canvas.configure(yscrollcommand=self.scroll.set)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        self.scroll.grid(row=0, column=1, sticky="ns")
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.inner = tk.Frame(self.canvas, bg=bg)
+        self._win = self.canvas.create_window((0, 0), window=self.inner,
+                                              anchor="nw")
+        self.inner.bind("<Configure>", self._on_inner)
+        self.canvas.bind("<Configure>", self._on_canvas)
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            try:
+                self.bind_all(seq, self._on_wheel, add="+")
+            except tk.TclError:
+                pass
+
+    def _on_inner(self, _event=None):
+        try:
+            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+        except tk.TclError:
+            pass
+
+    def _on_canvas(self, event):
+        try:
+            self.canvas.itemconfigure(self._win, width=event.width)
+        except tk.TclError:
+            pass
+
+    def _on_wheel(self, event):
+        try:
+            if not self.winfo_exists():
+                return
+            widget = self.winfo_containing(event.x_root, event.y_root)
+        except (tk.TclError, KeyError):
+            return
+        node = widget
+        while node is not None:
+            if node is self:
+                break
+            node = getattr(node, "master", None)
+        if node is not self:
+            return
+        if getattr(event, "num", 0) == 4:
+            step = -1
+        elif getattr(event, "num", 0) == 5:
+            step = 1
+        else:
+            step = -1 if getattr(event, "delta", 0) > 0 else 1
+        self.canvas.yview_scroll(step, "units")
+
+    def scroll_to_top(self):
+        try:
+            self.canvas.yview_moveto(0)
+        except tk.TclError:
+            pass
+
+
+__all__ = ["SectionCard", "ThemeText", "ThemedLog", "ScrollFrame"]

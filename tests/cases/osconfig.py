@@ -194,10 +194,10 @@ def test_osconfig_teaside_read():
 
 
 def test_mmpc_service_parse():
-    """sc query 的状态解析：sc 输出随系统语言变，只能认 STATE 行里的状态码。
+    """MMPC 服务：sc query 解析、四态判定、按钮启停表、启停/重启/删除/创建与 MMPC.exe 查找。"""
+    import shutil
+    import tempfile
 
-    这个码决定「重启 MMPC 服务」要不要等停止、以及界面上显示的运行状态。
-    """
     from oseasy_toolkit.features.oseasy_config import service
 
     running = ("SERVICE_NAME: MMPC \r\n"
@@ -215,6 +215,139 @@ def test_mmpc_service_parse():
     assert isinstance(note, str) and note, note
     if sys.platform != "win32":
         assert code is None and "Windows" in note, (code, note)
+
+    # ---- query：区分运行/停止/未创建/未知/非 Windows ----
+    def make_runner(initial):
+        box = {"state": initial, "calls": []}
+
+        def runner(cmd, timeout):
+            box["calls"].append(list(cmd))
+            action = cmd[1] if len(cmd) > 1 else ""
+            if action == "query":
+                st = box["state"]
+                if st == "running":
+                    return 0, "SERVICE_NAME: MMPC\r\n STATE : 4  RUNNING\r\n"
+                if st == "stopped":
+                    return 0, "SERVICE_NAME: MMPC\r\n STATE : 1  STOPPED\r\n"
+                if st == "start_pending":
+                    return 0, "STATE : 2  START_PENDING\r\n"
+                if st == "stop_pending":
+                    return 0, "STATE : 3  STOP_PENDING\r\n"
+                if st == "absent":
+                    return 1060, "[SC] OpenService FAILED 1060: The specified service does not exist"
+                return 1, "unknown failure"
+            if action == "start":
+                box["state"] = "running"
+                return 0, "START_PENDING"
+            if action == "stop":
+                box["state"] = "stopped"
+                return 0, "STOP_PENDING"
+            if action == "delete":
+                box["state"] = "absent"
+                return 0, "DELETE"
+            if action == "create":
+                box["state"] = "stopped"
+                return 0, "CREATE"
+            return 1, "unexpected"
+
+        return box, runner
+
+    assert service.query(platform="linux")["state"] == "unsupported"
+    for st, code in (("running", 4), ("stopped", 1)):
+        box, run = make_runner(st)
+        info = service.query(runner=run, platform="win32")
+        assert info["state"] == st and info["code"] == code and info["exists"], info
+    box, run = make_runner("absent")
+    info = service.query(runner=run, platform="win32")
+    assert info["state"] == "absent" and not info["exists"] and "不存在" in info["text"], info
+    box, run = make_runner("weird")
+    assert service.query(runner=run, platform="win32")["state"] == "unknown"
+
+    # ---- 按钮启停表：不存在只亮创建；运行/停止按状态互斥；其余全灰 ----
+    assert service.action_states("absent") == {
+        "start": False, "stop": False, "restart": False,
+        "delete": False, "create": True}
+    assert service.action_states("running") == {
+        "start": False, "stop": True, "restart": True,
+        "delete": True, "create": False}
+    assert service.action_states("stopped") == {
+        "start": True, "stop": False, "restart": True,
+        "delete": True, "create": False}
+    for st in ("start_pending", "stop_pending", "unknown", "unsupported"):
+        assert not any(service.action_states(st).values()), st
+
+    # ---- start / stop / restart ----
+    box, run = make_runner("stopped")
+    ok, msg = service.start(timeout=0.2, runner=run, platform="win32")
+    assert ok and box["state"] == "running", msg
+    assert any(c[:2] == ["sc", "start"] for c in box["calls"])
+    box, run = make_runner("running")
+    assert service.start(timeout=0.2, runner=run, platform="win32")[0]
+    assert not any(c[1] == "start" for c in box["calls"]), "已在运行不应再 sc start"
+    box, run = make_runner("absent")
+    assert not service.start(timeout=0.2, runner=run, platform="win32")[0]
+    box, run = make_runner("running")
+    ok, msg = service.stop(timeout=0.2, runner=run, platform="win32")
+    assert ok and box["state"] == "stopped", msg
+    assert any(c[:2] == ["sc", "stop"] for c in box["calls"])
+    box, run = make_runner("absent")
+    assert not service.stop(timeout=0.2, runner=run, platform="win32")[0]
+    box, run = make_runner("running")
+    ok, msg = service.restart(timeout=0.2, runner=run, platform="win32")
+    assert ok and box["state"] == "running", msg
+    acts = [c[1] for c in box["calls"] if c[0] == "sc"]
+    assert "stop" in acts and "start" in acts, acts
+
+    # ---- delete：先停止再 sc delete；已停止则直接删 ----
+    box, run = make_runner("running")
+    ok, msg = service.delete(timeout=0.2, runner=run, platform="win32")
+    assert ok and box["state"] == "absent", msg
+    acts = [c[1] for c in box["calls"] if c[0] == "sc"]
+    assert acts.index("stop") < acts.index("delete"), acts
+    box, run = make_runner("stopped")
+    ok, msg = service.delete(timeout=0.2, runner=run, platform="win32")
+    assert ok and box["state"] == "absent", msg
+    acts = [c[1] for c in box["calls"] if c[0] == "sc"]
+    assert "delete" in acts and "stop" not in acts, acts
+
+    # ---- find_mmpc_exe：根目录优先，其次递归；缺失返回空 ----
+    tmp = tempfile.mkdtemp()
+    try:
+        sub = os.path.join(tmp, "sub")
+        os.makedirs(sub)
+        nested = os.path.join(sub, "MMPC.exe")
+        with open(nested, "wb") as fh:
+            fh.write(b"MZ")
+        assert service.find_mmpc_exe(tmp) == os.path.abspath(nested)
+        assert service.find_mmpc_exe(os.path.join(tmp, "missing")) == ""
+
+        # ---- create：复用安装目录查找 MMPC.exe，注册 start= auto，不自动启动 ----
+        box, run = make_runner("absent")
+        ok, msg = service.create(tmp, timeout=0.2, runner=run,
+                                 platform="win32")
+        assert ok and box["state"] == "stopped", msg
+        cmds = [c for c in box["calls"] if c[:3] == ["sc", "create", "MMPC"]]
+        assert len(cmds) == 1, cmds
+        cmd = cmds[0]
+        assert "binpath=" in cmd and os.path.abspath(nested) in cmd, cmd
+        assert "start=" in cmd and "auto" in cmd and "displayname=" in cmd, cmd
+        assert not any(c[1] == "start" for c in box["calls"]), "创建不应自动启动"
+
+        # 已存在 / 目录无 exe 都不能创建
+        box, run = make_runner("stopped")
+        assert not service.create(tmp, timeout=0.2, runner=run,
+                                  platform="win32")[0]
+        assert not any(c[1] == "create" for c in box["calls"])
+        empty = tempfile.mkdtemp()
+        try:
+            box, run = make_runner("absent")
+            ok, msg = service.create(empty, timeout=0.2, runner=run,
+                                     platform="win32")
+            assert not ok and "MMPC.exe" in msg, msg
+        finally:
+            shutil.rmtree(empty, ignore_errors=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 

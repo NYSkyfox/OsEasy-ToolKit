@@ -20,7 +20,7 @@ from oseasy_toolkit.app.gui.app import ToolKitApp
 from oseasy_toolkit.features.proto9003 import student as S
 
 from gui._util import (ROOT, SAMPLE, _idx_of, _labels_of, _tkmenu,  # noqa: F401
-                       pump, pump_until)
+                       check_oseasy_service_buttons, pump, pump_until)
 
 def run(app):
     """见模块说明。"""
@@ -393,9 +393,13 @@ def run(app):
     # OsEasy 配置页有自己的日志；学生端密码不再是补丁页子页签
     assert app.oseasy_config.log is not None
     assert app.patch.password is pw
+    from oseasy_toolkit.app.gui.theme import controls as _tc, notebook as _tn, panels as _tp
+    assert isinstance(app.oseasy_config.nb, _tn.ThemeTabs)
+    assert isinstance(app.oseasy_config.core.btn_save, _tc.ThemeButton)
+    assert isinstance(app.oseasy_config.log, _tp.ThemedLog)
     # 两个子页：配置 / 服务；MMPC 控制必须在「服务」里（不在配置里）
     assert [app.oseasy_config.nb.tab(i, "text") for i in (0, 1)] == ["配置", "服务"]
-    svc_path = str(app.oseasy_config.service.btn_svc)
+    svc_path = str(app.oseasy_config.service.btn_restart)
     assert svc_path.startswith(str(app.oseasy_config.service) + "."), svc_path
 
     # OsEasy 配置：11 个键都渲染出控件，且已从样本读出当前值
@@ -420,9 +424,10 @@ def run(app):
     assert app.oseasy_config.core.field_values()["SearchType"] == "0"
     net.v_mode.set("1")
     pump(app, 0.1)
+    check_oseasy_service_buttons(app, pump)
 
-    # 频道框是 Spinbox（= 输入框 + 上下两个小控件，对应官方 up1/down1）；越界静默夹到 1–30
-    assert net.e_channel.winfo_class() == "TSpinbox", net.e_channel.winfo_class()
+    # 频道框是主题数值框（= 输入框 + 上下两个小控件，对应官方 up1/down1）；越界静默夹到 1–30
+    assert isinstance(net.e_channel, _tc.ThemeSpinbox), type(net.e_channel)
     net.v_channel.set("99")
     net._clamp_channel()
     assert net.v_channel.get() == "30", net.v_channel.get()

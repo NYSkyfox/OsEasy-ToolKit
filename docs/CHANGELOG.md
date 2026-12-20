@@ -10,6 +10,23 @@
 
 ## [未发布]
 
+## [1.49.1] - 2026-12-20
+
+### 新增
+- OsEasy 配置页两个子页（配置 / 服务）统一改用自绘主题：卡片、页签、按钮、输入框、下拉框、分段选择、复选框、主题数值框与日志；新增 `ThemeSpinbox`、`ScrollFrame`，并统一主题输入框的禁用/只读配色。
+- `features/oseasy_config/service.py` 扩展 MMPC 服务控制：`query()` 区分运行/停止/启动中/停止中/未创建/未知/非 Windows；新增 `action_states()`、`start()`、`stop()`、`restart()`、`delete()`（先停止再 `sc delete`）、`create()` 与 `find_mmpc_exe()`（在安装目录递归查找 `MMPC.exe` 后 `sc create ... start= auto`）。
+- 服务页新增「启动」「停止」「重新启动」「停止并删除」「创建服务」「刷新状态」控制，按服务状态自动点亮/置灰；动作在后台线程执行，结果回主线程刷新状态与日志。
+
+### 变更
+- 配置页「网络」组改用主题分段选择切换自动检测/手动设置；频道框改用主题数值框并保留 1–30 夹取；密码区改为主题卡片。
+- 外层 OsEasy 配置页改用 `ThemeTabs`/`SectionCard`/`ThemedLog`，日志区压缩为固定高度，配置内容使用主题滚动容器。
+- 修复首页服务状态读取与 `MMPC_SVC.query()` 返回值不一致的问题（改为传入可读状态文本）。
+- 同步悬停说明、GUI 冒烟状态机断言、静态主题复用断言、README 与截图脚本。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 302/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（57 张）、win_check OK、打包 1.49.1。
+- 未验证：Windows 真机 `sc start/stop/delete/create` 与真实服务控制管理器交互（本机在 Linux 下用模拟 `sc` runner 与状态机断言验证）；Windows 实机界面视觉检查。
+
 ## [1.49.0] - 2026-12-20
 
 ### 新增

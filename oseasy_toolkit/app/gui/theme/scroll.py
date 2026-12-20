@@ -28,6 +28,9 @@ class SlimScrollbar(tk.Canvas):
         self._y2 = 0.0
         kw.setdefault("highlightthickness", 0)
         kw.setdefault("bd", 0)
+        # Canvas 默认请求 276px 高，会把日志/滚动区的最小高度撑到 276；
+        # 滚动条高度应由父布局拉伸，自己只声明 1px。
+        kw.setdefault("height", 1)
         tk.Canvas.__init__(self, parent, width=width, bg=bg, cursor="",
                            **kw)
         self.bind("<Configure>", lambda _e: self._redraw())

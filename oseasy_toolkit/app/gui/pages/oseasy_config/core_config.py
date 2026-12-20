@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""「OsEasy 配置 ▸ 配置」子页：core.conf 的 11 个键 + 学生端密码。
+"""「OsEasy 配置 ▸ 配置」子页：core.conf 的 11 个键 + 学生端密码（自绘主题版）。
 
 一个子页一个文件：本文件只管这一页的内容，不碰 Notebook、不碰安装目录行、不碰日志面板 ——
 那些是外层 OsConfigTab 的职责（它通过构造参数把 v_dir / log 注入进来）。
@@ -11,27 +11,32 @@ from __future__ import annotations
 
 import os
 import tkinter as tk
-from tkinter import ttk
 
+from oseasy_toolkit.app.gui.common.widgets import font_family
 from oseasy_toolkit.app.gui.pages.oseasy_config.form import ConfigForm
 from oseasy_toolkit.app.gui.pages.oseasy_config.network import NetworkSection
 from oseasy_toolkit.app.gui.pages.oseasy_config.password import PasswordSection
+from oseasy_toolkit.app.gui.theme import palette as PAL
+from oseasy_toolkit.app.gui.theme.controls import ThemeButton, ThemeCheckbox
+from oseasy_toolkit.app.gui.theme.panels import ScrollFrame, SectionCard
 from oseasy_toolkit.core import ospaths as OSPATHS
 from oseasy_toolkit.features.oseasy_config import apply as APPLY
 from oseasy_toolkit.features.oseasy_config import schema
 from oseasy_toolkit.features.oseasy_config.conf import CoreConf
 
 
-class CoreConfigPage(ttk.Frame):
+class CoreConfigPage(tk.Frame):
     """配置子页：网络/协议/场景/管控/界面 + 只读行 + 学生端密码。"""
 
     def __init__(self, parent, app, v_dir, log):
-        ttk.Frame.__init__(self, parent, padding=4)
+        tk.Frame.__init__(self, parent, bg=PAL.SURFACE)
         self.app = app
         self.v_dir = v_dir
         self.log = log
         self.conf = None
         self.forms = []
+        self.family = font_family(self) or "TkDefaultFont"
+        self._loaded_once = False
         self._build()
 
     # ---- 装配 ----------------------------------------------------------
@@ -39,42 +44,57 @@ class CoreConfigPage(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
 
-        bar = ttk.Frame(self)
-        bar.grid(row=0, column=0, sticky="we")
-        ttk.Label(bar, text="按键顺序与官方向导一致；只有点「保存」才写盘。",
-                  foreground="#666666").pack(side="left")
-        self.btn_save = ttk.Button(bar, text="保存（重算 /MD5/）", command=self.save)
-        self.btn_save.pack(side="right", padx=6)
+        bar = SectionCard(self, "配置写入", family=self.family)
+        bar.grid(row=0, column=0, sticky="we", padx=8, pady=(8, 0))
+        top = bar.body
+        top.columnconfigure(0, weight=1)
+        tk.Label(top, text="按键顺序与官方向导一致；只有点「保存」才写盘。",
+                 bg=PAL.CARD, fg=PAL.MUTED, font=(self.family, 9),
+                 anchor="w").grid(row=0, column=0, sticky="w", padx=(10, 6),
+                                   pady=7)
+        right = tk.Frame(top, bg=PAL.CARD)
+        right.grid(row=0, column=1, sticky="e", padx=(0, 8), pady=5)
         # 官方保存后一定写 TeaSide.ini 的 Flag=0（标记本机为学生端）；给个可关的勾选
         self.v_teaside = tk.BooleanVar(value=True)
-        ttk.Checkbutton(bar, text="写 TeaSide.ini", variable=self.v_teaside).pack(
-            side="right", padx=(0, 6))
+        self.chk_teaside = ThemeCheckbox(
+            right, "写 TeaSide.ini", variable=self.v_teaside, bg=PAL.CARD,
+            family=self.family, hint_key="写 TeaSide.ini")
+        self.chk_teaside.pack(side="left", padx=(0, 8))
+        self.btn_save = ThemeButton(
+            right, "保存（重算 /MD5/）", self.save, variant="primary",
+            bold=True, family=self.family, padx=14, pady=4)
+        self.btn_save.pack(side="left")
 
-        box = ttk.Frame(self)
-        box.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        self.scroll = ScrollFrame(self, bg=PAL.SURFACE)
+        self.scroll.grid(row=1, column=0, sticky="nsew", padx=(8, 4), pady=(4, 0))
+        box = self.scroll.inner
         box.columnconfigure(0, weight=1)
-        row = 0
-        # 网络：自动检测 / 手动设置 是互斥单选，官方只写被选中那一半 → 不能平铺成表单
-        net = ttk.LabelFrame(box, text="网络", padding=4)
-        net.grid(row=row, column=0, sticky="we", pady=(0, 4))
-        self.network = NetworkSection(net, self.log)
+
+        # 网络：自动检测 / 手动设置 是互斥选择，官方只写被选中那一半 → 不能平铺成表单
+        net_card = SectionCard(box, "网络", family=self.family)
+        net_card.pack(fill="x", padx=(0, 6), pady=(4, 0))
+        self.network = NetworkSection(net_card.body, self.log)
         self.network.pack(fill="x")
-        row += 1
+
         for name, fields in schema.groups():
-            frame = ttk.LabelFrame(box, text=name, padding=4)
-            frame.grid(row=row, column=0, sticky="we", pady=(0, 4))
-            form = ConfigForm(frame, fields, columns=2)
+            card = SectionCard(box, name, family=self.family)
+            card.pack(fill="x", padx=(0, 6), pady=(6, 0))
+            form = ConfigForm(card.body, fields, columns=2)
             form.pack(fill="x")
             self.forms.append(form)
-            row += 1
-        self.lbl_md5 = ttk.Label(box, text="", foreground="#666666")
-        self.lbl_md5.grid(row=row, column=0, sticky="w", pady=(2, 0))
-        # ChannelSwith=1 时官方会在频道项旁提示「设置将不生效」；模仿它，免得用户白改
-        self.lbl_warn = ttk.Label(box, text="", foreground="#b06f00")
-        self.lbl_warn.grid(row=row + 1, column=0, sticky="w")
 
-        self.password = PasswordSection(self, self.log, self.v_dir)
-        self.password.grid(row=2, column=0, sticky="we", pady=(6, 0))
+        meta = tk.Frame(box, bg=PAL.SURFACE)
+        meta.pack(fill="x", padx=(2, 8), pady=(6, 0))
+        self.lbl_md5 = tk.Label(meta, text="", bg=PAL.SURFACE, fg=PAL.MUTED,
+                                font=(self.family, 9), anchor="w")
+        self.lbl_md5.pack(side="left")
+        # ChannelSwith=1 时官方会在频道项旁提示「设置将不生效」；模仿它，免得用户白改
+        self.lbl_warn = tk.Label(meta, text="", bg=PAL.SURFACE, fg=PAL.WARN,
+                                 font=(self.family, 9), anchor="w")
+        self.lbl_warn.pack(side="left", padx=(12, 0))
+
+        self.password = PasswordSection(box, self.log, self.v_dir)
+        self.password.pack(fill="x", padx=(0, 6), pady=(6, 8))
 
     # ---- 读写 ----------------------------------------------------------
     def conf_path(self):
@@ -123,7 +143,7 @@ class CoreConfigPage(ttk.Frame):
             self.conf = None
             if not silent:
                 self.log.log("读取失败: %s（%s）" % (exc, path), "err")
-            return "未找到 core.conf", "#b00020"
+            return "未找到 core.conf", PAL.DANGER
         for form in self.forms:
             form.load(self.conf)
         self.network.load(self.conf)
@@ -137,8 +157,11 @@ class CoreConfigPage(ttk.Frame):
                   if sw == "1" else ""))
         self.password.load(silent=True)   # 密码随配置一起自动读，不再需要按钮
         self.log.log("已读取 %s" % path, "info")
+        if not self._loaded_once:
+            self._loaded_once = True
+            self.scroll.scroll_to_top()
         return ("%d 个键，其中 %d 个可改" % (len(self.conf.keys()), len(schema.FIELDS)),
-                "#666666")
+                PAL.MUTED)
 
     def save(self):
         """校验 → 写盘 → 重签 → 可选写 TeaSide.ini。返回新的 (状态文字, 颜色) 或 None。"""
