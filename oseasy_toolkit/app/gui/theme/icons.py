@@ -286,14 +286,66 @@ def _tint_png(path, color, outline=False):
     return _PNG.encode_rgba(width, height, bytes(out))
 
 
-def load_icon(name, master=None, install_dir=None):
+def _rgb(color):
+    color = color.lstrip("#")
+    return tuple(int(color[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _colorize_png(path, tile_color):
+    """按图标自身颜色情况着色（返回 PNG 字节；None 表示保留原图）。
+
+    - 纯白剪影（如教师端大部分图标）：用按钮配色整体着色；
+    - 白底为主但自带少量彩色高光（behavior / remote_restart）：沿用图标自身主色；
+    - 本身已有完整颜色（online_exam）：返回 None，保持原图。
+    """
+    with open(path, "rb") as fh:
+        data = fh.read()
+    width, height, rgba = _decode_png_8bit(data)
+    visible = []
+    white = 0
+    own = {}
+    for i in range(0, len(rgba), 4):
+        a = rgba[i + 3]
+        if not a:
+            continue
+        r, g, b = rgba[i], rgba[i + 1], rgba[i + 2]
+        visible.append((i, a))
+        if r >= 200 and g >= 200 and b >= 200:
+            white += 1
+        elif a >= 128:
+            own[(r, g, b)] = own.get((r, g, b), 0) + 1
+    if not visible:
+        return None
+    frac = white / float(len(visible))
+    if frac >= 0.97:
+        tr, tg, tb = _rgb(tile_color)
+    elif frac >= 0.5:
+        if own:
+            tr, tg, tb = max(own.items(), key=lambda kv: kv[1])[0]
+        else:
+            tr, tg, tb = _rgb(tile_color)
+    else:
+        return None
+    out = bytearray(len(rgba))
+    for i, a in visible:
+        out[i:i + 4] = bytes((tr, tg, tb, a))
+    return _PNG.encode_rgba(width, height, bytes(out))
+
+
+def load_icon(name, master=None, install_dir=None, tint_color=None):
     """从 OsEasy skin 读取图标并缩放到约 24px；任何失败返回 None。"""
     path = icon_path(name, install_dir)
     if not path:
         return None
     try:
-        tint = ICON_TINTS.get(name)
-        if tint:
+        if tint_color:
+            data = _colorize_png(path, tint_color)
+            if data is None:
+                photo = tk.PhotoImage(master=master, file=path)
+            else:
+                photo = tk.PhotoImage(master=master, data=data)
+        elif ICON_TINTS.get(name):
+            tint = ICON_TINTS[name]
             photo = tk.PhotoImage(master=master, data=_tint_png(
                 path, tint, outline=(name in ICON_OUTLINES)))
         else:

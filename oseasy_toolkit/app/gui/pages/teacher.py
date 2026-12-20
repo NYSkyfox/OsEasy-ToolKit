@@ -322,8 +322,9 @@ class TeacherTab(ttk.Frame):
         self._tab_exam(exam)
 
     def _tile_row(self, parent, items, padx=10):
-        """一行官方风格的图标按钮：彩色字牌 + 文本按钮；cmd 为 None 时置灰。"""
-        row = TileRow(parent, items, bg=C_LIGHT, family=self._family)
+        """一行官方风格的图标按钮：皮肤图标去底块，白图标按按钮配色着色；cmd 为 None 时置灰。"""
+        row = TileRow(parent, items, bg=C_LIGHT, family=self._family,
+                      bare_icon=True, tint_by_color=True)
         row.pack(fill="x", padx=padx, pady=(6, 2))
         return row
 

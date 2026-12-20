@@ -29,7 +29,8 @@ class IconTile(tk.Frame):
                  color=PAL.PRIMARY,
                  disabled_color=PAL.TILE_DISABLED,
                  bg=PAL.CARD, border=PAL.BORDER, family=None,
-                 button_width=10, glyph=None, bare_icon=False):
+                 button_width=10, glyph=None, bare_icon=False,
+                 tint_by_color=False):
         tk.Frame.__init__(self, parent, bg=bg, highlightbackground=border,
                           highlightthickness=1, bd=0)
         self.enabled = command is not None
@@ -39,7 +40,9 @@ class IconTile(tk.Frame):
         self.border = border
         if not self.enabled:
             self.configure(bg="#f7fafd", highlightbackground="#e0e8f3")
-        self.photo = load_icon(icon, self) if icon else None
+        tint = (color if self.enabled else disabled_color) \
+            if tint_by_color else None
+        self.photo = load_icon(icon, self, tint_color=tint) if icon else None
         if bare_icon and self.photo is not None:
             # 原始皮肤图标自带颜色：直接展示，不再叠彩色方块底
             badge_bg = bg if self.enabled else "#f7fafd"
@@ -95,10 +98,13 @@ class TileRow(tk.Frame):
     兼容旧的 4 元组 (icon_or_glyph, text, command|None, color)。
     """
 
-    def __init__(self, parent, items=(), bg=PAL.SURFACE, family=None):
+    def __init__(self, parent, items=(), bg=PAL.SURFACE, family=None,
+                 bare_icon=False, tint_by_color=False):
         tk.Frame.__init__(self, parent, bg=bg)
         self.bg = bg
         self.family = family
+        self.bare_icon = bare_icon
+        self.tint_by_color = tint_by_color
         self.tiles = []
         for item in items:
             if len(item) == 5:
@@ -112,7 +118,8 @@ class TileRow(tk.Frame):
         tile = IconTile(
             self, icon, text, command=command,
             color=(color or PAL.PRIMARY), bg=PAL.CARD,
-            border=PAL.BORDER, family=self.family, glyph=glyph)
+            border=PAL.BORDER, family=self.family, glyph=glyph,
+            bare_icon=self.bare_icon, tint_by_color=self.tint_by_color)
         tile.pack(side="left", padx=3, pady=1)
         self.tiles.append(tile)
         return tile

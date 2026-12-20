@@ -112,5 +112,36 @@ def run(app):
     assert "统一日志区测试" in open(_tmp, encoding="utf-8").read()
     box.clear()
 
+    # ---- 教师端功能区图标：去彩色方块；白图标按按钮配色，自带颜色保持原色 ----
+    from oseasy_toolkit.app.gui.theme.tiles import IconTile
+    app.nb.select(app.teacher)
+    pump(app, 0.1)
+
+    def _walk(widget):
+        yield widget
+        for child in widget.winfo_children():
+            for one in _walk(child):
+                yield one
+
+    tiles = [w for w in _walk(app.teacher.func_area)
+             if isinstance(w, IconTile) and w.photo is not None]
+    assert tiles, "教师端功能区应加载皮肤图标"
+    by_text = {}
+    for tile in tiles:
+        by_text.setdefault(str(tile.button.cget("text")), tile)
+        assert str(tile.badge.cget("bg")) == str(tile.cget("bg")), \
+            "教师端图标不应再有彩色方块: %s" % tile.button.cget("text")
+
+    def _colors(tile):
+        photo = tile.photo
+        return {photo.get(xx, yy) for yy in range(photo.height())
+                for xx in range(photo.width())}
+
+    assert (43, 108, 176) in _colors(by_text["发送握手"]), "白图标应按按钮配色着色"
+    assert (30, 83, 148) in _colors(by_text["行为管控"]), \
+        "自带高光图标应沿用自身颜色"
+    assert (35, 24, 21) in _colors(by_text["在线考试"]), \
+        "自带完整颜色的图标应保留原图"
+
 
 __all__ = ["run"]
