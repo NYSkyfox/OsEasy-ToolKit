@@ -19,21 +19,22 @@ def _resolve_family(widget, family=None):
 
 # ====================================================================== 按钮
 _BUTTON_VARIANTS = {
-    # primary：主操作（橙色强调）
-    "primary": dict(bg=PAL.ACCENT, fg="#ffffff", hover=PAL.ACCENT_HOVER,
-                    press=PAL.ACCENT_PRESS, border=PAL.ACCENT,
-                    disabled_bg="#f0d6c8", disabled_fg="#ffffff",
-                    hover_border=PAL.ACCENT_HOVER),
+    # primary：主操作（品牌蓝，白字高对比；橙色只作页签/标题点缀）
+    "primary": dict(bg=PAL.ACTION_BG, fg="#ffffff", hover=PAL.ACTION_HOVER,
+                    press=PAL.ACTION_PRESS, border=PAL.ACTION_BORDER,
+                    disabled_bg=PAL.ACTION_DISABLED_BG,
+                    disabled_fg=PAL.ACTION_DISABLED_FG,
+                    hover_border="#5b9ae6"),
     # secondary：常规操作（白底描边）
     "secondary": dict(bg=PAL.CARD, fg=PAL.TEXT, hover=PAL.HOVER,
                       press=PAL.PRIMARY_SOFT, border=PAL.BORDER,
                       disabled_bg="#f1f5fb", disabled_fg=PAL.TEXT_DISABLED,
                       hover_border=PAL.BORDER_STRONG),
-    # header：深色标题栏里的蓝色按钮
-    "header": dict(bg=PAL.HEADER_MID, fg="#ffffff", hover=PAL.HEADER_HOVER,
-                   press=PAL.HEADER_DARK, border=PAL.HEADER_HOVER,
-                   disabled_bg="#2b5b96", disabled_fg=PAL.HEADER_SUB,
-                   hover_border="#6ea3dc"),
+    # header：深色标题栏里的次要按钮（同栏底描边，把实心 primary 衬托为主操作）
+    "header": dict(bg=PAL.HEADER_BG, fg="#ffffff", hover="#2c6cb8",
+                   press=PAL.HEADER_DARK, border=PAL.HEADER_FIELD_BORDER,
+                   disabled_bg="#1b4c88", disabled_fg="#6f93bd",
+                   hover_border="#8ab8f2"),
     # danger：警示操作（红字白底）
     "danger": dict(bg=PAL.CARD, fg=PAL.DANGER, hover=PAL.DANGER_SOFT,
                    press="#f8d7d7", border="#e6b8b8",

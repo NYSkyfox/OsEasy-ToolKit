@@ -10,6 +10,17 @@
 
 ## [未发布]
 
+## [1.49.10] - 2026-12-21
+
+### 变更
+- 伪教师端/伪学生端及共用自绘主题配色优化：primary 主操作按钮由橘红 `#fb712d` + 白字（对比度 2.8:1）改为品牌蓝 `#2069bd` + 白字（5.5:1），悬停 `#2b74c8`、按下 `#174f91`，禁用态改为浅蓝底 `#dbe6f4` + 灰蓝字 `#6d819a`；新增强调色令牌 `ACTION_BG/ACTION_HOVER/ACTION_PRESS/ACTION_BORDER/ACTION_DISABLED_BG/ACTION_DISABLED_FG`。
+- 标题栏次要按钮（设置/停止/断开、弹窗关闭）改为同栏底描边样式，悬停填充亮蓝，使实心 primary（启动/连接/发送/提交/应用等）成为清晰的主操作层级；橙色保留在页签下划线、分组标题竖杠、选中边框与勾选/单选强调。
+- 测试补充 primary/header 按钮配色与禁用态令牌断言；重拍全部 64 张截图并更新 README 主题/学生端说明与 CHANGELOG。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 304/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.10。
+- 未验证：Windows 真机高对比度/深色系统设置下的实际观感（本机 Linux/Xvfb 下验证自绘主题与截图）。
+
 ## [1.49.9] - 2026-12-21
 
 ### 变更

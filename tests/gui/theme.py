@@ -24,6 +24,18 @@ def run(app):
     assert app.style.theme_use() == T.CUSTOM_THEME == "oseasy"
     assert bar.v_theme.get() == "自绘", bar.v_theme.get()
     assert "自绘" in app.env_text.get(), app.env_text.get()
+    # 主操作按钮用品牌蓝白字（不再橘红白字）；标题栏次要按钮同栏底描边
+    from oseasy_toolkit.app.gui.theme.controls import ThemeButton
+    _pbtn = ThemeButton(app, "主操作", variant="primary",
+                        command=lambda: None)
+    _hbtn = ThemeButton(app, "次操作", variant="header",
+                        command=lambda: None)
+    assert _pbtn._base_bg == PAL.ACTION_BG and PAL.ACTION_BG != PAL.ACCENT
+    assert _hbtn._base_bg == PAL.HEADER_BG
+    assert _pbtn._style["disabled_bg"] == PAL.ACTION_DISABLED_BG
+    assert _pbtn._style["disabled_fg"] == PAL.ACTION_DISABLED_FG
+    _pbtn.destroy()
+    _hbtn.destroy()
     custom_btn_bg = str(app.style.lookup("TButton", "background")).lower()
     assert custom_btn_bg == PAL.CARD.lower(), custom_btn_bg
     assert str(app.style.lookup("TFrame", "background")).lower() == \
