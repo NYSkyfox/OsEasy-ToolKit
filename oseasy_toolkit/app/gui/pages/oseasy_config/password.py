@@ -1,34 +1,22 @@
 # -*- coding: utf-8 -*-
-"""学生端密码：界面（读改流程在 features/oseasy_config/passwd.py）。
-
-为什么叫「学生端密码」而不是「退出密码」：学生端在**退出、卸载、修改某些设置**等多个入口
-都会要求输入这个密码，只叫「退出」把它的用途说窄了。
-
-本文件只做三件事：摆控件、把用户输入交给 passwd.read_plain / write_plain、把结果写进日志。
-路径（core.conf / Student.exe）不显示：都由顶部「安装目录」推导，显示两行只会重复且容易改错。
-"""
+"""学生端密码：界面（读改流程在 features/oseasy_config/passwd.py），标准 ttk 控件。"""
 from __future__ import annotations
 
 import os
 import tkinter as tk
+from tkinter import ttk
 
-from oseasy_toolkit.app.gui.common.widgets import font_family
-from oseasy_toolkit.app.gui.theme import palette as PAL
-from oseasy_toolkit.app.gui.theme.controls import ThemeButton, ThemeEntry
-from oseasy_toolkit.app.gui.theme.panels import SectionCard
 from oseasy_toolkit.core import ospaths as OSPATHS
 from oseasy_toolkit.features.oseasy_config import passwd
 
 
-class PasswordSection(SectionCard):
-    """学生端密码卡片：当前密码（只读，自动读）+ 新密码（输入即改）。"""
+class PasswordSection(ttk.LabelFrame):
+    """学生端密码：当前密码（只读，自动读）+ 新密码（输入即改）。"""
 
     def __init__(self, parent, log, v_dir):
-        family = font_family(parent) or "TkDefaultFont"
-        SectionCard.__init__(self, parent, "学生端密码", family=family)
+        ttk.LabelFrame.__init__(self, parent, text="学生端密码", padding=6)
         self.log = log
         self.v_dir = v_dir
-        self.family = family
         self.v_conf = tk.StringVar(value=OSPATHS.core_conf_path(v_dir.get()))
         self.v_stu = tk.StringVar(value=self._derive("Student.exe"))
         self.v_cur = tk.StringVar(value="")
@@ -37,41 +25,25 @@ class PasswordSection(SectionCard):
         self.v_new.trace_add("write", lambda *_a: self._sync_button())
 
     def _build(self):
-        body = self.body
-        # 余宽给第 4 列（空列）吸收：若给输入框那列 weight，"确认修改" 会被推到最右边
-        body.columnconfigure(3, weight=1)
+        self.columnconfigure(3, weight=1)
 
-        tk.Label(body, text="当前密码", bg=PAL.CARD, fg=PAL.TEXT,
-                 font=(self.family, 9), anchor="e").grid(
-            row=0, column=0, sticky="e", padx=(10, 6), pady=5)
-        # readonly：长得像输入框但改不了（用户要的就是这个），内容随「读取」自动刷新
-        self.e_cur = ThemeEntry(body, textvariable=self.v_cur, width=30,
-                                state="readonly", family=self.family,
-                                hint_key="当前密码")
-        self.e_cur.grid(row=0, column=1, sticky="w", pady=5)
+        ttk.Label(self, text="当前密码").grid(row=0, column=0, sticky="e", padx=(0, 6), pady=3)
+        self.e_cur = ttk.Entry(self, textvariable=self.v_cur, state="readonly", width=28)
+        self.e_cur.grid(row=0, column=1, sticky="w")
 
-        tk.Label(body, text="新密码", bg=PAL.CARD, fg=PAL.TEXT,
-                 font=(self.family, 9), anchor="e").grid(
-            row=1, column=0, sticky="e", padx=(10, 6), pady=5)
-        self.e_new = ThemeEntry(body, textvariable=self.v_new, show="*",
-                                width=30, family=self.family,
-                                hint_key="新密码")
-        self.e_new.grid(row=1, column=1, sticky="w", pady=5)
-        self.btn_apply = ThemeButton(body, "确认修改", self.apply_pw,
-                                     variant="primary", state="disabled",
-                                     family=self.family, padx=14, pady=4)
+        ttk.Label(self, text="新密码").grid(row=1, column=0, sticky="e", padx=(0, 6), pady=3)
+        self.e_new = ttk.Entry(self, textvariable=self.v_new, show="*", width=28)
+        self.e_new.grid(row=1, column=1, sticky="w")
+        self.btn_apply = ttk.Button(self, text="确认修改", command=self.apply_pw,
+                                    state="disabled")
         self.btn_apply.grid(row=1, column=2, sticky="w", padx=(8, 0))
-        # 回车等同于点「确认修改」，符合输入框的习惯
         self.e_new.bind("<Return>", lambda _e: self.apply_pw())
 
-        tk.Label(body, fg=PAL.MUTED, bg=PAL.CARD, font=(self.family, 9),
-                 justify="left", wraplength=1100, anchor="w", text=(
-                     "该密码在学生端退出、卸载、修改受保护设置时都会要求输入；"
-                     "写入后自动重算 /MD5/ 并留 core.conf.bak。"
-                     "算法：Crypto++ Mash(200 轮) + DES-EDE2-CBC + HMAC-SHA1，"
-                     "passphrase 取自 Student.exe。"
-                 )).grid(row=2, column=0, columnspan=4, sticky="w",
-                         padx=10, pady=(4, 8))
+        ttk.Label(self, foreground="#666666", justify="left", wraplength=1000, text=(
+            "该密码在学生端退出、卸载、修改受保护设置时都会要求输入；"
+            "写入后自动重算 /MD5/ 并留 core.conf.bak。"
+            "算法：Crypto++ Mash(200 轮) + DES-EDE2-CBC + HMAC-SHA1，passphrase 取自 Student.exe。"
+        )).grid(row=2, column=0, columnspan=4, sticky="w", pady=(4, 0))
         self._sync_button()
 
     # ---- 路径 ----------------------------------------------------------
@@ -88,10 +60,7 @@ class PasswordSection(SectionCard):
 
     # ---- 读（自动） ----------------------------------------------------
     def load(self, silent=True):
-        """自动读一次明文密码填进只读框。
-
-        silent=False 时把失败原因写进日志；页面自动刷新用默认值，免得目录还没选好就刷一排错误。
-        """
+        """自动读一次明文密码填进只读框。"""
         self.sync_paths()
         self.v_cur.set("")
         try:
@@ -107,7 +76,7 @@ class PasswordSection(SectionCard):
     # ---- 写 ------------------------------------------------------------
     def _sync_button(self):
         """空输入时「确认修改」置灰。"""
-        self.btn_apply.configure(
+        self.btn_apply.config(
             state="normal" if self.v_new.get().strip() else "disabled")
 
     def apply_pw(self):

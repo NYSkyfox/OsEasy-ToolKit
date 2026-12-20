@@ -27,7 +27,11 @@ def run(app):
     custom_btn_bg = str(app.style.lookup("TButton", "background")).lower()
     assert custom_btn_bg == PAL.CARD.lower(), custom_btn_bg
     assert str(app.style.lookup("TFrame", "background")).lower() == \
-        PAL.SURFACE.lower()
+        PAL.CARD.lower()
+    assert str(app.style.lookup("TLabelframe", "background")).lower() == \
+        PAL.CARD.lower()
+    assert str(app.style.lookup("TLabelframe.Label", "foreground")).lower() == \
+        PAL.HEADER_DARK.lower()
 
     # 纯 tk 控件（Text）跟随主题：新建控件应拿到自绘配色，切原生后还原
     probe = tk.Text(app, height=1, width=8)

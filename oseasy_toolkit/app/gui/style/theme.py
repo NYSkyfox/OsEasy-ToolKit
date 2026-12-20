@@ -194,16 +194,17 @@ def _set_option_defaults(root, colors):
 def _configure_custom(style, family):
     font = (family, ui.BASE_FONT_SIZE)
     # 全局默认（所有未单独覆盖的 ttk 样式都从这里继承）
-    style.configure(".", background=PAL.SURFACE, foreground=PAL.TEXT,
+    style.configure(".", background=PAL.CARD, foreground=PAL.TEXT,
                     font=font, bordercolor=PAL.BORDER, lightcolor=PAL.CARD,
                     darkcolor=PAL.BORDER, focuscolor=PAL.ACCENT,
                     troughcolor=PAL.PANEL, fieldbackground=PAL.INPUT_BG,
                     selectbackground=PAL.SELECT_INPUT_BG,
                     selectforeground=PAL.TEXT, relief="flat")
-    style.configure("TFrame", background=PAL.SURFACE)
-    style.configure("TLabel", background=PAL.SURFACE, foreground=PAL.TEXT,
+    # 通用页统一成 OsEasy 配置页/伪教师端同款白卡片：白色底、浅色标题条、深蓝标题
+    style.configure("TFrame", background=PAL.CARD)
+    style.configure("TLabel", background=PAL.CARD, foreground=PAL.TEXT,
                     font=font)
-    style.configure("Head.TLabel", background=PAL.SURFACE, foreground=PAL.TEXT,
+    style.configure("Head.TLabel", background=PAL.CARD, foreground=PAL.TEXT,
                     font=(family, ui.BASE_FONT_SIZE + 1, "bold"))
 
     # 按钮：白底细描边，悬停浅蓝、按下浅蓝底；禁用态统一灰蓝
@@ -275,35 +276,35 @@ def _configure_custom(style, family):
               bordercolor=[("focus", PAL.INPUT_FOCUS),
                            ("disabled", PAL.BORDER)])
 
-    # 复选框 / 单选框：白底方框 + 勾选时蓝色实心
+    # 复选框 / 单选框：白底方框 + 勾选时橙色实心（与自绘 ThemeCheckbox 一致）
     for name in ("TCheckbutton", "TRadiobutton"):
-        style.configure(name, background=PAL.SURFACE, foreground=PAL.TEXT,
+        style.configure(name, background=PAL.CARD, foreground=PAL.TEXT,
                         indicatorbackground=PAL.INPUT_BG,
-                        indicatorforeground=PAL.PRIMARY,
+                        indicatorforeground=PAL.ACCENT,
                         upperbordercolor=PAL.INPUT_BORDER,
                         lowerbordercolor=PAL.INPUT_BORDER,
                         padding=2, font=font)
         style.map(name,
                   background=[("active", PAL.HOVER)],
                   foreground=[("disabled", PAL.TEXT_DISABLED)],
-                  indicatorbackground=[("selected", PAL.PRIMARY),
+                  indicatorbackground=[("selected", PAL.ACCENT),
                                        ("pressed", PAL.PRIMARY_SOFT),
                                        ("disabled", PAL.INPUT_DISABLED_BG)],
                   indicatorforeground=[("selected", "#ffffff"),
                                        ("disabled", PAL.TEXT_DISABLED)],
-                  upperbordercolor=[("selected", PAL.PRIMARY),
+                  upperbordercolor=[("selected", PAL.ACCENT),
                                     ("disabled", PAL.BORDER)],
-                  lowerbordercolor=[("selected", PAL.PRIMARY),
+                  lowerbordercolor=[("selected", PAL.ACCENT),
                                     ("disabled", PAL.BORDER)])
 
     # 分组框 / 页签（浅色工作区风格）
-    style.configure("TLabelframe", background=PAL.SURFACE,
+    style.configure("TLabelframe", background=PAL.CARD,
                     foreground=PAL.TEXT, bordercolor=PAL.BORDER,
-                    lightcolor=PAL.SURFACE, darkcolor=PAL.BORDER,
+                    lightcolor=PAL.CARD, darkcolor=PAL.BORDER,
                     relief="solid", borderwidth=1, labelmargins="0 0 0 4",
                     labeloutside=True)
-    style.configure("TLabelframe.Label", background=PAL.SURFACE,
-                    foreground=PAL.PRIMARY,
+    style.configure("TLabelframe.Label", background=PAL.PANEL_HEADER,
+                    foreground=PAL.HEADER_DARK, padding=(8, 4),
                     font=(family, ui.BASE_FONT_SIZE, "bold"))
     style.configure("TNotebook", background=PAL.SURFACE,
                     bordercolor=PAL.BORDER, lightcolor=PAL.BORDER,
@@ -314,7 +315,7 @@ def _configure_custom(style, family):
                     padding=(10, 5), font=font)
     style.map("TNotebook.Tab",
               background=[("selected", PAL.CARD), ("active", PAL.HOVER)],
-              foreground=[("selected", PAL.PRIMARY),
+              foreground=[("selected", PAL.HEADER_DARK),
                           ("disabled", PAL.TEXT_DISABLED)],
               lightcolor=[("selected", PAL.CARD)],
               darkcolor=[("selected", PAL.BORDER)])
@@ -327,11 +328,11 @@ def _configure_custom(style, family):
                     rowheight=24, font=font)
     style.map("Treeview",
               background=[("selected", PAL.PRIMARY_SOFT)],
-              foreground=[("selected", PAL.PRIMARY_PRESS),
+              foreground=[("selected", PAL.HEADER_DARK),
                           ("disabled", PAL.TEXT_DISABLED)],
               fieldbackground=[("disabled", PAL.INPUT_DISABLED_BG)])
     style.configure("Treeview.Heading", background=PAL.PANEL_HEADER,
-                    foreground=PAL.PRIMARY, bordercolor=PAL.BORDER,
+                    foreground=PAL.HEADER_DARK, bordercolor=PAL.BORDER,
                     lightcolor=PAL.PANEL_HEADER, darkcolor=PAL.BORDER,
                     relief="flat", padding=(6, 4),
                     font=(family, ui.BASE_FONT_SIZE, "bold"))
@@ -343,22 +344,22 @@ def _configure_custom(style, family):
     # 滚动条 / 进度条 / 分隔条 / 分隔窗格 / 滑块
     for name in ("Vertical.TScrollbar", "Horizontal.TScrollbar"):
         style.configure(name, background=PAL.BORDER_STRONG,
-                        troughcolor=PAL.SURFACE,
-                        bordercolor=PAL.SURFACE,
-                        lightcolor=PAL.SURFACE,
-                        darkcolor=PAL.SURFACE,
+                        troughcolor=PAL.CARD,
+                        bordercolor=PAL.CARD,
+                        lightcolor=PAL.CARD,
+                        darkcolor=PAL.CARD,
                         arrowcolor=PAL.MUTED, arrowsize=9,
                         relief="flat", borderwidth=0)
         style.map(name,
                   background=[("pressed", PAL.PRIMARY),
                               ("active", PAL.SCROLL_THUMB_HOVER),
-                              ("disabled", PAL.SURFACE)])
+                              ("disabled", PAL.CARD)])
     for name in ("Horizontal.TProgressbar", "Vertical.TProgressbar"):
         style.configure(name, background=PAL.PRIMARY,
                         troughcolor=PAL.PANEL, bordercolor=PAL.BORDER,
                         lightcolor=PAL.PRIMARY, darkcolor=PAL.PRIMARY)
     style.configure("TSeparator", background=PAL.BORDER)
-    style.configure("TPanedwindow", background=PAL.PANEL)
+    style.configure("TPanedwindow", background=PAL.CARD)
     for name in ("Horizontal.TScale", "Vertical.TScale"):
         style.configure(name, background=PAL.CARD,
                         troughcolor=PAL.PANEL, bordercolor=PAL.BORDER,

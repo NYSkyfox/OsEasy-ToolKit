@@ -393,10 +393,11 @@ def run(app):
     # OsEasy 配置页有自己的日志；学生端密码不再是补丁页子页签
     assert app.oseasy_config.log is not None
     assert app.patch.password is pw
-    from oseasy_toolkit.app.gui.theme import controls as _tc, notebook as _tn, panels as _tp
-    assert isinstance(app.oseasy_config.nb, _tn.ThemeTabs)
-    assert isinstance(app.oseasy_config.core.btn_save, _tc.ThemeButton)
-    assert isinstance(app.oseasy_config.log, _tp.ThemedLog)
+    from tkinter import ttk as _ttk
+    from oseasy_toolkit.app.gui.common.widgets import LogPanel as _LogPanel
+    assert isinstance(app.oseasy_config.nb, _ttk.Notebook)
+    assert isinstance(app.oseasy_config.core.btn_save, _ttk.Button)
+    assert isinstance(app.oseasy_config.log, _LogPanel)
     # 两个子页：配置 / 服务；MMPC 控制必须在「服务」里（不在配置里）
     assert [app.oseasy_config.nb.tab(i, "text") for i in (0, 1)] == ["配置", "服务"]
     svc_path = str(app.oseasy_config.service.btn_restart)
@@ -426,8 +427,8 @@ def run(app):
     pump(app, 0.1)
     check_oseasy_service_buttons(app, pump)
 
-    # 频道框是主题数值框（= 输入框 + 上下两个小控件，对应官方 up1/down1）；越界静默夹到 1–30
-    assert isinstance(net.e_channel, _tc.ThemeSpinbox), type(net.e_channel)
+    # 频道框是 ttk.Spinbox（= 输入框 + 上下两个小控件，对应官方 up1/down1）；越界静默夹到 1–30
+    assert isinstance(net.e_channel, _ttk.Spinbox), type(net.e_channel)
     net.v_channel.set("99")
     net._clamp_channel()
     assert net.v_channel.get() == "30", net.v_channel.get()
