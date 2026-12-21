@@ -56,16 +56,26 @@ class ThemeTabs(tk.Frame):
         self._hover_page = None
         self._layout_job = None
         self._hover_job = None
-        self._active_bar = AnimatedBar(self.bar, style["accent_h"],
+        self._theme_root = self.winfo_toplevel()
+        self._strip = tk.Canvas(self.bar, height=style["accent_h"],
+                                bg=style["bar_bg"], bd=0,
+                                highlightthickness=0)
+        self._active_bar = AnimatedBar(self._strip, style["accent_h"],
                                        style["accent"], duration=SLIDE_MS)
-        self._hover_bar = AnimatedBar(self.bar, style["accent_h"],
+        self._hover_bar = AnimatedBar(self._strip, style["accent_h"],
                                       style["hover_bar"], duration=HOVER_MS)
+        self._sync_strip()
         self.bar.bind("<Configure>", self._on_layout_event, add="+")
         self.bar.bind("<Motion>", self._on_pointer, add="+")
         self.bar.bind("<Leave>", self._on_leave, add="+")
-        for bar in (self._active_bar.bar, self._hover_bar.bar):
-            bar.bind("<Motion>", self._on_pointer, add="+")
-            bar.bind("<Leave>", self._on_leave, add="+")
+        self._strip.bind("<Motion>", self._on_pointer, add="+")
+        self._strip.bind("<Leave>", self._on_leave, add="+")
+        try:
+            self._theme_bind = self._theme_root.bind("<<ThemeChanged>>",
+                                                      self._on_theme_changed,
+                                                      add="+")
+        except tk.TclError:
+            self._theme_bind = None
         self.bind("<Destroy>", self._on_destroy, add="+")
 
     # ------------------------------------------------------------ 页签管理
@@ -80,6 +90,10 @@ class ThemeTabs(tk.Frame):
             padx=style["padx"], pady=style["pady"], bd=0, cursor="hand2",
             font=(self._family, style["font_size"]))
         label.pack(side="top")
+        try:
+            self._strip.lift()
+        except tk.TclError:
+            pass
         label.hint_tab = True
         box.hint_key = text
         label.bind("<Button-1>", lambda _e, p=page: self._click(p))
@@ -102,6 +116,29 @@ class ThemeTabs(tk.Frame):
         return self.select(page)
 
     # ------------------------------------------------------------ 下划线动画
+    def _is_custom(self):
+        state = getattr(self._theme_root, "_theme_state", None)
+        if not isinstance(state, dict):
+            return True
+        return state.get("mode") != "native"
+
+    def _sync_strip(self):
+        if not self._is_custom():
+            try:
+                self._strip.place_forget()
+            except tk.TclError:
+                pass
+            return
+        try:
+            h = self._style["accent_h"]
+            self._strip.place(x=0, rely=1.0, y=-h, relwidth=1.0, height=h)
+            self._strip.lift()
+        except tk.TclError:
+            pass
+
+    def _on_theme_changed(self, _event=None):
+        self._schedule_layout()
+
     def _on_layout_event(self, _event=None):
         self._schedule_layout()
 
@@ -115,6 +152,18 @@ class ThemeTabs(tk.Frame):
 
     def _run_layout(self):
         self._layout_job = None
+        if not self._is_custom():
+            self._hover_page = None
+            self._active_bar.cancel()
+            self._hover_bar.cancel()
+            self._active_bar.jump(0.0, 0.0, visible=False)
+            self._hover_bar.jump(0.0, 0.0, visible=False)
+            try:
+                self._strip.place_forget()
+            except tk.TclError:
+                pass
+            return
+        self._sync_strip()
         if self._active_bar._job is None:
             self._update_active(False)
         if self._hover_bar._job is None:
@@ -129,16 +178,18 @@ class ThemeTabs(tk.Frame):
             h = box.winfo_height()
             if w <= 1 or h <= 1:
                 return None
-            x, y = box.winfo_x(), box.winfo_y()
+            x = box.winfo_x()
         except tk.TclError:
             return None
-        height = self._style["accent_h"]
-        iy = y + h - height
         tw = float(w) if full else max(4.0, w * self._style["accent_scale"])
         tx = x + (w - tw) / 2.0
-        return tx, float(iy), tw
+        return tx, 0.0, tw
 
     def _update_active(self, animate, duration=SLIDE_MS):
+        if not self._is_custom():
+            self._active_bar.cancel()
+            self._active_bar.jump(0.0, 0.0, visible=False)
+            return
         entry = self.entry_of(self._current)
         if entry is None:
             self._active_bar.jump(0.0, 0.0, visible=False)
@@ -147,20 +198,22 @@ class ThemeTabs(tk.Frame):
         if geom is None:
             return
         if animate and self._active_bar.visible:
-            self._active_bar.animate(geom[0], geom[2], geom[1],
-                                     duration=duration)
+            self._active_bar.animate(geom[0], geom[2], duration=duration)
         else:
-            self._active_bar.jump(geom[0], geom[2], geom[1])
+            self._active_bar.jump(geom[0], geom[2])
 
     def _update_hoverbar(self, animate):
+        if not self._is_custom():
+            self._hover_bar.cancel()
+            self._hover_bar.jump(0.0, 0.0, visible=False)
+            return
         page = self._hover_page
         entry = self.entry_of(page) if page is not None else None
         if entry is None or page is self._current:
             if self._hover_bar.visible or self._hover_bar._job is not None:
                 if animate:
                     cx = self._hover_bar.x + self._hover_bar.width / 2.0
-                    self._hover_bar.animate(cx, 0.0, self._hover_bar.y,
-                                            duration=HOVER_MS)
+                    self._hover_bar.animate(cx, 0.0, duration=HOVER_MS)
                 else:
                     self._hover_bar.jump(0.0, 0.0, visible=False)
             return
@@ -169,12 +222,11 @@ class ThemeTabs(tk.Frame):
             return
         if not self._hover_bar.visible:
             cx = geom[0] + geom[2] / 2.0
-            self._hover_bar.jump(cx, 0.0, geom[1], visible=True)
+            self._hover_bar.jump(cx, 0.0, visible=True)
         if animate:
-            self._hover_bar.animate(geom[0], geom[2], geom[1],
-                                    duration=HOVER_MS)
+            self._hover_bar.animate(geom[0], geom[2], duration=HOVER_MS)
         else:
-            self._hover_bar.jump(geom[0], geom[2], geom[1])
+            self._hover_bar.jump(geom[0], geom[2])
 
     def _pointer_page(self):
         try:
@@ -183,7 +235,7 @@ class ThemeTabs(tk.Frame):
             under = self.bar.winfo_containing(rx, ry)
             if under is None:
                 return None
-            allowed = {self.bar, self._active_bar.bar, self._hover_bar.bar}
+            allowed = {self.bar, self._strip}
             for entry in self._tabs:
                 allowed.add(entry["box"])
                 allowed.add(entry["label"])
@@ -205,6 +257,8 @@ class ThemeTabs(tk.Frame):
         return None
 
     def _set_hover_page(self, page):
+        if not self._is_custom():
+            page = None
         if page is not None and self.entry_of(page) is None:
             page = None
         if page is self._hover_page:
@@ -243,6 +297,12 @@ class ThemeTabs(tk.Frame):
         self._layout_job = self._hover_job = None
         self._active_bar.cancel()
         self._hover_bar.cancel()
+        if self._theme_bind is not None:
+            try:
+                self._theme_root.unbind("<<ThemeChanged>>", self._theme_bind)
+            except tk.TclError:
+                pass
+            self._theme_bind = None
 
     def select(self, which=None):
         """不传参数返回当前页面控件；传页面/序号切换选中页。"""

@@ -145,7 +145,7 @@ def run(app):
     pump(app, 0.3)
     assert anim._hoverbar.visible
     assert abs(anim._hoverbar.width - anim._rects[other][2]) <= 1.5
-    assert str(anim._hoverbar.bar.cget("bg")) == PAL.TAB_HOVER_BAR
+    assert anim._hoverbar.color == PAL.TAB_HOVER_BAR
     anim.set_hover(None)
     pump(app, 0.35)
     assert not anim._hoverbar.visible
@@ -158,6 +158,8 @@ def run(app):
     assert abs(anim._active.x - geom[0]) <= 1.5, (anim._active.x, geom[0])
     assert abs(anim._active.width - geom[2]) <= 1.5
 
+    app.nb.select(app.teacher)
+    pump(app, 0.35)
     tb = app.teacher.nb
     pages = tb.pages()
     assert tb._active_bar.visible
@@ -183,6 +185,18 @@ def run(app):
     tb._set_hover_page(None)
     pump(app, 0.35)
     assert not tb._hover_bar.visible
+
+    # 原生主题下全局与教师端自绘页签横条全部隐藏；切回自绘恢复
+    app.set_theme("native")
+    pump(app, 0.35)
+    assert not anim.canvas.winfo_ismapped()
+    assert not anim._active.visible
+    assert not tb._strip.winfo_ismapped()
+    assert not tb._active_bar.visible
+    app.set_theme("custom")
+    pump(app, 0.35)
+    assert anim.canvas.winfo_ismapped() and anim._active.visible
+    assert tb._strip.winfo_ismapped() and tb._active_bar.visible
 
     # ---- 教师端功能区图标：去彩色方块；白图标按按钮配色，自带颜色保持原色 ----
     from oseasy_toolkit.app.gui.theme.tiles import IconTile

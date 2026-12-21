@@ -6,6 +6,8 @@
     宽度收缩（两侧留白），悬浮在该页签上时展开到整格宽度（带缓动动画）；
   * 未选中页签：鼠标悬浮时在页签底部显示灰色条，移开后收缩消失。
 
+性能：指示条画在一条固定位置的 Canvas 上，每帧只更新矩形图元坐标/颜色，
+不再逐帧 place/lift 窗口，避免 Tk 窗口重排和重绘造成的卡顿。
 同时服务于：
   * 全局 ttk.Notebook（oseasy 主题下通过覆盖层实现，见 TtkNotebookUnderline）；
   * 自绘 ThemeTabs（伪教师端功能区与浅色弹窗页签，直接放在 tab 行内）。
@@ -18,7 +20,7 @@ import tkinter as tk
 from oseasy_toolkit.app.gui.theme import palette as PAL
 
 #: 动画帧间隔与时长（毫秒）
-FRAME_MS = 15
+FRAME_MS = 16
 SLIDE_MS = 180
 HOVER_MS = 140
 #: 未悬浮时下划线宽度占页签宽度的比例（两侧留白）
@@ -31,24 +33,28 @@ def _ease_out(t):
 
 
 class AnimatedBar(object):
-    """一条可动画的细横条：在父控件上用 place 定位，支持跳转与缓动。"""
+    """Canvas 上的一条可动画矩形横条（只更新图元，不重排窗口）。"""
 
-    def __init__(self, parent, height, color, duration=SLIDE_MS):
-        self.parent = parent
+    def __init__(self, canvas, height, color, duration=SLIDE_MS):
+        self.canvas = canvas
         self.height = int(height)
         self.duration = int(duration)
         self._color = color
-        self.bar = tk.Frame(parent, bg=color, bd=0, highlightthickness=0)
+        self.item = canvas.create_rectangle(-10, 0, -10, self.height,
+                                            fill=color, outline="",
+                                            state="hidden")
         self._x = 0.0
         self._y = 0.0
         self._w = 0.0
         self._visible = False
+        self._shown = False
+        self._shown_color = color
         self._from = (0.0, 0.0)
         self._to = (0.0, 0.0)
         self._t0 = 0.0
         self._dur = 0.0
         self._job = None
-        self.bar.bind("<Destroy>", self._on_destroy, add="+")
+        canvas.bind("<Destroy>", self._on_destroy, add="+")
 
     @property
     def visible(self):
@@ -66,33 +72,37 @@ class AnimatedBar(object):
     def width(self):
         return self._w
 
+    @property
+    def color(self):
+        return self._color
+
     def exists(self):
         try:
-            return bool(self.bar.winfo_exists())
+            return bool(self.canvas.winfo_exists())
         except tk.TclError:
             return False
 
     def cancel(self):
         if self._job is not None:
             try:
-                self.parent.after_cancel(self._job)
+                self.canvas.after_cancel(self._job)
             except tk.TclError:
                 pass
             self._job = None
 
-    def _on_destroy(self, event=None):
-        if event is not None and event.widget is not self.bar:
-            return
+    def _on_destroy(self, _event=None):
         self.cancel()
         self._visible = False
+        self._shown = False
 
     def set_color(self, color):
         if not color or color == self._color:
             return
         self._color = color
-        if self.exists():
+        if self.exists() and self._shown:
             try:
-                self.bar.configure(bg=color)
+                self.canvas.itemconfigure(self.item, fill=color)
+                self._shown_color = color
             except tk.TclError:
                 pass
 
@@ -100,24 +110,27 @@ class AnimatedBar(object):
         if not self.exists():
             return
         if not self._visible or self._w < 0.5:
-            try:
-                self.bar.place_forget()
-            except tk.TclError:
-                pass
+            if self._shown:
+                try:
+                    self.canvas.itemconfigure(self.item, state="hidden")
+                except tk.TclError:
+                    pass
+                self._shown = False
             return
         try:
-            self.bar.place(x=int(round(self._x)), y=int(round(self._y)),
-                           width=max(1, int(round(self._w))),
-                           height=self.height)
-            self.bar.lift()
+            self.canvas.coords(self.item, self._x, 0.0,
+                               self._x + self._w, float(self.height))
+            if not self._shown or self._shown_color != self._color:
+                self.canvas.itemconfigure(self.item, fill=self._color,
+                                          state="normal")
+                self._shown = True
+                self._shown_color = self._color
         except tk.TclError:
             self.cancel()
 
     def jump(self, x, width, y=None, visible=True):
-        """立即定位（不播动画）。"""
+        """立即定位（不播动画）；y 仅为兼容旧接口，Canvas 上固定为 0。"""
         self.cancel()
-        if y is not None:
-            self._y = float(y)
         self._x = float(x)
         self._w = float(width)
         self._visible = bool(visible) and self._w >= 0.5
@@ -127,8 +140,6 @@ class AnimatedBar(object):
         """从当前视觉位置/宽度缓动到目标位置/宽度。"""
         if color is not None:
             self.set_color(color)
-        if y is not None:
-            self._y = float(y)
         if not self.exists():
             return
         self.cancel()
@@ -161,7 +172,7 @@ class AnimatedBar(object):
         self._render()
         if t < 1.0:
             try:
-                self._job = self.parent.after(FRAME_MS, self._step)
+                self._job = self.canvas.after(FRAME_MS, self._step)
             except tk.TclError:
                 self._job = None
         else:
@@ -173,8 +184,8 @@ class AnimatedBar(object):
 class TtkNotebookUnderline(object):
     """oseasy 主题下给 ttk.Notebook 叠加 Office 风格滑动下划线。
 
-    ttk.Notebook 不提供子页签控件与 bbox，这里通过 index("@x,y") 扫描出
-    每个页签的 x 范围与条带底部，再用兄弟 Frame + place 覆盖绘制两条指示条。
+    ttk.Notebook 不提供子页签控件与 bbox，这里通过 index("@x,y") 二分扫描
+    出每个页签的 x 范围与条带底部，再用兄弟 Canvas 覆盖绘制两条指示条。
     """
 
     def __init__(self, nb, height=3, idle_scale=IDLE_SCALE):
@@ -191,9 +202,11 @@ class TtkNotebookUnderline(object):
         self._layout_job = None
         self._tab_job = None
         self._hover_job = None
-        self._active = AnimatedBar(self.parent, self.height, PAL.ACCENT,
+        self.canvas = tk.Canvas(self.parent, height=self.height,
+                                bg=PAL.SURFACE, bd=0, highlightthickness=0)
+        self._active = AnimatedBar(self.canvas, self.height, PAL.ACCENT,
                                    duration=SLIDE_MS)
-        self._hoverbar = AnimatedBar(self.parent, self.height,
+        self._hoverbar = AnimatedBar(self.canvas, self.height,
                                      PAL.TAB_HOVER_BAR, duration=HOVER_MS)
         nb.bind("<<NotebookTabChanged>>", self._on_tab_changed, add="+")
         nb.bind("<Configure>", self._on_configure, add="+")
@@ -202,9 +215,8 @@ class TtkNotebookUnderline(object):
         nb.bind("<Leave>", self._on_leave, add="+")
         nb.bind("<ButtonPress-1>", self._on_pointer, add="+")
         nb.bind("<Destroy>", self._on_destroy, add="+")
-        for bar in (self._active.bar, self._hoverbar.bar):
-            bar.bind("<Motion>", self._on_pointer, add="+")
-            bar.bind("<Leave>", self._on_leave, add="+")
+        self.canvas.bind("<Motion>", self._on_pointer, add="+")
+        self.canvas.bind("<Leave>", self._on_leave, add="+")
         try:
             self._theme_bind = self.root.bind("<<ThemeChanged>>",
                                               self._on_theme_changed, add="+")
@@ -243,12 +255,11 @@ class TtkNotebookUnderline(object):
             except tk.TclError:
                 pass
             self._theme_bind = None
-        for bar in (self._active.bar, self._hoverbar.bar):
-            try:
-                if bar.winfo_exists():
-                    bar.destroy()
-            except tk.TclError:
-                pass
+        try:
+            if self.canvas.winfo_exists():
+                self.canvas.destroy()
+        except tk.TclError:
+            pass
 
     # ------------------------------------------------------------ 几何测量
     def _safe_index(self, x, y):
@@ -259,7 +270,7 @@ class TtkNotebookUnderline(object):
             return -1
 
     def _measure(self):
-        """扫描出每个页签的 (x, bottom, width)（相对 notebook）。"""
+        """二分扫描出每个页签的 (x, bottom, width)（相对 notebook）。"""
         try:
             if not self.nb.winfo_exists():
                 return False
@@ -284,21 +295,32 @@ class TtkNotebookUnderline(object):
             return False
         y_mid = ys[len(ys) // 2]
         bottom = max(ys) + 1
+        try:
+            script = (
+                "set out {}; set prev -2\n"
+                "for {set px 0} {$px < %d} {incr px} {\n"
+                "  if {[catch {%s index \"@$px,%d\"} idx] || $idx eq \"\"} {set idx -1}\n"
+                "  if {$idx != $prev} {lappend out $px $idx; set prev $idx}\n"
+                "}\n"
+                "lappend out %d -2\n"
+                "return $out"
+            ) % (width, str(self.nb), int(y_mid), width)
+            vals = [int(v) for v in self.nb.tk.splitlist(
+                self.nb.tk.eval(script))]
+        except (tk.TclError, ValueError):
+            return False
         rects = {}
-        cur = -1
-        start = 0
-        for x in range(width):
-            idx = self._safe_index(x, y_mid)
-            if idx != cur:
-                if cur >= 0 and x > start:
-                    rects[cur] = (start, bottom, x - start)
-                if idx >= 0:
-                    start = x
-                cur = idx
-                if len(rects) >= count:
-                    break
-        if cur >= 0 and len(rects) < count:
-            rects[cur] = (start, bottom, width - start)
+        for pos in range(0, len(vals) - 3, 2):
+            start, idx = vals[pos], vals[pos + 1]
+            end = vals[pos + 2]
+            if idx < 0 or end <= start:
+                continue
+            if idx in rects:
+                old = rects[idx]
+                rects[idx] = (min(old[0], start), bottom,
+                              max(old[0] + old[2], end) - min(old[0], start))
+            else:
+                rects[idx] = (start, bottom, end - start)
         if not rects:
             return False
         self._rects = rects
@@ -316,19 +338,43 @@ class TtkNotebookUnderline(object):
         rect = self._rects.get(idx)
         if not rect:
             return None
-        x, bottom, width = rect
-        try:
-            ax = self.nb.winfo_x() + x
-            ay = self.nb.winfo_y() + bottom - self.height
-        except tk.TclError:
-            return None
+        x, _bottom, width = rect
         if full:
             tw = float(width)
-            tx = float(ax)
+            tx = float(x)
         else:
             tw = max(4.0, width * self.idle_scale)
-            tx = ax + (width - tw) / 2.0
-        return tx, float(ay), tw
+            tx = x + (width - tw) / 2.0
+        return tx, 0.0, tw
+
+    def _place_canvas(self):
+        if self._destroyed:
+            return
+        if not self._is_custom() or not self._rects:
+            try:
+                self.canvas.place_forget()
+            except tk.TclError:
+                pass
+            return
+        try:
+            self.canvas.place(x=self.nb.winfo_x(),
+                              y=self.nb.winfo_y() + self._tab_bottom
+                                - self.height,
+                              width=max(1, self.nb.winfo_width()),
+                              height=self.height)
+            self.canvas.lift()
+        except tk.TclError:
+            pass
+
+    def _hide_all(self):
+        self._active.cancel()
+        self._hoverbar.cancel()
+        self._active.jump(0.0, 0.0, visible=False)
+        self._hoverbar.jump(0.0, 0.0, visible=False)
+        try:
+            self.canvas.place_forget()
+        except tk.TclError:
+            pass
 
     def _hover_index_at_pointer(self):
         if not self._rects:
@@ -337,7 +383,7 @@ class TtkNotebookUnderline(object):
             rx = self.nb.winfo_pointerx()
             ry = self.nb.winfo_pointery()
             under = self.nb.winfo_containing(rx, ry)
-            if under not in (self.nb, self._active.bar, self._hoverbar.bar):
+            if under not in (self.nb, self.canvas):
                 return None
             px = rx - self.nb.winfo_rootx()
             py = ry - self.nb.winfo_rooty()
@@ -352,6 +398,10 @@ class TtkNotebookUnderline(object):
 
     # ------------------------------------------------------------ 动画状态
     def _update_active(self, animate, duration=SLIDE_MS):
+        if not self._is_custom():
+            self._active.cancel()
+            self._active.jump(0.0, 0.0, visible=False)
+            return
         idx = self._current
         if idx is None or idx not in self._rects:
             self._active.jump(0.0, 0.0, visible=False)
@@ -360,18 +410,21 @@ class TtkNotebookUnderline(object):
         if geom is None:
             return
         if animate and self._active.visible:
-            self._active.animate(geom[0], geom[2], geom[1], duration=duration)
+            self._active.animate(geom[0], geom[2], duration=duration)
         else:
-            self._active.jump(geom[0], geom[2], geom[1])
+            self._active.jump(geom[0], geom[2])
 
     def _update_hoverbar(self, animate):
+        if not self._is_custom():
+            self._hoverbar.cancel()
+            self._hoverbar.jump(0.0, 0.0, visible=False)
+            return
         idx = self._hover
         if idx is None or idx == self._current or idx not in self._rects:
             if self._hoverbar.visible or self._hoverbar._job is not None:
                 if animate:
                     cx = self._hoverbar.x + self._hoverbar.width / 2.0
-                    self._hoverbar.animate(cx, 0.0, self._hoverbar.y,
-                                           duration=HOVER_MS)
+                    self._hoverbar.animate(cx, 0.0, duration=HOVER_MS)
                 else:
                     self._hoverbar.jump(0.0, 0.0, visible=False)
             return
@@ -380,17 +433,18 @@ class TtkNotebookUnderline(object):
             return
         if not self._hoverbar.visible:
             cx = geom[0] + geom[2] / 2.0
-            self._hoverbar.jump(cx, 0.0, geom[1], visible=True)
+            self._hoverbar.jump(cx, 0.0, visible=True)
         if animate:
-            self._hoverbar.animate(geom[0], geom[2], geom[1],
-                                   duration=HOVER_MS)
+            self._hoverbar.animate(geom[0], geom[2], duration=HOVER_MS)
         else:
-            self._hoverbar.jump(geom[0], geom[2], geom[1])
+            self._hoverbar.jump(geom[0], geom[2])
 
     def set_hover(self, idx):
         """设置当前鼠标悬浮的页签序号（None 表示不在任何页签上）。"""
         if self._destroyed:
             return
+        if not self._is_custom():
+            idx = None
         if idx not in self._rects:
             idx = None
         if idx == self._hover:
@@ -416,11 +470,11 @@ class TtkNotebookUnderline(object):
         if self._destroyed:
             return
         if not self._is_custom():
-            self._active.jump(0.0, 0.0, visible=False)
-            self._hoverbar.jump(0.0, 0.0, visible=False)
+            self._hide_all()
             return
         if not self._measure():
             return
+        self._place_canvas()
         idx = self._current_index()
         if idx is None or idx not in self._rects:
             return
@@ -451,6 +505,7 @@ class TtkNotebookUnderline(object):
             return
         if not self._measure():
             return
+        self._place_canvas()
         idx = self._current_index()
         if idx is None or idx not in self._rects:
             return

@@ -10,6 +10,18 @@
 
 ## [未发布]
 
+## [1.49.12] - 2026-12-21
+
+### 修复
+- 修复页签下划线动画极度卡顿：指示条改用固定 Canvas 图元绘制，每帧只更新 `coords` / `itemconfigure`，不再逐帧 `place`/`lift` 窗口触发重排重绘；页签几何改用单次 Tcl 循环扫描（约 3ms），不再逐像素 Python/Tcl 调用。
+- 修复切换到原生主题后页签下方横条仍残留：自绘 `ThemeTabs` 跟随全局主题模式，原生主题下隐藏 Canvas 横条与动画，切回自绘恢复；`ttk.Notebook` 覆盖层同步隐藏。
+- 修复 `ThemeTabs` 内部 `_root` 属性覆盖 tkinter 内部方法导致主题切换遍历控件时报 `TypeError` 的问题（改名 `_theme_root`）。
+- 测试补充 Canvas 动画与原生/自绘主题切换隐藏断言；更新 README 动画说明与 CHANGELOG。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 305/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.12。
+- 未验证：Windows 真机实际帧率与不同 DPI 下的动画流畅度（本机 Linux/Xvfb 下验证位置、缓动与主题切换；Canvas 图元更新）。
+
 ## [1.49.11] - 2026-12-21
 
 ### 新增
