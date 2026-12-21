@@ -68,7 +68,7 @@ def build_tabs(app):
     # 在 Notebook 类绑定改变选中页之前先建好目标页：页面一开始就是完整控件，
     # 不会出现「先显示空白占位页、再把控件逐个画出来」的一闪。
     nb.bind("<ButtonPress-1>",
-            lambda event: app.prefetch_tab_at(event.x, event.y), add="+")
+            lambda event: app.click_tab_at(event.x, event.y), add="+")
     nb.bind("<<NotebookTabChanged>>",
             lambda _event: app.materialize_visible(), add="+")
     from oseasy_toolkit.app.startup import get as _startup_log

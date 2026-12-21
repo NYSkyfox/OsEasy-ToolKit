@@ -149,6 +149,20 @@ class ToolKitApp(tk.Tk):
             return self.materialize(attr)
         return self.built_page(attr)
 
+    def click_tab_at(self, x, y):
+        """真实点击页签：先按需建页，再选中目标页。
+
+        建页会 insert/forget 替换占位页签，ttk 自带的点击选页逻辑会因为页签
+        被替换而丢失，表现为首次点击未建页面要点两遍；这里在点击路径补一次选中。
+        """
+        page = self.prefetch_tab_at(x, y)
+        if page is not None:
+            try:
+                self.nb.select(page)
+            except tk.TclError:
+                pass
+        return page
+
     def materialize_visible(self):
         """用户点到哪个占位页，就把那一页建出来。"""
         try:

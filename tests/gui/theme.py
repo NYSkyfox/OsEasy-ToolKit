@@ -157,6 +157,14 @@ def run(app):
     assert geom is not None
     assert abs(anim._active.x - geom[0]) <= 1.5, (anim._active.x, geom[0])
     assert abs(anim._active.width - geom[2]) <= 1.5
+    # 快速连续切页：旧动画必须被取消，最终停在最后目标
+    for _idx in (4, 2, 6, 3):
+        app.nb.select(_idx)
+    pump(app, 0.45)
+    geom = anim._abs_geom(anim._current, False)
+    assert anim._active._job is None
+    assert abs(anim._active.x - geom[0]) <= 1.5
+    assert abs(anim._active.width - geom[2]) <= 1.5
 
     app.nb.select(app.teacher)
     pump(app, 0.35)

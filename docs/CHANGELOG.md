@@ -10,6 +10,17 @@
 
 ## [未发布]
 
+## [1.49.13] - 2026-12-21
+
+### 修复
+- 修复首次点击未构建页签需要点两遍：新增 `click_tab_at`（真实点击先按需建页再选中目标页），`prefetch_tab_at` 保持只预构建、不改变选中页的原有语义。
+- 提升自绘页签与切换流畅度：`ThemeTabs.select` 去掉阻塞的 `update_idletasks`，选中/未选中统一字体避免每次切换宽度抖动；全局 Notebook 覆盖 Canvas 仅在几何变化时 `place`、`lift` 只做一次；Notebook/ThemeTabs 的 Configure 事件做 30ms 防抖，避免最大化/还原时反复测量、重排与控件发黑闪烁。
+- 测试补充首次点击未建页签一次切换成功、快速连续切页动画收敛以及原生/自绘切换隐藏断言；更新 README 与 CHANGELOG。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 305/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.13；动画专项脚本验证悬停伸缩/切页滑动单调、快速切换收敛、原生隐藏恢复；openbox 模拟最大化/还原无发黑帧且指示条位置正确。
+- 未验证：Windows 真机实际帧率与不同 DPI 下的动画/缩放观感（本机 Linux/Xvfb + openbox 下验证）。
+
 ## [1.49.12] - 2026-12-21
 
 ### 修复

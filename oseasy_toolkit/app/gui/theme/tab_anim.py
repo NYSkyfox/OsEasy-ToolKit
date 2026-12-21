@@ -202,6 +202,9 @@ class TtkNotebookUnderline(object):
         self._layout_job = None
         self._tab_job = None
         self._hover_job = None
+        self._configure_job = None
+        self._canvas_geom = None
+        self._canvas_lifted = False
         self.canvas = tk.Canvas(self.parent, height=self.height,
                                 bg=PAL.SURFACE, bd=0, highlightthickness=0)
         self._active = AnimatedBar(self.canvas, self.height, PAL.ACCENT,
@@ -240,13 +243,15 @@ class TtkNotebookUnderline(object):
         if event is not None and event.widget is not self.nb:
             return
         self._destroyed = True
-        for job in (self._layout_job, self._tab_job, self._hover_job):
+        for job in (self._layout_job, self._tab_job, self._hover_job,
+                    self._configure_job):
             if job is not None:
                 try:
                     self.nb.after_cancel(job)
                 except tk.TclError:
                     pass
         self._layout_job = self._tab_job = self._hover_job = None
+        self._configure_job = None
         self._active.cancel()
         self._hoverbar.cancel()
         if self._theme_bind is not None:
@@ -355,14 +360,20 @@ class TtkNotebookUnderline(object):
                 self.canvas.place_forget()
             except tk.TclError:
                 pass
+            self._canvas_geom = None
+            self._canvas_lifted = False
             return
         try:
-            self.canvas.place(x=self.nb.winfo_x(),
-                              y=self.nb.winfo_y() + self._tab_bottom
-                                - self.height,
-                              width=max(1, self.nb.winfo_width()),
-                              height=self.height)
-            self.canvas.lift()
+            geom = (self.nb.winfo_x(),
+                    self.nb.winfo_y() + self._tab_bottom - self.height,
+                    max(1, self.nb.winfo_width()), self.height)
+            if geom != self._canvas_geom:
+                self.canvas.place(x=geom[0], y=geom[1],
+                                  width=geom[2], height=geom[3])
+                self._canvas_geom = geom
+            if not self._canvas_lifted:
+                self.canvas.lift()
+                self._canvas_lifted = True
         except tk.TclError:
             pass
 
@@ -375,6 +386,8 @@ class TtkNotebookUnderline(object):
             self.canvas.place_forget()
         except tk.TclError:
             pass
+        self._canvas_geom = None
+        self._canvas_lifted = False
 
     def _hover_index_at_pointer(self):
         if not self._rects:
@@ -463,6 +476,21 @@ class TtkNotebookUnderline(object):
             self._layout_job = None
 
     def _on_configure(self, _event=None):
+        # 防抖：最大化/还原/拖动边框时合并连续 Configure，避免反复测量+重绘
+        if self._destroyed:
+            return
+        if self._configure_job is not None:
+            try:
+                self.nb.after_cancel(self._configure_job)
+            except tk.TclError:
+                pass
+        try:
+            self._configure_job = self.nb.after(30, self._run_configure)
+        except tk.TclError:
+            self._configure_job = None
+
+    def _run_configure(self):
+        self._configure_job = None
         self._schedule_layout()
 
     def _do_layout(self):

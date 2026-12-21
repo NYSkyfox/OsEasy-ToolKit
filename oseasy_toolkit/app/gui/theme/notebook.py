@@ -144,9 +144,13 @@ class ThemeTabs(tk.Frame):
 
     def _schedule_layout(self):
         if self._layout_job is not None:
-            return
+            try:
+                self.after_cancel(self._layout_job)
+            except tk.TclError:
+                pass
         try:
-            self._layout_job = self.after_idle(self._run_layout)
+            # 防抖：最大化/缩放会连发多个 Configure，合并成一次布局更新
+            self._layout_job = self.after(30, self._run_layout)
         except tk.TclError:
             self._layout_job = None
 
@@ -316,10 +320,6 @@ class ThemeTabs(tk.Frame):
         self._current = page
         for entry in self._tabs:
             self._show(entry, entry["page"] is page)
-        try:
-            self.update_idletasks()
-        except tk.TclError:
-            pass
         self._update_active(True, SLIDE_MS)
         self._update_hoverbar(True)
         try:
@@ -334,15 +334,13 @@ class ThemeTabs(tk.Frame):
         try:
             if flag:
                 entry["label"].configure(
-                    bg=style["active_bg"], fg=style["active_fg"],
-                    font=(self._family, style["font_size"], "bold"))
+                    bg=style["active_bg"], fg=style["active_fg"])
                 entry["box"].configure(bg=style["active_bg"])
                 page.grid(row=0, column=0, sticky="nsew")
                 page.tkraise()
             else:
                 entry["label"].configure(
-                    bg=style["tab_bg"], fg=style["fg"],
-                    font=(self._family, style["font_size"]))
+                    bg=style["tab_bg"], fg=style["fg"])
                 entry["box"].configure(bg=style["tab_bg"])
                 page.grid_remove()
         except tk.TclError:

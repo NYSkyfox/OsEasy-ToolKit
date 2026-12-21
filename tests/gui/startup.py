@@ -62,6 +62,17 @@ def run(app):
         assert len(fresh.built_tabs()) == _before + 1, fresh.built_tabs()
         assert fresh.nb.select() == str(fresh.home), "预构建不该改变选中页"
 
+        # ④.6 真实点击未建页签：建页后必须一次点击就选中（不能要点两遍）
+        _other_index = attrs.index("other")
+        _x2 = _tab_x(_other_index)
+        assert _x2 is not None, "找不到 other 页签坐标"
+        fresh.nb.event_generate("<ButtonPress-1>", x=_x2, y=10)
+        fresh.nb.event_generate("<ButtonRelease-1>", x=_x2, y=10)
+        fresh.update()
+        other_page = fresh.built_page("other")
+        assert other_page is not None and fresh.nb.select() == str(other_page), \
+            "首次点击未建页签应一次切换成功"
+
         # ⑤ 点开占位页也会建（<<NotebookTabChanged>> 那条路径）
         fresh.nb.select(attrs.index("unlock"))
         fresh.materialize_visible()
