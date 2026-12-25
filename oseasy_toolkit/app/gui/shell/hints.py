@@ -134,7 +134,14 @@ def group_text(widget):
 
 
 def page_key(app, widget):
-    """控件所在页签的属性名（teacher/student/…）；不在任何页签里返回空串。"""
+    """控件所在页签的属性名（teacher/student/…）；不在任何页签里返回空串。
+
+    结果缓存在控件自身（``_hint_page_key``）：控件的页签归属不会变，
+    算一次就够，避免每次 Enter 都走 40 层 × 已建页签数的身份比对。
+    """
+    cached = getattr(widget, "_hint_page_key", None)
+    if cached is not None:
+        return cached
     names = getattr(app, "_hint_pages", None)
     if names is None:
         names = [spec[0] for spec in _tab_specs()]
@@ -150,15 +157,23 @@ def page_key(app, widget):
         page = probe(name) if callable(probe) else getattr(app, name, None)
         if page is not None:
             pages.append((name, page))
+    result = ""
     node = widget
     for _ in range(40):
         if node is None:
             break
         for name, page in pages:
             if page is node:
-                return name
+                result = name
+                break
+        if result:
+            break
         node = getattr(node, "master", None)
-    return ""
+    try:
+        widget._hint_page_key = result
+    except Exception:            # noqa: BLE001 - 控件已销毁
+        pass
+    return result
 
 
 def _tab_specs():

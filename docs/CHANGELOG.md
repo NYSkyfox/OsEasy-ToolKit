@@ -10,6 +10,16 @@
 
 ## [未发布]
 
+## [1.49.14] - 2026-12-25
+
+### 变更
+- 优化页签鼠标命中性能：`ThemeTabs` 新增 `_tab_geom` 几何缓存，只在布局防抖结束后刷新，`_pointer_page` 不再在每次 Motion 事件中逐页签调用四次 `winfo_*`。
+- 优化提示页签归属查询：`page_key` 将结果缓存到控件的 `_hint_page_key`，避免每次按 Enter 都重复遍历 40 层父链与全部已建页签。
+
+### 验证
+- 已通过：缓存专项验证（`page_key` 二次调用不重复扫描页签、`ThemeTabs._pointer_page` 使用几何缓存且布局防抖后刷新）、`tools/arch_check.py --strict`（305 模块、0 违规）、`tools/check_undefined.py`（0 未定义）、`main.py --selftest`。
+- 未完成全量验证：`tests/smoke.py`、`tests/win_check.py` 受本机缺少 OsEasy 样本/环境及界面源码变更后未重拍截图影响，未全量通过；`tests/gui_smoke.py` 未运行，真实交互帧率未测。
+
 ## [1.49.13] - 2026-12-21
 
 ### 修复

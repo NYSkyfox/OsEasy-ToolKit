@@ -56,6 +56,7 @@ class ThemeTabs(tk.Frame):
         self._hover_page = None
         self._layout_job = None
         self._hover_job = None
+        self._tab_geom = {}          # entry index -> (x, y, w, h) 缓存
         self._theme_root = self.winfo_toplevel()
         self._strip = tk.Canvas(self.bar, height=style["accent_h"],
                                 bg=style["bar_bg"], bd=0,
@@ -168,10 +169,31 @@ class ThemeTabs(tk.Frame):
                 pass
             return
         self._sync_strip()
+        self._refresh_tab_geom()
         if self._active_bar._job is None:
             self._update_active(False)
         if self._hover_bar._job is None:
             self._update_hoverbar(False)
+
+    def _refresh_tab_geom(self):
+        """把每个页签 box 的 (x, y, w, h) 缓存下来，供 _pointer_page 命中判断。
+
+        只在布局变化（Configure 防抖后）时刷新一次；Motion 事件直接读缓存，
+        不再对每个页签调 4 次 winfo（页签多时每次鼠标移动都是 O(n×4) 的 Tcl 往返）。
+        """
+        geom = {}
+        for i, entry in enumerate(self._tabs):
+            box = entry["box"]
+            try:
+                x = box.winfo_x()
+                y = box.winfo_y()
+                w = box.winfo_width()
+                h = box.winfo_height()
+                if w > 1 and h > 1:
+                    geom[i] = (x, y, w, h)
+            except tk.TclError:
+                continue
+        self._tab_geom = geom
 
     def _entry_geom(self, entry, full):
         if entry is None:
@@ -249,13 +271,11 @@ class ThemeTabs(tk.Frame):
             py = ry - self.bar.winfo_rooty()
         except tk.TclError:
             return None
-        for entry in self._tabs:
-            box = entry["box"]
-            try:
-                x, y = box.winfo_x(), box.winfo_y()
-                w, h = box.winfo_width(), box.winfo_height()
-            except tk.TclError:
+        for i, entry in enumerate(self._tabs):
+            rect = self._tab_geom.get(i)
+            if rect is None:
                 continue
+            x, y, w, h = rect
             if x <= px < x + w and y <= py < y + h:
                 return entry["page"]
         return None
