@@ -150,6 +150,14 @@ class ToolKitApp(tk.Tk):
             return self.materialize(attr)
         return self.built_page(attr)
 
+    def materialize_page(self, page):
+        """自绘页签点击回调：目标是占位页时先建出真页，返回真实页面控件。"""
+        pending = self.__dict__.get("_tab_pending") or {}
+        for attr, (_cls, _title, holder) in list(pending.items()):
+            if holder is page:
+                return self.materialize(attr)
+        return page
+
     def click_tab_at(self, x, y):
         """真实点击页签：先按需建页，再选中目标页。
 

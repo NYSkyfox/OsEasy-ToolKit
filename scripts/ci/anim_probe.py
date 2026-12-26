@@ -488,7 +488,7 @@ def build_summary(report):
                             s.get("p50"), s.get("p95"), s.get("max")))
     lines.append("")
     main = report.get("main_notebook") or {}
-    lines.append("### 主 Notebook（ttk 页签条 + 常驻页面栈）")
+    lines.append("### 主 Notebook（自绘页签条 + 常驻页面栈）")
     lines.append("| 项目 | 帧数 | 首帧延迟ms | 帧间隔 p50 | p95 | max | 单帧工作 max | 完成 |")
     lines.append("|---|---|---|---|---|---|---|---|")
     for label, key in (("悬停选中", "hover_selected"),

@@ -126,8 +126,9 @@ def run(app):
 
     # ---- 页签下划线动画：全局 ttk.Notebook 与教师端自绘 ThemeTabs ----
     from oseasy_toolkit.app.gui.theme.tab_anim import TtkNotebookUnderline
+    from oseasy_toolkit.app.gui.theme.stack_notebook import StackUnderline
     anim = app.nb._tab_underline
-    assert isinstance(anim, TtkNotebookUnderline)
+    assert isinstance(anim, (TtkNotebookUnderline, StackUnderline))
     app.nb.select(2)
     pump(app, 0.3)
     anim.set_hover(None)

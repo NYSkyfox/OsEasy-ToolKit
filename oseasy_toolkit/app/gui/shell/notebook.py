@@ -57,6 +57,8 @@ def build_tabs(app):
     nb = StackNotebook(app)
     nb.pack(fill="both", expand=True, padx=4, pady=(4, 0))
     app.nb = nb
+    # 自绘页签点击时先按需建页，再选中真实页面
+    nb.prefetch = app.materialize_page
     pending = {}
     for attr, cls_name, title in TAB_SPECS:
         # 占位页用主题 Frame：万一没走预构建路径，背景也与 ttk 页面一致，
