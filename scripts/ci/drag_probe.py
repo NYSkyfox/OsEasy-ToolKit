@@ -66,6 +66,8 @@ MOUSEEVENTF_LEFTDOWN = 0x0002
 MOUSEEVENTF_LEFTUP = 0x0004
 WM_CANCELMODE = 0x001F
 WM_LBUTTONUP = 0x0202
+WM_NCLBUTTONDOWN = 0x00A1
+HTCAPTION = 2
 
 EVENTS = []
 DISABLE_ANIM = False
@@ -162,9 +164,11 @@ def _filter_events(t0, t1):
     return out
 
 
-def drag_once(app, name, animate_toggle=False, disable_anim=False):
+def drag_once(app, name, animate_toggle=False, disable_anim=False,
+              method="post"):
     global DISABLE_ANIM
     DISABLE_ANIM = bool(disable_anim)
+    app.minsize(600, 400)
     app.geometry("760x500+60+60")
     pump(app, 0.35)
     hwnd = root_hwnd(app)
@@ -239,20 +243,27 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False):
         try:
             user32.SetCursorPos(cx0, cy0)
             time.sleep(0.12)
-            # 先单击标题栏激活窗口（不移动；间隔避免双击）
-            user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
-            time.sleep(0.04)
-            user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
-            time.sleep(0.35)
-            user32.SetCursorPos(cx0, cy0)
-            time.sleep(0.08)
+            if method == "mouse":
+                # 先单击标题栏激活窗口（不移动；间隔避免双击）
+                user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+                time.sleep(0.04)
+                user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+                time.sleep(0.35)
+                user32.SetCursorPos(cx0, cy0)
+                time.sleep(0.08)
             sample()
             x0, y0 = cursor_pos()
             l0, t0, _r, _b = window_rect(hwnd)
             marks["cursor0"] = (x0, y0)
             marks["win0"] = (l0, t0)
             marks["t_press"] = time.perf_counter()
-            user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+            lparam = (cy0 << 16) | (cx0 & 0xFFFF)
+            if method == "post":
+                user32.ReleaseCapture()
+                user32.PostMessageW(ctypes.c_void_p(hwnd), WM_NCLBUTTONDOWN,
+                                    HTCAPTION, lparam)
+            else:
+                user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
             time.sleep(0.18)
             total_dx, total_dy = 180, 80
             steps = 70
@@ -268,7 +279,11 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False):
                 time.sleep(0.012)
                 sample()
             marks["t_release"] = time.perf_counter()
-            user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+            if method == "post":
+                user32.PostMessageW(ctypes.c_void_p(hwnd), WM_LBUTTONUP, 0, lparam)
+                user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+            else:
+                user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
             for _ in range(45):
                 time.sleep(0.012)
                 sample()
@@ -312,6 +327,7 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False):
         pass
 
     out = {"name": name, "theme": getattr(app, "theme_mode", "?"),
+           "method": method,
            "geometry_before": [left0, top0, right0, bottom0],
            "caption_point": [cx0, cy0], "client_origin": client_origin,
            "hit_hwnd": int(hit or 0), "hit_class": hit_class,
@@ -458,7 +474,9 @@ def main(argv=None):
                              "mapped": bool(app.winfo_ismapped()),
                              "screen": [app.winfo_screenwidth(),
                                         app.winfo_screenheight()]}
-        report["scenarios"].append(drag_once(app, "custom_idle"))
+        report["scenarios"].append(drag_once(app, "custom_idle_mouse",
+                                             method="mouse"))
+        report["scenarios"].append(drag_once(app, "custom_idle_post"))
         report["scenarios"].append(drag_once(app, "custom_anim_toggle",
                                              animate_toggle=True))
         report["scenarios"].append(drag_once(app, "custom_anim_stopped",
