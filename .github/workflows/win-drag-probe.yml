@@ -1,0 +1,53 @@
+name: win-drag-probe
+
+# Windows 原生标题栏拖动滞后探针（自绘 vs 原生、动画开/关）。
+# 真实鼠标拖动标题栏，记录窗口跟随滞后、松手追赶、拖动期间 after 心跳与周期回调。
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/win-drag-probe.yml"
+      - "scripts/ci/drag_probe.py"
+      - "oseasy_toolkit/app/gui/theme/**"
+      - "oseasy_toolkit/app/gui/shell/**"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: win / titlebar drag probe
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 拖动探针
+        run: |
+          python scripts/ci/drag_probe.py --json-out drag-report.json --summary-out drag-summary.md
+          exit $LASTEXITCODE
+      - name: 写入 Job Summary
+        if: always()
+        run: |
+          if (Test-Path drag-summary.md) {
+            Get-Content drag-summary.md -Raw -Encoding utf8 | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          }
+      - name: 上传报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-drag-report
+          path: |
+            drag-report.json
+            drag-summary.md
+          if-no-files-found: warn
+          retention-days: 14
