@@ -15,6 +15,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from oseasy_toolkit.config import ui
+from oseasy_toolkit.app.gui.common.visibility import is_shown
 from oseasy_toolkit.features.preferences import timing
 from oseasy_toolkit.features import ffmpeg as FFMPEG
 from oseasy_toolkit.features.udp import mmpc9030 as S
@@ -183,10 +184,7 @@ class ShotView(ttk.Labelframe):
         self._live_id = None
         if not self.v_live.get():
             return
-        try:
-            visible = bool(self.winfo_ismapped())
-        except tk.TclError:
-            return
+        visible = is_shown(self)
         if visible and not self._busy and getattr(self.host, "agent", None):
             self.grab()
         self._schedule()

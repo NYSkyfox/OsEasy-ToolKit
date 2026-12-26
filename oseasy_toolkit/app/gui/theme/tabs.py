@@ -180,13 +180,12 @@ class PageTabs(ttk.Frame):
         try:
             entry["lbl"].configure(fg=FG_ON if flag else FG_OFF)
             entry["accent"].configure(bg=ACCENT if flag else bg)
+            page._oseasy_tab_active = bool(flag)
             if flag:
                 # 必须带 row/column/sticky：只写 grid() 会用默认单元格且不拉伸，
                 # 页面会缩成自然尺寸浮在中间（1.28.3 首次截图就是这么暴露的）。
                 page.grid(row=0, column=0, sticky="nsew")
                 page.tkraise()
-            else:
-                page.grid_remove()
         except tk.TclError:
             pass
 

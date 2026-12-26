@@ -53,14 +53,15 @@ def build_tabs(app):
     from oseasy_toolkit.app.gui.shell.globalbar import GlobalBar
     app.globalbar = GlobalBar(app, app)
     app.globalbar.pack(side="top", fill="x", padx=4, pady=(4, 0))
-    nb = ttk.Notebook(app)
+    from oseasy_toolkit.app.gui.theme.stack_notebook import StackNotebook
+    nb = StackNotebook(app)
     nb.pack(fill="both", expand=True, padx=4, pady=(4, 0))
     app.nb = nb
     pending = {}
     for attr, cls_name, title in TAB_SPECS:
         # 占位页用主题 Frame：万一没走预构建路径，背景也与 ttk 页面一致，
         # 不会再先闪一块白色/异色空页（1.46.9）。
-        holder = ttk.Frame(nb)
+        holder = ttk.Frame(nb.content())
         nb.add(holder, text=title)
         pending[attr] = (cls_name, title, holder)
     app._tab_pending = pending

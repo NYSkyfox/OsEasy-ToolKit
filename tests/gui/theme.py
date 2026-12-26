@@ -168,6 +168,10 @@ def run(app):
 
     app.nb.select(app.teacher)
     pump(app, 0.35)
+    # 主 Notebook 改为常驻页面栈：切走的首页仍保持地图，可见性由栈顶与活动标记决定
+    assert app.home.winfo_ismapped() and app.teacher.winfo_ismapped()
+    from oseasy_toolkit.app.gui.common.visibility import is_shown
+    assert is_shown(app.teacher) and not is_shown(app.home)
     tb = app.teacher.nb
     pages = tb.pages()
     assert tb._active_bar.visible

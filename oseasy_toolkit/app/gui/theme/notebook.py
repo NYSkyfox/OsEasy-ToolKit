@@ -352,6 +352,10 @@ class ThemeTabs(tk.Frame):
         style = self._style
         page = entry["page"]
         try:
+            page._oseasy_tab_active = bool(flag)
+        except Exception:
+            pass
+        try:
             if flag:
                 entry["label"].configure(
                     bg=style["active_bg"], fg=style["active_fg"])
@@ -362,7 +366,6 @@ class ThemeTabs(tk.Frame):
                 entry["label"].configure(
                     bg=style["tab_bg"], fg=style["fg"])
                 entry["box"].configure(bg=style["tab_bg"])
-                page.grid_remove()
         except tk.TclError:
             pass
 

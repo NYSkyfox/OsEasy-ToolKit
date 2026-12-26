@@ -14,17 +14,39 @@
 """
 from __future__ import annotations
 
+import atexit
+import sys
 import time
 import tkinter as tk
 
 from oseasy_toolkit.app.gui.theme import palette as PAL
 
 #: 动画帧间隔与时长（毫秒）
-FRAME_MS = 16
+FRAME_MS = 10
 SLIDE_MS = 180
 HOVER_MS = 140
 #: 未悬浮时下划线宽度占页签宽度的比例（两侧留白）
 IDLE_SCALE = 0.68
+#: 切页后等页面重绘完成再启动滑动动画的延迟（毫秒）
+SLIDE_START_DELAY_MS = 16
+
+_TIMER_RAISED = False
+
+
+def _raise_timer_resolution():
+    """Windows 默认定时器粒度约 15.6ms，会把 10ms 帧拉成 31ms 的跳帧；
+    动画开始前把进程定时器精度提到 1ms（退出时恢复）。"""
+    global _TIMER_RAISED
+    if _TIMER_RAISED or sys.platform != "win32":
+        return
+    _TIMER_RAISED = True
+    try:
+        import ctypes
+        winmm = ctypes.WinDLL("winmm")
+        winmm.timeBeginPeriod(1)
+        atexit.register(lambda: winmm.timeEndPeriod(1))
+    except Exception:        # noqa: BLE001 - 取不到高精度定时器也不能影响动画
+        pass
 
 
 def _ease_out(t):
@@ -138,6 +160,7 @@ class AnimatedBar(object):
 
     def animate(self, x, width, y=None, duration=None, color=None):
         """从当前视觉位置/宽度缓动到目标位置/宽度。"""
+        _raise_timer_resolution()
         if color is not None:
             self.set_color(color)
         if not self.exists():
@@ -201,10 +224,14 @@ class TtkNotebookUnderline(object):
         self._destroyed = False
         self._layout_job = None
         self._tab_job = None
+        self._slide_job = None
         self._hover_job = None
         self._configure_job = None
         self._canvas_geom = None
         self._canvas_lifted = False
+        self._layout_dirty = True
+        self._measured_count = None
+        self._measured_width = None
         self.canvas = tk.Canvas(self.parent, height=self.height,
                                 bg=PAL.SURFACE, bd=0, highlightthickness=0)
         self._active = AnimatedBar(self.canvas, self.height, PAL.ACCENT,
@@ -237,20 +264,22 @@ class TtkNotebookUnderline(object):
     def _on_theme_changed(self, _event=None):
         if self._destroyed:
             return
+        self._layout_dirty = True
         self._schedule_layout()
 
     def _on_destroy(self, event=None):
         if event is not None and event.widget is not self.nb:
             return
         self._destroyed = True
-        for job in (self._layout_job, self._tab_job, self._hover_job,
-                    self._configure_job):
+        for job in (self._layout_job, self._tab_job, self._slide_job,
+                    self._hover_job, self._configure_job):
             if job is not None:
                 try:
                     self.nb.after_cancel(job)
                 except tk.TclError:
                     pass
-        self._layout_job = self._tab_job = self._hover_job = None
+        self._layout_job = self._tab_job = None
+        self._slide_job = self._hover_job = None
         self._configure_job = None
         self._active.cancel()
         self._hoverbar.cancel()
@@ -330,6 +359,8 @@ class TtkNotebookUnderline(object):
             return False
         self._rects = rects
         self._tab_bottom = bottom
+        self._measured_count = count
+        self._measured_width = width
         return True
 
     def _current_index(self):
@@ -378,6 +409,12 @@ class TtkNotebookUnderline(object):
             pass
 
     def _hide_all(self):
+        if self._slide_job is not None:
+            try:
+                self.nb.after_cancel(self._slide_job)
+            except tk.TclError:
+                pass
+            self._slide_job = None
         self._active.cancel()
         self._hoverbar.cancel()
         self._active.jump(0.0, 0.0, visible=False)
@@ -479,6 +516,7 @@ class TtkNotebookUnderline(object):
         # 防抖：最大化/还原/拖动边框时合并连续 Configure，避免反复测量+重绘
         if self._destroyed:
             return
+        self._layout_dirty = True
         if self._configure_job is not None:
             try:
                 self.nb.after_cancel(self._configure_job)
@@ -502,6 +540,7 @@ class TtkNotebookUnderline(object):
             return
         if not self._measure():
             return
+        self._layout_dirty = False
         self._place_canvas()
         idx = self._current_index()
         if idx is None or idx not in self._rects:
@@ -531,8 +570,19 @@ class TtkNotebookUnderline(object):
         self._tab_job = None
         if self._destroyed or not self._is_custom():
             return
-        if not self._measure():
+        # 页签几何只在尺寸/主题/页签数量变化时重新测量；普通切页直接复用缓存，
+        # 省掉每次切页约 5ms 的 Tcl 全宽扫描。
+        try:
+            count = len(self.nb.tabs())
+            width = int(self.nb.winfo_width())
+        except tk.TclError:
             return
+        if (self._layout_dirty or not self._rects
+                or count != self._measured_count
+                or width != self._measured_width):
+            if not self._measure():
+                return
+            self._layout_dirty = False
         self._place_canvas()
         idx = self._current_index()
         if idx is None or idx not in self._rects:
@@ -542,8 +592,30 @@ class TtkNotebookUnderline(object):
         if old is None or old == idx or not self._active.visible:
             self._update_active(False)
         else:
-            self._update_active(True, SLIDE_MS)
+            # 页面刚切换时主线程还要完成页签/页面重绘（几十毫秒）；立即启动
+            # 动画会被堵住导致首帧跳变。延后一小段，等重绘结束再平滑滑动。
+            self._schedule_slide()
         self._update_hoverbar(True)
+
+    def _schedule_slide(self):
+        if self._slide_job is not None:
+            try:
+                self.nb.after_cancel(self._slide_job)
+            except tk.TclError:
+                pass
+            self._slide_job = None
+        self._active.cancel()
+        try:
+            self._slide_job = self.nb.after(SLIDE_START_DELAY_MS,
+                                            self._run_slide)
+        except tk.TclError:
+            self._slide_job = None
+
+    def _run_slide(self):
+        self._slide_job = None
+        if self._destroyed or not self._is_custom():
+            return
+        self._update_active(True, SLIDE_MS)
 
     def _on_pointer(self, _event=None):
         if self._destroyed:

@@ -10,6 +10,20 @@
 
 ## [未发布]
 
+## [1.49.15] - 2026-12-26
+
+### 变更
+- 主 Notebook 改为「ttk 窄页签条 + 常驻页面栈」：真实页面放在下方独立栈中用 `tkraise` 切换，不再由 `ttk.Notebook` 整页取消地图与重新地图；保留原 ttk 页签外观、2px 主题边框以及 `add/insert/forget/select/index/tabs/tab` 等接口。
+- `ThemeTabs` 与 `PageTabs` 的页面切换同样改为常驻栈 + `tkraise`；新增 `common/visibility.py` 的 `is_shown`，供自动截图等场景判断页面真实可见性（替代被遮挡页面仍为 mapped 的假设）。
+- 页签下划线动画：切页滑动延后 16ms 等页面重绘完成后再启动；帧间隔由 16ms 调为 10ms，Windows 下通过 `winmm.timeBeginPeriod(1)` 提高定时器精度；页签几何仅在尺寸/主题/页签数量变化时重新测量，普通切页复用缓存。
+
+### 修复
+- 修复切页与悬停动画被整页重绘拖住产生可见跳帧卡顿的问题；本机 Xvfb 探针下切页后的首次 `update()` 平均由约 100ms 降至约 50ms，滑动帧间隔稳定在 10–11ms（此前首帧常出现 20–60ms 跳帧）。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 307/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.15；动画与切页专项探针验证悬停/滑动帧间隔、快速连续切页收敛、原生主题隐藏恢复，以及 `is_shown` 对主/子页面切换的判断。
+- 未验证：Windows 真机实际帧率、不同 DPI 下的动画/切页观感与 1ms 定时器实际效果未在本机确认（本机 Linux/Xvfb 下验证）。
+
 ## [1.49.14] - 2026-12-25
 
 ### 变更
