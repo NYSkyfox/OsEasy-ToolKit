@@ -1,0 +1,64 @@
+name: win-anim-probe
+
+# 自绘主题动画帧率探针（本轮只验证自绘主题 oseasy）。
+# 记录 Tk 定时器精度、悬停/切页/教师端自绘页签的逐帧间隔、切页重绘阻塞，
+# 以及模拟慢机主线程阻塞后的动画表现，报告写入 Job Summary 与 artifact。
+# 注意：GitHub runner 配置很高，绝对耗时只能作为结论下限，不能等同于低配用户机。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/win-anim-probe.yml"
+      - "scripts/ci/anim_probe.py"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: win / self-drawn anim probe
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 环境概况
+        run: |
+          python -c "import sys, tkinter; print('Python', sys.version); print('Tk', tkinter.Tcl().eval('info patchlevel'))"
+          Get-CimInstance Win32_Processor | Select-Object -First 1 Name,NumberOfCores,NumberOfLogicalProcessors | Format-List | Out-String | Write-Host
+          Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory | Format-List | Out-String | Write-Host
+
+      - name: 自绘主题动画探针
+        run: |
+          python scripts/ci/anim_probe.py --json-out anim-report.json --summary-out anim-summary.md
+          exit $LASTEXITCODE
+
+      - name: 写入 Job Summary
+        if: always()
+        run: |
+          if (Test-Path anim-summary.md) {
+            Get-Content anim-summary.md -Raw -Encoding utf8 | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          }
+
+      - name: 上传报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-anim-report
+          path: |
+            anim-report.json
+            anim-summary.md
+          if-no-files-found: warn
+          retention-days: 14
