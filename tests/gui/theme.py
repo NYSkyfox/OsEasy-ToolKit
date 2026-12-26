@@ -260,6 +260,15 @@ def run(app):
     assert not guard.active, "停手超过防抖时间后应恢复"
     anim.set_hover(None)
     pump(app, 0.2)
+    # 恢复后悬停动画可正常完成（不残留被暂停的任务）
+    _cur = anim._current
+    if _cur is not None and _cur in anim._rects:
+        anim.set_hover(_cur)
+        pump(app, 0.3)
+        assert anim._active._job is None
+        assert abs(anim._active.width - anim._rects[_cur][2]) <= 2.0
+        anim.set_hover(None)
+        pump(app, 0.25)
     # 只改尺寸（resize）不按拖动暂停
     app.geometry("%dx%d+%d+%d" % (max(900, w0 - 40), max(600, h0 - 30),
                                   x0 + 30, y0 + 15))

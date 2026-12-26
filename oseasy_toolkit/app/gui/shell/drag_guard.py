@@ -7,8 +7,15 @@
 （尺寸不变的移动才算是拖动，resize 不触发），防抖 140ms 后视为停手恢复。"""
 from __future__ import annotations
 
+import ctypes
+import sys
 import time
 import tkinter as tk
+
+
+class _RECT(ctypes.Structure):
+    _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long),
+                ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
 
 
 def is_dragging(widget):
@@ -34,6 +41,22 @@ class WindowDragGuard(object):
         self._poll_job = None
         self._destroyed = False
         self._last_move = 0.0
+        self._win_user32 = None
+        self._win_hwnd = None
+        if sys.platform == "win32":
+            try:
+                # 用独立 WinDLL 实例设置 argtypes，避免污染其它 ctypes.windll.user32 调用方
+                user32 = ctypes.WinDLL("user32")
+                user32.GetAncestor.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+                user32.GetAncestor.restype = ctypes.c_void_p
+                user32.GetWindowRect.argtypes = [ctypes.c_void_p,
+                                                 ctypes.POINTER(_RECT)]
+                child = int(app.winfo_id())
+                frame = user32.GetAncestor(child, 2) or child
+                self._win_user32 = user32
+                self._win_hwnd = int(frame)
+            except Exception:        # noqa: BLE001
+                self._win_user32 = None
         try:
             self._last_pos = (int(app.winfo_x()), int(app.winfo_y()))
             self._last_size = (int(app.winfo_width()), int(app.winfo_height()))
@@ -85,11 +108,15 @@ class WindowDragGuard(object):
         self._schedule_poll()
 
     def _poll_once(self):
-        try:
-            pos = (int(self.app.winfo_x()), int(self.app.winfo_y()))
-            size = (int(self.app.winfo_width()), int(self.app.winfo_height()))
-        except tk.TclError:
-            return
+        geom = self._win_geometry()
+        if geom is None:
+            try:
+                pos = (int(self.app.winfo_x()), int(self.app.winfo_y()))
+                size = (int(self.app.winfo_width()), int(self.app.winfo_height()))
+            except tk.TclError:
+                return
+        else:
+            pos, size = geom
         prev_pos, prev_size = self._last_pos, self._last_size
         if prev_size is not None and size != prev_size:
             # 尺寸变化 = resize（或最大化/还原），不按拖动暂停
@@ -104,6 +131,21 @@ class WindowDragGuard(object):
             self._note_move()
         elif self.active and self._end_job is None:
             self._arm_end()
+
+    def _win_geometry(self):
+        """Windows 下直接读窗口矩形：modal move loop 中 Tk 的 <Configure> 可能延迟。"""
+        user32 = self._win_user32
+        if user32 is None or self._win_hwnd is None:
+            return None
+        try:
+            rect = _RECT()
+            if not user32.GetWindowRect(ctypes.c_void_p(self._win_hwnd),
+                                        ctypes.byref(rect)):
+                return None
+            return ((int(rect.left), int(rect.top)),
+                    (int(rect.right - rect.left), int(rect.bottom - rect.top)))
+        except Exception:        # noqa: BLE001
+            return None
 
     def _note_move(self):
         self._last_move = time.monotonic()

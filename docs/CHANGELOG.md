@@ -10,6 +10,19 @@
 
 ## [未发布]
 
+## [1.49.17] - 2026-12-26
+
+### 新增
+- 窗口拖动守卫（`shell/drag_guard.py`）：`<Configure>` + 轻量位置轮询（Windows 下用 Win32 `GetWindowRect` 兜底读取实时窗口矩形）检测顶层窗口位置变化；只有位置变化且尺寸不变才判定为拖动，resize/最大化不触发，140ms 防抖后视为停手。
+- 拖动期间暂停/降频：页签下划线动画（`StackUnderline`/`TtkNotebookUnderline`/`ThemeTabs`）不排队动画帧（`AnimatedBar` 直接落位）、后台任务泵降频到 ≥300ms、GlobalBar 刷新、GrabWatchdog、教师时钟、补丁监视、抓包刷新、自动截图、悬停提示与输入框拖选滚动跳过一次或暂停；停手后恢复布局与动画。
+
+### 修复
+- 修复 Windows 拖动标题栏时动画/后台定时器与 modal move loop 争抢主线程造成窗口滞后、松手后追赶的问题；动画路径保持只做 Canvas `coords`/`itemconfigure`，不重建图元、不调用 `update`/`update_idletasks`。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 308/0、undefined 0、selftest OK、GUI 冒烟（含拖动守卫暂停/恢复/resize 断言）OK、截图一致（64 张）、win_check OK、打包 1.49.17；Windows Actions `win-drag-probe` 与 `win-anim-probe` 通过：程序化移动 24 步单次 update 平均 2.86ms（custom）/2.94ms（native）、最大 3.73/3.59ms，拖动守卫命中 20/16 步；自绘主题悬停/切页动画帧间隔仍稳定 10.1–11.0ms。
+- 未验证：Windows 真机/低配学校机实际拖动跟手观感；GitHub Windows runner 上真实鼠标拖动探针存在输入限制（窗口位置只在松手时跳到终点），无法复现主题差异，因此不能仅凭 runner 断言真机拖动已完全跟手，需要在目标 Windows 机器复测。
+
 ## [1.49.16] - 2026-12-26
 
 ### 变更
