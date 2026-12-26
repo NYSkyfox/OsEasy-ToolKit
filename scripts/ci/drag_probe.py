@@ -173,15 +173,19 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
               method="post"):
     global DISABLE_ANIM
     DISABLE_ANIM = bool(disable_anim)
+    try:
+        app.state("normal")
+    except Exception:        # noqa: BLE001
+        pass
     app.minsize(600, 400)
     app.geometry("760x500+60+60")
     pump(app, 0.35)
     hwnd = root_hwnd(app)
     client_hwnd = int(app.winfo_id())
-    user32.ShowWindow(ctypes.c_void_p(hwnd), 5)
+    user32.ShowWindow(ctypes.c_void_p(hwnd), 9)
     user32.SetForegroundWindow(ctypes.c_void_p(hwnd))
     user32.ReleaseCapture()
-    pump(app, 0.15)
+    pump(app, 0.3)
     # 精确客户区屏幕原点（客户区之上是原生标题栏，取标题栏中部）
     pt = POINT()
     user32.ClientToScreen(ctypes.c_void_p(client_hwnd), ctypes.byref(pt))
@@ -272,7 +276,7 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
                         marks["win0"] = (l0, t0)
                         started.set()
                         time.sleep(0.22)
-                        total_dx, total_dy = 180, 80
+                        total_dx, total_dy = 110, 60
                         steps = 70
                         marks["t_move_start"] = time.perf_counter()
                         for i in range(steps):
@@ -327,14 +331,6 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
                 return
             user32.SetCursorPos(cx0, cy0)
             time.sleep(0.12)
-            if method == "mouse":
-                # 先单击标题栏激活窗口（不移动；间隔避免双击）
-                user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
-                time.sleep(0.04)
-                user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
-                time.sleep(0.35)
-                user32.SetCursorPos(cx0, cy0)
-                time.sleep(0.08)
             sample()
             x0, y0 = cursor_pos()
             l0, t0, _r, _b = window_rect(hwnd)
@@ -343,7 +339,7 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
             marks["t_press"] = time.perf_counter()
             user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
             time.sleep(0.18)
-            total_dx, total_dy = 180, 80
+            total_dx, total_dy = 110, 60
             steps = 70
             marks["t_move_start"] = time.perf_counter()
             for i in range(steps):
@@ -407,6 +403,7 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
            "caption_ys_count": len(caption_ys),
            "hit_hwnd": int(hit or 0), "hit_class": hit_class,
            "root_hwnd": hwnd, "client_hwnd": client_hwnd,
+           "is_zoomed": bool(user32.IsZoomed(ctypes.c_void_p(hwnd))),
            "cursor_start": marks.get("cursor0"),
            "animate_toggle": bool(animate_toggle),
            "disable_anim": bool(disable_anim),
