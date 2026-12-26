@@ -245,5 +245,28 @@ def run(app):
     assert (35, 24, 21) in _colors(by_text["在线考试"]), \
         "自带完整颜色的图标应保留原图"
 
+    # ---- 窗口拖动守卫：位置变化暂停动画，resize 不触发，停手后恢复 ----
+    guard = app.drag_guard
+    assert guard is not None and not guard.active
+    geo = app.geometry()
+    x0, y0 = app.winfo_x(), app.winfo_y()
+    w0, h0 = app.winfo_width(), app.winfo_height()
+    app.geometry("+%d+%d" % (x0 + 30, y0 + 15))
+    pump(app, 0.12)
+    assert guard.active, "窗口位置变化应进入拖动状态"
+    anim.set_hover(anim._current)
+    assert anim._active._job is None, "拖动期间不应排队动画帧"
+    pump(app, 0.4)
+    assert not guard.active, "停手超过防抖时间后应恢复"
+    anim.set_hover(None)
+    pump(app, 0.2)
+    # 只改尺寸（resize）不按拖动暂停
+    app.geometry("%dx%d+%d+%d" % (max(900, w0 - 40), max(600, h0 - 30),
+                                  x0 + 30, y0 + 15))
+    pump(app, 0.2)
+    assert not guard.active, "resize 不应进入拖动暂停"
+    app.geometry(geo)
+    pump(app, 0.35)
+
 
 __all__ = ["run"]

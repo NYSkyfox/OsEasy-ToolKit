@@ -290,6 +290,10 @@ class CaptureTab(ttk.Frame):
 
     def _tick(self):
         self._flush_id = None
+        guard = getattr(self.winfo_toplevel(), "drag_guard", None)
+        if guard is not None and getattr(guard, "active", False):
+            self._schedule_flush()
+            return
         self._flush()
         self._update_status()      # 即使这一拍没有新行也要刷（全被过滤时也要能看到计数）
         self._schedule_flush()

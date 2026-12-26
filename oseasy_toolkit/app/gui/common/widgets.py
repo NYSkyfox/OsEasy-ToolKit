@@ -339,6 +339,14 @@ class Background(object):
         self._pump_id = None
         if self._stopped:
             return
+        guard = getattr(self.root, "drag_guard", None)
+        if guard is not None and getattr(guard, "active", False):
+            # 拖动窗口期间降频：不处理回调队列，减小主线程与 modal move loop 的争抢
+            try:
+                self._pump_id = self.root.after(max(self._pump_ms(), 300), self._pump)
+            except tk.TclError:
+                self._stopped = True
+            return
         while True:
             try:
                 cb, res, err = self.q.get_nowait()
@@ -690,6 +698,9 @@ class EntryDragScroll(object):
         widget = event.widget
         if not isinstance(widget, ttk.Entry):
             return
+        guard = getattr(self.root, "drag_guard", None)
+        if guard is not None and getattr(guard, "active", False):
+            return
         try:
             if self._outside(widget, event.x):
                 self._x = event.x
@@ -761,4 +772,3 @@ class EntryDragScroll(object):
 def install_entry_drag_scroll(root):
     """在应用启动时装一次，覆盖此后创建的所有 ttk.Entry。"""
     return EntryDragScroll(root)
-

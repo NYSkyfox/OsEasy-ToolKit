@@ -56,6 +56,7 @@ class ThemeTabs(tk.Frame):
         self._hover_page = None
         self._layout_job = None
         self._hover_job = None
+        self._paused = False
         self._tab_geom = {}          # entry index -> (x, y, w, h) 缓存
         self._theme_root = self.winfo_toplevel()
         self._strip = tk.Canvas(self.bar, height=style["accent_h"],
@@ -77,7 +78,29 @@ class ThemeTabs(tk.Frame):
                                                       add="+")
         except tk.TclError:
             self._theme_bind = None
+        self._guard = getattr(self._theme_root, "drag_guard", None)
+        if self._guard is not None:
+            try:
+                self._guard.subscribe(self)
+            except Exception:        # noqa: BLE001
+                pass
         self.bind("<Destroy>", self._on_destroy, add="+")
+
+    def on_drag_start(self):
+        self._paused = True
+        for job in (self._layout_job, self._hover_job):
+            if job is not None:
+                try:
+                    self.after_cancel(job)
+                except tk.TclError:
+                    pass
+        self._layout_job = self._hover_job = None
+        self._active_bar.cancel()
+        self._hover_bar.cancel()
+
+    def on_drag_end(self):
+        self._paused = False
+        self._schedule_layout()
 
     # ------------------------------------------------------------ 页签管理
     def add(self, page, text):
@@ -144,6 +167,8 @@ class ThemeTabs(tk.Frame):
         self._schedule_layout()
 
     def _schedule_layout(self):
+        if self._paused:
+            return
         if self._layout_job is not None:
             try:
                 self.after_cancel(self._layout_job)
@@ -157,6 +182,8 @@ class ThemeTabs(tk.Frame):
 
     def _run_layout(self):
         self._layout_job = None
+        if self._paused:
+            return
         if not self._is_custom():
             self._hover_page = None
             self._active_bar.cancel()
@@ -288,6 +315,8 @@ class ThemeTabs(tk.Frame):
         if page is self._hover_page:
             return
         self._hover_page = page
+        if self._paused:
+            return
         self._update_active(True, HOVER_MS)
         self._update_hoverbar(True)
 
@@ -321,6 +350,12 @@ class ThemeTabs(tk.Frame):
         self._layout_job = self._hover_job = None
         self._active_bar.cancel()
         self._hover_bar.cancel()
+        if getattr(self, "_guard", None) is not None:
+            try:
+                self._guard.unsubscribe(self)
+            except Exception:        # noqa: BLE001
+                pass
+            self._guard = None
         if self._theme_bind is not None:
             try:
                 self._theme_root.unbind("<<ThemeChanged>>", self._theme_bind)

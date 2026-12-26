@@ -206,6 +206,10 @@ class PatchTab(ttk.Frame):
         self._watch_id = None
         if self._closing:
             return
+        guard = getattr(self.winfo_toplevel(), "drag_guard", None)
+        if guard is not None and getattr(guard, "active", False):
+            self._watch_id = self.after(self._watch_ms(), self._watch_tick)
+            return
         try:
             procs = procwatch.snapshot()
             self.files.tick(procs)

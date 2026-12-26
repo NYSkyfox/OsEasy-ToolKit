@@ -40,6 +40,8 @@ class StackUnderline(object):
         self._layout_job = None
         self._tab_job = None
         self._slide_job = None
+        self._paused = False
+        self._tab_pending = False
         self.canvas = tk.Canvas(nb.bar, height=self.height, bg=PAL.SURFACE,
                                 bd=0, highlightthickness=0)
         self._active = AnimatedBar(self.canvas, self.height, PAL.ACCENT,
@@ -47,7 +49,32 @@ class StackUnderline(object):
         self._hoverbar = AnimatedBar(self.canvas, self.height,
                                      PAL.TAB_HOVER_BAR, duration=HOVER_MS)
         nb.bind("<Destroy>", self._on_destroy, add="+")
+        self._guard = getattr(nb.winfo_toplevel(), "drag_guard", None)
+        if self._guard is not None:
+            try:
+                self._guard.subscribe(self)
+            except Exception:        # noqa: BLE001
+                pass
         self._sync_theme()
+        self.schedule_layout()
+
+    def on_drag_start(self):
+        self._paused = True
+        for job in (self._layout_job, self._tab_job, self._slide_job):
+            if job is not None:
+                try:
+                    self.nb.after_cancel(job)
+                except tk.TclError:
+                    pass
+        self._layout_job = self._tab_job = self._slide_job = None
+        self._active.cancel()
+        self._hoverbar.cancel()
+
+    def on_drag_end(self):
+        if self._destroyed:
+            return
+        self._paused = False
+        self._tab_pending = False
         self.schedule_layout()
 
     # ------------------------------------------------------------ 主题/销毁
@@ -68,6 +95,12 @@ class StackUnderline(object):
             return
         self._active.cancel()
         self._hoverbar.cancel()
+        if getattr(self, "_guard", None) is not None:
+            try:
+                self._guard.unsubscribe(self)
+            except Exception:        # noqa: BLE001
+                pass
+            self._guard = None
         self._active.jump(0.0, 0.0, visible=False)
         self._hoverbar.jump(0.0, 0.0, visible=False)
         try:
@@ -113,7 +146,7 @@ class StackUnderline(object):
         self._rects = rects
 
     def schedule_layout(self):
-        if self._destroyed or self._layout_job is not None:
+        if self._destroyed or self._paused or self._layout_job is not None:
             return
         try:
             self._layout_job = self.nb.after_idle(self._do_layout)
@@ -123,6 +156,8 @@ class StackUnderline(object):
     def _do_layout(self):
         self._layout_job = None
         if self._destroyed:
+            return
+        if self._paused:
             return
         if not self._is_custom():
             self._sync_theme()
@@ -145,6 +180,9 @@ class StackUnderline(object):
     def schedule_tab_changed(self):
         if self._destroyed or self._tab_job is not None:
             return
+        if self._paused:
+            self._tab_pending = True
+            return
         try:
             self._tab_job = self.nb.after_idle(self.tab_changed)
         except tk.TclError:
@@ -153,6 +191,9 @@ class StackUnderline(object):
     def tab_changed(self):
         self._tab_job = None
         if self._destroyed:
+            return
+        if self._paused:
+            self._tab_pending = True
             return
         if not self._is_custom():
             self._sync_theme()
@@ -243,6 +284,8 @@ class StackUnderline(object):
         if idx == self._hover:
             return
         self._hover = idx
+        if self._paused:
+            return
         self._update_active(True, HOVER_MS)
         self._update_hoverbar(True)
 
@@ -261,7 +304,7 @@ class StackUnderline(object):
 
     def _run_slide(self):
         self._slide_job = None
-        if self._destroyed or not self._is_custom():
+        if self._destroyed or self._paused or not self._is_custom():
             return
         self._update_active(True, SLIDE_MS)
 
@@ -426,14 +469,20 @@ class StackNotebook(tk.Frame):
         return -1
 
     def _pointer_entry(self, entry):
+        if self._dragging():
+            return
         self._cancel_leave()
         self._set_hover_index(self._entry_of(entry))
 
     def _on_holder_motion(self, event):
+        if self._dragging():
+            return
         self._cancel_leave()
         self._set_hover_index(self._hit_index(event.x, event.y))
 
     def _on_canvas_motion(self, event):
+        if self._dragging():
+            return
         self._cancel_leave()
         self._set_hover_index(self._hit_index(event.x, event.y))
 
@@ -444,6 +493,13 @@ class StackNotebook(tk.Frame):
             except tk.TclError:
                 pass
             self._leave_job = None
+
+    def _dragging(self):
+        try:
+            guard = getattr(self.winfo_toplevel(), "drag_guard", None)
+        except tk.TclError:
+            return False
+        return bool(guard is not None and getattr(guard, "active", False))
 
     def _on_leave(self, _event=None):
         self._cancel_leave()

@@ -257,6 +257,9 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
         l, t, r, b = window_rect(hwnd)
         x, y = cursor_pos()
         samples.append((time.perf_counter(), x, y, l, t))
+        guard = getattr(app, "drag_guard", None)
+        if guard is not None and getattr(guard, "active", False):
+            marks["guard_hits"] = marks.get("guard_hits", 0) + 1
 
     def driver():
         try:
@@ -409,7 +412,8 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
            "disable_anim": bool(disable_anim),
            "timeout": bool(marks.get("timeout")),
            "error": marks.get("error"),
-           "samples": len(samples)}
+           "samples": len(samples),
+           "guard_hits": marks.get("guard_hits", 0)}
     if "t_press" not in marks or "cursor0" not in marks or "win0" not in marks:
         out["drag_ok"] = False
         return out
@@ -503,6 +507,19 @@ def build_summary(report):
         lines.append("| └ 拖动中回调 | " + ", ".join("%s×%s(max %.1fms)"
                      % (k, v["count"], v["max_ms"]) for k, v in ev.items()) + " | | | | | | | |")
     lines.append("")
+    moves = report.get("programmatic_moves") or []
+    if moves:
+        lines.append("### 程序化移动窗口（逐次 geometry 移动 + update，记录主线程单次阻塞）")
+        lines.append("| 主题 | 步数 | 单次 update 平均/p95/max ms | 守卫命中步数 | 总耗时 ms |")
+        lines.append("|---|---|---|---|---|")
+        for m in moves:
+            st = m.get("step_update_ms") or {}
+            lines.append("| %s | %s | %s / %s / %s | %s | %s |"
+                         % (m.get("theme"), st.get("count"), st.get("mean"),
+                            st.get("p95"), st.get("max"),
+                            m.get("guard_active_steps"), m.get("total_ms")))
+        lines.append("")
+    lines.append("")
     lines.append("- 正确性：`%s`" % ("PASS" if report.get("checks", {}).get("ok") else "FAIL"))
     if report.get("error"):
         lines.append("- 错误：`%s`" % report["error"])
@@ -592,6 +609,39 @@ def main(argv=None):
         pump(app, 0.35)
         report["scenarios"].append(drag_once(app, "custom_after_restore_mouse",
                                              method="mouse"))
+        # 程序化移动窗口：测量逐次移动的主线程 update 阻塞
+        report["programmatic_moves"] = []
+        for _label, _mode in (("custom", "custom"), ("native", "native")):
+            try:
+                app.set_theme(_mode)
+            except Exception:        # noqa: BLE001
+                pass
+            pump(app, 0.25)
+            try:
+                app.state("normal")
+            except Exception:        # noqa: BLE001
+                pass
+            app.minsize(600, 400)
+            app.geometry("760x500+60+60")
+            pump(app, 0.35)
+            _step_ms = []
+            _guard_steps = 0
+            _t_all = time.perf_counter()
+            for _i in range(24):
+                app.geometry("+%d+%d" % (60 + _i * 4, 60 + _i * 2))
+                _t = time.perf_counter()
+                app.update()
+                _step_ms.append((time.perf_counter() - _t) * 1000.0)
+                _g = getattr(app, "drag_guard", None)
+                if _g is not None and getattr(_g, "active", False):
+                    _guard_steps += 1
+            pump(app, 0.35)
+            report["programmatic_moves"].append({
+                "theme": _label,
+                "step_update_ms": _stats(_step_ms),
+                "guard_active_steps": _guard_steps,
+                "total_ms": round((time.perf_counter() - _t_all) * 1000.0, 1),
+            })
         # 判定：至少 custom/native 实际拖动成功；自定义主题 idle 滞后上限给宽阈值
         dragged = [s for s in report["scenarios"] if s.get("drag_ok")]
         ok = bool(dragged)

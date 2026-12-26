@@ -288,6 +288,8 @@ class HintBar(object):
             self.stop()
 
     def _on_enter(self, event):
+        if self._dragging():
+            return
         widget = _widget_of(event)
         if widget is None:
             # Tk 在 Tcl 侧建的界面元素（下拉列表窗/消息框/菜单）：没有说明可查，跳过
@@ -307,6 +309,8 @@ class HintBar(object):
             self._watch_notebook(widget)
 
     def _on_leave(self, _event):
+        if self._dragging():
+            return
         self._schedule_clear()
 
     def _watch_notebook(self, book):
@@ -320,6 +324,8 @@ class HintBar(object):
             pass
 
     def _on_notebook_motion(self, event):
+        if self._dragging():
+            return
         book = _widget_of(event)
         if book is None:
             return
@@ -334,6 +340,8 @@ class HintBar(object):
 
     # ---- 提示条 ----
     def _show(self, text):
+        if self._dragging():
+            return
         body = ui.HINT_PREFIX + clip(text)
         if body == self._last:
             return
@@ -344,6 +352,8 @@ class HintBar(object):
             pass
 
     def _schedule_clear(self):
+        if self._dragging():
+            return
         self._cancel()
         try:
             from oseasy_toolkit.features.preferences import timing
@@ -370,6 +380,10 @@ class HintBar(object):
             except Exception:    # noqa: BLE001
                 pass
             self._timer = None
+
+    def _dragging(self):
+        guard = getattr(self.app, "drag_guard", None)
+        return bool(guard is not None and getattr(guard, "active", False))
 
 
 def screenshot_mode():

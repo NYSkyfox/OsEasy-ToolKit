@@ -54,6 +54,15 @@ def _ease_out(t):
     return 1.0 - (1.0 - t) ** 3
 
 
+def _drag_paused(widget):
+    try:
+        root = widget.winfo_toplevel()
+    except Exception:        # noqa: BLE001
+        return False
+    guard = getattr(root, "drag_guard", None)
+    return bool(guard is not None and getattr(guard, "active", False))
+
+
 class AnimatedBar(object):
     """Canvas 上的一条可动画矩形横条（只更新图元，不重排窗口）。"""
 
@@ -168,6 +177,11 @@ class AnimatedBar(object):
         self.cancel()
         x, width = float(x), float(width)
         dur = self.duration if duration is None else duration
+        if _drag_paused(self.canvas):
+            self._x, self._w = x, width
+            self._visible = width >= 0.5
+            self._render()
+            return
         if (dur <= 0 or (abs(self._x - x) < 0.5
                          and abs(self._w - width) < 0.5
                          and (self._visible or width < 0.5))):
@@ -185,6 +199,11 @@ class AnimatedBar(object):
     def _step(self):
         self._job = None
         if not self.exists():
+            return
+        if _drag_paused(self.canvas):
+            self._x, self._w = self._to
+            self._visible = self._to[1] >= 0.5
+            self._render()
             return
         now = time.monotonic() * 1000.0
         t = (now - self._t0) / self._dur if self._dur > 0 else 1.0
@@ -232,6 +251,7 @@ class TtkNotebookUnderline(object):
         self._layout_dirty = True
         self._measured_count = None
         self._measured_width = None
+        self._paused = False
         self.canvas = tk.Canvas(self.parent, height=self.height,
                                 bg=PAL.SURFACE, bd=0, highlightthickness=0)
         self._active = AnimatedBar(self.canvas, self.height, PAL.ACCENT,
@@ -252,6 +272,33 @@ class TtkNotebookUnderline(object):
                                               self._on_theme_changed, add="+")
         except tk.TclError:
             self._theme_bind = None
+        self._guard = getattr(self.root, "drag_guard", None)
+        if self._guard is not None:
+            try:
+                self._guard.subscribe(self)
+            except Exception:        # noqa: BLE001
+                pass
+        self._schedule_layout()
+
+    def on_drag_start(self):
+        self._paused = True
+        for job in (self._layout_job, self._tab_job, self._slide_job,
+                    self._hover_job):
+            if job is not None:
+                try:
+                    self.nb.after_cancel(job)
+                except tk.TclError:
+                    pass
+        self._layout_job = self._tab_job = None
+        self._slide_job = self._hover_job = None
+        self._active.cancel()
+        self._hoverbar.cancel()
+
+    def on_drag_end(self):
+        if self._destroyed:
+            return
+        self._paused = False
+        self._layout_dirty = True
         self._schedule_layout()
 
     # ------------------------------------------------------------ 主题/销毁
@@ -283,6 +330,12 @@ class TtkNotebookUnderline(object):
         self._configure_job = None
         self._active.cancel()
         self._hoverbar.cancel()
+        if getattr(self, "_guard", None) is not None:
+            try:
+                self._guard.unsubscribe(self)
+            except Exception:        # noqa: BLE001
+                pass
+            self._guard = None
         if self._theme_bind is not None:
             try:
                 self.root.unbind("<<ThemeChanged>>", self._theme_bind)
@@ -500,12 +553,14 @@ class TtkNotebookUnderline(object):
         if idx == self._hover:
             return
         self._hover = idx
+        if self._paused:
+            return
         self._update_active(True, HOVER_MS)
         self._update_hoverbar(True)
 
     # ------------------------------------------------------------ 事件
     def _schedule_layout(self):
-        if self._destroyed or self._layout_job is not None:
+        if self._destroyed or self._paused or self._layout_job is not None:
             return
         try:
             self._layout_job = self.nb.after_idle(self._do_layout)
@@ -517,6 +572,8 @@ class TtkNotebookUnderline(object):
         if self._destroyed:
             return
         self._layout_dirty = True
+        if self._paused:
+            return
         if self._configure_job is not None:
             try:
                 self.nb.after_cancel(self._configure_job)
@@ -534,6 +591,8 @@ class TtkNotebookUnderline(object):
     def _do_layout(self):
         self._layout_job = None
         if self._destroyed:
+            return
+        if self._paused:
             return
         if not self._is_custom():
             self._hide_all()
@@ -559,6 +618,9 @@ class TtkNotebookUnderline(object):
     def _on_tab_changed(self, _event=None):
         if self._destroyed:
             return
+        if self._paused:
+            self._layout_dirty = True
+            return
         if self._tab_job is not None:
             return
         try:
@@ -569,6 +631,8 @@ class TtkNotebookUnderline(object):
     def _handle_tab_changed(self):
         self._tab_job = None
         if self._destroyed or not self._is_custom():
+            return
+        if self._paused:
             return
         # 页签几何只在尺寸/主题/页签数量变化时重新测量；普通切页直接复用缓存，
         # 省掉每次切页约 5ms 的 Tcl 全宽扫描。

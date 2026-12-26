@@ -36,7 +36,9 @@ class GrabWatchdog(object):
 
     def _tick(self):
         self.after_id = None
-        self._apply()
+        guard = getattr(self.app, "drag_guard", None)
+        if not (guard is not None and getattr(guard, "active", False)):
+            self._apply()
         try:
             self.after_id = self.app.after(self.interval_ms, self._tick)
         except tk.TclError:

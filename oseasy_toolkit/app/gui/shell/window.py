@@ -11,8 +11,8 @@ from oseasy_toolkit.app.gui.common.widgets import (Background,
                                                    install_entry_drag_scroll)
 from oseasy_toolkit.app.gui.constants import (MIN_SIZE, TAB_ATTRS, TAB_SPECS,
                                                TITLE, WINDOW_SIZE)
-from oseasy_toolkit.app.gui.shell import (actions, hints, menu, notebook, shutdown,
-                                       statusbar)
+from oseasy_toolkit.app.gui.shell import (actions, drag_guard, hints, menu,
+                                       notebook, shutdown, statusbar)
 from oseasy_toolkit.app.gui.shell.watchdog import GrabWatchdog
 from oseasy_toolkit.app.startup import get as _startup_log
 
@@ -36,6 +36,8 @@ class ToolKitApp(tk.Tk):
         _mode = style.normalize_mode(_prefs.get("theme_mode", style.MODE_CUSTOM))
         self.theme_name, self.style = style.setup(self, _mode)
         self.theme_mode = style.current_mode(self)
+        # 拖动守卫：拖动标题栏时暂停动画与后台定时器（先于页面/动画器创建）
+        self.drag_guard = drag_guard.WindowDragGuard(self)
         log.mark("主题与字体（%s）" % self.theme_name, indent=1)
         # 回调自身的异常交给 report_internal_error（状态栏 + 日志 + stderr），不再静默
         self.bg = Background(self, on_internal_error=self._on_internal_error)

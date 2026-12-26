@@ -208,6 +208,10 @@ class GlobalBar(ttk.Frame):
         try:
             if not self.winfo_exists():
                 return
+            guard = getattr(self.app, "drag_guard", None)
+            if guard is not None and getattr(guard, "active", False):
+                self.after(max(TICK_MS, 1500), self._tick)
+                return
             self.refresh()
             self.sync_info()
         except tk.TclError:

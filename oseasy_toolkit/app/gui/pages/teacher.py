@@ -1068,6 +1068,10 @@ class TeacherTab(ttk.Frame):
         self._clock_job = None
         if self._class_start is None:
             return
+        guard = getattr(self.winfo_toplevel(), "drag_guard", None)
+        if guard is not None and getattr(guard, "active", False):
+            self._clock_job = self.after(1000, self._tick_clock)
+            return
         if self.server is not None and not self.server.running:
             self.server = None
             self._class_start = None

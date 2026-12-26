@@ -184,7 +184,9 @@ class ShotView(ttk.Labelframe):
         self._live_id = None
         if not self.v_live.get():
             return
-        visible = is_shown(self)
+        guard = getattr(self.winfo_toplevel(), "drag_guard", None)
+        dragging = bool(guard is not None and getattr(guard, "active", False))
+        visible = is_shown(self) and not dragging
         if visible and not self._busy and getattr(self.host, "agent", None):
             self.grab()
         self._schedule()
