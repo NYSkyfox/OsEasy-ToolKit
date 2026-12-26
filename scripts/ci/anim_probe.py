@@ -274,6 +274,30 @@ def probe_main_notebook(app, rec, report):
             {"visible": bool(anim._hoverbar.visible)})
         pump(app, 0.08)
 
+    # 4.0) 拆分基线：只 tkraise 页面（不切 ttk 页签、不触发事件）
+    cur_idx = app.nb.index("current")
+    other_idx = next((i for i in range(len(app.nb._entries)) if i != cur_idx), None)
+    if other_idx is not None:
+        cur_page = app.nb._entries[cur_idx]["page"]
+        other_page = app.nb._entries[other_idx]["page"]
+        pump(app, 0.15)
+        rec.clear()
+        t0 = time.perf_counter()
+        other_page.tkraise()
+        app.update()
+        t1 = time.perf_counter()
+        pump(app, 0.08)
+        t2 = time.perf_counter()
+        cur_page.tkraise()
+        app.update()
+        t3 = time.perf_counter()
+        pump(app, 0.08)
+        out["pure_page_raise"] = {
+            "other_index": other_idx,
+            "raise_update_ms": round((t1 - t0) * 1000.0, 2),
+            "restore_update_ms": round((t3 - t2) * 1000.0, 2),
+        }
+
     # 4) 切页滑动：真实页面重绘 + 延后启动动画
     slides = []
     targets = [i for i in (2, 4, 0, 8, 1) if i < len(app.nb._entries)]
@@ -490,6 +514,11 @@ def build_summary(report):
                             item.get("first_update_ms"), item.get("first_frame_delay_ms"),
                             item.get("frames"), iv.get("p50"), iv.get("p95"),
                             iv.get("max"), item.get("position_ok")))
+    pure = main.get("pure_page_raise") or {}
+    if pure:
+        lines.append("")
+        lines.append("- 拆分基线（只 tkraise 页面，不切页签不触发事件）：raise+update %s ms，还原 %s ms"
+                     % (pure.get("raise_update_ms"), pure.get("restore_update_ms")))
     slow = main.get("slow_machine_sim") or {}
     if slow:
         iv = slow.get("intervals_ms") or {}

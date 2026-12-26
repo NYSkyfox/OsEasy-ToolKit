@@ -33,6 +33,8 @@ class StackNotebook(ttk.Frame):
         self._content.columnconfigure(0, weight=1)
         self._geom_job = None
         self._geom_retry = 0
+        self._content_geom = None
+        self._border_color = None
         self._strip.bind("<<NotebookTabChanged>>", self._on_ttk_tab_changed, add="+")
         self._theme_bind = self.winfo_toplevel().bind(
             "<<ThemeChanged>>", self._on_stack_theme, add="+")
@@ -61,6 +63,8 @@ class StackNotebook(ttk.Frame):
 
     # ------------------------------------------------------------ 内容区几何
     def _on_stack_theme(self, _event=None):
+        self._content_geom = None
+        self._border_color = None
         self._schedule_geom()
 
     def _on_placeholder_configure(self, _event=None):
@@ -96,16 +100,21 @@ class StackNotebook(ttk.Frame):
             return
         self._geom_retry = 0
         inset = px if 0 <= px <= 8 else 2
+        key = (inset, py)
+        if key == self._content_geom:
+            return                      # 普通切页几何不变：不重复 place/lift
         try:
             from tkinter import ttk as _ttk
             bordercolor = _ttk.Style(self).lookup("TNotebook", "bordercolor")
-            if bordercolor:
+            if bordercolor and bordercolor != self._border_color:
                 self._border.configure(bg=bordercolor)
+                self._border_color = bordercolor
             self._border.place(x=0, y=py, relwidth=1.0, relheight=1.0, height=-py)
             self._content.place(x=inset, y=py,
                                 relwidth=1.0, width=-2 * inset,
                                 relheight=1.0, height=-(py + inset))
             self._content.lift()
+            self._content_geom = key
         except tk.TclError:
             pass
 
@@ -217,7 +226,6 @@ class StackNotebook(ttk.Frame):
         else:
             self._raise_current()
             self._sync_from_ttk()
-        self._schedule_geom()
 
     def forget(self, which):
         idx = self._entry_index(which)
@@ -241,9 +249,8 @@ class StackNotebook(ttk.Frame):
             self._current_entry = None
             if self._entries:
                 self.select(self._entries[min(idx, len(self._entries) - 1)]["page"])
-            else:
-                self._mark_active()
-        self._schedule_geom()
+        else:
+            self._mark_active()
 
     def select(self, which=None):
         if which is None:
@@ -266,7 +273,6 @@ class StackNotebook(ttk.Frame):
         except tk.TclError:
             self._syncing = False
         self._raise_current()
-        self._schedule_geom()
         return str(entry["page"])
 
     # ------------------------------------------------------------ 查询兼容

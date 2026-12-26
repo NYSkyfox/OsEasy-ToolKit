@@ -11,6 +11,7 @@ on:
     paths:
       - ".github/workflows/win-anim-probe.yml"
       - "scripts/ci/anim_probe.py"
+      - "oseasy_toolkit/app/gui/theme/**"
 
 permissions:
   contents: read
