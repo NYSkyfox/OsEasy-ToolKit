@@ -468,6 +468,8 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
                       "drag_gaps_ms": _stats(drag_gaps),
                       "gaps_over_30ms": sum(1 for g in beat_gaps if g > 30)},
         "configure_during_drag": len(drag_config),
+        "configure_total": len(configures),
+        "configure_after_release": sum(1 for c in configures if c > t_release),
         "events_during_drag": _filter_events(t_press, t_release),
         "events_after_release": _filter_events(t_release, t_release + 0.5),
     })
@@ -548,21 +550,48 @@ def main(argv=None):
                                         app.winfo_screenheight()]}
         report["scenarios"].append(drag_once(app, "custom_idle_mouse",
                                              method="mouse"))
-        report["scenarios"].append(drag_once(app, "custom_idle_post"))
-        report["scenarios"].append(drag_once(app, "custom_anim_toggle",
-                                             animate_toggle=True))
-        report["scenarios"].append(drag_once(app, "custom_anim_stopped",
+        report["scenarios"].append(drag_once(app, "custom_anim_toggle_mouse",
                                              animate_toggle=True,
-                                             disable_anim=True))
+                                             method="mouse"))
+        report["scenarios"].append(drag_once(app, "custom_anim_stopped_mouse",
+                                             animate_toggle=True,
+                                             disable_anim=True,
+                                             method="mouse"))
+        _pages = [entry["page"] for entry in app.nb._entries]
+        for _p in _pages[1:]:
+            try:
+                _p.grid_remove()
+            except Exception:        # noqa: BLE001
+                pass
+        try:
+            app.nb.select(0)
+        except Exception:        # noqa: BLE001
+            pass
+        pump(app, 0.25)
+        report["scenarios"].append(drag_once(app, "custom_single_page_mouse",
+                                             method="mouse"))
+        for _p in _pages:
+            try:
+                _p.grid(row=0, column=0, sticky="nsew")
+            except Exception:        # noqa: BLE001
+                pass
+        try:
+            app.nb.select(0)
+        except Exception:        # noqa: BLE001
+            pass
+        pump(app, 0.25)
         app.set_theme("native")
         pump(app, 0.35)
-        report["scenarios"].append(drag_once(app, "native_idle"))
-        report["scenarios"].append(drag_once(app, "native_anim_stopped",
+        report["scenarios"].append(drag_once(app, "native_idle_mouse",
+                                             method="mouse"))
+        report["scenarios"].append(drag_once(app, "native_anim_stopped_mouse",
                                              animate_toggle=True,
-                                             disable_anim=True))
+                                             disable_anim=True,
+                                             method="mouse"))
         app.set_theme("custom")
         pump(app, 0.35)
-        report["scenarios"].append(drag_once(app, "custom_after_restore"))
+        report["scenarios"].append(drag_once(app, "custom_after_restore_mouse",
+                                             method="mouse"))
         # 判定：至少 custom/native 实际拖动成功；自定义主题 idle 滞后上限给宽阈值
         dragged = [s for s in report["scenarios"] if s.get("drag_ok")]
         ok = bool(dragged)
