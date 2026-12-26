@@ -60,6 +60,11 @@ user32.GetClassNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int
 user32.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
 user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t,
                                 ctypes.c_ssize_t]
+user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t,
+                                ctypes.c_ssize_t]
+user32.SendMessageW.restype = ctypes.c_ssize_t
+user32.keybd_event.argtypes = [ctypes.c_ubyte, ctypes.c_ubyte, ctypes.c_ulong,
+                               ctypes.c_size_t]
 
 MOUSEEVENTF_MOVE = 0x0001
 MOUSEEVENTF_LEFTDOWN = 0x0002
@@ -182,7 +187,17 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
     user32.ClientToScreen(ctypes.c_void_p(client_hwnd), ctypes.byref(pt))
     client_origin = (int(pt.x), int(pt.y))
     cx0 = client_origin[0] + int(app.winfo_width()) // 2
-    cy0 = client_origin[1] - 14
+    caption_ys = []
+    for _d in range(4, 64):
+        _yy = client_origin[1] - _d
+        _lp = (_yy << 16) | (cx0 & 0xFFFF)
+        try:
+            _code = int(user32.SendMessageW(ctypes.c_void_p(hwnd), 0x0084, 0, _lp))
+        except Exception:        # noqa: BLE001
+            _code = 0
+        if _code == HTCAPTION:
+            caption_ys.append(_yy)
+    cy0 = caption_ys[len(caption_ys) // 2] if caption_ys else client_origin[1] - 14
     hit = user32.WindowFromPoint(POINT(cx0, cy0))
     cbuf = ctypes.create_unicode_buffer(128)
     if hit:
@@ -241,6 +256,75 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
 
     def driver():
         try:
+            lparam = (cy0 << 16) | (cx0 & 0xFFFF)
+            if method == "post":
+                started = threading.Event()
+                mover_done = threading.Event()
+
+                def mover():
+                    try:
+                        user32.SetCursorPos(cx0, cy0)
+                        time.sleep(0.12)
+                        sample()
+                        x0, y0 = cursor_pos()
+                        l0, t0, _r, _b = window_rect(hwnd)
+                        marks["cursor0"] = (x0, y0)
+                        marks["win0"] = (l0, t0)
+                        started.set()
+                        time.sleep(0.22)
+                        total_dx, total_dy = 180, 80
+                        steps = 70
+                        marks["t_move_start"] = time.perf_counter()
+                        for i in range(steps):
+                            sx = total_dx // steps + (1 if i < total_dx % steps else 0)
+                            sy = total_dy // steps + (1 if i < total_dy % steps else 0)
+                            user32.mouse_event(MOUSEEVENTF_MOVE, sx, sy, 0, 0)
+                            time.sleep(0.012)
+                            sample()
+                        marks["t_move_end"] = time.perf_counter()
+                        for _ in range(30):
+                            time.sleep(0.012)
+                            sample()
+                        marks["t_release"] = time.perf_counter()
+                        user32.PostMessageW(ctypes.c_void_p(hwnd), WM_LBUTTONUP,
+                                            0, lparam)
+                        user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+                        user32.keybd_event(0x1B, 0, 0, 0)
+                        user32.keybd_event(0x1B, 0, 2, 0)
+                        for _ in range(45):
+                            time.sleep(0.012)
+                            sample()
+                        marks["t_done"] = time.perf_counter()
+                    except Exception as exc:        # noqa: BLE001
+                        marks["error"] = repr(exc)
+                    finally:
+                        mover_done.set()
+
+                def watchdog():
+                    time.sleep(4.5)
+                    if not mover_done.is_set():
+                        marks["timeout"] = True
+                        try:
+                            user32.PostMessageW(ctypes.c_void_p(hwnd), WM_CANCELMODE, 0, 0)
+                            user32.keybd_event(0x1B, 0, 0, 0)
+                            user32.keybd_event(0x1B, 0, 2, 0)
+                            user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+                        except Exception:        # noqa: BLE001
+                            pass
+                        time.sleep(1.5)
+                        if not mover_done.is_set():
+                            os._exit(4)
+
+                threading.Thread(target=watchdog, daemon=True).start()
+                th_m = threading.Thread(target=mover, daemon=True)
+                th_m.start()
+                started.wait(timeout=1.0)
+                marks["t_press"] = time.perf_counter()
+                user32.ReleaseCapture()
+                user32.SendMessageW(ctypes.c_void_p(hwnd), WM_NCLBUTTONDOWN,
+                                    HTCAPTION, lparam)
+                th_m.join(timeout=4.0)
+                return
             user32.SetCursorPos(cx0, cy0)
             time.sleep(0.12)
             if method == "mouse":
@@ -257,13 +341,7 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
             marks["cursor0"] = (x0, y0)
             marks["win0"] = (l0, t0)
             marks["t_press"] = time.perf_counter()
-            lparam = (cy0 << 16) | (cx0 & 0xFFFF)
-            if method == "post":
-                user32.ReleaseCapture()
-                user32.PostMessageW(ctypes.c_void_p(hwnd), WM_NCLBUTTONDOWN,
-                                    HTCAPTION, lparam)
-            else:
-                user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+            user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
             time.sleep(0.18)
             total_dx, total_dy = 180, 80
             steps = 70
@@ -279,11 +357,7 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
                 time.sleep(0.012)
                 sample()
             marks["t_release"] = time.perf_counter()
-            if method == "post":
-                user32.PostMessageW(ctypes.c_void_p(hwnd), WM_LBUTTONUP, 0, lparam)
-                user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
-            else:
-                user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+            user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
             for _ in range(45):
                 time.sleep(0.012)
                 sample()
@@ -330,6 +404,7 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False,
            "method": method,
            "geometry_before": [left0, top0, right0, bottom0],
            "caption_point": [cx0, cy0], "client_origin": client_origin,
+           "caption_ys_count": len(caption_ys),
            "hit_hwnd": int(hit or 0), "hit_class": hit_class,
            "root_hwnd": hwnd, "client_hwnd": client_hwnd,
            "cursor_start": marks.get("cursor0"),
