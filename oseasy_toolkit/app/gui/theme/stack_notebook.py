@@ -517,7 +517,6 @@ class StackNotebook(tk.Frame):
                     self._font_normal.measure(title)) + 2 * TAB_PADX
         box = tk.Frame(self._holder, bg=PAL.SURFACE, width=width,
                        height=TAB_HEIGHT, bd=0, highlightthickness=0)
-        box.pack(side="left", padx=(0, 1))
         box.pack_propagate(False)
         label = tk.Label(box, text=title, bg=PAL.SURFACE, fg=PAL.MUTED,
                          bd=0, padx=0, pady=0, cursor="hand2",
@@ -553,6 +552,13 @@ class StackNotebook(tk.Frame):
         pos = max(0, min(pos, count))
         entry = self._new_entry(child, str(text))
         self._entries.insert(pos, entry)
+        neighbor = None
+        if pos + 1 < len(self._entries):
+            neighbor = self._entries[pos + 1]["box"]
+        if neighbor is not None:
+            entry["box"].pack(side="left", padx=(0, 1), before=neighbor)
+        else:
+            entry["box"].pack(side="left", padx=(0, 1))
         try:
             child._oseasy_tab_active = False
         except Exception:

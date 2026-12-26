@@ -129,6 +129,9 @@ def run(app):
     from oseasy_toolkit.app.gui.theme.stack_notebook import StackUnderline
     anim = app.nb._tab_underline
     assert isinstance(anim, (TtkNotebookUnderline, StackUnderline))
+    # 自绘主 Notebook：视觉页签顺序必须与索引一致（按需建页替换占位页后不能跑到末尾）
+    _xs = [int(entry["box"].winfo_x()) for entry in app.nb._entries]
+    assert _xs == sorted(_xs), _xs
     app.nb.select(2)
     pump(app, 0.3)
     anim.set_hover(None)

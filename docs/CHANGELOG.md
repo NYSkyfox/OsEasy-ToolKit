@@ -10,6 +10,20 @@
 
 ## [未发布]
 
+## [1.49.16] - 2026-12-26
+
+### 变更
+- 主 Notebook 页签条由 `ttk.Notebook` 改为自绘轻量页签（固定宽度 `tk.Label`，选中加粗不改变布局）+ Canvas 下划线，保留 `add/insert/forget/select/index/tabs/tab`、悬停提示与动画接口；消除每次切页重绘 15 个 ttk 页签的开销。
+- 内容栈几何只在主题/尺寸变化时重新计算，普通切页不再重复 `place`/`lift`；切页动画改为 `after_idle` 后再延后 16ms 启动，避免页面重绘阻塞动画首帧。
+- 新增 GitHub Actions Windows 动画探针（`win-anim-probe` 工作流 + `scripts/ci/anim_probe.py`）：在 `windows-latest` 上实测自绘主题的定时器精度、悬停/切页/教师端 `ThemeTabs` 逐帧间隔、纯页面 `tkraise` 基线、切页重绘阻塞与慢机主线程阻塞模拟。
+
+### 修复
+- 修复自绘主 Notebook 按需建页替换占位页后视觉页签顺序错位（新页签被追加到末尾）的问题，并在测试中补充视觉顺序断言。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 307/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.16；Windows Actions 探针连续实测：切页首次 `update()` 从 121–200ms（初版）降到 76–118ms（几何缓存）再到 11–59ms（自绘页签条），纯页面 `tkraise` 基线 15–20ms，滑动帧间隔稳定 10.1–10.9ms，慢机模拟（主线程阻塞 90ms）下帧间隔仍为 10.1ms。
+- 未验证：普通低配 Windows 真机实际观感与不同 DPI 下的帧率；runner 为高配云主机，绝对毫秒只能作为结论下限，且不同次 runner CPU 型号不同（Xeon 8370C / EPYC 9V45）。
+
 ## [1.49.15] - 2026-12-26
 
 ### 变更
