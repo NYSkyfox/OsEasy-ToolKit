@@ -53,6 +53,11 @@ user32.mouse_event.argtypes = [ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong,
                                 ctypes.c_ulong, ctypes.c_size_t]
 user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
 user32.ReleaseCapture.argtypes = []
+user32.ClientToScreen.argtypes = [ctypes.c_void_p, ctypes.POINTER(POINT)]
+user32.WindowFromPoint.argtypes = [POINT]
+user32.WindowFromPoint.restype = ctypes.c_void_p
+user32.GetClassNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+user32.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
 user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t,
                                 ctypes.c_ssize_t]
 
@@ -163,12 +168,22 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False):
     app.geometry("760x500+60+60")
     pump(app, 0.35)
     hwnd = root_hwnd(app)
+    client_hwnd = int(app.winfo_id())
+    user32.ShowWindow(ctypes.c_void_p(hwnd), 5)
     user32.SetForegroundWindow(ctypes.c_void_p(hwnd))
     user32.ReleaseCapture()
     pump(app, 0.15)
-    # 标题栏可见顶部 = 客户区 top 上方约 28px；按当前客户区坐标推
-    cx0 = int(app.winfo_rootx()) + int(app.winfo_width()) // 2
-    cy0 = int(app.winfo_rooty()) - 12
+    # 精确客户区屏幕原点（客户区之上是原生标题栏，取标题栏中部）
+    pt = POINT()
+    user32.ClientToScreen(ctypes.c_void_p(client_hwnd), ctypes.byref(pt))
+    client_origin = (int(pt.x), int(pt.y))
+    cx0 = client_origin[0] + int(app.winfo_width()) // 2
+    cy0 = client_origin[1] - 14
+    hit = user32.WindowFromPoint(POINT(cx0, cy0))
+    cbuf = ctypes.create_unicode_buffer(128)
+    if hit:
+        user32.GetClassNameW(ctypes.c_void_p(int(hit)), cbuf, 128)
+    hit_class = cbuf.value
     app.update_idletasks()
     left0, top0, right0, bottom0 = window_rect(hwnd)
     beats = []
@@ -224,6 +239,13 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False):
         try:
             user32.SetCursorPos(cx0, cy0)
             time.sleep(0.12)
+            # 先单击标题栏激活窗口（不移动；间隔避免双击）
+            user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+            time.sleep(0.04)
+            user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+            time.sleep(0.35)
+            user32.SetCursorPos(cx0, cy0)
+            time.sleep(0.08)
             sample()
             x0, y0 = cursor_pos()
             l0, t0, _r, _b = window_rect(hwnd)
@@ -291,6 +313,9 @@ def drag_once(app, name, animate_toggle=False, disable_anim=False):
 
     out = {"name": name, "theme": getattr(app, "theme_mode", "?"),
            "geometry_before": [left0, top0, right0, bottom0],
+           "caption_point": [cx0, cy0], "client_origin": client_origin,
+           "hit_hwnd": int(hit or 0), "hit_class": hit_class,
+           "root_hwnd": hwnd, "client_hwnd": client_hwnd,
            "cursor_start": marks.get("cursor0"),
            "animate_toggle": bool(animate_toggle),
            "disable_anim": bool(disable_anim),
