@@ -165,6 +165,26 @@ def run(app):
         assert "学生端日志测试" in stu.log.dump()
         stu.clear_log()
         assert stu.log.dump().strip() == ""
+        # 顶部「断开」按钮：初始禁用，连接后启用；点击必须调用 client.stop() 并复位状态
+        class _StopClient(object):
+            def __init__(self):
+                self.stopped = False
+
+            def stop(self):
+                self.stopped = True
+
+        _dummy = _StopClient()
+        stu.client = _dummy
+        stu._connecting = False
+        stu.btn_disconnect.configure(state="normal")
+        stu.btn_connect.configure(state="disabled")
+        stu.btn_disconnect.event_generate("<ButtonPress-1>")
+        stu.btn_disconnect.event_generate("<ButtonRelease-1>")
+        pump(app, 0.05)
+        assert _dummy.stopped, "断开按钮未调用 client.stop()"
+        assert stu.client is None, stu.client
+        assert stu.btn_disconnect.cget("state") == "disabled"
+        assert stu.btn_connect.cget("state") == "normal"
     finally:
         stu.client = old_client
         for attr in ("chat_dialog", "whiteboard_dialog", "ranking_dialog",

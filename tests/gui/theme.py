@@ -36,6 +36,23 @@ def run(app):
     assert _pbtn._style["disabled_fg"] == PAL.ACTION_DISABLED_FG
     _pbtn.destroy()
     _hbtn.destroy()
+    # ThemeButton：初始禁用也必须有事件绑定，之后 configure(state="normal") 才能点击
+    _clicks = []
+    _dbtn = ThemeButton(app, "禁用后启用", command=lambda: _clicks.append(1),
+                        state="disabled")
+    _dbtn.pack()
+    pump(app, 0.05)
+    _dbtn.event_generate("<ButtonPress-1>")
+    _dbtn.event_generate("<ButtonRelease-1>")
+    pump(app, 0.05)
+    assert _clicks == [], _clicks
+    _dbtn.configure(state="normal")
+    pump(app, 0.05)
+    _dbtn.event_generate("<ButtonPress-1>")
+    _dbtn.event_generate("<ButtonRelease-1>")
+    pump(app, 0.05)
+    assert _clicks == [1], _clicks
+    _dbtn.destroy()
     custom_btn_bg = str(app.style.lookup("TButton", "background")).lower()
     assert custom_btn_bg == PAL.CARD.lower(), custom_btn_bg
     assert str(app.style.lookup("TFrame", "background")).lower() == \
@@ -179,6 +196,11 @@ def run(app):
     tb = app.teacher.nb
     pages = tb.pages()
     assert tb._active_bar.visible
+    # 下划线 Canvas 必须真正盖在页签盒上层（Canvas.lift 是 tag_raise，曾导致不可见）
+    _sx = tb._strip.winfo_rootx() + int(tb._active_bar.x + tb._active_bar.width / 2)
+    _sy = tb._strip.winfo_rooty() + 1
+    assert tb._strip.winfo_containing(_sx, _sy) is tb._strip, \
+        ("教师端页签下划线被遮挡", tb._strip.winfo_containing(_sx, _sy))
     tb._set_hover_page(None)
     pump(app, 0.3)
     box0 = tb.entry_of(pages[0])["box"]

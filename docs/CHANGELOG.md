@@ -10,6 +10,16 @@
 
 ## [未发布]
 
+## [1.49.18] - 2026-12-26
+
+### 修复
+- 修复伪教师端功能区页签下划线不可见：`ThemeTabs` 的 `_strip` 是 `tk.Canvas`，原 `canvas.lift()` 调用的是画布图元 `tag_raise` 而非窗口置顶（异常被吞掉），Canvas 仍在页签盒下层；新增 `_raise_strip()` 用 Tcl 窗口级 `raise` 置顶，主 Notebook 的 `StackUnderline` 同步修正；测试补充下划线 Canvas 顶层命中断言。
+- 修复伪学生端顶部「断开」按钮无效：`ThemeButton` 构造时若初始 `state="disabled"` 会跳过事件绑定，之后 `configure(state="normal")` 只改颜色不补绑定，导致按钮永远点不动；改为只要存在 `command` 就绑定交互事件（处理函数内部判断 `enabled`），后续动态设置 `command` 也会补绑定。测试补充禁用→启用按钮可点击、学生端断开按钮调用 `client.stop()` 并复位按钮状态的断言。
+
+### 验证
+- 已通过：smoke ALL PASS、arch 308/0、undefined 0、selftest OK、GUI 冒烟 OK、截图一致（64 张）、win_check OK、打包 1.49.18。
+- 未验证：Windows 真机界面观感（下划线像素/断开按钮已在 Linux Xvfb 下验证）。
+
 ## [1.49.17] - 2026-12-26
 
 ### 新增

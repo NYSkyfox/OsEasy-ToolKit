@@ -114,10 +114,7 @@ class ThemeTabs(tk.Frame):
             padx=style["padx"], pady=style["pady"], bd=0, cursor="hand2",
             font=(self._family, style["font_size"]))
         label.pack(side="top")
-        try:
-            self._strip.lift()
-        except tk.TclError:
-            pass
+        self._raise_strip()
         label.hint_tab = True
         box.hint_key = text
         label.bind("<Button-1>", lambda _e, p=page: self._click(p))
@@ -156,7 +153,14 @@ class ThemeTabs(tk.Frame):
         try:
             h = self._style["accent_h"]
             self._strip.place(x=0, rely=1.0, y=-h, relwidth=1.0, height=h)
-            self._strip.lift()
+        except tk.TclError:
+            pass
+        self._raise_strip()
+
+    def _raise_strip(self):
+        """把下划线 Canvas 提到页签盒之上（Canvas.lift 是 tag_raise，不能用于窗口）。"""
+        try:
+            self._strip.tk.call("raise", str(self._strip))
         except tk.TclError:
             pass
 

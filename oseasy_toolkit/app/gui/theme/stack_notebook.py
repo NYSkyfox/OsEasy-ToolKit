@@ -89,7 +89,7 @@ class StackUnderline(object):
             try:
                 self.canvas.place(x=0, rely=1.0, y=-self.height,
                                   relwidth=1.0, height=self.height)
-                self.canvas.lift()
+                self.canvas.tk.call("raise", str(self.canvas))
             except tk.TclError:
                 pass
             return

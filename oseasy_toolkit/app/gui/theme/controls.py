@@ -61,6 +61,8 @@ class ThemeButton(tk.Label):
         self.variant = variant
         self._style = style
         self._state = "normal" if self.enabled else "disabled"
+        self._events_bound = False
+        self._takefocus = bool(takefocus)
         bg = style["bg"] if self.enabled else style["disabled_bg"]
         fg = style["fg"] if self.enabled else style["disabled_fg"]
         border = style["border"] if self.enabled else style["disabled_bg"]
@@ -81,14 +83,25 @@ class ThemeButton(tk.Label):
         self._base_border = border
         if hint_key:
             self.hint_key = hint_key
-        if self.enabled and command is not None:
-            self.bind("<Enter>", self._on_enter)
-            self.bind("<Leave>", self._on_leave)
-            self.bind("<ButtonPress-1>", self._on_press)
-            self.bind("<ButtonRelease-1>", self._on_release)
-            if takefocus:
-                self.bind("<Return>", lambda _e: self.invoke())
-                self.bind("<space>", lambda _e: self.invoke())
+        if command is not None:
+            self._bind_events()
+
+    def _bind_events(self):
+        """命令存在就绑定交互事件（初始禁用也绑定；处理函数内部再判断 enabled）。
+
+        曾经的坑：初始 state="disabled" 的按钮不绑定事件，之后
+        configure(state="normal") 只改颜色，按钮永远点不动（伪学生端「断开」）。
+        """
+        if self._events_bound:
+            return
+        self._events_bound = True
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<ButtonPress-1>", self._on_press)
+        self.bind("<ButtonRelease-1>", self._on_release)
+        if self._takefocus:
+            self.bind("<Return>", lambda _e: self.invoke())
+            self.bind("<space>", lambda _e: self.invoke())
 
     def _on_enter(self, _event=None):
         if not self.enabled:
@@ -146,6 +159,9 @@ class ThemeButton(tk.Label):
                 return None
         if "command" in kw:
             self.command = kw.pop("command")
+            if self.command is not None:
+                self._bind_events()
+                self.configure(cursor=("hand2" if self.enabled else ""))
         return tk.Label.configure(self, cnf, **kw)
 
     config = configure
