@@ -27,14 +27,15 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
 IMAGES = os.path.join(DOCS, "assets", "images")
 MANIFEST = os.path.join(DOCS, ".shots.json")
 XVFB_ARGS = ["-a", "-s", "-screen 0 1500x950x24"]
-#: 清单格式版本：2 = 按脚本分组记指纹（1 是全量单指纹，已不认）
-MANIFEST_VERSION = 2
+#: 版本 3：保留分组来源指纹，另存每张 PNG 的内容摘要。
+MANIFEST_VERSION = 3
 
 #: (名字, 脚本, 输出图片)。顺序即生成顺序。
 #: 顺序 = README「界面总览」的顺序（外层页签从左到右，页内子页签各占一条）。
@@ -305,29 +306,57 @@ def load_manifest():
     return data if isinstance(data, dict) else {}
 
 
+def image_digest(image):
+    with open(os.path.join(IMAGES, image), "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
 def save_manifest(scripts=None):
     """写清单：只更新给定脚本的指纹，其余保持原样（它们这次没重拍）。"""
     data = load_manifest()
-    saved = dict(data.get("groups") or {})
-    for script in (scripts if scripts is not None else groups()):
+    saved = dict(data["groups"]) if isinstance(data.get("groups"), dict) else {}
+    hashes = dict(data["sha256"]) if isinstance(data.get("sha256"), dict) else {}
+    grouped = groups()
+    for script in (scripts if scripts is not None else grouped):
         saved[script] = group_fingerprint(script)
+        for image in grouped[script]:
+            hashes[image] = image_digest(image)
     out = {
         "version": MANIFEST_VERSION,
+        "sha256": {name: hashes[name] for _, _, name in SHOTS if name in hashes},
         "fingerprint": fingerprint(),          # 参考值，不参与判定
         "groups": dict((script, saved[script]) for script in groups()
                        if script in saved),
         "images": [image for _key, _script, image in SHOTS],
     }
-    with open(MANIFEST, "w", encoding="utf-8") as handle:
-        json.dump(out, handle, ensure_ascii=False, indent=1)
-        handle.write("\n")
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(MANIFEST))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(out, handle, ensure_ascii=False, indent=1)
+            handle.write("\n")
+        os.replace(tmp, MANIFEST)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def stale_groups():
     """哪些截图脚本的输入变了（清单里没有的也算）。"""
-    saved = load_manifest().get("groups") or {}
-    return [script for script in groups()
-            if saved.get(script) != group_fingerprint(script)]
+    data = load_manifest()
+    saved = data.get("groups")
+    hashes = data.get("sha256")
+    if (data.get("version") != MANIFEST_VERSION or not isinstance(saved, dict)
+            or not isinstance(hashes, dict)):
+        return list(groups())
+    stale = []
+    for script, images in groups().items():
+        try:
+            changed = any(hashes.get(image) != image_digest(image) for image in images)
+        except OSError:
+            changed = True
+        if changed or saved.get(script) != group_fingerprint(script):
+            stale.append(script)
+    return stale
 
 
 def stale_images():
@@ -343,7 +372,7 @@ def missing_images():
 
 # ---------------------------------------------------------------- 检查 / 生成
 def check(verbose=True):
-    """返回问题列表；空列表表示截图与当前界面一致。"""
+    """检查来源和文件完整性，不代表界面渲染正确。"""
     problems = []
     missing = missing_images()
     if missing:
@@ -366,7 +395,7 @@ def check(verbose=True):
         for item in problems:
             print("  !! " + item)
         if not problems:
-            print("截图与界面一致（%d 张）" % len(SHOTS))
+            print("截图来源与文件摘要匹配（%d 张，未验证渲染）" % len(SHOTS))
     return problems
 
 

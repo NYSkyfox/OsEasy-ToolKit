@@ -54,15 +54,29 @@ SCENES = (
 
 
 def main():
-    app = ToolKitApp()
-    try:
+    from contextlib import ExitStack
+    from oseasy_toolkit.app.gui.shell.shutdown import shutdown_tabs
+
+    errors = []
+    with ExitStack() as cleanup:
+        app = ToolKitApp()
+        cleanup.callback(app.destroy)
+        cleanup.callback(app.grab_watch.stop)
+        cleanup.callback(app.bg.stop)
+        cleanup.callback(shutdown_tabs, app)
+        original = app.report_callback_exception
+
+        def record(kind, exc, tb):
+            errors.append(str(exc))
+            original(kind, exc, tb)
+
+        app.report_callback_exception = record
         for scene in SCENES:
             scene(app)
-        print("GUI interaction OK: teacher/student, patch tree, 9030 preview, "
-              "memory patch, agent files, scan dialog, live capture, mount page")
-        return 0
-    finally:
-        app.destroy()
+    if errors:
+        raise RuntimeError("Tk 回调异常：" + "; ".join(errors))
+    print("GUI interaction OK: %d scenes" % len(SCENES))
+    return 0
 
 
 if __name__ == "__main__":

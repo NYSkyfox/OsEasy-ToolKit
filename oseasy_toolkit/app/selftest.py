@@ -4,20 +4,6 @@ from __future__ import annotations
 
 import importlib
 
-# 页签模块 → 必须存在且实现 shutdown() 的类（R36 退出契约）
-TAB_CLASSES = (
-    ("pages.teacher", ("TeacherTab",)),
-    ("pages.student", ("StudentTab",)),
-    ("pages.mmpc9030", ("Mmpc9030Tab",)),
-    ("pages.liss8045", ("Liss8045Tab",)),
-    ("pages.arp", ("ArpTab",)),
-    ("pages.patch", ("PatchTab",)),
-    ("pages.capture", ("CaptureTab",)),
-    ("pages.advanced", ("AdvancedTab",)),
-    ("pages.unlock", ("UnlockTab",)),
-    ("pages.other", ("OtherTab",)),
-)
-
 
 def _check_catalog(name, module):
     """目录结构自检（R67）：不再断言写死条数，只要求结构上的硬约束成立。"""
@@ -73,25 +59,20 @@ def _check_tables(tables):
 
 
 def _check_tabs():
-    """页签自检：importlib 导入 app.gui.pages.*，无 GUI 环境时只提示并跳过。
-
-    这里不直接 import tkinter，也不从 app.gui.app 取类，避免自检本身依赖 GUI。
-    """
-    mods = {}
+    """只允许缺少 Tk 依赖时跳过；页面自身导入失败必须报错。"""
     try:
-        for name, _classes in TAB_CLASSES:
-            mods[name] = importlib.import_module("oseasy_toolkit.app.gui." + name)
-    except ImportError as exc:
-        print("无 GUI 环境（%s）：跳过页签检查" % exc)
+        importlib.import_module("tkinter")
+    except ModuleNotFoundError as exc:
+        if exc.name not in ("tkinter", "_tkinter"):
+            raise
+        print("未安装 Tk（%s）：跳过页签检查" % exc)
         return False
-    for name, classes in TAB_CLASSES:
-        mod = mods[name]
-        for cls_name in classes:
-            cls = getattr(mod, cls_name, None)
-            assert cls is not None, "%s 里找不到 %s" % (name, cls_name)
-            # 退出契约：每个页签都必须有 shutdown()（R36），build 时也不用 hasattr 探测
-            assert callable(getattr(cls, "shutdown", None)), \
-                "%s 缺少 shutdown()" % cls.__name__
+    from oseasy_toolkit.app.gui.shell import notebook
+
+    for _attr, cls_name, _title in notebook.TAB_SPECS:
+        cls = notebook.tab_class(cls_name)
+        if not callable(getattr(cls, "shutdown", None)):
+            raise RuntimeError("%s 缺少 shutdown()" % cls_name)
     return True
 
 

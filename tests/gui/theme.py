@@ -273,31 +273,44 @@ def run(app):
     geo = app.geometry()
     x0, y0 = app.winfo_x(), app.winfo_y()
     w0, h0 = app.winfo_width(), app.winfo_height()
-    app.geometry("+%d+%d" % (x0 + 30, y0 + 15))
-    pump(app, 0.12)
-    assert guard.active, "窗口位置变化应进入拖动状态"
-    anim.set_hover(anim._current)
-    assert anim._active._job is None, "拖动期间不应排队动画帧"
-    pump(app, 0.4)
-    assert not guard.active, "停手超过防抖时间后应恢复"
-    anim.set_hover(None)
-    pump(app, 0.2)
-    # 恢复后悬停动画可正常完成（不残留被暂停的任务）
-    _cur = anim._current
-    if _cur is not None and _cur in anim._rects:
-        anim.set_hover(_cur)
-        pump(app, 0.3)
-        assert anim._active._job is None
-        assert abs(anim._active.width - anim._rects[_cur][2]) <= 2.0
+    events = []
+
+    class Observer:
+        def on_drag_start(self):
+            anim.set_hover(anim._current)
+            events.append(("start", guard.active, anim._active._job))
+
+        def on_drag_end(self):
+            events.append(("end", guard.active, None))
+
+    observer = Observer()
+    guard.subscribe(observer)
+    try:
+        app.geometry("+%d+%d" % (x0 + 30, y0 + 15))
+        pump(app, 0.5)
+        assert events and events[0] == ("start", True, None), events
+        assert events[-1] == ("end", False, None), events
+        assert not guard.active, "停手超过防抖时间后应恢复"
         anim.set_hover(None)
-        pump(app, 0.25)
-    # 只改尺寸（resize）不按拖动暂停
-    app.geometry("%dx%d+%d+%d" % (max(900, w0 - 40), max(600, h0 - 30),
-                                  x0 + 30, y0 + 15))
-    pump(app, 0.2)
-    assert not guard.active, "resize 不应进入拖动暂停"
-    app.geometry(geo)
-    pump(app, 0.35)
+        pump(app, 0.2)
+        # 恢复后悬停动画可正常完成（不残留被暂停的任务）
+        _cur = anim._current
+        if _cur is not None and _cur in anim._rects:
+            anim.set_hover(_cur)
+            pump(app, 0.3)
+            assert anim._active._job is None
+            assert abs(anim._active.width - anim._rects[_cur][2]) <= 2.0
+            anim.set_hover(None)
+            pump(app, 0.25)
+        events.clear()
+        app.geometry("%dx%d" % (w0 + 20, h0 + 10))
+        pump(app, 0.3)
+        assert (app.winfo_width(), app.winfo_height()) != (w0, h0), "窗口未调整尺寸"
+        assert not events and not guard.active, events
+    finally:
+        guard.unsubscribe(observer)
+        app.geometry(geo)
+        pump(app, 0.35)
 
 
 __all__ = ["run"]

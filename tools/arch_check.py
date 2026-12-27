@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import ast
+from importlib.util import resolve_name
 import os
 import sys
 
@@ -69,29 +70,29 @@ def layer_of(rel_parts):
 
 def module_name(path):
     rel = os.path.relpath(path, PKG)[:-3].replace(os.sep, ".")
+    if rel == "__init__":
+        return "oseasy_toolkit"
     if rel.endswith(".__init__"):
         rel = rel[:-9]
     return "oseasy_toolkit" + ("." + rel if rel else "")
 
 
-def project_targets(node, mod, level):
+def project_targets(node, mod, is_package=False, modules=()):
     """把 import 语句解析成项目内模块名列表。"""
     out = []
     if isinstance(node, ast.Import):
         out = [a.name for a in node.names if a.name.startswith("oseasy_toolkit")]
     elif isinstance(node, ast.ImportFrom):
         if node.level:
-            parts = mod.split(".")
-            pkg = parts[:-1]
-            up = node.level - 1
-            if up:
-                pkg = pkg[:len(pkg) - up]
-            base = ".".join(pkg) + (("." + node.module) if node.module else "")
+            package = mod if is_package else mod.rpartition(".")[0]
+            base = resolve_name("." * node.level + (node.module or ""), package)
         else:
             base = node.module or ""
         if base.startswith("oseasy_toolkit"):
-            out = [base + "." + a.name for a in node.names]
-            out.append(base)
+            # from pkg import child 指向已知子模块；包导出的普通符号才指向包。
+            for alias in node.names:
+                child = base + "." + alias.name
+                out.append(child if child in modules else base)
     return out
 
 
@@ -101,11 +102,14 @@ def main(argv):
     violations = []          # (rel_path, rule, detail)
     edges = {}               # module -> set(module)
 
-    for path in py_files():
+    paths = sorted(py_files())
+    modules = {module_name(path) for path in paths}
+    for path in paths:
         rel = os.path.relpath(path, PKG)
         parts = rel.split(os.sep)
         src_layer = layer_of(parts)
-        src = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as handle:
+            src = handle.read()
         try:
             tree = ast.parse(src)
         except SyntaxError as exc:
@@ -134,7 +138,12 @@ def main(argv):
         for node in ast.walk(tree):
             if not isinstance(node, (ast.Import, ast.ImportFrom)):
                 continue
-            for target in project_targets(node, mod, getattr(node, "level", 0)):
+            try:
+                targets = project_targets(node, mod, parts[-1] == "__init__.py", modules)
+            except ImportError as exc:
+                violations.append((rel, "import", "第 %d 行：%s" % (node.lineno, exc)))
+                continue
+            for target in targets:
                 seg = target.split(".")
                 if len(seg) < 2:
                     continue
