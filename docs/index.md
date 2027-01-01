@@ -5,6 +5,9 @@ hero:
   name: "OsEasy-ToolKit"
   text: "Os-Easy 教学系统协议分析与自检工具集"
   tagline: "分层解耦的图形界面与命令行工具，覆盖协议分析、状态核验与资产自检。本站分别整理项目开发文档与 OsEasy 专题分析资料。"
+  image:
+    src: /logo.svg
+    alt: OsEasy-ToolKit Logo
   actions:
     - theme: brand
       text: "使用教程"

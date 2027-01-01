@@ -1,0 +1,38 @@
+/* .vitepress/theme/style/index.css */
+@import './rainbow.css';
+@import './brand-rainbow.css';
+@import './brand-bg-spread.css';
+@import './blur.css';
+@import './full-width.css';
+@import './feature-marquee.css';
+@import './custom-block.css';
+@import './hidden.css';
+@import './sidebarIcon.css';
+/* 链接下划线去除 */
+.vp-doc a {
+  text-decoration: none;
+}
+/* VPFeatures 页卡悬浮效果 */
+.VPFeatures .items .item {
+  transition: transform 0.3s;
+}
+.VPFeatures .items .item:hover {
+  transform: translateY(-5px);
+}
+/* 文档 h1 标题使用品牌主题色 */
+.vp-doc h1 {
+  color: var(--vp-c-brand-1);
+}
+
+/* medium-zoom 层级覆盖，确保遮住导航栏 */
+.medium-zoom-overlay {
+  z-index: 30;
+}
+.medium-zoom-image {
+  z-index: 9999 !important;
+}
+
+/* 限制 tagline 宽度，避免长文字侵入 logo 区域 */
+.VPHomeHero .tagline {
+  max-width: 480px;
+}
