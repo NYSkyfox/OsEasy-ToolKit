@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """把界面上的一组配置值落到 core.conf。
 
-行为对齐官方配置工具（见 docs/analysis/os-easy-config-tool.md §3）：
+行为对齐官方配置工具（见 docs/oseasy/analysis/os-easy-config-tool.md §3）：
   写 11 个键 → 按键 ASCII 升序排 → 重算 /MD5/ → 原子落盘。
 有意不复刻它的副作用（静默装系统补丁、无条件杀 15 个进程、置 Limit 时装管控组件）——
 那些单独做成用户明确点的按钮，见 gui/pages/oseasy_config。

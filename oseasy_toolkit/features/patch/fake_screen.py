@@ -229,7 +229,7 @@ def convert_bmp_topdown(path, log_func):
 
 # 假截图 payload 的"是否已被真机验证"开关。
 #
-# 现状（2026-11 代码审查发现，见 docs/code-review-20261121.md 的 R71）：
+# 现状（2026-11 代码审查发现，历史审查记录见版本库提交记录）：
 # 本 shellcode 的栈帧布局仍有硬缺陷，即使 R1-R3 的字节级错误已修，注入后仍会
 # 破坏学生端内存，因此**默认禁用**，必须在 Windows 虚拟机里重写并验证后才可打开：
 #   1. 54 字节 BMP 头写在 [ebp-0x40..ebp-0x0B]，把 hFile(-0x18)、pReadFile(-0x14)、

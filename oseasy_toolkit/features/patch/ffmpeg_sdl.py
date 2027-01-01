@@ -22,7 +22,7 @@ overlay_rect 在 +0x20）：
     0f bf 43 20   movswl 0x20(%ebx),%eax    ; x
 
 验证：wine 8.0 + Xvfb 跑厂商原版 exe，1400x420 窗口未打补丁是旧帧残留 + 画面偏左，
-打好后画面 560x420 居中、四周干净黑边（见 docs/analysis/ffmpeg-sdlrect-patch.md）。
+打好后画面 560x420 居中、四周干净黑边（见 docs/oseasy/analysis/ffmpeg-sdlrect-patch.md）。
 """
 from __future__ import annotations
 

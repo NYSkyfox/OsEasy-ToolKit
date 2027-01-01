@@ -35,7 +35,7 @@ TOP = "OsEasy-ToolKit"
 
 EXCLUDE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".git",
                 ".idea", ".vscode", "dist", "build", "node_modules",
-                "venv", ".venv", "env", ".tox"}
+                ".vitepress", "venv", ".venv", "env", ".tox"}
 EXCLUDE_SUFFIX = (".pyc", ".pyo", ".bak", ".orig", ".tmp", ".log", ".zip")
 EXCLUDE_FILES = {".DS_Store", "Thumbs.db", "BUILD-INFO.txt"}  # 包内这份由 build_info() 现生成
 

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """发送源地址：临时第二 IP 的生命周期（挑空闲 → 加 → 用 → 删）。
 
-背景见 docs/analysis/scan-drop-rootcause.md §2.5：教师端按「对端 IP:0」登记会话，
+背景见 docs/oseasy/analysis/scan-drop-rootcause.md §2.5：教师端按「对端 IP:0」登记会话，
 同一 IP 的新连接会把旧连接踢掉。所以「崩溃教师端」如果继续用本机 IP 新建连接，
 本机那台学生就会在教师端屏幕上显示掉线。换一个同网段的临时地址发送，被踢的是那个
 幻影地址，本机会话不受影响。

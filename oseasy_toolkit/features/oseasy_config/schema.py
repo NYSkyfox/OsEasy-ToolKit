@@ -2,7 +2,7 @@
 """学生端配置键表：官方 MultiMediaConfigForTradition.exe 会写的那 11 个键。
 
 事实来源：reports/others/09_MULTIMEDIACONFIG_REVERSE.md（完整逆向）与
-docs/analysis/os-easy-config-tool.md（落地规格）。本模块只描述数据与规则，不碰界面/文件。
+docs/oseasy/analysis/os-easy-config-tool.md（落地规格）。本模块只描述数据与规则，不碰界面/文件。
 
 为什么只列 11 个：官方工具只改这些；其余 79 个键（/ConnectPort/、/Password/、
 /MultiCastPort/ 等）它原样透传。我们不擅自扩权。

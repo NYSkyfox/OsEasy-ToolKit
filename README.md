@@ -12,6 +12,8 @@ Os-Easy 多媒体教学系统的协议分析与本机资产自检工具集。项
 | 入口 | `python3 main.py`（图形界面）、`python3 main.py <子命令>`（命令行） |
 | 许可证 | 见文末「许可」一节 |
 
+> 使用教程见 [`docs/guide/index.md`](docs/guide/index.md)；各功能的实现原理见 [`docs/development/tools/`](docs/development/tools/)。
+
 > **使用前提**：本工具包含 ARP 投毒、SYSTEM 权限代理、远程命令执行等具有攻击性的能力。
 > 仅可在自有资产或已取得书面授权的环境中使用，并须遵守所在地法律法规与所在单位的
 > 安全管理制度。作者不对使用者的用途承担责任。
@@ -49,7 +51,7 @@ Os-Easy 教学系统由教师端、学生端与若干常驻服务组成，通信
 | 资产自检 | 检查补丁有效性、连接数上限、关机拦截、加密狗依赖等部署约束 |
 
 代码组织遵循单一来源、单向分层与界面逻辑分离三项约定，由自动化检查强制；
-分层细节与各层职责见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
+分层细节与各层职责见 [`docs/development/ARCHITECTURE.md`](docs/development/ARCHITECTURE.md)。
 图形界面按需加载：启动时只构建首页，其余页签在首次打开时才导入模块并构造控件。
 
 ## 2. 功能特性
@@ -425,8 +427,8 @@ ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内
   收文件 → `response(5)`），「打开接收作业」打开最近收到的文件或目录中最新的文件；
 - 屏幕录制：自绘录制窗按间隔保存桌面 JPEG 序列（本地功能）；访问因特网调用默认浏览器。
 
-抓包/逆向依据：`docs/reports/student/01_FULL_REVERSE.md`（StudentLogic 导出表与教师消息分派）、
-`docs/reports/chat/01_TEACHER_STUDENT_MESSAGE.md`（0x10）、`docs/reports/teacher/04_CLASSROOM_FEATURES.md`
+抓包/逆向依据：`docs/oseasy/reports/student/01_FULL_REVERSE.md`（StudentLogic 导出表与教师消息分派）、
+`docs/oseasy/reports/chat/01_TEACHER_STUDENT_MESSAGE.md`（0x10）、`docs/oseasy/reports/teacher/04_CLASSROOM_FEATURES.md`
 （0x71/0x73/0x74、8555/9100）以及现场抓包 9003 帧（0x06/0x0B/0x10/0x2B/0x58 等）。
 
 ![伪学生端](docs/assets/images/screenshot-student.png)
@@ -1018,9 +1020,9 @@ Windows 侧的补丁校验通过 GitHub Actions 工作流执行，分静态、�
 版本号遵循语义化版本 2.0.0：主版本用于不兼容变更，次版本用于新增能力，修订号用于修复。
 
 变更日志遵循 Keep a Changelog 1.1.0，每条记录按新增、变更、修复、移除、安全、验证分类，
-并明确标注未在目标环境验证的项。文档写作规范见 [`docs/DOC-STYLE.md`](docs/DOC-STYLE.md)。
+并明确标注未在目标环境验证的项。文档写作规范见 [`docs/development/DOC-STYLE.md`](docs/development/DOC-STYLE.md)。
 
-各功能的协议原理、逆向依据与实现取舍不在本文档展开，`docs/analysis/` 下保留了已经完成的
+各功能的协议原理、逆向依据与实现取舍不在本文档展开，`docs/oseasy/analysis/` 下保留了已经完成的
 分析报告；面向原理的系统性说明将另行整理。
 
 界面截图由 `scripts/shots.py` 生成并按源码指纹校验；界面改动后未重拍时自检失败。

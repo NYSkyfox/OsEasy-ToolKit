@@ -325,7 +325,7 @@ def test_doc_structure():
     import re
 
     readme = io.open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
-    chan = io.open(os.path.join(ROOT, "docs", "CHANGELOG.md"), encoding="utf-8").read()
+    chan = io.open(os.path.join(ROOT, "docs", "development", "CHANGELOG.md"), encoding="utf-8").read()
 
     heads = [int(n) for n in re.findall(r"^## (\d+)\. ", readme, re.M)]
     assert heads == list(range(1, len(heads) + 1)), heads

@@ -18,7 +18,7 @@ EXTRA_TARGETS = [{'key': 'mc_behavior', 'name': '禁用行为管控（MultiClien
 # ---------------------------------------------------------------------------
 # 多写入点扩展（工具维护；上方原始导出数据保持不变）
 #
-# 逆向结论见 docs/analysis/maxconnect.md 与 docs/analysis/noshutdown.md：
+# 逆向结论见 docs/oseasy/analysis/maxconnect.md 与 docs/oseasy/analysis/noshutdown.md：
 #  - ⑦ 连接数上限是"状态型"限制：接受链 jge 与拒绝泵 jnz 必须成对修改，
 #    否则运行期已进入拒绝泵的进程只改 jge 不会恢复。
 #  - ⑨ 远程关机由 shutdown.exe 执行（systemoper!SYS_RunCommand），
@@ -48,7 +48,7 @@ NOSHUTDOWN_SITES = [
 # ---------------------------------------------------------------------------
 # 加密狗（Feitian ET99）相关补丁
 #
-# 结论来源：docs/analysis/dongle-teacher-flow.md、dongle-auth-state.md
+# 结论来源：docs/oseasy/analysis/dongle-teacher-flow.md、dongle-auth-state.md
 #  - Teacher 读不到 AddTeacherEncryptConnect 的返回值，狗状态是"回调"进来的：
 #    Teacher.exe 0x58437B 的 mov [ebp-0x81C], 0x0055A900 把 FUN_0055a900 注册为回调。
 #  - FUN_0055a900(state)：state==3 → 弹 "加密狗授权无效" 后 call TerminateProcess 自杀；
