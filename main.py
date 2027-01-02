@@ -145,7 +145,15 @@ def main(argv=None):
         return run_selftest()
 
     # 无参数 = GUI；"gui" 子命令也走这里，避免 GUI 与 CLI 各维护一个入口
+    if argv and argv[0] in ("xgui", "xent-gui"):
+        from oseasy_toolkit.app.gui_xent.app import main as xgui_main
+        return xgui_main(argv[1:])
+
     if not argv or argv[0] == "gui":
+        backend = os.environ.get("OSEASY_GUI_BACKEND", "").strip().lower()
+        if backend in ("xent", "xenthon", "fluent"):
+            from oseasy_toolkit.app.gui_xent.app import main as xgui_main
+            return xgui_main(argv[1:] if argv else [])
         return _gui(argv[1:] if argv else [])
 
     from oseasy_toolkit.app.cli import main as cli_main
