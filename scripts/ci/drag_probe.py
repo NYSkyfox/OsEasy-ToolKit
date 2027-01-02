@@ -548,13 +548,14 @@ def main(argv=None):
     install_event_wrappers()
     from oseasy_toolkit.app.gui.app import ToolKitApp
     from oseasy_toolkit.app.gui.constants import TAB_SPECS
+    from oseasy_toolkit.app.gui import style as _theme
     app = None
     try:
         app = ToolKitApp()
         report["tk"] = str(app.tk.call("info", "patchlevel"))
         app.home.refresh = lambda *a, **k: None
-        if getattr(app, "theme_mode", None) != "custom":
-            app.set_theme("custom")
+        if getattr(app, "theme_mode", None) != _theme.MODE_CUSTOM:
+            app.set_theme(_theme.MODE_CUSTOM)
         for attr, _cls, _title in TAB_SPECS:
             try:
                 app.materialize(attr)
@@ -597,7 +598,8 @@ def main(argv=None):
         except Exception:        # noqa: BLE001
             pass
         pump(app, 0.25)
-        app.set_theme("native")
+        _native_mode = _theme.normalize_mode("native", app.style)
+        app.set_theme(_native_mode)
         pump(app, 0.35)
         report["scenarios"].append(drag_once(app, "native_idle_mouse",
                                              method="mouse"))
@@ -605,13 +607,13 @@ def main(argv=None):
                                              animate_toggle=True,
                                              disable_anim=True,
                                              method="mouse"))
-        app.set_theme("custom")
+        app.set_theme(_theme.MODE_CUSTOM)
         pump(app, 0.35)
         report["scenarios"].append(drag_once(app, "custom_after_restore_mouse",
                                              method="mouse"))
         # 程序化移动窗口：测量逐次移动的主线程 update 阻塞
         report["programmatic_moves"] = []
-        for _label, _mode in (("custom", "custom"), ("native", "native")):
+        for _label, _mode in (("custom", _theme.MODE_CUSTOM), ("native", _native_mode)):
             try:
                 app.set_theme(_mode)
             except Exception:        # noqa: BLE001

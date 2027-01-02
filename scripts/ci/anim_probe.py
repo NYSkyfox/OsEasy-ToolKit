@@ -570,6 +570,7 @@ def main(argv=None):
     import tkinter as tk
     from oseasy_toolkit.app.gui.app import ToolKitApp
     from oseasy_toolkit.app.gui.constants import TAB_SPECS
+    from oseasy_toolkit.app.gui import style as _theme
     from oseasy_toolkit.app.gui.theme import tab_anim as TA
 
     rec = FrameRecorder()
@@ -579,8 +580,8 @@ def main(argv=None):
         report["tk"] = {"version": tk.TkVersion,
                         "patchlevel": str(app.tk.call("info", "patchlevel"))}
         app.home.refresh = lambda *a, **k: None
-        if getattr(app, "theme_mode", None) != "custom":
-            app.set_theme("custom")
+        if getattr(app, "theme_mode", None) != _theme.MODE_CUSTOM:
+            app.set_theme(_theme.MODE_CUSTOM)
         pump(app, 0.3)
         report["app"] = {
             "theme_mode": getattr(app, "theme_mode", None),
@@ -655,7 +656,7 @@ def main(argv=None):
                 item = teacher_info.get(key) or {}
                 if not item.get("completed") or not item.get(flag):
                     ok = False
-        if report.get("app", {}).get("theme_mode") != "custom":
+        if report.get("app", {}).get("theme_mode") != _theme.MODE_CUSTOM:
             ok = False
         report["checks"] = {"correctness": bool(ok)}
 
