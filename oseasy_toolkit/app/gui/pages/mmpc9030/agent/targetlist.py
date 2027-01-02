@@ -14,11 +14,17 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import tkinter as tk
 from tkinter import ttk
 
 #: 右键菜单里「选中某行」时的静默选择：避免 selection_set 触发一次多余的 on_pick
 _SILENT = object()
+#: 排序键（界面文案）与内部键
+SORT_TIME = "连接时间"
+SORT_IP = "目标 IP"
+ORDER_ASC = "升序"
+ORDER_DESC = "降序"
 
 
 class TargetList(ttk.Labelframe):
@@ -32,9 +38,24 @@ class TargetList(ttk.Labelframe):
         self.on_close = on_close or (lambda: None)
         self.on_disconnect_all = on_disconnect_all or (lambda: None)
         self._silent = False
+        self._meta = {}
+        self._order = []
+        self.v_sort = tk.StringVar(value=SORT_TIME)
+        self.v_order = tk.StringVar(value=ORDER_ASC)
         self._build()
 
     def _build(self):
+        bar = ttk.Frame(self)
+        bar.pack(fill="x", pady=(0, 3))
+        ttk.Label(bar, text="排序", foreground="#666666").pack(side="left")
+        self.cb_sort = ttk.Combobox(bar, textvariable=self.v_sort, state="readonly",
+                                    width=8, values=(SORT_TIME, SORT_IP))
+        self.cb_sort.pack(side="left", padx=(4, 0))
+        self.cb_order = ttk.Combobox(bar, textvariable=self.v_order, state="readonly",
+                                     width=4, values=(ORDER_ASC, ORDER_DESC))
+        self.cb_order.pack(side="left", padx=(4, 0))
+        self.cb_sort.bind("<<ComboboxSelected>>", lambda _e: self._resort())
+        self.cb_order.bind("<<ComboboxSelected>>", lambda _e: self._resort())
         tree = ttk.Treeview(self, columns=("state", "ports"),
                             show="tree headings", selectmode="browse", height=8)
         tree.heading("#0", text="目标")
@@ -58,21 +79,65 @@ class TargetList(ttk.Labelframe):
         self.button_close.pack(side="right")
 
     # ---- 增删改 ----
-    def add(self, iid, label, state_text, ports):
+    def add(self, iid, label, state_text, ports, host="", ts=0.0):
+        self._meta[iid] = {"host": host or "", "ts": float(ts or 0.0)}
+        self._order.append(iid)
         self.tree.insert("", "end", iid=iid, text=label,
                          values=(state_text, ports))
+        self._resort()
 
-    def update_row(self, iid, label, state_text, ports):
+    def update_row(self, iid, label, state_text, ports, host=None, ts=None):
+        meta = self._meta.setdefault(iid, {"host": "", "ts": 0.0})
+        if host is not None:
+            meta["host"] = host or ""
+        if ts is not None:
+            meta["ts"] = float(ts or 0.0)
         try:
             self.tree.item(iid, text=label, values=(state_text, ports))
         except tk.TclError:
             pass
+        self._resort()
 
     def remove(self, iid):
+        self._meta.pop(iid, None)
+        try:
+            self._order.remove(iid)
+        except ValueError:
+            pass
         try:
             self.tree.delete(iid)
         except tk.TclError:
             pass
+
+    # ---- 排序 ----
+    @staticmethod
+    def _ip_key(host):
+        text = (host or "").strip()
+        try:
+            return (0, int(ipaddress.ip_address(text)))
+        except ValueError:
+            return (1, text)
+
+    def _sort_key(self, iid):
+        meta = self._meta.get(iid, {})
+        if self.v_sort.get() == SORT_IP:
+            return self._ip_key(meta.get("host", ""))
+        return meta.get("ts", 0.0)
+
+    def _resort(self):
+        """按当前选择重排 Treeview 行（不重建条目，不丢选中与页签状态）。"""
+        rows = list(self.tree.get_children())
+        if not rows:
+            return
+        desc = self.v_order.get() == ORDER_DESC
+        rank = dict((iid, idx) for idx, iid in enumerate(self._order))
+        rows.sort(key=lambda iid: (self._sort_key(iid), rank.get(iid, 0)),
+                  reverse=desc)
+        for index, iid in enumerate(rows):
+            try:
+                self.tree.move(iid, "", index)
+            except tk.TclError:
+                return
 
     # ---- 选择 ----
     def select(self, iid):

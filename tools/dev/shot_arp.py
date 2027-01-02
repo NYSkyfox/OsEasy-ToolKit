@@ -48,6 +48,9 @@ app = ToolKitApp()
 try:
     app.nb.select(app.arp)
     pump(app, 1.0)
+    # 现在打开页面不再自动加载局域网机器：截图里手动加载演示邻居，顺便展示复选框
+    app.arp.target._merge([{"ip": row["ip"], "mac": row["mac"]} for row in NEIGHBORS])
+    pump(app, 0.3)
     grab(OUT)
 finally:
     app.destroy()

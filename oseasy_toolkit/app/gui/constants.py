@@ -29,14 +29,14 @@ TAB_SPECS = (
     ("mmpc", "Mmpc9030Tab", "9030 命令"),
     ("remote", "RemoteTab", "远程控制"),
     ("liss", "Liss8045Tab", "8045 命令"),
-    ("arp", "ArpTab", "ARP 二层"),
+    ("arp", "ArpTab", "ARP工具"),
     ("patch", "PatchTab", "补丁"),
     ("voi", "VoiTab", "VOI 还原"),
     ("capture", "CaptureTab", "抓包"),
     ("advanced", "AdvancedTab", "高级"),
     ("unlock", "UnlockTab", "解锁"),
     ("mount", "MountTab", "挂载"),
-    ("other", "OtherTab", "投屏 / 本机 IP"),
+    ("other", "OtherTab", "屏幕广播 / 本机 IP"),
 )
 
 #: 快捷键一览（「帮助 → 快捷键一览」直接读这张表，别再另写一份）

@@ -14,6 +14,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.app.gui import style as _theme
+from oseasy_toolkit.app.gui.pages.shared import online_views, view_label
 
 #: 刷新周期（毫秒）：连接/断开由面板维护，这里只做低成本轮询
 TICK_MS = 3000
@@ -31,6 +32,7 @@ class GlobalBar(ttk.Frame):
         self.v_dev = tk.StringVar(value="")
         self.v_theme = tk.StringVar(
             value=_theme.mode_label(getattr(app, "theme_mode", "custom")))
+        self._theme_modes = _theme.available_modes(getattr(app, "style", None))
         self._info_text = ""
         self._teachers_busy = False
         self._build()
@@ -64,8 +66,8 @@ class GlobalBar(ttk.Frame):
         self.lbl.pack(side="left", padx=(10, 0))
         # 主题切换（1.49.2）：自绘 ttk 主题 ↔ 系统原生主题；实时生效并记住选择
         self.cb_theme = ttk.Combobox(
-            self, textvariable=self.v_theme, state="readonly", width=5,
-            values=[label for _mode, label in _theme.MODE_LABELS])
+            self, textvariable=self.v_theme, state="readonly", width=7,
+            values=[label for _mode, label in self._theme_modes])
         self.cb_theme.pack(side="right", padx=(4, 6))
         self.cb_theme.hint_key = "界面主题"
         self.cb_theme.bind("<<ComboboxSelected>>", self._theme_changed)
@@ -79,19 +81,13 @@ class GlobalBar(ttk.Frame):
     # ------------------------------------------------------------------ 设备
     def devices(self):
         """已连接的远端目标（不建页：没打开过远程控制页就是空列表）。"""
-        tab = self.app.built_page("remote")
-        panel = getattr(tab, "agent_panel", None) if tab is not None else None
-        out = []
-        for view in getattr(panel, "_targets", None) or []:
-            if getattr(view, "online", False):
-                out.append(view)
-        return out
+        return online_views(self.app)
 
     def refresh(self):
         views = self.devices()
         labels, mapping = [], {}
         for view in views:
-            name = (view.host or "?") + "（" + (view.ports_text() or "-") + "）"
+            name = view_label(view)
             labels.append(name)
             mapping[name] = view
         self._map = mapping

@@ -8,7 +8,7 @@
 
 - Python 3.8 及以上；Windows 7 以上为主要目标平台。
 - 图形界面需要 `tkinter`；Linux 需要安装 `python3-tk`。
-- 一般查看功能不需要管理员；raw 抓包、ARP 二层、补丁写入、SYSTEM Agent 和服务控制需要管理员权限。
+- 一般查看功能不需要管理员；raw 抓包、ARP工具、补丁写入、SYSTEM Agent 和服务控制需要管理员权限。
 - Windows 内置 psutil；ffmpeg、Pillow、Npcap 为可选组件，具体功能的缺失会在页面或日志中提示。
 
 ### 启动
@@ -35,7 +35,7 @@ python3 main.py --help          # 查看命令行入口
 
 ### 界面布局
 
-主窗口页签自左向右为：首页、伪学生端、伪教师端、9030 命令、远程控制、8045 LissHelper、ARP 二层、补丁、OsEasy 配置、VOI 还原、抓包、高级、解锁、挂载、其他。
+主窗口页签自左向右为：首页、伪学生端、伪教师端、9030 命令、远程控制、8045 LissHelper、ARP工具、补丁、OsEasy 配置、VOI 还原、抓包、高级、解锁、挂载、屏幕广播 / 本机 IP。
 
 每个页面右侧或下方都有日志区。日志可以保存、清空；部分页面支持折叠，出现消息时会自动展开。
 
@@ -144,11 +144,11 @@ python3 main.py --help          # 查看命令行入口
 3. 「探针」会记录监听者、相关进程、逐条回包和 `start-lissNet` 后的进程变化，并生成报告。
 4. 注意：缺少 `LISSClientSDK.dll` 时，部分命令仍可能返回 `success`，不能据此判定功能真实生效。
 
-### ARP 二层
+### ARP工具
 
-![ARP 二层页](/assets/images/screenshot-arp.png)
+![ARP工具页](/assets/images/screenshot-arp.png)
 
-*ARP 二层页。*
+*ARP工具页。*
 
 ![局域网扫描对话框](/assets/images/screenshot-scan.png)
 

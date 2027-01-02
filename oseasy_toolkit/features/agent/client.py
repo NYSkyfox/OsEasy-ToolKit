@@ -459,10 +459,25 @@ class Agent(object):
                 "system": (parts[2] == "1") if len(parts) > 2 else False,
                 "version": parts[3] if len(parts) > 3 else ""}
 
-    def exec_cmd(self, cmd):
+    def exec_cmd(self, cmd, timeout=None):
+        """执行远端命令。timeout 给出时临时放宽 socket 读超时（长任务如 remote-run）。"""
         with self.lock:
-            self._send("EXEC " + self._b64(cmd))
-            return self._blob("XB").decode("utf-8", "replace")
+            old = None
+            if timeout is not None and self.sock is not None:
+                try:
+                    old = self.sock.gettimeout()
+                    self.sock.settimeout(max(1.0, float(timeout)))
+                except OSError:
+                    old = None
+            try:
+                self._send("EXEC " + self._b64(cmd))
+                return self._blob("XB").decode("utf-8", "replace")
+            finally:
+                if old is not None and self.sock is not None:
+                    try:
+                        self.sock.settimeout(old)
+                    except OSError:
+                        pass
 
     def op(self, name, *paths):
         """执行远端文件操作（MKDIR / RM / REN / CP），失败抛 AgentError。"""

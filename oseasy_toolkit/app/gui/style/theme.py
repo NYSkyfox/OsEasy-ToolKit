@@ -24,28 +24,66 @@ from oseasy_toolkit.config import ui
 NAMED_FONTS = ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont")
 
 CUSTOM_THEME = "oseasy"
-MODE_CUSTOM = "custom"
+#: 主题模式：OE 是自绘主题（内部仍叫 oseasy）；VISTA / CLAM 是系统 ttk 原生主题。
+MODE_OE = "oe"
+MODE_VISTA = "vista"
+MODE_CLAM = "clam"
+# 兼容旧代码/旧偏好的名字：custom 指向 OE，native 表示「平台默认原生主题」。
+MODE_CUSTOM = MODE_OE
 MODE_NATIVE = "native"
-MODE_LABELS = ((MODE_CUSTOM, "自绘"), (MODE_NATIVE, "原生"))
+MODE_LABELS = ((MODE_OE, "OE"), (MODE_VISTA, "VISTA"), (MODE_CLAM, "CLAM"))
 
 _DARK_TEXT_BG = ("#0c0c0c", "#1e1e1e", "#000000", "black")
 _CUSTOM_PALETTE_BG = None
 
 
-def normalize_mode(mode):
-    """把界面文案/配置值归一成 custom / native；未知值回退自绘。"""
+def normalize_mode(mode, style=None):
+    """把界面文案/配置值归一成 oe / vista / clam；未知值回退 OE。
+
+    旧偏好里的 custom/自绘 = OE，native/原生/系统 = 平台默认原生（Windows 用
+    vista，其它平台退 clam）。style 给出时可用的原生主题名，用于选默认原生。
+    """
     text = str(mode or "").strip().lower()
+    if text in ("vista",):
+        return MODE_VISTA
+    if text in ("clam",):
+        return MODE_CLAM
     if text in ("native", "system", "原生", "系统"):
-        return MODE_NATIVE
-    return MODE_CUSTOM
+        return _native_theme_name(style) if style is not None else MODE_VISTA
+    if text in ("oe", "custom", "oseasy", "自绘"):
+        return MODE_OE
+    return MODE_OE
+
+
+def available_modes(style=None):
+    """当前平台可用的主题列表（顺序固定：OE，然后 VISTA，最后 CLAM）。"""
+    out = [(MODE_OE, "OE")]
+    names = set()
+    if style is not None:
+        try:
+            names = set(style.theme_names())
+        except tk.TclError:
+            names = set()
+    if "vista" in names:
+        out.append((MODE_VISTA, "VISTA"))
+    if "clam" in names:
+        out.append((MODE_CLAM, "CLAM"))
+    return tuple(out)
 
 
 def mode_label(mode):
-    return "原生" if normalize_mode(mode) == MODE_NATIVE else "自绘"
+    mode = normalize_mode(mode)
+    return {MODE_OE: "OE", MODE_VISTA: "VISTA",
+            MODE_CLAM: "CLAM"}.get(mode, "OE")
 
 
 def mode_from_label(label):
-    return MODE_NATIVE if str(label).strip() in ("原生", "系统") else MODE_CUSTOM
+    text = str(label or "").strip().upper()
+    if text == "VISTA" or text in ("原生", "系统"):
+        return MODE_VISTA
+    if text == "CLAM":
+        return MODE_CLAM
+    return MODE_OE
 
 
 def _family_for(root, chosen="custom"):
@@ -219,8 +257,62 @@ def _install_tab_underline(style):
         pass
 
 
+def _check_image(root, size, box, fill, border, check, bg):
+    """画一个复选框状态图：border 描边 + fill 底 + check 时的对勾。"""
+    img = tk.PhotoImage(master=root, width=size, height=size)
+    img.put(bg, to=(0, 0, size, size))
+    img.put(border, to=(1, 1, size - 1, size - 1))
+    img.put(fill, to=(2, 2, size - 2, size - 2))
+    if check:
+        # 14px 方格里的对勾：右上到左下的折线，宽 2px
+        cells = [(3, 7), (3, 8), (4, 8), (4, 9), (5, 9), (5, 10),
+                 (6, 9), (6, 8), (7, 8), (7, 7), (8, 7), (8, 6),
+                 (9, 6), (9, 5), (10, 5), (10, 4), (11, 4), (11, 3)]
+        for x, y in cells:
+            if 2 <= x < size - 2 and 2 <= y < size - 2:
+                img.put("#ffffff", to=(x, y, x + 1, y + 1))
+    return img
+
+
+def _install_check_indicator(style):
+    """把自绘主题的复选框标记从 clam 的「叉」换成对勾。
+
+    为什么原来画出来是叉：oseasy 主题以 clam 为父主题，选中态直接沿用
+    clam 的 Checkbutton.indicator 元素，而 clam 那个元素画的就是 X。ttk 的
+    颜色映射改不了图元，只能换成自己的 image 元素。
+    """
+    if getattr(style, "_oseasy_check_done", False):
+        return
+    try:
+        root = style.master
+        size = 14
+        images = (
+            _check_image(root, size, PAL.INPUT_BG, PAL.INPUT_BG, PAL.INPUT_BORDER,
+                         False, PAL.CARD),
+            _check_image(root, size, PAL.ACCENT, PAL.ACCENT, PAL.ACCENT,
+                         True, PAL.CARD),
+            _check_image(root, size, PAL.INPUT_DISABLED_BG, PAL.INPUT_DISABLED_BG,
+                         PAL.BORDER, False, PAL.CARD),
+            _check_image(root, size, PAL.BORDER_STRONG, PAL.BORDER_STRONG,
+                         PAL.BORDER_STRONG, True, PAL.CARD),
+        )
+        style.element_create("Oseasy.Checkbutton.indicator", "image", images[0],
+                             ("selected", images[1]), ("disabled", images[2]),
+                             ("selected", "disabled", images[3]), sticky="w")
+        style.layout("TCheckbutton", [
+            ("Checkbutton.padding", {"sticky": "nswe", "children": [
+                ("Oseasy.Checkbutton.indicator", {"side": "left", "sticky": ""}),
+                ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [
+                    ("Checkbutton.label", {"sticky": "nswe"})]})]})])
+        style._oseasy_check_images = images
+        style._oseasy_check_done = True
+    except tk.TclError:
+        pass
+
+
 def _configure_custom(style, family):
     _install_tab_underline(style)
+    _install_check_indicator(style)
     font = (family, ui.BASE_FONT_SIZE)
     # 全局默认（所有未单独覆盖的 ttk 样式都从这里继承）
     style.configure(".", background=PAL.CARD, foreground=PAL.TEXT,
@@ -453,7 +545,7 @@ def _style_plain_colors(widget, colors, mode):
         if cls == "Text" and bg in _DARK_TEXT_BG:
             return
         key = {"Text": "text", "Listbox": "listbox", "Entry": "entry"}[cls]
-        if mode == MODE_NATIVE:
+        if mode != MODE_OE:
             # 只恢复被自绘主题改过的控件；显式日志底色等保持不变
             if "_theme_orig" in widget.__dict__:
                 _apply_options(widget, widget.__dict__["_theme_orig"])
@@ -472,7 +564,7 @@ def _style_plain_colors(widget, colors, mode):
     elif cls == "Menu":
         _apply_options(widget, colors.get("menu", {}))
     elif cls == "Toplevel":
-        if mode == MODE_CUSTOM:
+        if mode == MODE_OE:
             if "_theme_orig_bg" not in widget.__dict__:
                 try:
                     widget.__dict__["_theme_orig_bg"] = str(
@@ -541,7 +633,7 @@ def _state(root):
 
 
 def current_mode(root):
-    return _state(root).get("mode") or MODE_CUSTOM
+    return _state(root).get("mode") or MODE_OE
 
 
 def native_theme(root):
@@ -550,29 +642,39 @@ def native_theme(root):
 
 def display_name(mode, native="clam"):
     mode = normalize_mode(mode)
-    return "自绘" if mode == MODE_CUSTOM else "原生(%s)" % native
+    return "OE" if mode == MODE_OE else mode_label(mode)
 
 
-def apply(root, mode=MODE_CUSTOM, style=None):
-    """切换到 custom/native 主题；返回显示用主题名。"""
+def apply(root, mode=MODE_OE, style=None):
+    """切换到 OE / VISTA / CLAM 主题；返回显示用主题名。"""
     state = _state(root)
-    mode = normalize_mode(mode)
+    mode = normalize_mode(mode, style)
     style = style or state.get("style") or ttk.Style(root)
-    target = CUSTOM_THEME if mode == MODE_CUSTOM else state["native"]
+    if mode == MODE_OE:
+        target = CUSTOM_THEME
+    else:
+        names = style.theme_names()
+        if mode in names:
+            target = mode
+        else:
+            fallback = state.get("native") if state.get("native") in names else (
+                "clam" if "clam" in names else _native_theme_name(style))
+            mode = normalize_mode(fallback, style)
+            target = fallback
     try:
         style.theme_use(target)
     except tk.TclError:
-        if mode == MODE_CUSTOM:
+        if mode == MODE_OE:
             _ensure_custom(root, style, state["family"])
             style.theme_use(CUSTOM_THEME)
         else:
             style.theme_use(state["native"])
-    if mode == MODE_CUSTOM:
+    if mode == MODE_OE:
         _ensure_custom(root, style, state["family"])
         _configure_custom(style, state["family"])
     else:
         _configure_native(style, state["family"])
-    colors = _custom_plain_colors() if mode == MODE_CUSTOM \
+    colors = _custom_plain_colors() if mode == MODE_OE \
         else _native_plain_colors(state)
     _set_option_defaults(root, colors)
     _restyle_plain_widgets(root, mode, colors)
@@ -581,6 +683,8 @@ def apply(root, mode=MODE_CUSTOM, style=None):
     except tk.TclError:
         pass
     state["mode"] = mode
+    if mode != MODE_OE:
+        state["native"] = target
     try:
         root.event_generate("<<ThemeChanged>>")
     except tk.TclError:
@@ -623,7 +727,7 @@ class _AccentedLabelframe(_ORIG_LABELFRAME):
             try:
                 mode = current_mode(self._root())
             except Exception:
-                mode = MODE_NATIVE
+                mode = MODE_OE
             self._sync_accent(mode)
 
     def _build_accent(self):
@@ -646,7 +750,7 @@ class _AccentedLabelframe(_ORIG_LABELFRAME):
         if self._accent_custom or not self._accent_text:
             return
         try:
-            if mode != MODE_CUSTOM:
+            if mode != MODE_OE:
                 if str(self.cget("labelwidget") or ""):
                     self.configure(labelwidget="")
                 return
@@ -727,11 +831,12 @@ def setup(root, mode=MODE_CUSTOM):
     _ensure_custom(root, style, family)
     _install_accent_labelframes()
     _install_animated_notebooks()
-    name = apply(root, normalize_mode(mode), style=style)
+    name = apply(root, normalize_mode(mode, style), style=style)
     return name, style
 
 
-__all__ = ["NAMED_FONTS", "CUSTOM_THEME", "MODE_CUSTOM", "MODE_NATIVE",
-           "MODE_LABELS", "normalize_mode", "mode_label", "mode_from_label",
-           "current_mode", "native_theme", "display_name", "apply", "setup",
+__all__ = ["NAMED_FONTS", "CUSTOM_THEME", "MODE_OE", "MODE_VISTA", "MODE_CLAM",
+           "MODE_CUSTOM", "MODE_NATIVE", "MODE_LABELS", "available_modes",
+           "normalize_mode", "mode_label", "mode_from_label", "current_mode",
+           "native_theme", "display_name", "apply", "setup",
            "install_accent_labelframes"]

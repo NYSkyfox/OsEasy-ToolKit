@@ -141,7 +141,7 @@ class ThemeTabs(tk.Frame):
         state = getattr(self._theme_root, "_theme_state", None)
         if not isinstance(state, dict):
             return True
-        return state.get("mode") != "native"
+        return state.get("mode", "oe") == "oe"
 
     def _sync_strip(self):
         if not self._is_custom():

@@ -235,6 +235,9 @@ class CrashEngine(object):
 
         绑定这一步是「换源地址发送」的全部实现——教师端只看见一个新的对端 IP，
         本机原本那条学生会话不会被它踢掉。
+
+        如果源地址不在本机网卡上（临时地址没加上/已被清理），绑定会失败。此时
+        不能让每一轮都报「连接失败」：记录一次警告后回退用默认地址重连。
         """
         src = (self.opts.src_ip or "").strip()
         if not src:
@@ -243,6 +246,16 @@ class CrashEngine(object):
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             sock.bind((src, 0))
+        except OSError as exc:
+            self._close(sock)
+            if not getattr(self, "_src_fallback_logged", False):
+                self._src_fallback_logged = True
+                self._emit("log", (
+                    "源地址 %s 无法绑定（%s）：临时地址可能不在网卡上，"
+                    "改用本机默认地址发送" % (src, exc), "warn"))
+            return socket.create_connection(
+                (self.opts.host, self.opts.port), timeout=self.opts.connect_timeout)
+        try:
             sock.settimeout(self.opts.connect_timeout)
             sock.connect((self.opts.host, self.opts.port))
             return sock

@@ -49,20 +49,52 @@ class EnvSection(ttk.LabelFrame):
         
     # ---- 检查 ----------------------------------------------------------
     def refresh(self):
-        """重新体检并把结论回给页面（页面据此决定按钮能不能点）。"""
+        """后台体检并把结论回给页面（页面据此决定按钮能不能点）。
+
+        ARP.diag() 会枚举网卡、读邻居表、检查转发开关；在 Windows 上含子进程，
+        放主线程会让打开页面/点「重新检查」时卡一下，所以全部丢到后台线程。
+        """
         try:
-            diag = ARP.diag()
-        except Exception as exc:
+            self.lbl.config(text="检查中…", foreground="#666666")
+        except Exception:            # noqa: BLE001
+            pass
+
+        def work():
+            try:
+                return ARP.diag()
+            except Exception as exc:        # noqa: BLE001 - 在 done 里统一处理
+                return exc
+
+        def done(result):
+            if isinstance(result, Exception):
+                self.ok = False
+                try:
+                    self.lbl.config(text="✘ 检查失败：%s" % result,
+                                    foreground="#b00020")
+                except Exception:       # noqa: BLE001
+                    pass
+                self._on_change(False, {})
+                return
+            self.diag = result
+            self.ok = bool(result["backend"]["ok"])
+            try:
+                self.lbl.config(
+                    text=("✔ " if self.ok else "✘ ") + result["backend"]["note"],
+                    foreground="#1e7b34" if self.ok else "#b00020")
+                self._sync_repair()
+            except Exception:           # noqa: BLE001
+                pass
+            self._on_change(self.ok, result)
+
+        def failed(exc):
             self.ok = False
-            self.lbl.config(text="✘ 检查失败：%s" % exc, foreground="#b00020")
+            try:
+                self.lbl.config(text="✘ 检查失败：%s" % exc, foreground="#b00020")
+            except Exception:       # noqa: BLE001
+                pass
             self._on_change(False, {})
-            return
-        self.diag = diag
-        self.ok = bool(diag["backend"]["ok"])
-        self.lbl.config(text=("✔ " if self.ok else "✘ ") + diag["backend"]["note"],
-                        foreground="#1e7b34" if self.ok else "#b00020")
-        self._sync_repair()
-        self._on_change(self.ok, diag)
+
+        self.app.bg.submit(work, on_done=done, on_error=failed)
 
     def _sync_repair(self):
         """三条修复按钮的可点状态 + 为什么（不解释「灰」是最常见的困惑来源）。"""

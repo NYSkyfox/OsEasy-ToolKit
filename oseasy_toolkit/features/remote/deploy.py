@@ -93,15 +93,24 @@ def _cache_dir():
     return path
 
 
-def _extract_cmd(zip_path, target_dir):
-    """解压命令：python → python3 → py -3 依次尝试（单行，适配 kill3.bat）。"""
+def _extract_cmd(zip_path, target_dir, python=""):
+    """解压命令：优先用配置的目标机解释器，再退回 python / python3 / py -3。
+
+    为什么优先配置的解释器：Agent 以 SYSTEM 身份运行，PATH 里往往没有用户安装的
+    python；只写裸 python 会解压失败，表现为「压缩包已上传，但没有后续」。
+    """
     code = ("import zipfile;"
             "zipfile.ZipFile(r'%s').extractall(r'%s')" % (zip_path, target_dir))
-    return " || ".join(['%s -c "%s"' % (name, code)
-                        for name in ("python", "python3", "py -3")])
+    names = []
+    if python:
+        names.append(str(python).strip())
+    for name in ("python", "python3", "py -3"):
+        if name not in names:
+            names.append(name)
+    return " || ".join(['%s -c "%s"' % (name, code) for name in names])
 
 
-def ensure(agent, version="", on_log=None):
+def ensure(agent, version="", on_log=None, python=""):
     """确保目标机上有可执行的工具箱；返回 {"ok","dir","main","version","note"}。"""
     say = on_log or (lambda text, tag="info": None)
     base = remote_base(agent)
@@ -117,17 +126,21 @@ def ensure(agent, version="", on_log=None):
     with open(local, "wb") as fh:
         fh.write(data)
     agent.put_file(local, zip_path)
-    out = agent.exec_cmd(_extract_cmd(zip_path, base))
-    if not (out or "").strip():
+    out = (agent.exec_cmd(_extract_cmd(zip_path, base, python=python)) or "").strip()
+    if not out:
         say("解压命令没有输出（可能 python 不在 PATH）", "warn")
+    else:
+        say("解压输出：%s" % out[:200], "dim")
     entry = None
     try:
         entry = agent.stat(base + "\\main.py")
     except Exception:                       # noqa: BLE001
         entry = None
     if not entry or entry.get("dir"):
+        detail = ("；解压输出：%s" % out[:160]) if out else ""
         return {"ok": False, "dir": base, "main": base + "\\main.py",
-                "version": "", "note": "解压后找不到 main.py（目标机缺 python？）"}
+                "version": "",
+                "note": "解压后找不到 main.py（目标机缺 python？）" + detail}
     return {"ok": True, "dir": base, "main": base + "\\main.py",
             "version": str(version or ""), "note": "deployed"}
 

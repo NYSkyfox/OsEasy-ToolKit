@@ -82,7 +82,7 @@ class StackUnderline(object):
         state = getattr(self.nb.winfo_toplevel(), "_theme_state", None)
         if not isinstance(state, dict):
             return True
-        return state.get("mode") != "native"
+        return state.get("mode", "oe") == "oe"
 
     def _sync_theme(self):
         if self._is_custom():

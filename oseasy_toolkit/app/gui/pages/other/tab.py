@@ -57,6 +57,10 @@ class OtherTab(CastMixin, NetMixin, ttk.Frame):
         self._auto_pending = False     # 等教师机 IP 到手后再武装探测器
         self._suppress_auto = False    # 用户刚关掉播放窗口：广播还在也别立刻再开
         self._watch_cfg_cache = None   # 给 watchdog 线程读的配置快照（线程里不碰 tk）
+        self._preview_job = None
+        self._preview_active = False
+        self._preview_size = None
+        self._cast_tab = None
         self._build()
         # 全局探测：与页面是否可见无关，窗口不在前台也能发现广播
         self.watchdog = WATCHDOG.Watchdog(
@@ -65,6 +69,7 @@ class OtherTab(CastMixin, NetMixin, ttk.Frame):
             on_log=lambda text, tag="info": self.app.bg.post(
                 lambda: self._log(text, tag)))
         self.after(600, self._arm_if_enabled)
+        self._preview_job = self.after(250, self._preview_tick)
     def _build(self):
         # 两件互不相干的事（投屏 / 改本机 IP）原来竖排堆在同一列，
         # 一屏塞两套表单再加右侧日志，谁也看不全。改成子页签（1.37.0）。
@@ -75,9 +80,10 @@ class OtherTab(CastMixin, NetMixin, ttk.Frame):
         for holder in (cast_tab, net_tab):
             holder.columnconfigure(0, weight=1)
             holder.rowconfigure(0, weight=1)
+        self._cast_tab = cast_tab
         self._build_cast(cast_tab)
         self._build_net(net_tab, row=0)
-        self.sub.add(cast_tab, text="投屏")
+        self.sub.add(cast_tab, text="屏幕广播")
         self.sub.add(net_tab, text="本机 IP")
 
         self.log = LogArea(self, height=20, initialfile="other.log")
@@ -113,12 +119,23 @@ class OtherTab(CastMixin, NetMixin, ttk.Frame):
             self._log("已以管理员身份运行，可以直接应用 IP 设置", "info")
     def shutdown(self):
         """退出钩子：停监听、关播放器、停收流、恢复按钮状态。"""
+        if self._preview_job is not None:
+            try:
+                self.after_cancel(self._preview_job)
+            except Exception:            # noqa: BLE001
+                pass
+            self._preview_job = None
         try:
             self.watchdog.stop()
         except Exception:                 # noqa: BLE001 - 退出优先
             pass
         self._stop_watch()
         self._stop_player("程序退出")
+        self._stop_preview()
+        try:
+            self.cast_preview.close()
+        except Exception:                 # noqa: BLE001
+            pass
         if self.cast is not None:
             try:
                 self.cast.stop()

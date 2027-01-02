@@ -126,7 +126,8 @@ class Executor(object):
     def _remote_once(self, argv, say, timeout_s):
         agent = self.agent
         version = self._version()
-        prepared = DEPLOY.ensure(agent, version=version, on_log=say)
+        py = self._python_exe(agent)
+        prepared = DEPLOY.ensure(agent, version=version, on_log=say, python=py)
         if not prepared.get("ok"):
             return {"rc": -2, "stdout": "",
                     "stderr": "远端部署失败：%s" % prepared.get("note", ""),
@@ -146,11 +147,16 @@ class Executor(object):
         except Exception:                   # noqa: BLE001 - 老脚本可能没有 RM
             pass
         agent.put_file(local_task, remote_task)
-        py = self._python_exe(agent)
         cmd = ('%s "%s" remote-run "%s" --out "%s"'
                % (py, prepared["main"], remote_task, remote_out))
         say("远端命令：%s" % cmd, "dim")
-        out = agent.exec_cmd(cmd)
+        # 远端一次 CLI 最长 900 秒；客户端默认 30 秒 socket 超时会被误判断线，
+        # 这里按任务超时给足等待时间（Agent.exec_cmd 会恢复原超时）。
+        wait_s = float(timeout_s or TASK.DEFAULT_TIMEOUT_S) + 60.0
+        try:
+            out = agent.exec_cmd(cmd, timeout=wait_s)
+        except TypeError:
+            out = agent.exec_cmd(cmd)
         if (out or "").strip():
             say((out or "").strip(), "dim")
         local_out = os.path.join(DEPLOY._cache_dir(), TASK.RESULT_FILE)

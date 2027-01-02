@@ -15,8 +15,9 @@ from oseasy_toolkit.app.gui.common.collapse import CollapsibleNotes
 from oseasy_toolkit.app.gui.common.picker import TeacherIpPicker
 from oseasy_toolkit.app.gui.common.log_area import LogArea
 from oseasy_toolkit.domain import crashpayload as CP
-from oseasy_toolkit.features.crash import CrashEngine, CrashOptions
+from oseasy_toolkit.features.crash import CrashEngine, CrashOptions, validate_target
 from oseasy_toolkit.features.crash.source import SourceAddress
+from oseasy_toolkit.features.udp import mmpc9030 as S
 
 
 def _ts():
@@ -109,6 +110,11 @@ class AdvancedTab(ttk.Frame):
         self.btn_stop = ttk.Button(actions, text="停止", command=self.stop, state="disabled")
         self.btn_stop.pack(side="left", padx=4)
         ttk.Button(actions, text="预览载荷", command=self.preview).pack(side="left")
+        # 快捷退出教师端：向选中教师机 9030 发 killallproc（cmd3 写入 kill3.bat，
+        # 以 SYSTEM 执行 taskkill /F /IM Teacher.exe）——不必再去 9030 页手填报文。
+        self.btn_exit_teacher = ttk.Button(actions, text="退出教师端",
+                                           command=self.exit_teacher)
+        self.btn_exit_teacher.pack(side="left", padx=(12, 0))
 
         # ---------------- 状态
         status = ttk.LabelFrame(left, text="状态", padding=6)
@@ -222,6 +228,40 @@ class AdvancedTab(ttk.Frame):
         self.app.bg.submit(self._run_job,
                            on_done=self._finished, on_error=self._failed)
 
+    # ------------------------------------------------ 退出教师端（9030 killallproc）
+    def exit_teacher(self):
+        """向已选教师机的 9030 端口发送 killallproc，直接 taskkill 掉 Teacher.exe。"""
+        host = self.picker.get().strip()
+        try:
+            host, _port = validate_target(host, S.UDP_PORT)
+        except ValueError as exc:
+            self._log("退出教师端：%s" % exc, "err")
+            return
+        if not self.app.confirm(
+                "将向 %s:%d 发送退出教师端指令（killallproc → kill3.bat，"
+                "以 SYSTEM 执行 taskkill /F /IM Teacher.exe）。\n\n"
+                "Teacher.exe 会被强制结束，学生端会掉线；请确认目标是你自有或"
+                "已获授权的设备。\n\n确定继续？" % (host, S.UDP_PORT)):
+            return
+        self._log("发送退出教师端指令 → %s:%d …" % (host, S.UDP_PORT), "head")
+
+        def work():
+            return S.deploy_agent_cmd3(host, "taskkill /F /IM Teacher.exe")
+
+        def done(res):
+            note = S.deploy_blocker(host, res)
+            if note:
+                self._log(note, "err")
+                return
+            self._log("退出教师端指令已发出（sent=%s）；Teacher.exe 应已被 SYSTEM "
+                      "结束，日志里不再有教师端响应即生效" % res.get("sent"),
+                      "done")
+
+        def failed(exc):
+            self._log("退出教师端失败：%s" % exc, "err")
+
+        self.app.bg.submit(work, on_done=done, on_error=failed)
+
     # ------------------------------------------------ 源地址（临时第二 IP）
     def _source_log(self, text, tag="info"):
         self.app.bg.post(lambda: self._log(text, tag))
@@ -235,6 +275,10 @@ class AdvancedTab(ttk.Frame):
                 self.engine.opts.src_ip = ip
                 self._source_log("临时地址就绪：%s（%s）" % (ip, reason[:120]), "done")
             else:
+                # 关键：回退时必须清掉界面里留下的「发送自」地址。否则引擎会
+                # 继续 bind 到一个没加上的地址，每轮 connect 都失败，看起来像
+                # 「崩溃功能一直是判失败」，日志却写着已改用本机地址。
+                self.engine.opts.src_ip = ""
                 self._source_log("临时地址不可用（%s），改用本机地址发送" % reason[:160],
                                  "warn")
         try:

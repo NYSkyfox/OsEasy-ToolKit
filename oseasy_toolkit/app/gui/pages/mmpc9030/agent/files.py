@@ -134,8 +134,14 @@ class FilesPage(ttk.Frame):
                          ("复制到", self.copy_to), ("删除", self.delete),
                          ("截图", self.shot), ("复制路径", self.copy_remote)):
             ttk.Button(btns, text=text, command=fn).pack(side="left", padx=(0, 4))
-        self.lbl = ttk.Label(self, text="双击目录进入，双击文件下载",
-                             foreground="#666666")
+        self.btn_mount = ttk.Button(btns, text="挂载为网络磁盘",
+                                    command=self.go_mount)
+        self.btn_mount.pack(side="left", padx=(0, 4))
+        self.lbl = ttk.Label(
+            self,
+            text="双击目录进入，双击文件下载 · 建议将目标机磁盘挂载为本机网络磁盘，"
+                 "之后可在资源管理器中直接访问",
+            foreground="#666666")
         self.lbl.grid(row=3, column=0, sticky="w", pady=(2, 0))
         self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1)
@@ -145,6 +151,23 @@ class FilesPage(ttk.Frame):
         # 同一个顶层窗口只有一个 WM_DROPFILES 回调：多目标时哪一页被切到前面，
         # 谁就把回调抢回来。否则「拖进去的文件传到了另一个目标」——比闪退更隐蔽。
         self.bind("<Map>", lambda _event: self._register_drop(), add="+")
+
+    # ---- 挂载入口 ----
+    def go_mount(self):
+        """跳到「挂载」页并把目标预填为当前 Agent 的目标地址。"""
+        app = getattr(self.host, "app", None)
+        if app is None:
+            return False
+        try:
+            mount = app.mount
+            app.nb.select(mount)
+            pick = getattr(mount, "select_host", None)
+            if callable(pick):
+                pick(getattr(self.host, "host", ""))
+        except Exception as exc:            # noqa: BLE001 - 跳页失败不该影响文件浏览
+            self.show_error("打开挂载页失败：%s" % exc)
+            return False
+        return True
 
     # ---- 列表 ----
     def show_error(self, text):

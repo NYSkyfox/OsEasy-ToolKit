@@ -16,14 +16,18 @@ def run(app):
     bar = app.globalbar
     assert hasattr(bar, "cb_theme") and hasattr(bar, "v_theme"), \
         "顶栏缺少主题切换下拉框"
-    assert list(bar.cb_theme.cget("values")) == ["自绘", "原生"], \
-        bar.cb_theme.cget("values")
+    _modes = [label for _mode, label in T.available_modes(app.style)]
+    assert list(bar.cb_theme.cget("values")) == _modes, bar.cb_theme.cget("values")
+    assert _modes[:1] == ["OE"], _modes
+    assert all(one == one.upper() for one in _modes), _modes
+    if "clam" in app.style.theme_names():
+        assert "CLAM" in _modes, _modes
     assert bar.cb_theme.hint_key == "界面主题"
-    # 默认自绘主题：ttk 控件由 oseasy 接管
-    assert app.theme_mode == "custom", app.theme_mode
+    # 默认 OE 自绘主题：ttk 控件由 oseasy 接管
+    assert app.theme_mode == "oe", app.theme_mode
     assert app.style.theme_use() == T.CUSTOM_THEME == "oseasy"
-    assert bar.v_theme.get() == "自绘", bar.v_theme.get()
-    assert "自绘" in app.env_text.get(), app.env_text.get()
+    assert bar.v_theme.get() == "OE", bar.v_theme.get()
+    assert "OE" in app.env_text.get(), app.env_text.get()
     # 主操作按钮用品牌蓝白字（不再橘红白字）；标题栏次要按钮同栏底描边
     from oseasy_toolkit.app.gui.theme.controls import ThemeButton
     _pbtn = ThemeButton(app, "主操作", variant="primary",
@@ -77,32 +81,35 @@ def run(app):
     assert str(probe.cget("foreground")).lower() == PAL.TEXT.lower(), \
         probe.cget("foreground")
 
-    # 通过顶栏下拉切到原生主题
-    bar.v_theme.set("原生")
+    # 通过顶栏下拉切到 CLAM 原生主题
+    _native_label = "CLAM" if "CLAM" in _modes else _modes[-1]
+    _native_mode = T.mode_from_label(_native_label)
+    bar.v_theme.set(_native_label)
     bar._theme_changed()
     pump(app, 0.2)
-    assert app.theme_mode == "native" and T.current_mode(app) == "native"
+    assert app.theme_mode == _native_mode and T.current_mode(app) == _native_mode
+    assert app.style.theme_use() == _native_mode
     assert app.style.theme_use() == T.native_theme(app)
     assert app.style.theme_use() != T.CUSTOM_THEME
-    assert "原生" in app.theme_name and "原生" in app.env_text.get()
+    assert _native_label in app.theme_name and _native_label in app.env_text.get()
     native_btn_bg = str(app.style.lookup("TButton", "background")).lower()
     assert native_btn_bg != custom_btn_bg, (native_btn_bg, custom_btn_bg)
-    assert bar.v_theme.get() == "原生"
+    assert bar.v_theme.get() == _native_label
     assert all(str(w.cget("labelwidget") or "") == "" for w in lfs), \
         "原生模式下标题应退回普通 ttk 标题"
     assert str(probe.cget("foreground")).lower() != PAL.TEXT.lower(), \
         "纯 tk Text 应随主题恢复原生配色"
 
     # 再切回自绘：底栏/顶栏/ttk 样式/纯 tk 控件一起恢复，偏好落盘
-    assert app.set_theme("custom") is True
+    assert app.set_theme("oe") is True
     pump(app, 0.2)
-    assert app.theme_mode == "custom" and app.style.theme_use() == T.CUSTOM_THEME
-    assert bar.v_theme.get() == "自绘" and "自绘" in app.env_text.get()
+    assert app.theme_mode == "oe" and app.style.theme_use() == T.CUSTOM_THEME
+    assert bar.v_theme.get() == "OE" and "OE" in app.env_text.get()
     assert str(app.style.lookup("TButton", "background")).lower() == custom_btn_bg
     assert str(probe.cget("foreground")).lower() == PAL.TEXT.lower()
     assert all(str(w.cget("labelwidget") or "") != "" for w in lfs), \
         "切回自绘后标题竖杠应恢复"
-    assert prefs.get("theme_mode") == "custom", prefs.get("theme_mode")
+    assert prefs.get("theme_mode") == "oe", prefs.get("theme_mode")
     probe.destroy()
     pump(app, 0.05)
 
@@ -225,13 +232,13 @@ def run(app):
     assert not tb._hover_bar.visible
 
     # 原生主题下全局与教师端自绘页签横条全部隐藏；切回自绘恢复
-    app.set_theme("native")
+    app.set_theme("clam")
     pump(app, 0.35)
     assert not anim.canvas.winfo_ismapped()
     assert not anim._active.visible
     assert not tb._strip.winfo_ismapped()
     assert not tb._active_bar.visible
-    app.set_theme("custom")
+    app.set_theme("oe")
     pump(app, 0.35)
     assert anim.canvas.winfo_ismapped() and anim._active.visible
     assert tb._strip.winfo_ismapped() and tb._active_bar.visible

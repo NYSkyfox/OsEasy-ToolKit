@@ -20,13 +20,13 @@ from oseasy_toolkit.features.preferences import timing
 from oseasy_toolkit.features import ffmpeg as FFMPEG
 from oseasy_toolkit.features.udp import mmpc9030 as S
 
-#: 缩略图的最大显示尺寸（像素）：超过就整数倍缩小，避免把整屏原图塞进页签
+#: 预览框的初始请求尺寸（像素）；实际显示尺寸跟随预览区域拉伸，不再写死上限
 SHOT_MAX_W = 480
 SHOT_MAX_H = 280
 
 #: 自动截图的间隔：键名登记在 config/timings.py，这里只管边界与默认
 LIVE_KEY = "agent.shot_s"
-MIN_INTERVAL_S = 0.2
+MIN_INTERVAL_S = 0.05
 MAX_INTERVAL_S = 120.0
 
 
@@ -57,6 +57,8 @@ class ShotView(ttk.Labelframe):
         self._raw = None        # 最近一帧的原始 PNG（保存用，不是缩略图）
         self._live_id = None    # 自动截图的 after id
         self._fail_count = 0
+        self._resize_job = None
+        self._last_box = None
         self.v_live = tk.BooleanVar(value=True)
         self.v_interval = tk.StringVar(value="%g" % timing.get(LIVE_KEY))
         self._build()
@@ -96,6 +98,7 @@ class ShotView(ttk.Labelframe):
                                  bg=bg, fg=ui.COLOR_MUTED, justify="center",
                                  bd=0)
         self.lbl_shot.pack(fill="both", expand=True)
+        self._preview_holder.bind("<Configure>", self._on_preview_resize, add="+")
 
     # ================================================================ 查询
     def has_frame(self):
@@ -208,11 +211,33 @@ class ShotView(ttk.Labelframe):
         if not data:
             self._failed(IOError("目标机返回了空数据"))
             return
-        # 优先 ffmpeg：把 PNG 按预览上限缩放并转成 PPM；ffmpeg 不可用/失败再退回
-        # 现有 Tk 原生 PNG 渲染（Tk 8.6 直接认 PNG，再按整数倍 subsample）。
+        first = self._raw is None
+        self._raw = data                        # 保存原图，不是缩略图
+        self._fail_count = 0
+        self._last_box = None
+        raw_w, raw_h = FFMPEG.image_size(data)
+        if not self._render_frame():
+            return
+        if first:
+            self.host.alog("桌面预览已收到第一帧（%dx%d）" % (raw_w, raw_h), "done")
+
+    def _box_size(self):
+        try:
+            w = int(self._preview_holder.winfo_width())
+            h = int(self._preview_holder.winfo_height())
+        except tk.TclError:
+            return SHOT_MAX_W, SHOT_MAX_H
+        return (max(1, w), max(1, h)) if w > 1 and h > 1 else (SHOT_MAX_W, SHOT_MAX_H)
+
+    def _render_frame(self):
+        if not self._raw:
+            return False
+        box = self._box_size()
+        if box == self._last_box and self._img is not None:
+            return True
+        data = self._raw
         img = None
-        ppm = FFMPEG.image_to_ppm(data, SHOT_MAX_W, SHOT_MAX_H,
-                                  allow_upscale=False)
+        ppm = FFMPEG.image_to_ppm(data, box[0], box[1], allow_upscale=True)
         if ppm:
             try:
                 img = tk.PhotoImage(data=ppm)
@@ -223,28 +248,39 @@ class ShotView(ttk.Labelframe):
                 img = tk.PhotoImage(data=data)
             except tk.TclError as exc:
                 self._failed(exc)
-                return
-            raw_w, raw_h = img.width(), img.height()
-            factor = scale_factor(raw_w, raw_h)
-            if factor > 1:
-                img = img.subsample(factor, factor)
-        else:
-            raw_w, raw_h = FFMPEG.image_size(data)
-            if raw_w <= 0 or raw_h <= 0:
-                raw_w, raw_h = img.width(), img.height()
-        first = self._raw is None
+                return False
+            raw_w, raw_h = max(1, img.width()), max(1, img.height())
+            zoom = min(box[0] // raw_w, box[1] // raw_h)
+            if zoom > 1:
+                img = img.zoom(zoom, zoom)
+            else:
+                factor = scale_factor(raw_w, raw_h)
+                if factor > 1:
+                    img = img.subsample(factor, factor)
         self._img = img
-        self._raw = data                        # 保存原图，不是缩略图
-        self._fail_count = 0
+        self._last_box = box
         try:
             self.lbl_shot.config(image=img, text="")
             self._sync_save()
         except tk.TclError:
+            return False
+        return True
+    def _on_preview_resize(self, _event=None):
+        if not self._raw:
             return
-        # 每帧都记日志会在 2 帧/秒下刷屏；只在第一帧记一条
-        if first:
-            self.host.alog("桌面预览已收到第一帧（%dx%d）" % (raw_w, raw_h),
-                           "done")
+        if self._resize_job is not None:
+            try:
+                self.after_cancel(self._resize_job)
+            except tk.TclError:
+                pass
+        try:
+            self._resize_job = self.after(120, self._rerender)
+        except tk.TclError:
+            self._resize_job = None
+
+    def _rerender(self):
+        self._resize_job = None
+        self._raw and self._render_frame()
 
     def _failed(self, exc):
         self._busy = False

@@ -63,12 +63,12 @@ Os-Easy 教学系统由教师端、学生端与若干常驻服务组成，通信
 | 9030 命令 | 19 条命令的单项与批量发送、回包校验、5 组预设、导出 | 9030 命令 | `mmpc`、`mmpc-regress` |
 | 远程控制 | 目标端代理投放、命令终端、文件浏览、多目标并行、断线重连 | 远程控制 | `agent` |
 | 8045 命令 | 6 条命令、回包契约判定、监听者与进程快照探针 | 8045 LissHelper | `liss` |
-| ARP 二层 | 投毒与恢复、dry-run 预演、netns 三段实验 | ARP 二层 | `arp`、`arp-lab` |
+| ARP工具 | 投毒与恢复、dry-run 预演、netns 三段实验 | ARP工具 | `arp`、`arp-lab` |
 | 补丁 | 3 个文件方案、9 条内存补丁、10 个扩展目标、密码读写、USB/网络解锁、广播窗口化 | 补丁 | `patch` |
 | 抓包 | 实时抓取指定端口流量、逐包载荷识别、raw 模式写 pcap | 抓包 | `capture` |
 | 局域网发现 | 网段识别、ICMP/TCP/协议指纹探测、ARP 补 MAC、并发扫描 | 局域网扫描对话框 | `scan` |
 | 配置编辑 | 自绘主题配置页；`core.conf` 键值读写、密码重签、角色写入；MMPC 服务状态检测、启动/停止/重启/停止并删除/创建服务 | OsEasy 配置 | `osconfig` |
-| 界面主题 | 全 GUI 自绘 ttk 主题（oseasy）；顶栏「主题」下拉可在自绘与系统原生之间实时切换并记住选择 | 顶栏「主题」 | — |
+| 界面主题 | 全 GUI 自绘 ttk 主题（oseasy，显示名 OE）；顶栏「主题」下拉可在 OE / VISTA / CLAM 之间实时切换并记住选择 | 顶栏「主题」 | — |
 | 统一日志区 | 独立 `LogArea` 组件：标题 + 日志面板 + 保存/清空按钮；支持共享日志与折叠；伪教师端保留自绘日志卡片并同样带保存/清空 | 各页日志区 | — |
 | 挂载 | 以 WebDAV、SMB 或代理方式把目标机目录映射为本地盘符 | 挂载 | `mount` |
 | 解锁 | 十个键盘/桌面解锁动作，按驱动行为实现 | 解锁 | — |
@@ -199,8 +199,9 @@ ttk.Spinbox / ttk.Progressbar` 等标准控件由主题统一换肤，页面代�
 方块底，而是在标签下方显示橙色横条；每个 `ttk.LabelFrame` 标题左侧自动带橙色竖杠。
 页签下划线采用仿 Microsoft Office 的动画细节：切换页面时横条从旧页签底部滑动到新页签，鼠标未悬浮时横条居中且两侧留白（约 68% 宽度），悬浮选中页签时展开到整格宽度，悬浮未选中页签时显示灰色下划线；全局 `ttk.Notebook`（覆盖 `oseasy` 主题下所有内嵌子页签）与伪教师端/弹窗自绘 `ThemeTabs` 均启用，动画使用 180ms 滑动与 140ms 悬停缓动，指示条画在 Canvas 上逐帧只更新图元坐标（10ms 帧间隔），切页滑动经 `after_idle` 后再延后到页面重绘完成启动，Windows 下开启 1ms 定时器精度；主 Notebook 采用自绘轻量页签条（固定宽度标签，选中加粗不改变布局）+ 常驻页面栈（`tkraise` 切换，不再整页取消/重新地图，也不再每次切页重绘 ttk 页签；内容区几何只在主题/尺寸变化时更新，切页不再重复 `place`/`lift`），`ThemeTabs`/`PageTabs` 的页面也常驻，页签几何缓存仅在尺寸/主题变化时重测；覆盖 Canvas 仅在尺寸变化时定位、Configure 事件 30ms 防抖；切到原生主题时隐藏自绘动画条；首次点击尚未构建的页签会先建页再选中，一次点击即可切换。拖动主窗口（位置变化且尺寸不变，140ms 防抖；resize/最大化不触发）期间暂停动画与后台定时器/悬停提示更新，停手后自动恢复，避免与 Windows modal move loop 抢主线程。
 
-顶栏最右侧的「主题」下拉可在「自绘 / 原生」之间实时切换：原生使用系统 ttk 主题
-（Windows vista / Linux clam），底栏「主题」文案同步更新，选择写入 `prefs.json`，下次启动沿用。
+顶栏最右侧的「主题」下拉为「OE / VISTA / CLAM」（全大写，可用项随平台变化）：OE 是自绘 ttk 主题 oseasy，
+VISTA / CLAM 为系统 ttk 原生主题（Windows 同时提供 VISTA 与 CLAM，Linux 提供 CLAM），底栏「主题」文案同步更新，
+选择写入 `prefs.json`，下次启动沿用。
 纯 tk 控件（Text / Listbox / Entry / Menu / Toplevel）也随主题刷新；教师端
 等纯自绘卡片/页签控件与深色终端保持自身配色。
 
@@ -210,7 +211,7 @@ ttk.Spinbox / ttk.Progressbar` 等标准控件由主题统一换肤，页面代�
 伪教师端继续使用自己的自绘 `SectionCard + ThemedLog + ThemeButton`，并补齐同位置的保存/清空按钮。
 
 窗口内页签自左向右依次为：首页、伪学生端、伪教师端、9030 命令、远程控制、8045 LissHelper、
-ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内嵌套的子页签随该页显示。
+ARP工具、补丁、OsEasy 配置、抓包、高级、解锁、屏幕广播 / 本机 IP。页内嵌套的子页签随该页显示。
 下文截图由 `python3 scripts/shots.py` 在 xvfb 下按当前版本生成，统一存放在
 `docs/assets/images/`；界面改动后未重拍时 `tests/smoke.py` 会失败。
 
@@ -467,7 +468,7 @@ ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内
 
 编辑学生端配置 `<安装目录>/skin/core.conf`，实现与厂商配置工具 `MultiMediaConfigForTradition.exe`
 对齐。两个子页（配置 / 服务）全部使用标准 ttk 控件，不再单独套用自绘卡片，外观跟随全局
-主题（顶栏「主题」可在自绘 / 原生之间切换）。日志区固定在最右侧，两个子页共用同一块日志：
+主题（顶栏「主题」可在 OE / VISTA / CLAM 之间切换）。日志区固定在最右侧，两个子页共用同一块日志：
 
 | 子页 | 内容 |
 | --- | --- |
@@ -534,7 +535,7 @@ ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内
 
 ![8045](docs/assets/images/screenshot-8045.png)
 
-### 5.8 ARP 二层
+### 5.8 ARP工具
 
 发送二层原始帧。Linux 使用 `AF_PACKET`（需 root），Windows 通过已安装的 Npcap 驱动
 （`wpcap.dll`，需管理员），两者均不依赖 Python 第三方包。页面顶部的环境检查显示当前可用性，
@@ -554,9 +555,9 @@ ARP 二层、补丁、OsEasy 配置、抓包、高级、解锁、其他。页内
 操作流程：环境检查 → 选择场景 → 选择网卡、受害机（可多选，支持扫描网段）、网关、教师机 IP →
 试运行（只构造帧）→ 开始投毒 → 停止 → 恢复。默认启用「停止后自动恢复」，关闭窗口时也会执行一次恢复。
 
-![ARP 二层](docs/assets/images/screenshot-arp.png)
+![ARP工具](docs/assets/images/screenshot-arp.png)
 
-![ARP 二层 · 双向](docs/assets/images/screenshot-arp-both.png)
+![ARP工具 · 双向](docs/assets/images/screenshot-arp-both.png)
 
 投毒不生效的常见原因：对端已做静态 ARP 绑定；跨 VLAN 或跨网段；交换机启用 DAI 与 DHCP Snooping；
 无线网络存在客户端隔离；对端使用 IPv6（需针对 NDP）；发送帧数不足（投毒需持续发送以维持）。
@@ -651,10 +652,10 @@ VOI 课堂的还原方式是内核驱动维护的磁盘元数据，不是 ini �
 
 ![挂载](docs/assets/images/screenshot-mount.png)
 
-### 5.15 其他
+### 5.15 屏幕广播 / 本机 IP
 
-本机 IP 修改：按座位号生成 IP、掩码、网关与 DNS 建议值，并显示将要执行的命令；另有广播画面
-直连播放（不经过 ScreenRender）与其自身的监听间隔设置。
+本机 IP 修改：按座位号生成 IP、掩码、网关与 DNS 建议值，并显示将要执行的命令；另有屏幕广播
+直连播放（不经过 ScreenRender）与其自身的监听间隔设置。运行状态区底部内置实时预览：收到广播流且当前页面可见时自动显示，未收到时显示提示；预览没有关闭按钮。
 
 ![其他](docs/assets/images/screenshot-other.png)
 

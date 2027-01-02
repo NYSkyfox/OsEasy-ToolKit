@@ -150,7 +150,7 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         view.iid = iid
         view.grid(row=0, column=0, sticky="nsew")
         self._targets.append(view)
-        self.target_list.add(iid, view.label(), STATE_TEXT[view.state], "")
+        self.target_list.add(iid, view.label(), STATE_TEXT[view.state], "", view.host, view.sort_time)
         if select:
             self._select_target(iid, force=True)
         else: view.grid_remove()
@@ -186,9 +186,7 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         """把某个目标的状态写回列表行（状态文字 + 实际端口）。"""
         if not view.iid:
             return
-        self.target_list.update_row(view.iid, view.label(),
-                                    STATE_TEXT.get(view.state, ""),
-                                    view.ports_text())
+        self.target_list.update_row(view.iid, view.label(), STATE_TEXT.get(view.state, ""), view.ports_text(), view.host, view.sort_time)
         self._on_view_state(view)
         self._notify_bar()
 

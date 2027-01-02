@@ -41,15 +41,13 @@ def run(app):
     assert arp.target.row_teacher["label"].winfo_ismapped()
     assert not arp.target.row_gateway["label"].winfo_ismapped()
     # 没有受害机 → 开始按钮禁用，且原因直接写在按钮下面
-    arp.target.rows = []
-    arp.target.lst.delete(0, "end")
-    arp.target._sync_count()
+    arp.target.clear()
     pump(app, 0.1)
     assert "受害机" in arp.run.lbl_plan.cget("text"), arp.run.lbl_plan.cget("text")
     assert str(arp.run.btn_start.cget("state")) == "disabled"
     # 给一台受害机 + 教师机 → 计划可执行
     arp.target._merge([{"ip": "10.0.0.9", "mac": "AA:BB:CC:DD:EE:09"}])
-    arp.target.lst.selection_set(0)
+    arp.target.set_checked("10.0.0.9", True)
     arp.target.v_teacher.set("10.0.0.200")
     arp.target.v_tmac.set("AA:BB:CC:DD:EE:03")
     arp.target._sync_count()

@@ -112,6 +112,7 @@ class TargetView(XferMixin, ttk.Frame):
         self._actual_ports = None  # 本次真正用到的端口（自动挑选时与配置不同）
         self._local_ip = ""        # 本次投放用的本机地址（概览页展示）
         self._online_at = ""       # 本次上线时刻（概览页展示）
+        self._connected_ts = time.time()   # 排序用的连接时间戳
         self._pages = []
         self._loaded_files = set()  # 已经自动列过一次目录的文件浏览页
         self._seq = {"cmd": 0, "files": 0}
@@ -130,6 +131,8 @@ class TargetView(XferMixin, ttk.Frame):
         if not self._actual_ports:
             return "—"
         return "%d / %d" % self._actual_ports
+
+    sort_time = property(lambda self: self._connected_ts)   # 列表排序用
 
     @property
     def online(self):
@@ -581,6 +584,7 @@ class TargetView(XferMixin, ttk.Frame):
         self.panel.note("目标 %s 已上线（%s）" % (self.label(), greeting), "done")
         # 概览页：先落状态与本次连接的事实，再去目标机取 INFO / PWD（后台线程）
         self._online_at = time.strftime("%H:%M:%S")
+        self._connected_ts = time.time()
         self.overview_page.set_online(greeting)
         self.overview_page.set_link(target=self.host, ports=self.ports_text(),
                                     local=self._local_ip,

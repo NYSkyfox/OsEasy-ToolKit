@@ -83,14 +83,37 @@ class ToolKitApp(tk.Tk):
 
         返回 False 表示「现在是本机模式，调用方继续走原有逻辑」——本机行为一点不变，
         这是接远端时最重要的约束：不能为了远端功能改坏本机路径。
+
+        注意：Executor.run_async 在后台线程里回调 on_log / on_done。页面传进来的
+        是 Tk 控件方法（如 log.log），必须经 bg.post 回主线程，否则回调抛错会被
+        静默吞掉，表现为「工具箱投完了，后面什么都没发生」。
         """
         ex = self.executor
         if not ex.remote:
             return False
         logger = on_log or (lambda text, tag="info": None)
+
+        def post_log(text, tag="info"):
+            self.bg.post(lambda t=text, g=tag: logger(t, g))
+
+        def post_done(res):
+            if on_done is not None:
+                self.bg.post(lambda r=res: on_done(r))
+                return
+            # 页面没有专门的结果处理时，把远端返回码与输出写进页面日志
+            rc = res.get("rc")
+            head = "远端完成：rc=%s，%s ms" % (rc, res.get("elapsed_ms"))
+            post_log(head, "done" if rc == 0 else "err")
+            out = (res.get("stdout") or "").strip()
+            err = (res.get("stderr") or "").strip()
+            if out:
+                post_log(out, "info")
+            if err:
+                post_log("[stderr] " + err, "err")
+
         if label:
             logger("远端执行：%s" % label, "info")
-        ex.run_async(argv, on_log=logger, on_done=on_done)
+        ex.run_async(argv, on_log=post_log, on_done=post_done)
         return True
 
     def remote_ask(self, title, argv_text, on_log=None):
@@ -204,21 +227,21 @@ class ToolKitApp(tk.Tk):
 
     # ---- 公共动作（转发到 shell.actions） ------------------------------
     def set_theme(self, mode):
-        """在自绘主题（oseasy）与系统原生主题之间切换；实时生效并记住选择。"""
-        target = style.normalize_mode(mode)
+        """在 OE / VISTA / CLAM 主题之间切换；实时生效并记住选择。"""
+        target = style.normalize_mode(mode, self.style)
         if target == getattr(self, "theme_mode", None):
             return True
         self.theme_name = style.apply(self, target, style=self.style)
         self.theme_mode = style.current_mode(self)
         try:
             from oseasy_toolkit.features.preferences import settings as _prefs
-            _prefs.put("theme_mode", target)
+            _prefs.put("theme_mode", self.theme_mode)
         except Exception:            # noqa: BLE001 - 偏好写失败不影响本次切换
             pass
         try:
             statusbar.sync_theme(self)
             statusbar.set_status(
-                self, "界面主题已切换为：%s" % style.mode_label(target))
+                self, "界面主题已切换为：%s" % style.mode_label(self.theme_mode))
         except Exception:            # noqa: BLE001
             pass
         bar = getattr(self, "globalbar", None)

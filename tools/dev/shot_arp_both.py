@@ -36,6 +36,8 @@ try:
     app.nb.select(app.arp)
     pump(app, 0.8)
     tab = app.arp
+    tab.target._merge([{"ip": "10.13.0.57", "mac": "02:00:4C:4F:4F:51"},
+                       {"ip": "10.13.0.58", "mac": "02:00:4C:4F:4F:52"}])
     tab.scene.v_scene.set("both")
     tab.scene._changed()
     pump(app, 0.4)

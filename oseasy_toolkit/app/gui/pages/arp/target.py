@@ -62,6 +62,8 @@ class TargetSection(ttk.LabelFrame):
         self.log = log
         self._on_change = on_change
         self.rows = []
+        self._vars = {}        # ip -> BooleanVar（复选框勾选状态）
+        self._row_widgets = []
         self._ifaces = []      # 网卡缓存：Windows 上枚举要跑 netsh/getmac 子进程，不能每次按键都来一遍
         self.columnconfigure(1, weight=1)
         self.v_iface = tk.StringVar()
@@ -97,13 +99,32 @@ class TargetSection(ttk.LabelFrame):
         holder.columnconfigure(0, weight=1)
         holder.rowconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)      # 列表行吃掉左栏的剩余高度
-        self.lst = tk.Listbox(holder, height=6, selectmode="extended",
-                              exportselection=False, activestyle="dotbox")
-        self.lst.grid(row=0, column=0, sticky="nsew")
-        scroll = ttk.Scrollbar(holder, orient="vertical", command=self.lst.yview)
+        # 目标用复选框逐台勾选/取消；列表本身为空时不自动加载（打开页面不扫网）
+        try:
+            _list_bg = ttk.Style(self).lookup("TFrame", "background") or "#ffffff"
+        except tk.TclError:
+            _list_bg = "#ffffff"
+        self._canvas = tk.Canvas(holder, height=6, highlightthickness=0,
+                                 borderwidth=0, background=_list_bg)
+        self._canvas.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(holder, orient="vertical", command=self._canvas.yview)
         scroll.grid(row=0, column=1, sticky="ns")
-        self.lst.config(yscrollcommand=scroll.set)
-        self.lst.bind("<<ListboxSelect>>", lambda _event: self._sync_count())
+        self._canvas.configure(yscrollcommand=scroll.set)
+        self._rows_frame = ttk.Frame(self._canvas)
+        self._canvas.create_window((0, 0), window=self._rows_frame, anchor="nw")
+        self._rows_frame.bind(
+            "<Configure>",
+            lambda _e: self._canvas.configure(scrollregion=self._canvas.bbox("all")))
+        self._canvas.bind(
+            "<Configure>",
+            lambda e: self._canvas.itemconfigure(
+                self._canvas.find_all()[0], width=e.width))
+        self._canvas.bind("<MouseWheel>",
+                          lambda e: self._canvas.yview_scroll(
+                              int(-1 if e.delta > 0 else 1), "units"))
+        self._rows_frame.bind("<MouseWheel>",
+                              lambda e: self._canvas.yview_scroll(
+                                  int(-1 if e.delta > 0 else 1), "units"))
 
         self.row_teacher = self._ip_row(3, "教师机 IP", self.v_teacher, self.v_tmac,
                                         "从 7777 发现", self.find_teacher)
@@ -129,21 +150,36 @@ class TargetSection(ttk.LabelFrame):
 
     # ---- 网卡 ----------------------------------------------------------
     def reload_ifaces(self):
-        """重建网卡下拉：默认选默认路由那块（多网卡机器上这是唯一合理的默认）。"""
-        self._ifaces = ARP.ifaces()
-        rows = self._ifaces
-        names = [row["name"] for row in rows]
-        current = self.v_iface.get()
-        self.cb_iface.config(values=names, state="readonly" if names else "disabled")
-        if current in names:
-            self.v_iface.set(current)
-        elif names:
-            self.v_iface.set(ARP.default_iface() or names[0])
-        self.rows = []
-        self.lst.delete(0, "end")
-        self._iface_changed()
-        self.refresh_neighbors(announce=False)   # 进页面就有机器可选，不必先点扫描
-        self._sync_count()
+        """在后台重建网卡下拉；不自动加载受害机列表（需要手动点「刷新邻居表」/「扫描网段」）。"""
+        def work():
+            rows = ARP.ifaces()
+            default = ARP.default_iface()
+            return rows, default
+
+        def done(payload):
+            rows, default = payload
+            self._ifaces = rows or []
+            names = [row["name"] for row in self._ifaces]
+            current = self.v_iface.get()
+            try:
+                self.cb_iface.config(values=names,
+                                     state="readonly" if names else "disabled")
+                if current in names:
+                    self.v_iface.set(current)
+                elif names:
+                    self.v_iface.set(default or names[0])
+            except tk.TclError:
+                return
+            self._iface_changed()
+
+        def failed(exc):
+            self.log("枚举网卡失败：%s" % exc, "err")
+            try:
+                self.cb_iface.config(values=[], state="disabled")
+            except tk.TclError:
+                pass
+
+        self.app.bg.submit(work, on_done=done, on_error=failed)
 
     def iface(self):
         """当前网卡（读缓存）：枚举在 Windows 上很贵，只允许 reload_ifaces() 触发。"""
@@ -154,54 +190,60 @@ class TargetSection(ttk.LabelFrame):
         return None
 
     def _iface_changed(self):
-        row = self.iface()
+        row = self.iface() or {}
         if row:
             self.lbl_iface.config(text="MAC %s · IP %s/%s · 网关 %s" % (
-                row["mac"], row["ip"] or "未配置", row["prefix"] or "-",
-                row["gateway"] or "无"))
+                row.get("mac", ""), row.get("ip") or "未配置",
+                row.get("prefix") or "-", row.get("gateway") or "无"))
         else:
             self.lbl_iface.config(text="没有可用网卡")
         self.autofill()
         self._on_change()
 
     def autofill(self):
-        """把能自动取的都填上；已经手填过的不覆盖（用户的输入优先）。"""
+        """把能自动取的都填上；已经手填过的不覆盖（用户的输入优先）。
+
+        这里不直接读邻居表查 MAC（Windows 上是子进程）：缺少 MAC 的地址统一交给
+        后台线程解析，打开页面/切网卡时不阻塞 UI。
+        """
         row = self.iface() or {}
         if not self.v_gateway.get().strip() and row.get("gateway"):
             self.v_gateway.set(row["gateway"])
-        for ip_var, mac_var in ((self.v_gateway, self.v_gmac),
-                                (self.v_teacher, self.v_tmac),
-                                (self.v_custom, self.v_cmac)):
-            ip = ip_var.get().strip()
-            if ip and not mac_var.get().strip():
-                mac = ARP.mac_of(ip, row.get("name"))
-                if mac:
-                    mac_var.set(mac)
+        self.autofill_macs(quiet=True)
 
     # ---- 受害机列表 ----------------------------------------------------
     def refresh_neighbors(self, announce=True):
-        """读邻居表填列表：已经有缓存的机器立刻能用（比扫描快，但只有通过信的）。
+        """后台读邻居表填列表（只有通过信的机器）。
 
-        优先只留当前网卡的条目 —— 否则 docker0/虚拟网卡上的邻居会把列表塞满，
-        用户还得自己去分辨哪台才是同网段的。若一块都对不上（Windows 的 iface 记的是
-        接口 IP），就退回显示全部，总比空列表好。
+        打开页面时不自动调用；由用户点「刷新邻居表」触发。读系统 ARP 表在
+        Windows 上要起子进程，放主线程会卡住界面。
         """
+        row = self.iface() or {}
+        name = row.get("name", "")
+        gateway_ip = row.get("gateway", "")
         try:
-            rows = ARP.neighbors()
-        except Exception as exc:
+            self.lbl_count.config(text="读取邻居表…")
+        except tk.TclError:
+            pass
+
+        def work():
+            return ARP.neighbors()
+
+        def done(rows):
+            mine = [one for one in rows if one.get("iface") == name]
+            if mine:
+                rows = mine
+            # 网关不进受害机列表：它是「被冒充的对象」，不是「要断网的人」。
+            rows = [one for one in rows if one["ip"] != gateway_ip]
+            self._merge([{"ip": one["ip"], "mac": one["mac"]} for one in rows])
+            if announce:
+                self.log("邻居表 %d 条（要更多就点「扫描网段」）" % len(rows), "info")
+
+        def failed(exc):
             self.log("读邻居表失败：%s" % exc, "err")
-            return
-        name = (self.iface() or {}).get("name", "")
-        mine = [row for row in rows if row.get("iface") == name]
-        if mine:
-            rows = mine
-        # 网关不进受害机列表：它是「被冒充的对象」，不是「要断网的人」。
-        # 双向场景已经自动为它生成反向方向，列在这里只会让人以为选错了。
-        gateway_ip = (self.iface() or {}).get("gateway", "")
-        rows = [row for row in rows if row["ip"] != gateway_ip]
-        self._merge([{"ip": row["ip"], "mac": row["mac"]} for row in rows])
-        if announce:
-            self.log("邻居表 %d 条（要更多就点「扫描网段」）" % len(rows), "info")
+            self._sync_count()
+
+        self.app.bg.submit(work, on_done=done, on_error=failed)
 
     def scan(self):
         row = self.iface()
@@ -237,43 +279,86 @@ class TargetSection(ttk.LabelFrame):
         self._merge(rows)
 
     def _merge(self, rows):
-        """并进列表：按 IP 去重，保留原有勾选，列表为空时自动全选（省一步点击）。"""
-        had_selection = bool(self.lst.curselection())
+        """并进列表：按 IP 去重，保留原有勾选；首次填充时默认全选。"""
         known = dict((row["ip"], row) for row in self.rows)
         for row in rows:
             if row.get("ip") and row.get("mac"):
                 known[row["ip"]] = {"ip": row["ip"], "mac": row["mac"].upper()}
-        self.rows = sorted(known.values(), key=lambda item: tuple(
+        first = not self.rows
+        new_rows = sorted(known.values(), key=lambda item: tuple(
             int(part) for part in item["ip"].split(".") if part.isdigit()) or (0,))
-        self.lst.delete(0, "end")
-        for row in self.rows:
-            self.lst.insert("end", "%-16s %s" % (row["ip"], row["mac"]))
-        if not had_selection and self.rows:
-            self.lst.selection_set(0, "end")
+        rows_old = dict((row["ip"], row) for row in self.rows)
+        for row in new_rows:
+            ip = row["ip"]
+            var = self._vars.get(ip)
+            if var is None:
+                var = tk.BooleanVar(master=self, value=True if first else False)
+                self._vars[ip] = var
+        # 清掉已不存在的 IP 的变量
+        for ip in list(self._vars):
+            if ip not in known:
+                self._vars.pop(ip, None)
+        self.rows = new_rows
+        self._rebuild_checks()
         self._sync_count()
         self._on_change()
 
+    def _rebuild_checks(self):
+        for widget in self._row_widgets:
+            try:
+                widget.destroy()
+            except tk.TclError:
+                pass
+        self._row_widgets = []
+        for row in self.rows:
+            ip = row["ip"]
+            var = self._vars[ip]
+            chk = ttk.Checkbutton(self._rows_frame,
+                                  text="%-16s %s" % (ip, row["mac"]),
+                                  variable=var, command=self._sync_count)
+            chk.pack(anchor="w", fill="x")
+            self._row_widgets.append(chk)
+        self._canvas.configure(scrollregion=self._canvas.bbox("all"))
+
+    def clear(self):
+        """清空目标列表与勾选状态。"""
+        self.rows = []
+        self._vars.clear()
+        self._rebuild_checks()
+        self._sync_count()
+
+    def set_checked(self, ip, flag=True):
+        """按 IP 勾选/取消（测试与外部调用用）。"""
+        var = self._vars.get(ip)
+        if var is not None:
+            var.set(bool(flag))
+            self._sync_count()
+
     def select_all(self):
-        self.lst.selection_set(0, "end")
+        for var in self._vars.values():
+            var.set(True)
         self._sync_count()
         self._on_change()
 
     def select_none(self):
-        self.lst.selection_clear(0, "end")
+        for var in self._vars.values():
+            var.set(False)
         self._sync_count()
         self._on_change()
 
     def victims(self):
         picked = []
-        for index in self.lst.curselection():
-            if 0 <= index < len(self.rows):
-                picked.append(dict(self.rows[index]))
+        for row in self.rows:
+            var = self._vars.get(row["ip"])
+            if var is not None and var.get():
+                picked.append(dict(row))
         return picked
 
     def _sync_count(self):
-        picked = len(self.lst.curselection())
+        picked = len(self.victims())
         if not self.rows:
-            self.lbl_count.config(text="列表为空：点「扫描网段」找机器")
+            self.lbl_count.config(
+                text="列表为空：点「刷新邻居表」或「扫描网段」加载机器")
         else:
             self.lbl_count.config(text="共 %d 台，已选 %d 台" % (len(self.rows), picked))
         self._on_change()

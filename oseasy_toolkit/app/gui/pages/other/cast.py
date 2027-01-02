@@ -30,7 +30,11 @@ from oseasy_toolkit.features.home import status as HOME_STATUS
 from oseasy_toolkit.features.patch import ffmpeg_sdl as FFPATCH
 from oseasy_toolkit.app.gui.common.collapse import CollapsibleNotes
 from oseasy_toolkit.app.gui.common import notice as NOTICE
+from oseasy_toolkit.app.gui.common.visibility import is_shown
 from oseasy_toolkit.platform.win import netcfg as NETCFG
+
+#: 底部预览区在「还没收到广播流」时显示的话
+CAST_IDLE_TEXT = "老师好像还没有启动屏幕广播呢，先去干会儿别的吧"
 
 # 画面停多久算「广播结束」（秒）——兜底值，实际取「间隔设置」里的 cast.stall_s
 
@@ -166,16 +170,19 @@ class CastMixin(object):
         self.v_m_player = tk.StringVar(value="播放器：未启动")
         for col, var in enumerate((self.v_m_res, self.v_m_fps)):
             ttk.Label(live, textvariable=var, font=("", 11)).grid(
-                row=1, column=col, sticky="w", padx=(0, 24), pady=2)
+                row=0, column=col, sticky="w", padx=(0, 24), pady=2)
         for col, var in enumerate((self.v_m_count, self.v_m_player)):
-            ttk.Label(live, textvariable=var).grid(row=2, column=col, sticky="w",
+            ttk.Label(live, textvariable=var).grid(row=1, column=col, sticky="w",
                                                   padx=(0, 24), pady=2)
-        # 上下各留一个可伸缩空行，让两组指标在卡片里垂直居中
-        live.rowconfigure(0, weight=1)
-        live.rowconfigure(3, weight=1)
+        # 底部实时预览：有广播流时显示画面；没有流时显示一句提示
+        self.cast_preview = CASTWIN.CastPreview(live, on_log=self._log)
+        self.cast_preview.grid(row=2, column=0, columnspan=2, sticky="nsew",
+                               pady=(8, 0))
+        self.cast_preview.set_placeholder(CAST_IDLE_TEXT)
+        live.rowconfigure(2, weight=1)
         live.columnconfigure(0, weight=1)
         live.columnconfigure(1, weight=1)
-        cast.rowconfigure(7 + len(notes), weight=1)
+        cast.rowconfigure(9, weight=1)
         return cast
 
     def _refresh_player_hint(self):
@@ -378,6 +385,9 @@ class CastMixin(object):
         else:
             cast = LIVECAST.LiveCast(teacher, group=group, udp_port=udp,
                                      http_port=http, on_event=self._cast_event)
+        # 收流回调统一走本 mixin 的分发：直连播放器、底部预览都要同一份整帧，
+        # 不能各自占用 cast.on_frame（以前谁后写谁生效，另一路就拿不到帧）。
+        cast.on_frame = self._on_cast_frame
         try:
             url = cast.start()
         except OSError as exc:
@@ -399,13 +409,18 @@ class CastMixin(object):
             self.v_cast_status.set("状态：等待画面 · %s（组播 %s）" % (url, group))
             self._log("收流已启动：组播 %s:%d → %s" % (group, udp, url), "done")
         self.watchdog.stop()            # 已经在收流，探测器让位（避免抢同一个 UDP 端口）
-        if self.v_cast_auto.get():
-            self._start_watch()
-        else:
-            self._log("未勾选自动监听：请点「复制地址」自己用播放器打开", "info")
+        # 收流监控与「自动监听」不是一回事：手动点开始收流后也必须监控帧数，
+        # 这样新方案的整帧才能自动交给播放器（以前只在勾自动监听时才起监控，
+        # 结果手动收流底部有帧数、播放器却永远不出来）。
+        self._start_watch()
     def _cast_stop(self):
         self._stop_watch()
         self._stop_player("停止收流")
+        self._stop_preview()
+        try:
+            self.cast_preview.set_placeholder(CAST_IDLE_TEXT)
+        except AttributeError:
+            pass
         if self.cast is None:
             return
         stats = self.cast.stats()
@@ -457,9 +472,6 @@ class CastMixin(object):
                                     window_size=self._cast_window_size(),
                                     feed=direct)
         ok, msg = self.player.start()
-        if ok and direct:
-            # 直连：从这里开始，每个整帧直接进解码器（不再走 TS/HTTP）
-            self.cast.on_frame = self.player.feed
         if ok:
             self._log("检测到广播画面，已拉起播放器：%s（%s）"
                       % (os.path.basename(exe), PLAYER.label_of(kind)), "done")
@@ -478,8 +490,6 @@ class CastMixin(object):
                                             video_size=size, on_log=self._log,
                                             on_close=self._cast_window_closed,
                                             feed=direct)
-            if direct:
-                self.cast.on_frame = self.player.feed
         except tk.TclError as exc:
             self._log("打开自带窗口失败：%s" % exc, "err")
             self.player = None
@@ -496,6 +506,85 @@ class CastMixin(object):
         if self.player is not None and not self.player.alive():
             self.player = None
         return self.player is not None
+    # ---------------------------------------------------- 整帧分发 / 底部预览
+    def _on_cast_frame(self, data):
+        """收流线程回调：把整帧分发给需要的人（播放器 feed / 底部预览）。
+
+        只往队列里塞数据（play(feed) 和 FramePump.feed 都是线程安全的），不在
+        这个线程里碰 Tk。
+        """
+        player = self.player
+        if player is not None and getattr(player, "feed_mode", False):
+            try:
+                player.feed(data)
+            except Exception:          # noqa: BLE001 - 一路失败不影响另一路
+                pass
+        preview = getattr(self, "cast_preview", None)
+        if preview is not None and getattr(self, "_preview_active", False):
+            try:
+                preview.feed(data)
+            except Exception:          # noqa: BLE001
+                pass
+
+    def _preview_visible(self):
+        """屏幕广播子页是否真正显示在前台（主页面 + 子页签都要选中）。"""
+        try:
+            if not is_shown(self):
+                return False
+            page = getattr(self, "_cast_tab", None)
+            return page is not None and self.sub.index("current") == self.sub.index(page)
+        except Exception:              # noqa: BLE001 - 控件销毁/未装配
+            return False
+
+    def _stop_preview(self):
+        self._preview_active = False
+        preview = getattr(self, "cast_preview", None)
+        if preview is not None:
+            try:
+                preview.stop()
+            except Exception:          # noqa: BLE001
+                pass
+
+    def _sync_preview(self):
+        """按「页面是否可见 + 是否收到帧」启停底部预览。"""
+        preview = getattr(self, "cast_preview", None)
+        if preview is None:
+            return
+        visible = self._preview_visible()
+        cast = self.cast
+        if not visible:
+            if getattr(self, "_preview_active", False):
+                self._stop_preview()
+            return
+        if cast is not None and cast.running and cast.frames > 0:
+            size = tuple(getattr(cast, "first_size", None) or ())
+            if len(size) != 2:
+                size = tuple(CASTVIEW.FALLBACK_SIZE)
+            if (not getattr(self, "_preview_active", False)
+                    or getattr(self, "_preview_size", None) != size):
+                self._stop_preview()
+                exe = self._resolve_ffmpeg()
+                if not exe:
+                    preview.set_placeholder("已收到广播画面，但没有找到解码器（ffmpeg）")
+                    return
+                preview.start("", exe, video_size=size, feed=True)
+                self._preview_active = True
+                self._preview_size = size
+            return
+        if getattr(self, "_preview_active", False):
+            self._stop_preview()
+        preview.set_placeholder(CAST_IDLE_TEXT)
+
+    def _preview_tick(self):
+        self._preview_job = None
+        try:
+            if not self.winfo_exists():
+                return
+            self._sync_preview()
+            self._preview_job = self.after(200, self._preview_tick)
+        except tk.TclError:
+            return
+
     def _auto_toggled(self):
         """勾上「自动监听」= 武装全局探测器；发现广播先弹窗问，不直接启动。"""
         if not self.v_cast_auto.get():
@@ -555,7 +644,7 @@ class CastMixin(object):
         self._watch_thread = threading.Thread(target=self._watch_loop,
                                               name="cast-watch", daemon=True)
         self._watch_thread.start()
-        self._log("自动监听已开启：出现画面就播放，画面停 %.0f 秒后自动关闭"
+        self._log("收流监控已开启：出现画面就自动播放，画面停 %.0f 秒后自动关闭"
                   % STALL_SECONDS, "info")
     def _stop_watch(self):
         self._watch_stop.set()

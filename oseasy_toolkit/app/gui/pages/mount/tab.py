@@ -2,7 +2,8 @@
 """「挂载」页：把被控机挂成本机网络驱动器，三种方案由用户选。
 
 页面只负责收集参数与展示结果，所有流程在 features/mount/service.py。
-Agent 从 9030 页的 Agent 面板取——方案 2/3 需要它，方案 1 不需要。
+目标机下拉复用「远程控制」页的在线目标（与顶栏远端执行同一份列表）；
+方案 2/3 使用所选目标对应的 Agent，方案 1 不需要。
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from oseasy_toolkit.app.gui.common.log_area import LogArea
-from oseasy_toolkit.app.gui.common.widgets import labeled_entry
+from oseasy_toolkit.app.gui.pages.shared import online_views, view_label
 from oseasy_toolkit.config import tooltips
 from oseasy_toolkit.domain import netdrive
 from oseasy_toolkit.features.mount.service import MountService
@@ -33,6 +34,7 @@ class MountTab(ttk.Frame):
         self.service = MountService(agent=None, on_log=self.log)
         self.v_method = tk.StringVar(value="admin_share")
         self.v_target = tk.StringVar(value="")
+        self.v_target_pick = tk.StringVar(value="")
         self.v_target_drive = tk.StringVar(value=netdrive.DEFAULT_TARGET_DRIVE)
         self.v_drive = tk.StringVar(value="")
         self.v_user = tk.StringVar(value="Administrator")
@@ -40,11 +42,16 @@ class MountTab(ttk.Frame):
         self.v_share_path = tk.StringVar(value=netdrive.DEFAULT_SHARE_PATH)
         self._last_target_drive = netdrive.DEFAULT_TARGET_DRIVE
         self._blank_fix_tried = False     # 1327 只自动处理一次，避免死循环
+        self._target_map = {}
+        self._target_labels = []
+        self._targets_job = None
         self.v_readonly = tk.BooleanVar(value=True)
         self._build()
         self.v_target_drive.trace_add("write", self._target_drive_changed)
         self._refresh_drives()
         self._method_changed()
+        self._refresh_targets()
+        self._targets_job = self.after(1500, self._tick_targets)
 
     # ---- 装配 ----
     def _build(self):
@@ -64,45 +71,69 @@ class MountTab(ttk.Frame):
                                   justify="left", wraplength=980)
         self.lbl_desc.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
-        form = ttk.LabelFrame(self, text="参数", padding=6)
+        form = ttk.LabelFrame(self, text="参数", padding=8)
         form.grid(row=1, column=0, sticky="we", pady=(6, 0))
-        labeled_entry(form, "目标机", self.v_target, width=18, row=0)
-        ttk.Button(form, text="从 9030 取", width=11,
-                   command=self.fill_from_9030).grid(row=0, column=2, padx=(4, 0))
-        ttk.Label(form, text="盘符").grid(row=0, column=3, padx=(12, 2))
-        self.cb_drive = ttk.Combobox(form, textvariable=self.v_drive, width=6,
-                                     state="readonly")
-        self.cb_drive.grid(row=0, column=4)
-        ttk.Button(form, text="刷新盘符", width=9,
-                   command=self._refresh_drives).grid(row=0, column=5, padx=(4, 0))
-        self.btn_open = ttk.Button(form, text="打开", width=6, command=self.open_drive)
-        self.btn_open.grid(row=0, column=6, padx=(12, 0))
-        self.lbl_state = ttk.Label(form, text="未挂载", foreground="#666666")
-        self.lbl_state.grid(row=0, column=7, padx=(10, 0))
+        form.columnconfigure(1, weight=1)
 
-        ttk.Label(form, text="账号").grid(row=1, column=0, sticky="w", pady=(6, 0))
-        self.e_user = ttk.Entry(form, textvariable=self.v_user, width=18)
-        self.e_user.grid(row=1, column=1, sticky="w", pady=(6, 0))
-        ttk.Label(form, text="口令").grid(row=1, column=2, padx=(8, 2), pady=(6, 0))
-        self.e_pass = ttk.Entry(form, textvariable=self.v_pass, width=18, show="*")
-        self.e_pass.grid(row=1, column=3, sticky="w", pady=(6, 0))
-        self.lbl_share = ttk.Label(form, text="共享目录")
-        self.lbl_share.grid(row=1, column=4, padx=(8, 2), pady=(6, 0))
-        self.e_share = ttk.Entry(form, textvariable=self.v_share_path, width=16)
-        self.e_share.grid(row=1, column=5, sticky="w", pady=(6, 0))
-        self.chk_ro = ttk.Checkbutton(form, text="只读（WebDAV 拒绝写入）",
-                                      variable=self.v_readonly)
-        self.chk_ro.grid(row=1, column=6, columnspan=2, sticky="w", padx=(12, 0),
-                         pady=(6, 0))
-
-        ttk.Label(form, text="目标盘").grid(row=2, column=0, sticky="w", pady=(6, 0))
+        # 第一行：目标机（与顶栏远端执行同一份在线列表）+ 目标盘
+        ttk.Label(form, text="目标机").grid(row=0, column=0, sticky="w")
+        self.cb_target = ttk.Combobox(form, textvariable=self.v_target_pick,
+                                      state="readonly", width=32)
+        self.cb_target.grid(row=0, column=1, sticky="we", padx=(6, 16))
+        self.cb_target.bind("<<ComboboxSelected>>",
+                            lambda _e: self._target_picked())
+        ttk.Label(form, text="目标盘").grid(row=0, column=2, sticky="e")
         self.cb_target_drive = ttk.Combobox(
             form, textvariable=self.v_target_drive, width=6, state="readonly",
             values=[one + ":" for one in netdrive.TARGET_DRIVE_LETTERS])
-        self.cb_target_drive.grid(row=2, column=1, sticky="w", pady=(6, 0))
-        self.lbl_share_hint = ttk.Label(form, text="", foreground="#666666")
-        self.lbl_share_hint.grid(row=2, column=2, columnspan=6, sticky="w",
-                                 padx=(8, 0), pady=(6, 0))
+        self.cb_target_drive.grid(row=0, column=3, sticky="w", padx=(6, 0))
+
+        # 第二行：本机盘符 + 打开 + 当前状态（状态靠右，不挤在参数中间）
+        ttk.Label(form, text="本机盘符").grid(row=1, column=0, sticky="w",
+                                             pady=(8, 0))
+        row_drive = ttk.Frame(form)
+        row_drive.grid(row=1, column=1, columnspan=3, sticky="we",
+                       pady=(8, 0), padx=(6, 0))
+        self.cb_drive = ttk.Combobox(row_drive, textvariable=self.v_drive,
+                                     width=6, state="readonly")
+        self.cb_drive.pack(side="left")
+        ttk.Button(row_drive, text="刷新盘符", width=9,
+                   command=self._refresh_drives).pack(side="left", padx=(6, 0))
+        self.btn_open = ttk.Button(row_drive, text="打开", width=6,
+                                   command=self.open_drive)
+        self.btn_open.pack(side="left", padx=(10, 0))
+        self.lbl_state = ttk.Label(row_drive, text="未挂载", foreground="#666666")
+        self.lbl_state.pack(side="right")
+
+        # 第三行：凭据与只读
+        ttk.Label(form, text="账号").grid(row=2, column=0, sticky="w",
+                                          pady=(8, 0))
+        row_cred = ttk.Frame(form)
+        row_cred.grid(row=2, column=1, columnspan=3, sticky="we",
+                      pady=(8, 0), padx=(6, 0))
+        self.e_user = ttk.Entry(row_cred, textvariable=self.v_user, width=18)
+        self.e_user.pack(side="left")
+        ttk.Label(row_cred, text="口令").pack(side="left", padx=(14, 4))
+        self.e_pass = ttk.Entry(row_cred, textvariable=self.v_pass, width=18,
+                                show="*")
+        self.e_pass.pack(side="left")
+        self.chk_ro = ttk.Checkbutton(row_cred, text="只读（WebDAV 拒绝写入）",
+                                      variable=self.v_readonly)
+        self.chk_ro.pack(side="left", padx=(14, 0))
+
+        # 第四行：共享目录（标签按方案变化：不可改 / 子目录 / DAV 根）
+        self.lbl_share = ttk.Label(form, text="共享目录")
+        self.lbl_share.grid(row=3, column=0, sticky="w", pady=(8, 0))
+        row_share = ttk.Frame(form)
+        row_share.grid(row=3, column=1, columnspan=3, sticky="we",
+                       pady=(8, 0), padx=(6, 0))
+        self.e_share = ttk.Entry(row_share, textvariable=self.v_share_path,
+                                 width=40)
+        self.e_share.pack(side="left")
+        self.lbl_share_hint = ttk.Label(form, text="", foreground="#666666",
+                                        justify="left", wraplength=980)
+        self.lbl_share_hint.grid(row=4, column=0, columnspan=4, sticky="w",
+                                 pady=(6, 0))
 
         btns = ttk.Frame(self)
         btns.grid(row=2, column=0, sticky="we", pady=(6, 0))
@@ -151,12 +182,90 @@ class MountTab(ttk.Frame):
             self.v_drive.set(letters[0] if letters else "Z:")
 
     def _agent(self):
-        """方案 2/3 用 9030 页投放出来的 Agent。"""
-        panel = getattr(getattr(self.app, "mmpc", None), "agent_panel", None)
-        agent = getattr(panel, "agent", None) if panel is not None else None
-        if agent is None or not getattr(agent, "alive", True):
+        """方案 2/3 用所选目标对应的在线 Agent（默认取第一个在线目标）。"""
+        host = self.v_target.get().strip()
+        for view in self._target_map.values():
+            if host and (view.host or "").strip() == host:
+                agent = getattr(view, "agent", None)
+                if agent is not None and getattr(agent, "alive", True):
+                    return agent
+                return None
+        if host:
             return None
-        return agent
+        for view in self._target_map.values():
+            agent = getattr(view, "agent", None)
+            if agent is not None and getattr(agent, "alive", True):
+                return agent
+        return None
+
+    # ---- 目标机下拉（与顶栏远端执行同一份在线列表） ----
+    def _refresh_targets(self):
+        views = online_views(self.app)
+        labels, mapping = [], {}
+        for view in views:
+            label = view_label(view)
+            if label not in mapping:
+                labels.append(label)
+                mapping[label] = view
+        changed = labels != self._target_labels
+        self._target_labels = labels
+        self._target_map = mapping
+        try:
+            if changed:
+                self.cb_target.configure(values=labels)
+        except tk.TclError:
+            return
+        host = self.v_target.get().strip()
+        matched = ""
+        for label, view in mapping.items():
+            if host and (view.host or "").strip() == host:
+                matched = label
+                break
+        if matched:
+            if self.v_target_pick.get() != matched:
+                self.v_target_pick.set(matched)
+        elif host:
+            if self.v_target_pick.get() not in mapping:
+                self.v_target_pick.set("")
+        elif labels:
+            self.v_target_pick.set(labels[0])
+            if (mapping[labels[0]].host or "").strip():
+                self.v_target.set(mapping[labels[0]].host or "")
+        else:
+            self.v_target_pick.set("")
+
+    def _target_picked(self, _event=None):
+        view = self._target_map.get(self.v_target_pick.get())
+        if view is not None:
+            host = (view.host or "").strip()
+            if host:
+                self.v_target.set(host)
+        self._method_changed()
+
+    def select_host(self, host):
+        """外部页面（如文件浏览）跳到本页时预选目标。返回是否匹配到在线目标。"""
+        host = (host or "").strip()
+        if not host:
+            return False
+        self.v_target.set(host)
+        self._refresh_targets()
+        for label, view in self._target_map.items():
+            if (view.host or "").strip() == host:
+                self.v_target_pick.set(label)
+                self._method_changed()
+                return True
+        self._method_changed()
+        return False
+
+    def _tick_targets(self):
+        self._targets_job = None
+        try:
+            if not self.winfo_exists():
+                return
+            self._refresh_targets()
+            self._targets_job = self.after(1500, self._tick_targets)
+        except tk.TclError:
+            return
 
     def _method_changed(self):
         key = self.v_method.get()
@@ -217,19 +326,10 @@ class MountTab(ttk.Frame):
     def check_agent(self):
         agent = self._agent()
         if agent is None:
-            self.log("9030 页没有在线 Agent：先到「9030 命令/Agent → SYSTEM Agent」投放",
-                     "err")
+            self.log("所选目标没有在线 Agent：先在「远程控制」页投放 Agent，"
+                     "或从目标机下拉中选择已在线设备", "err")
             return
         self.log("Agent 在线：%s" % (agent.greeting or "已连接"), "done")
-
-    def fill_from_9030(self):
-        panel = getattr(getattr(self.app, "mmpc", None), "agent_panel", None)
-        host = (panel.v_ahost.get().strip() if panel is not None else "")
-        if not host:
-            self.log("9030 页「目标」为空，先在那填一个地址", "warn")
-            return
-        self.v_target.set(host.split(",")[0].strip())
-        self.log("已填入目标 %s" % self.v_target.get(), "info")
 
     def prepare_webclient(self):
         def work():
@@ -289,7 +389,8 @@ class MountTab(ttk.Frame):
             return
         self.service.agent = self._agent()
         if key in ("smb_share", "webdav") and self.service.agent is None:
-            self.log("方案「%s」需要 Agent：先到 9030 页投放" % key, "err")
+            self.log("方案「%s」需要 Agent：先在「远程控制」页投放并选中目标机" % key,
+                     "err")
             return
         self.lbl_state.config(text="挂载中…", foreground="#b26a00")
         target_drive = (netdrive.normal_target_drive(self.v_target_drive.get())
@@ -308,7 +409,7 @@ class MountTab(ttk.Frame):
     def _mount_remote(self, key, target):
         """远端挂载：只有「管理共享」能在目标机上独立完成（不需要 Agent 通道）。"""
         if not target:
-            self.log("先填目标机地址（或点「填入当前 Agent」）", "err")
+            self.log("先在上方「目标机」下拉里选择一台在线设备", "err")
             return
         if key != "admin_share":
             self.log("方案「%s」要本机 Agent 建临时共享 / 起 WebDAV 端点，是一整套"
@@ -405,6 +506,12 @@ class MountTab(ttk.Frame):
 
     # ---- 退出 ----
     def shutdown(self):
+        if self._targets_job is not None:
+            try:
+                self.after_cancel(self._targets_job)
+            except Exception:        # noqa: BLE001
+                pass
+            self._targets_job = None
         try:
             self.service.unmount(silent=True)
         except Exception:            # noqa: BLE001 - 退出流程不抛

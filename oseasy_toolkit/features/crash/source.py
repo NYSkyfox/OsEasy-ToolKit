@@ -152,7 +152,10 @@ class SourceAddress(object):
         adapter, ip = self.resolve()
         if not adapter or not ip:
             return False, "", "没能挑到空闲地址（网段不可识别或候选都被占用）"
-        if ip not in self.local_ips() and not self.is_free(ip):
+        if ip in self.local_ips():
+            # 用户手填/挑到的地址已经在本机网卡上：直接用，后续不能把它删掉
+            return True, ip, "地址已在本机"
+        if not self.is_free(ip):
             return False, ip, "候选地址 %s 已被占用" % ip
         if self._windows:
             try:

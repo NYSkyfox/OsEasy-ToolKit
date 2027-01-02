@@ -21,5 +21,22 @@ def auth_var(app):
     return var
 
 
-__all__ = ["auth_var"]
+def online_views(app):
+    """远程控制页里当前在线的目标视图（没建过远程控制页就返回空列表）。"""
+    tab = app.built_page("remote") if hasattr(app, "built_page") else None
+    panel = getattr(tab, "agent_panel", None) if tab is not None else None
+    views = []
+    for view in getattr(panel, "_targets", None) or []:
+        if getattr(view, "online", False):
+            views.append(view)
+    return views
 
+
+def view_label(view):
+    """顶栏远端执行下拉与挂载页目标下拉共用的设备显示名。"""
+    host = getattr(view, "host", "") or "?"
+    ports = view.ports_text() if hasattr(view, "ports_text") else "-"
+    return host + "（" + ports + "）"
+
+
+__all__ = ["auth_var", "online_views", "view_label"]

@@ -20,9 +20,11 @@ def main():
         app.nb.select(app.mount)
         tab = app.mount
         tab.v_target.set("10.13.0.57")
+        tab.v_target_pick.set("10.13.0.57（8080/4444）")
         tab.v_method.set("admin_share")
         tab._method_changed()
-        tab.log("挂载页：先选方案，再填目标与盘符；方案 2/3 需要先在 9030 页投放 Agent", "info")
+        tab.log("挂载页：先选方案，再从在线目标下拉里选目标机与盘符；"
+                "方案 2/3 使用所选目标的 Agent", "info")
         tab.log("方案 1（管理员共享）：被控机零改动，只需要 445 与管理员口令", "info")
         app.update()
         for _ in range(20):

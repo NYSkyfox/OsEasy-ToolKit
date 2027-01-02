@@ -306,7 +306,7 @@ class TtkNotebookUnderline(object):
         state = getattr(self.root, "_theme_state", None)
         if not isinstance(state, dict):
             return True
-        return state.get("mode") != "native"
+        return state.get("mode", "oe") == "oe"
 
     def _on_theme_changed(self, _event=None):
         if self._destroyed:
