@@ -131,7 +131,11 @@ export default {
   },
   markdown,
   themeConfig: {
-    logo: "/logo.svg",
+    logo: {
+      light: "/logo-light.svg",
+      dark: "/logo-dark.svg",
+      alt: "OsEasy-ToolKit Logo",
+    },
     nav: [
       { text: "首页", link: "/" },
       { text: "使用教程", link: "/guide/" },

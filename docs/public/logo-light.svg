@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="oGradLightTransparent" x1="50" y1="80" x2="150" y2="185" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="tGradLightTransparent" x1="120" y1="80" x2="215" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C"/>
+      <stop offset="55%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#C2410C"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="128" cy="128" r="92" stroke="#16A34A" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="4 10"/>
+  <path d="M36 76 V36 H76 M180 220 H220 V180" stroke="#16A34A" stroke-opacity="0.28" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <circle cx="98" cy="132" r="42" stroke="url(#oGradLightTransparent)" stroke-width="20"/>
+
+  <circle cx="98" cy="132" r="15" stroke="#059669" stroke-opacity="0.8" stroke-width="3"/>
+  <path d="M98 111 V117 M98 147 V153 M77 132 H83 M113 132 H119" stroke="#047857" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="98" cy="132" r="5.5" fill="#065F46"/>
+
+  <path d="M128 92 H212 M170 92 V174" stroke="#FFFFFF" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M128 92 H212 M170 92 V174" stroke="url(#tGradLightTransparent)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="170" cy="174" r="5" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+</svg>
