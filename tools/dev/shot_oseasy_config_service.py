@@ -6,6 +6,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from oseasy_toolkit.app.gui.app import ToolKitApp
 
@@ -24,8 +25,10 @@ def pump(app, seconds):
 
 app = ToolKitApp()
 try:
-    app.nb.select(app.oseasy_config)
-    oc = app.oseasy_config
+    app.nb.select(app.environment)
+    env = app.environment
+    env.tabs.select(env.osconfig)
+    oc = env.osconfig
     oc.v_dir.set(SAMPLE)
     pump(app, 0.5)
     oc.nb.select(oc.service)

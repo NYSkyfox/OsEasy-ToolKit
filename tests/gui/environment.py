@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""环境页：设备列表卡片/列表、教师机置顶、右侧详情、9030 快捷操作与远程连接同步。"""
+"""环境页：设备列表、本机完整信息、9030 快捷操作、教师机动作与远程同步。"""
 from __future__ import annotations
 
 import time
@@ -63,9 +63,11 @@ def run(app):
 
     old_detect = ENV.detect_subnets
     old_scan = ENV.scan_subnet
+    old_probe = ACT.probe_local
     saved_cache = dict(HOME._cache)
     ENV.detect_subnets = lambda *a, **k: [
         "192.168.1.0/24", "10.2.3.0/24"]
+    ACT.probe_local = lambda host, timeout=0.4: "vdi"
     HOME.cache_put("teachers", {
         "count": 1, "ips": ["192.168.1.200"], "channels": [2],
         "masks": [4], "at": time.time(), "text": "1 台教师机",
@@ -92,12 +94,19 @@ def run(app):
         assert app.nb.index(env) == 1, app.nb.index(env)
         assert app.nb.tab(1, "text") == "环境", app.nb.tab(1, "text")
         assert any(isinstance(child, HeaderBar) for child in env.winfo_children())
-        assert env.tabs.count() == 1 and env.tabs.tab(0, "text") == "设备列表"
+        assert env.tabs.count() == 2
+        assert [env.tabs.tab(i, "text") for i in (0, 1)] == [
+            "设备列表", "OsEasy 配置"]
         page = env.devices
         assert isinstance(page.e_subnets, ThemeMultiSelect)
         assert str(page.v_view.get()) == "card", "默认应使用卡片视图"
+        assert pump_until(app, lambda: page._local_mmpc_state == "done")
+        pump(app, 0.1)
         assert page.side_card.title_label.cget("text") == "本机信息"
-        assert "计算机名" in _texts(page.side_card.body)
+        local_texts = _texts(page.side_card.body)
+        for token in ("计算机名", "处理器", "内存", "角色", "快捷操作",
+                      "自定义 9030 报文", "远程连接"):
+            assert token in local_texts, token
         assert set(page.e_subnets.get_selected()) == {
             "192.168.1.0/24", "10.2.3.0/24"}, page.e_subnets.get_selected()
         assert "1 台" in page.lbl_teacher.cget("text")
@@ -118,7 +127,7 @@ def run(app):
             assert gone not in card_texts, gone
         assert card_texts.index("192.168.1.200") < card_texts.index("192.168.1.21")
 
-        # 点击卡片：右侧显示详情、快捷操作和自定义报文
+        # 点击教师机卡片：右侧显示设备详情和教师机专属快捷操作
         label = _find_label(page.scroll.inner, "192.168.1.200")
         assert label is not None, "卡片中的 IP 应可点击"
         label.event_generate("<Button-1>")
@@ -127,28 +136,47 @@ def run(app):
         side = _texts(page.side_card.body)
         assert "9030 端口" in side and "可达" in side, side
         assert "MMPC 服务" in side and "运行中" in side, side
-        for label_text in ("退出学生端", "重启学生端", "停止网络管控",
-                           "停止移除屏幕广播"):
-            assert _find_button(page.side_card.body, label_text) is not None, label_text
-        assert "自定义 9030 报文" in side
+        assert _find_button(page.side_card.body, "崩溃连接") is not None
+        assert _find_button(page.side_card.body, "关闭教师端") is not None
+        assert _find_button(page.side_card.body, "重启学生端") is None
 
-        # 快捷操作走 9030 预设（确认/授权由环境页共用）
         old_confirm = app.confirm
         old_auth = page.v_auth.get()
         old_run_quick = ACT.run_quick
         old_send_custom = ACT.send_custom
-        quick_seen = {}
-        custom_seen = {}
+        old_run_crash = ACT.run_crash_teacher
+        old_close_teacher = ACT.close_teacher
         app.confirm = lambda _text: True
         page.v_auth.set(True)
-        ACT.run_quick = lambda host, key, **kw: quick_seen.update(
-            host=host, key=key) or []
-        btn = _find_button(page.side_card.body, "重启学生端")
-        assert btn is not None, "缺少「重启学生端」按钮"
+        crash_seen = {}
+        close_seen = {}
+        ACT.run_crash_teacher = lambda host, **kw: crash_seen.update(
+            host=host) or {"verdict": "crashed"}
+        ACT.close_teacher = lambda host: (close_seen.update(host=host) or {
+            "error": "", "sent": True}, "")
+
+        btn = _find_button(page.side_card.body, "崩溃连接")
         btn.invoke()
         assert pump_until(app, lambda: not page._action_busy), page._action_text
-        assert quick_seen.get("host") == "192.168.1.200", quick_seen
-        assert quick_seen.get("key") == "restart-student", quick_seen
+        assert crash_seen.get("host") == "192.168.1.200", crash_seen
+
+        btn = _find_button(page.side_card.body, "关闭教师端")
+        btn.invoke()
+        assert pump_until(app, lambda: not page._action_busy), page._action_text
+        assert close_seen.get("host") == "192.168.1.200", close_seen
+
+        # MMPC 未启动时：关闭教师端置灰，崩溃连接仍可点
+        saved_rec = dict(page._selected_rec)
+        page._selected_rec = dict(saved_rec, mmpc=None)
+        page._render_sidebar()
+        pump(app, 0.05)
+        assert str(_find_button(page.side_card.body, "关闭教师端")
+                   .cget("state")) == "disabled"
+        assert str(_find_button(page.side_card.body, "崩溃连接")
+                   .cget("state")) == "normal"
+        page._selected_rec = saved_rec
+        page._render_sidebar()
+        pump(app, 0.05)
 
         # 自定义报文：下拉列出 19 条，killallproc 保留 cmd3/cmd1 自定义输入
         page.v_cmd.set("killallproc")
@@ -158,6 +186,7 @@ def run(app):
             "killallproc 的 cmd3 应有可编辑默认值"
         assert ("killallproc", "cmd1") in page._field_vars
         page._field_vars[("killallproc", "cmd3")].set("echo CUSTOM")
+        custom_seen = {}
         ACT.send_custom = lambda host, cmd, values: custom_seen.update(
             host=host, cmd=cmd, values=values) or {"error": "", "replies": []}
         btn = _find_button(page.side_card.body, "发送自定义报文")
@@ -235,6 +264,8 @@ def run(app):
         page.v_auth.set(old_auth)
         ACT.run_quick = old_run_quick
         ACT.send_custom = old_send_custom
+        ACT.run_crash_teacher = old_run_crash
+        ACT.close_teacher = old_close_teacher
 
         # 切换到列表模式：仍只有 IP/MAC，并且教师机置顶
         page.v_view.set("list")
@@ -253,7 +284,7 @@ def run(app):
         pump(app, 0.05)
         side = _texts(page.side_card.body)
         assert "不可达" in side and "未启动" in side, side
-        assert "快捷操作" not in side, "MMPC 未启动时不应显示快捷操作"
+        assert "快捷操作" not in side, "普通设备 MMPC 未启动时不显示快捷操作"
 
         env.on_teachers_refreshed({
             "count": 2, "at": time.time(), "text": "2 台教师机",
@@ -273,6 +304,7 @@ def run(app):
     finally:
         ENV.detect_subnets = old_detect
         ENV.scan_subnet = old_scan
+        ACT.probe_local = old_probe
         HOME._cache.clear()
         HOME._cache.update(saved_cache)
 

@@ -6,6 +6,7 @@ import tkinter as tk
 
 from oseasy_toolkit.app.gui.common.widgets import font_family
 from oseasy_toolkit.app.gui.pages.environment.devices import DeviceListPage
+from oseasy_toolkit.app.gui.pages.oseasy_config import OsConfigTab
 from oseasy_toolkit.app.gui.theme import palette as PAL
 from oseasy_toolkit.app.gui.theme.header import HeaderBar
 from oseasy_toolkit.app.gui.theme.notebook import ThemeTabs
@@ -26,6 +27,9 @@ class EnvironmentTab(tk.Frame):
         self.tabs.grid(row=1, column=0, sticky="nsew", padx=8, pady=(4, 8))
         self.devices = DeviceListPage(self.tabs.stack, self, app)
         self.tabs.add(self.devices, text="设备列表")
+        self.osconfig = OsConfigTab(self.tabs.stack, app)
+        self.tabs.add(self.osconfig, text="OsEasy 配置")
+        self.panel = self.osconfig.log
 
     def on_teachers_refreshed(self, value=None):
         """首页刷新教师机列表后同步分组里的教师机信息（不重新探测）。"""
@@ -33,6 +37,7 @@ class EnvironmentTab(tk.Frame):
 
     def shutdown(self):
         self.devices.shutdown()
+        self.osconfig.shutdown()
 
 
 __all__ = ["EnvironmentTab"]

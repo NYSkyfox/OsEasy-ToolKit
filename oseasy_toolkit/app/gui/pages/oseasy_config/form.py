@@ -1,16 +1,20 @@
 # -*- coding: utf-8 -*-
-"""按 features/oseasy_config/schema.py 的字段表生成 ttk 控件（跟随全局主题）。"""
+"""按 features/oseasy_config/schema.py 的字段表生成自绘主题控件。"""
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+
+from oseasy_toolkit.app.gui.common.widgets import font_family
+from oseasy_toolkit.app.gui.theme import palette as PAL
+from oseasy_toolkit.app.gui.theme.controls import ThemeEntry, ThemeSelect
 
 
-class ConfigForm(ttk.Frame):
+class ConfigForm(tk.Frame):
     """一组字段铺成网格：标签 | 控件 | 说明。"""
 
-    def __init__(self, parent, fields, columns=2):
-        ttk.Frame.__init__(self, parent)
+    def __init__(self, parent, fields, columns=2, family=None):
+        tk.Frame.__init__(self, parent, bg=PAL.CARD)
+        self._family = family or font_family(parent) or "TkDefaultFont"
         self.fields = list(fields)
         self.columns = max(1, columns)
         self.vars = {}
@@ -19,49 +23,53 @@ class ConfigForm(ttk.Frame):
         self._build()
 
     def _build(self):
-        for i, f in enumerate(self.fields):
+        f = self._family
+        for i, field in enumerate(self.fields):
             row = i // self.columns
             col = (i % self.columns) * 3
-            ttk.Label(self, text=f.label).grid(row=row, column=col, sticky="e",
-                                               padx=(8, 4), pady=3)
-            var = tk.StringVar()
-            self.vars[f.key] = var
-            if f.kind == "choice" and f.choices:
-                w = ttk.Combobox(self, textvariable=var, state="readonly",
-                                 values=[text for _v, text in f.choices], width=12)
+            tk.Label(self, text=field.label, bg=PAL.CARD, fg=PAL.TEXT,
+                     font=(f, 8), anchor="e").grid(
+                row=row, column=col, sticky="e", padx=(8, 4), pady=3)
+            var = tk.StringVar(master=self)
+            self.vars[field.key] = var
+            if field.kind == "choice" and field.choices:
+                widget = ThemeSelect(
+                    self, textvariable=var,
+                    values=[text for _v, text in field.choices],
+                    width=14, family=f, bg=PAL.CARD, hint_key=field.label)
             else:
-                w = ttk.Entry(self, textvariable=var, width=14)
-            w.grid(row=row, column=col + 1, sticky="w", pady=3)
-            self.widgets[f.key] = w
-            tip = ttk.Label(self, text=f.note, foreground="#888888")
+                widget = ThemeEntry(
+                    self, textvariable=var, width=14, family=f,
+                    hint_key=field.label)
+            widget.grid(row=row, column=col + 1, sticky="w", pady=3)
+            self.widgets[field.key] = widget
+            tip = tk.Label(self, text=field.note, bg=PAL.CARD, fg=PAL.MUTED,
+                           font=(f, 8), justify="left", wraplength=240)
             tip.grid(row=row, column=col + 2, sticky="w", padx=(6, 10))
-            self.tips[f.key] = tip
+            self.tips[field.key] = tip
 
-    # ---- 读 ----------------------------------------------------------
     def load(self, conf):
-        """按 conf 填控件；缺键时用字段登记的默认值。"""
-        for f in self.fields:
-            raw = conf.get(f.key)
+        for field in self.fields:
+            raw = conf.get(field.key)
             if raw is None:
-                raw = f.default
-            self.vars[f.key].set(f.label_of(raw) if f.kind == "choice" else raw)
-            self.tips[f.key].config(text=f.note, foreground="#888888")
+                raw = field.default
+            self.vars[field.key].set(
+                field.label_of(raw) if field.kind == "choice" else raw)
+            self.tips[field.key].config(text=field.note, fg=PAL.MUTED)
 
     def values(self):
         out = {}
-        for f in self.fields:
-            text = self.vars[f.key].get().strip()
-            out[f.key] = f.value_of(text) if f.kind == "choice" else text
+        for field in self.fields:
+            text = self.vars[field.key].get().strip()
+            out[field.key] = field.value_of(text) if field.kind == "choice" else text
         return out
 
-    # ---- 校验标记 ----------------------------------------------------
     def mark(self, errors):
-        """errors: [(key, msg)]；把对应行的说明标红，其余恢复。"""
         bad = dict(errors or {})
-        for f in self.fields:
-            msg = bad.get(f.key)
-            self.tips[f.key].config(text=msg or f.note,
-                                    foreground="#b00020" if msg else "#888888")
+        for field in self.fields:
+            msg = bad.get(field.key)
+            self.tips[field.key].config(text=msg or field.note,
+                                        fg=PAL.DANGER if msg else PAL.MUTED)
         return bool(bad)
 
 

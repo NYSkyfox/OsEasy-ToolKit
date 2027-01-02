@@ -631,17 +631,15 @@ def test_theme_widgets_shared():
     oc_srcs = {name: open(os.path.join(oc_dir, name), encoding="utf-8").read()
                for name in oc_names}
     # OsEasy 配置页已改回标准 ttk 控件，外观跟随全局自绘/原生主题；不再单独套用自绘卡片控件
-    for token in ("ttk.Frame(", "ttk.LabelFrame(", "ttk.Button(", "ttk.Entry(",
-                  "ttk.Combobox(", "ttk.Checkbutton(", "ttk.Radiobutton(",
-                  "ttk.Spinbox(", "ttk.Notebook("):
+    # OsEasy 配置子页已迁入环境页，使用环境页同一套自绘主题控件
+    for token in ("ThemeTabs(", "SectionCard(", "ThemeButton(", "ThemeEntry(",
+                  "ThemeSelect(", "ThemeCheckbox(", "SegmentedControl(",
+                  "ThemeSpinbox(", "ThemedLog(", "ScrollFrame("):
         assert any(token in src for src in oc_srcs.values()), \
-            "OsEasy 配置页应使用标准 ttk 控件 %s" % token
+            "OsEasy 配置子页应使用自绘控件 %s" % token
     for name, src in oc_srcs.items():
-        for token in ("ThemeTabs(", "SectionCard(", "ThemeButton(", "ThemeEntry(",
-                      "ThemeSelect(", "ThemeCheckbox(", "SegmentedControl(",
-                      "ThemeSpinbox(", "ThemedLog(", "ScrollFrame("):
-            assert token not in src, \
-                "OsEasy 配置页不应再单独套自绘控件: %s %s" % (name, token)
+        assert "ttk." not in src, \
+            "OsEasy 配置子页仍混用原生控件: %s" % name
 
     # 全界面 ttk 主题：页面继续使用 ttk.Button/ttk.Entry 等标准控件，由 oseasy 主题统一接管
     style_theme = read(root, "oseasy_toolkit", "app", "gui", "style", "theme.py")

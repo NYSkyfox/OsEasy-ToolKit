@@ -6,6 +6,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from oseasy_toolkit.app.gui.app import ToolKitApp
 
@@ -23,12 +24,15 @@ def pump(app, seconds):
 
 app = ToolKitApp()
 try:
-    app.nb.select(app.oseasy_config)
-    app.oseasy_config.v_dir.set(SAMPLE)
+    app.nb.select(app.environment)
+    env = app.environment
+    env.tabs.select(env.osconfig)
+    oc = env.osconfig
+    oc.v_dir.set(SAMPLE)
     pump(app, 0.5)
-    app.oseasy_config.core.password.load(silent=False)   # 密码已改成自动读取，这里强制刷一次并让日志可见
+    oc.core.password.load(silent=False)   # 强制刷一次并让日志可见
     pump(app, 1.0)
-    app.oseasy_config.v_dir.set(WIN_DIR)   # 同上：显示文档用的安装目录
+    oc.v_dir.set(WIN_DIR)   # 同上：显示文档用的安装目录
     pump(app, 0.3)
     from PIL import ImageGrab
     from shot_util import grab

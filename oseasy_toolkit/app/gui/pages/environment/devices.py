@@ -48,6 +48,10 @@ class DeviceListPage(tk.Frame):
         self._selected_cidr = ""
         self._selected_rec = None
         self._local_info_cache = None
+        self._local_mmpc_state = "probing"
+        self._local_mmpc_reply = None
+        self._local_mmpc_at = 0.0
+        self._local_probe_busy = False
         self._action_busy = False
         self._action_stop = None
         self._action_text = ""
@@ -64,6 +68,7 @@ class DeviceListPage(tk.Frame):
         self._render_groups()
         self._render_sidebar()
         self._schedule_remote_poll()
+        self._probe_local_mmpc()
 
     # ================================================================ 构建
     def _build(self):
@@ -96,8 +101,8 @@ class DeviceListPage(tk.Frame):
             family=f, padx=14, pady=4, hint_key="开始扫描")
         self.btn_scan.pack(side="left")
         self.btn_stop = ThemeButton(
-            btns, "停止", self.stop_scan, variant="secondary", state="disabled",
-            family=f, padx=10, pady=4, hint_key="停止")
+            btns, "停止扫描", self.stop_scan, variant="secondary", state="disabled",
+            family=f, padx=10, pady=4, hint_key="停止扫描")
         self.btn_stop.pack(side="left", padx=(6, 0))
         self.btn_reload = ThemeButton(
             btns, "刷新网段", self.reload_subnets, variant="secondary",
@@ -426,6 +431,63 @@ class DeviceListPage(tk.Frame):
         self._local_info_cache = info or {}
         return self._local_info_cache
 
+    def _local_role(self, info):
+        ip = str(info.get("ip") or "")
+        teacher = ENV.teacher_for_ip(ip, self._cache)
+        if teacher:
+            chans = teacher.get("channels") or []
+            return "教师机" + ("（频道 %s）" % "、".join(
+                str(one) for one in chans) if chans else "")
+        mode = HOME.cache_get("mode", HOME.TTL_DISPLAY) or {}
+        role = str(mode.get("role") or "")
+        return role or "本机"
+
+    def _is_local_teacher(self, ip):
+        if ENV.teacher_for_ip(ip, self._cache):
+            return True
+        mode = HOME.cache_get("mode", HOME.TTL_DISPLAY) or {}
+        return str(mode.get("role") or "") == "教师端"
+
+    def _is_teacher(self, ip, local=False):
+        if ENV.teacher_for_ip(ip, self._cache):
+            return True
+        return bool(local and self._is_local_teacher(ip))
+
+    def _active_device(self):
+        """当前侧栏对象：选中设备，或未选中时的本机。"""
+        if self._selected_rec:
+            return self._selected_cidr, dict(self._selected_rec), False
+        info = self._local_info()
+        ip = str(info.get("ip") or "127.0.0.1")
+        reply = self._local_mmpc_reply if self._local_mmpc_state == "done" else None
+        return "", {"ip": ip, "mac": info.get("mac") or "-",
+                     "mmpc": reply, "local": True}, True
+
+    @staticmethod
+    def _mmpc_reachable(rec, local=False, state="done"):
+        if local and state != "done":
+            return False
+        return rec.get("mmpc") is not None
+
+    def _probe_local_mmpc(self):
+        if self._local_probe_busy:
+            return
+        info = self._local_info()
+        host = str(info.get("ip") or "127.0.0.1")
+        self._local_probe_busy = True
+
+        def done(reply):
+            self._local_probe_busy = False
+            self._local_mmpc_state = "done"
+            self._local_mmpc_reply = reply
+            self._local_mmpc_at = time.time()
+            if self._alive() and not self._selected_rec:
+                self._render_sidebar()
+
+        self.app.bg.submit(lambda: ACT.probe_local(host),
+                           on_done=done,
+                           on_error=lambda _exc: done(None))
+
     def _sidebar_rows(self, body, rows, start=0):
         f = self._family
         for offset, item in enumerate(rows):
@@ -461,7 +523,7 @@ class DeviceListPage(tk.Frame):
             pady=(2, 2))
         return row + 1
 
-    def _sidebar_quick(self, body, row, _ip):
+    def _sidebar_quick(self, body, row, _ip, teacher=False, reachable=False):
         row = self._sidebar_separator(body, row)
         row = self._sidebar_title(body, row, "快捷操作")
         self.chk_auth = ThemeCheckbox(
@@ -476,18 +538,30 @@ class DeviceListPage(tk.Frame):
                  pady=(2, 4))
         box.columnconfigure(0, weight=1)
         box.columnconfigure(1, weight=1)
-        for idx, (key, label) in enumerate(ACT.quick_actions()):
+        actions = ACT.teacher_actions() if teacher else ACT.quick_actions()
+        for idx, (key, label) in enumerate(actions):
+            enabled = not self._action_busy
+            if teacher:
+                if key == "exit-teacher":
+                    enabled = enabled and reachable
+            else:
+                enabled = enabled and reachable
             btn = ThemeButton(
                 box, label, command=lambda k=key: self._run_quick(k),
                 variant="secondary", family=self._family, padx=8, pady=4,
-                state="disabled" if self._action_busy else "normal",
+                state="normal" if enabled else "disabled",
                 hint_key=label)
             btn.grid(row=idx // 2, column=idx % 2, sticky="we",
                      padx=(0, 4) if idx % 2 == 0 else (4, 0), pady=2)
         row += 1
-        row = self._sidebar_note(
-            body, "快捷操作均为 9030 报文；高危操作需勾选「已获授权」并确认。",
-            row)
+        if teacher:
+            note = ("教师机快捷操作：崩溃连接走崩溃教师端逻辑；"
+                    "关闭教师端需 MMPC 运行，未启动时置灰。")
+        else:
+            note = "快捷操作均为 9030 报文；高危操作需勾选「已获授权」并确认。"
+            if not reachable:
+                note = "MMPC 服务未运行，学生端快捷操作已置灰。"
+        row = self._sidebar_note(body, note, row)
         return row
 
     def _ensure_field_vars(self, cmd):
@@ -519,7 +593,7 @@ class DeviceListPage(tk.Frame):
         if self._alive():
             self._render_sidebar()
 
-    def _sidebar_custom(self, body, row, _ip):
+    def _sidebar_custom(self, body, row, _ip, reachable=False):
         f = self._family
         row = self._sidebar_separator(body, row)
         row = self._sidebar_title(body, row, "自定义 9030 报文")
@@ -573,10 +647,15 @@ class DeviceListPage(tk.Frame):
         self.btn_custom = ThemeButton(
             body, "发送自定义报文", self._send_custom, variant="primary",
             bold=True, family=f, padx=10, pady=4,
-            state="disabled" if self._action_busy else "normal",
+            state="normal" if (not self._action_busy and reachable) else "disabled",
             hint_key="发送自定义报文")
         self.btn_custom.grid(row=row, column=0, columnspan=2, sticky="we",
                              padx=12, pady=(4, 4))
+        if not reachable:
+            row = self._sidebar_note(
+                body, "MMPC 服务未运行，自定义 9030 报文不可发送。", row + 1,
+                PAL.WARN)
+            return row
         return row + 1
 
     def _remote_view_for(self, ip):
@@ -599,9 +678,9 @@ class DeviceListPage(tk.Frame):
                 str(getattr(view, "state_colour", "") or PAL.TEXT))
 
     def _remote_signature(self):
-        if not self._selected_rec:
-            return ("local",)
-        view = self._remote_view_for(self._selected_ip)
+        _cidr, rec, _local = self._active_device()
+        ip = str(rec.get("ip") or "")
+        view = self._remote_view_for(ip)
         if view is None:
             return ("none", None)
         return (str(getattr(view, "host", "") or ""),
@@ -622,13 +701,18 @@ class DeviceListPage(tk.Frame):
         if not self._alive():
             return
         try:
-            if self.winfo_ismapped() and self._remote_signature() != self._remote_sig:
+            mapped = self.winfo_ismapped()
+            if mapped and self._remote_signature() != self._remote_sig:
                 self._render_sidebar()
+            if (mapped and not self._selected_rec
+                    and not self._local_probe_busy
+                    and time.time() - self._local_mmpc_at > 5.0):
+                self._probe_local_mmpc()
         except tk.TclError:
             pass
         self._schedule_remote_poll()
 
-    def _sidebar_remote(self, body, row, ip):
+    def _sidebar_remote(self, body, row, ip, reachable=False):
         row = self._sidebar_separator(body, row)
         row = self._sidebar_title(body, row, "远程连接")
         view = self._remote_view_for(ip)
@@ -637,9 +721,12 @@ class DeviceListPage(tk.Frame):
         label = "查看远程控制" if (view is not None and
                                     (getattr(view, "online", False) or
                                      getattr(view, "busy", False))) else "远程连接"
+        live = bool(view is not None and (getattr(view, "online", False) or
+                                           getattr(view, "busy", False)))
         btn = ThemeButton(
             body, label, self._remote_connect, variant="secondary",
-            family=self._family, padx=10, pady=4, hint_key="远程连接")
+            family=self._family, padx=10, pady=4, hint_key="远程连接",
+            state="normal" if (live or reachable) else "disabled")
         btn.grid(row=row, column=0, columnspan=2, sticky="we", padx=12,
                  pady=(2, 2))
         row += 1
@@ -654,58 +741,69 @@ class DeviceListPage(tk.Frame):
             child.destroy()
         body.columnconfigure(1, weight=1)
         row = 0
+        cidr, rec, local = self._active_device()
+        ip = str(rec.get("ip") or "-")
+        teacher = self._is_teacher(ip, local)
+        mmpc = rec.get("mmpc")
+        reachable = self._mmpc_reachable(rec, local, self._local_mmpc_state)
         if self._selected_rec:
             self.side_card.title_label.config(text="设备详情")
-            rec = self._selected_rec
-            ip = str(rec.get("ip") or "-")
-            teacher = ENV.teacher_for_ip(ip, self._cache)
-            if teacher:
-                chans = teacher.get("channels") or []
+            teacher_item = ENV.teacher_for_ip(ip, self._cache)
+            if teacher_item:
+                chans = teacher_item.get("channels") or []
                 role = "教师机" + ("（频道 %s）" % "、".join(
                     str(one) for one in chans) if chans else "")
             else:
                 role = "终端设备"
             rows = [("IP", ip), ("MAC", rec.get("mac") or "-"),
-                    ("所属网段", self._selected_cidr or "-"), ("角色", role)]
-            row = self._sidebar_rows(body, rows, row)
-            row = self._sidebar_separator(body, row)
-            mmpc = rec.get("mmpc")
-            reachable = mmpc is not None
+                    ("所属网段", cidr or "-"), ("角色", role)]
+        else:
+            self.side_card.title_label.config(text="本机信息")
+            info = self._local_info()
+            cpu = str(info.get("cpu") or "-")
+            cores = info.get("cores")
+            if cores:
+                cpu = "%s（%s 核）" % (cpu, cores)
+            rows = [
+                ("计算机名", info.get("host") or "-"),
+                ("当前用户", info.get("user") or "-"),
+                ("系统", info.get("system") or "-"),
+                ("架构", info.get("arch") or "-"),
+                ("处理器", cpu),
+                ("内存", info.get("mem") or "-"),
+                ("Python", info.get("python") or "-"),
+                ("本机 IP", ip),
+                ("网卡 MAC", rec.get("mac") or "-"),
+                ("权限", info.get("priv") or "-"),
+                ("角色", self._local_role(info)),
+            ]
+        row = self._sidebar_rows(body, rows, row)
+        row = self._sidebar_separator(body, row)
+        if local and self._local_mmpc_state != "done":
+            status_rows = [("9030 端口", "探测中…", PAL.WARN),
+                           ("MMPC 服务", "检测中…", PAL.WARN)]
+            note = "正在探测本机 MMPC 服务…"
+        else:
             status_rows = [
                 ("9030 端口", "可达" if reachable else "不可达",
                  PAL.ONLINE if reachable else PAL.DANGER),
                 ("MMPC 服务", "运行中" if reachable else "未启动",
                  PAL.ONLINE if reachable else PAL.DANGER),
             ]
-            row = self._sidebar_rows(body, status_rows, row)
             if reachable:
                 note = "9030 端口有应答：%s" % (mmpc or "（空响应）")
             else:
                 note = "9030 端口未监听，判定 MMPC 服务未启动。"
-            row = self._sidebar_note(body, note, row)
-            if reachable:
-                row = self._sidebar_quick(body, row, ip)
-                row = self._sidebar_custom(body, row, ip)
-                row = self._sidebar_remote(body, row, ip)
-            else:
-                row = self._sidebar_note(
-                    body, "MMPC 服务未启动：快捷操作与远程连接不可用。",
-                    row, PAL.WARN)
+        row = self._sidebar_rows(body, status_rows, row)
+        row = self._sidebar_note(body, note, row)
+        if local or teacher or reachable:
+            row = self._sidebar_quick(body, row, ip, teacher, reachable)
+            row = self._sidebar_custom(body, row, ip, reachable)
+            row = self._sidebar_remote(body, row, ip, reachable)
         else:
-            self.side_card.title_label.config(text="本机信息")
-            info = self._local_info()
-            rows = [
-                ("计算机名", info.get("host") or "-"),
-                ("当前用户", info.get("user") or "-"),
-                ("系统", info.get("system") or "-"),
-                ("本机 IP", info.get("ip") or "-"),
-                ("网卡 MAC", info.get("mac") or "-"),
-                ("权限", info.get("priv") or "-"),
-            ]
-            row = self._sidebar_rows(body, rows, row)
             row = self._sidebar_note(
-                body, "未选中设备：显示本机信息。点击左侧设备可查看该设备详情。",
-                row)
+                body, "MMPC 服务未启动：快捷操作与远程连接不可用。",
+                row, PAL.WARN)
         self._lbl_action = tk.Label(
             body, text=self._action_text, bg=PAL.CARD, fg=self._action_color,
             font=(self._family, 8), anchor="w", justify="left",
@@ -732,7 +830,24 @@ class DeviceListPage(tk.Frame):
                 pass
 
     def _run_quick(self, key):
-        if self._action_busy or not self._selected_rec:
+        if self._action_busy:
+            return
+        _cidr, rec, local = self._active_device()
+        ip = str(rec.get("ip") or "")
+        if not ip:
+            return
+        reachable = self._mmpc_reachable(rec, local, self._local_mmpc_state)
+        if key == "crash-teacher":
+            self._run_crash(ip)
+            return
+        if key == "exit-teacher":
+            if not reachable:
+                self._set_action_status("MMPC 服务未启动，无法关闭教师端", PAL.DANGER)
+                return
+            self._run_exit_teacher(ip)
+            return
+        if not reachable:
+            self._set_action_status("MMPC 服务未启动，无法执行快捷操作", PAL.DANGER)
             return
         preset = ACT.quick_preset(key)
         if preset is None:
@@ -740,9 +855,6 @@ class DeviceListPage(tk.Frame):
         if not self._guard_action(preset.get("risk")):
             return
         if preset.get("confirm") and not self.app.confirm(preset["confirm"]):
-            return
-        ip = self._selected_ip
-        if not ip:
             return
         self._action_busy = True
         self._action_stop = threading.Event()
@@ -759,6 +871,101 @@ class DeviceListPage(tk.Frame):
             on_done=lambda out: self._quick_done(preset, out),
             on_error=lambda exc: self.app.bg.post(
                 lambda: self._quick_error(exc)))
+
+    def _run_crash(self, ip):
+        if self._action_busy or not ip:
+            return
+        if not self._guard_action("高"):
+            return
+        if not self.app.confirm(
+                "将向 %s:9003 连续发送崩溃载荷。\n\n"
+                "判定成功意味着教师端进程已无响应，通常需要重启教师端。\n"
+                "请确认目标是你自有或已获授权的设备。\n\n确定开始？" % ip):
+            return
+        self._action_busy = True
+        self._action_stop = None
+        self._set_action_status("崩溃连接：准备发送…", PAL.WARN)
+        self._render_sidebar()
+
+        def on_event(kind, data):
+            self.app.bg.post(lambda k=kind, d=dict(data): self._crash_event(k, d))
+
+        self.app.bg.submit(
+            lambda: ACT.run_crash_teacher(ip, on_event=on_event, auto_source=True),
+            on_done=lambda stats: self._crash_done(stats),
+            on_error=lambda exc: self.app.bg.post(
+                lambda: self._crash_error(exc)))
+
+    def _crash_event(self, kind, data):
+        if not self._alive():
+            return
+        if kind == "log":
+            text = str((data or ("", ""))[0])
+            if "临时地址" in text or "目标 " in text:
+                self._set_action_status("崩溃连接：%s" % text[:80], PAL.WARN)
+        elif kind == "round":
+            self._set_action_status(
+                "崩溃连接：第 %s 轮" % (data or {}).get("index", "?"), PAL.WARN)
+        elif kind == "verdict":
+            state = (data or {}).get("state")
+            color = PAL.ONLINE if state == "crashed" else PAL.WARN
+            if state == "error":
+                color = PAL.DANGER
+            self._set_action_status(
+                "崩溃判定：%s" % ((data or {}).get("text") or ""), color)
+
+    def _crash_done(self, stats):
+        if not self._alive():
+            return
+        self._action_busy = False
+        self._action_stop = None
+        verdict = str((stats or {}).get("verdict") or "unknown")
+        color = PAL.ONLINE if verdict == "crashed" else PAL.WARN
+        self._set_action_status("崩溃连接结束：%s" % verdict, color)
+        self._render_sidebar()
+
+    def _crash_error(self, exc):
+        if not self._alive():
+            return
+        self._action_busy = False
+        self._action_stop = None
+        self._set_action_status("崩溃连接失败：%s" % exc, PAL.DANGER)
+        self._render_sidebar()
+
+    def _run_exit_teacher(self, ip):
+        if self._action_busy:
+            return
+        if not self._guard_action("高"):
+            return
+        if not self.app.confirm(
+                "将向 %s:9030 发送 killallproc 报文（kill3.bat 以 SYSTEM 执行 "
+                "taskkill /F /IM Teacher.exe）。\n\n"
+                "Teacher.exe 会被强制结束，学生端会掉线；请确认目标是你自有或已获授权的设备。\n\n"
+                "确定继续？" % ip):
+            return
+        self._action_busy = True
+        self._action_stop = None
+        self._set_action_status("正在发送关闭教师端指令…", PAL.WARN)
+        self._render_sidebar()
+
+        def done(pair):
+            if not self._alive():
+                return
+            self._action_busy = False
+            self._action_stop = None
+            res, note = pair
+            if note:
+                self._set_action_status("关闭教师端失败：%s" % note, PAL.DANGER)
+            elif res.get("error"):
+                self._set_action_status("关闭教师端失败：%s" % res["error"], PAL.DANGER)
+            else:
+                self._set_action_status("关闭教师端指令已发送（Teacher.exe 应已被 SYSTEM 结束）",
+                                        PAL.ONLINE)
+            self._render_sidebar()
+
+        self.app.bg.submit(lambda: ACT.close_teacher(ip), on_done=done,
+                           on_error=lambda exc: self.app.bg.post(
+                               lambda: self._quick_error(exc)))
 
     def _quick_step(self, preset, idx, step, res):
         if not self._alive():
@@ -793,7 +1000,11 @@ class DeviceListPage(tk.Frame):
         self._render_sidebar()
 
     def _send_custom(self):
-        if self._action_busy or not self._selected_rec:
+        if self._action_busy:
+            return
+        _cidr, rec, local = self._active_device()
+        if not self._mmpc_reachable(rec, local, self._local_mmpc_state):
+            self._set_action_status("MMPC 服务未启动，无法发送 9030 报文", PAL.DANGER)
             return
         cmd = ACT.get_command(self.v_cmd.get())
         if cmd is None:
@@ -804,7 +1015,7 @@ class DeviceListPage(tk.Frame):
         vars_ = self._ensure_field_vars(cmd)
         values = dict((field["name"], vars_[field["name"]].get())
                       for field in cmd.get("fields") or [])
-        ip = self._selected_ip
+        ip = str(rec.get("ip") or "")
         if not ip:
             return
         self._action_busy = True
@@ -844,9 +1055,17 @@ class DeviceListPage(tk.Frame):
 
     # ================================================================ 远程连接
     def _remote_connect(self):
-        if not self._selected_rec:
+        _cidr, rec, local = self._active_device()
+        ip = str(rec.get("ip") or "")
+        if not ip:
             return
-        ip = self._selected_ip
+        if not self._mmpc_reachable(rec, local, self._local_mmpc_state):
+            view = self._remote_view_for(ip)
+            live = bool(view is not None and (getattr(view, "online", False) or
+                                               getattr(view, "busy", False)))
+            if not live:
+                self._set_action_status("MMPC 服务未启动，无法远程连接", PAL.DANGER)
+                return
         try:
             remote = self.app.materialize("remote")
         except Exception as exc:            # noqa: BLE001 - 建页失败不应卡住环境页

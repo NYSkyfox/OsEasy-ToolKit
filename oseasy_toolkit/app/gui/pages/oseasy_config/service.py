@@ -1,20 +1,17 @@
 # -*- coding: utf-8 -*-
-"""「OsEasy 配置 ▸ 服务」子页：MMPC 服务控制与进程控制（标准 ttk，跟随全局主题）。
-
-服务状态由 features/oseasy_config/service.py 的 query() 检测：
-  运行中 → 停止/重新启动/停止并删除可点，启动与创建置灰；
-  已停止 → 启动/重新启动/停止并删除可点，停止与创建置灰；
-  不存在 → 仅「创建服务」可点（在安装目录内查找 MMPC.exe 后 sc create）；
-  非 Windows / 检测失败 → 全部置灰，避免误操作。
-"""
+"""「OsEasy 配置 ▸ 服务」子页：MMPC 服务/进程/角色（自绘主题）。"""
 from __future__ import annotations
 
 import queue
 import sys
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 
+from oseasy_toolkit.app.gui.common.widgets import font_family
+from oseasy_toolkit.app.gui.theme import palette as PAL
+from oseasy_toolkit.app.gui.theme.controls import ThemeButton
+from oseasy_toolkit.app.gui.theme.panels import ScrollFrame, SectionCard
 from oseasy_toolkit.features.oseasy_config import apply as APPLY
 from oseasy_toolkit.features.oseasy_config import service as mmpc_svc
 from oseasy_toolkit.features.patch import procwatch
@@ -29,12 +26,13 @@ STUDENT_PROCS = (
 )
 
 
-class ServicePage(ttk.Frame):
+class ServicePage(tk.Frame):
     """MMPC 服务状态/创建/启停/重启/删除 + 结束学生端进程 + 本机角色。"""
 
     def __init__(self, parent, app, v_dir, log):
-        ttk.Frame.__init__(self, parent, padding=8)
+        tk.Frame.__init__(self, parent, bg=PAL.SURFACE)
         self.app = app
+        self._family = font_family(self) or "TkDefaultFont"
         self.v_dir = v_dir
         self.log = log
         self._state = "unknown"
@@ -43,71 +41,105 @@ class ServicePage(ttk.Frame):
         self._queue = queue.Queue()
         self._build()
 
-    def _build(self):
-        self.columnconfigure(0, weight=1)
+    def _card(self, title):
+        card = SectionCard(self.scroll.inner, title, family=self._family)
+        card.pack(fill="x", pady=(0, 6), padx=(0, 4))
+        return card
 
-        info = ttk.LabelFrame(self, text="MMPC 服务", padding=8)
-        info.grid(row=0, column=0, sticky="we")
-        info.columnconfigure(1, weight=1)
-        ttk.Label(info, text="服务状态").grid(row=0, column=0, sticky="w",
-                                              padx=(0, 10), pady=(4, 3))
-        self.lbl_svc = ttk.Label(info, text="-", foreground="#666666")
-        self.lbl_svc.grid(row=0, column=1, sticky="w", pady=(4, 3))
-        self.lbl_exe = ttk.Label(info, text="MMPC.exe：-", foreground="#666666")
-        self.lbl_exe.grid(row=1, column=0, columnspan=2, sticky="w", pady=2)
-        self.lbl_hint = ttk.Label(info, text="", foreground="#666666",
-                                  justify="left")
-        self.lbl_hint.grid(row=2, column=0, columnspan=2, sticky="w", pady=2)
-        self.lbl_msg = ttk.Label(info, text="等待操作", foreground="#666666",
-                                 justify="left")
-        self.lbl_msg.grid(row=3, column=0, columnspan=2, sticky="w", pady=2)
-        bar = ttk.Frame(info)
-        bar.grid(row=4, column=0, columnspan=2, sticky="w", pady=(8, 4))
-        self.btn_start = ttk.Button(bar, text="启动", command=self._start_service)
-        self.btn_stop = ttk.Button(bar, text="停止", command=self._stop_service)
-        self.btn_restart = ttk.Button(bar, text="重新启动", command=self._restart_service)
-        self.btn_delete = ttk.Button(bar, text="停止并删除", command=self._delete_service)
-        self.btn_create = ttk.Button(bar, text="创建服务", command=self._create_service)
-        self.btn_refresh = ttk.Button(bar, text="刷新状态", command=self.refresh)
+    def _build(self):
+        f = self._family
+        self.scroll = ScrollFrame(self, bg=PAL.SURFACE)
+        self.scroll.pack(fill="both", expand=True)
+
+        info = self._card("MMPC 服务")
+        body = info.body
+        body.columnconfigure(1, weight=1)
+        tk.Label(body, text="服务状态", bg=PAL.CARD, fg=PAL.MUTED,
+                 font=(f, 8)).grid(row=0, column=0, sticky="w",
+                                   padx=(10, 10), pady=(8, 3))
+        self.lbl_svc = tk.Label(body, text="-", bg=PAL.CARD, fg=PAL.MUTED,
+                                font=(f, 9, "bold"), anchor="w")
+        self.lbl_svc.grid(row=0, column=1, sticky="w", pady=(8, 3))
+        self.lbl_exe = tk.Label(body, text="MMPC.exe：-", bg=PAL.CARD,
+                                fg=PAL.MUTED, font=(f, 8), anchor="w")
+        self.lbl_exe.grid(row=1, column=0, columnspan=2, sticky="w",
+                          padx=10, pady=2)
+        self.lbl_hint = tk.Label(body, text="", bg=PAL.CARD, fg=PAL.MUTED,
+                                 font=(f, 8), justify="left", anchor="w",
+                                 wraplength=900)
+        self.lbl_hint.grid(row=2, column=0, columnspan=2, sticky="w",
+                           padx=10, pady=2)
+        self.lbl_msg = tk.Label(body, text="等待操作", bg=PAL.CARD,
+                                fg=PAL.MUTED, font=(f, 8), justify="left",
+                                anchor="w", wraplength=900)
+        self.lbl_msg.grid(row=3, column=0, columnspan=2, sticky="w",
+                          padx=10, pady=2)
+        bar = tk.Frame(body, bg=PAL.CARD)
+        bar.grid(row=4, column=0, columnspan=2, sticky="w", padx=10,
+                 pady=(8, 6))
+        self.btn_start = ThemeButton(bar, "启动", self._start_service,
+                                     variant="secondary", family=f, padx=8,
+                                     pady=4, hint_key="启动")
+        self.btn_stop = ThemeButton(bar, "停止", self._stop_service,
+                                    variant="secondary", family=f, padx=8,
+                                    pady=4, hint_key="停止")
+        self.btn_restart = ThemeButton(bar, "重新启动", self._restart_service,
+                                       variant="secondary", family=f, padx=8,
+                                       pady=4, hint_key="重新启动")
+        self.btn_delete = ThemeButton(bar, "停止并删除", self._delete_service,
+                                      variant="secondary", family=f, padx=8,
+                                      pady=4, hint_key="停止并删除")
+        self.btn_create = ThemeButton(bar, "创建服务", self._create_service,
+                                      variant="secondary", family=f, padx=8,
+                                      pady=4, hint_key="创建服务")
+        self.btn_refresh = ThemeButton(bar, "刷新状态", self.refresh,
+                                       variant="secondary", family=f, padx=8,
+                                       pady=4, hint_key="刷新状态")
         for btn in (self.btn_start, self.btn_stop, self.btn_restart,
                     self.btn_delete, self.btn_create, self.btn_refresh):
             btn.pack(side="left", padx=(0, 6))
         self._set_buttons({})
 
-        role = ttk.LabelFrame(self, text="本机角色", padding=8)
-        role.grid(row=1, column=0, sticky="we", pady=(8, 0))
-        role.columnconfigure(0, weight=1)
-        self.lbl_role = ttk.Label(role, text="当前标记：-")
-        self.lbl_role.grid(row=0, column=0, sticky="w", pady=(0, 4))
-        ttk.Label(role, foreground="#666666", justify="left", wraplength=900, text=(
-            "角色写在 <安装目录>/TeaSide.ini 的 [TeaSide] Flag：1 = 教师端，其余 = 学生端。"
-            "MMPC 只在服务启动时读它一次，所以改完必须重新启动服务，结束进程不会让角色改变。"
-        )).grid(row=1, column=0, sticky="w")
+        role = self._card("本机角色")
+        body = role.body
+        body.columnconfigure(0, weight=1)
+        self.lbl_role = tk.Label(body, text="当前标记：-", bg=PAL.CARD,
+                                 fg=PAL.TEXT, font=(f, 9), anchor="w")
+        self.lbl_role.grid(row=0, column=0, sticky="w", padx=10,
+                           pady=(8, 4))
+        tk.Label(body, fg=PAL.MUTED, justify="left", wraplength=900,
+                 bg=PAL.CARD, font=(f, 8), text=(
+                     "角色写在 <安装目录>/TeaSide.ini 的 [TeaSide] Flag：1 = 教师端，其余 = 学生端。"
+                     "MMPC 只在服务启动时读它一次，所以改完必须重新启动服务，结束进程不会让角色改变。"
+                 )).grid(row=1, column=0, sticky="w", padx=10, pady=(0, 8))
 
-        proc = ttk.LabelFrame(self, text="进程控制", padding=8)
-        proc.grid(row=2, column=0, sticky="we", pady=(8, 0))
-        self.btn_kill = ttk.Button(proc, text="结束学生端进程", command=self._kill_student)
-        self.btn_kill.pack(side="left", padx=(0, 8))
-        ttk.Label(proc, foreground="#666666", justify="left", wraplength=900, text=(
-            "按名结束 16 个学生端进程（不含 MMPC 服务）。这些进程由 MMPC 守护，"
-            "可能被立刻重新拉起；core.conf 的键在进程启动时读取，所以结束进程对它们有效。"
-        )).pack(side="left", fill="x", expand=True)
-        if sys.platform != "win32":
-            self.btn_kill.configure(state="disabled")
+        proc = self._card("进程控制")
+        body = proc.body
+        self.btn_kill = ThemeButton(
+            body, "结束学生端进程", self._kill_student, variant="secondary",
+            state="normal" if sys.platform == "win32" else "disabled",
+            family=f, padx=10, pady=4, hint_key="结束学生端进程")
+        self.btn_kill.pack(side="left", padx=10, pady=8)
+        tk.Label(body, fg=PAL.MUTED, justify="left", wraplength=700,
+                 bg=PAL.CARD, font=(f, 8), text=(
+                     "按名结束 16 个学生端进程（不含 MMPC 服务）。这些进程由 MMPC 守护，"
+                     "可能被立刻重新拉起；core.conf 的键在进程启动时读取，所以结束进程对它们有效。"
+                 )).pack(side="left", fill="x", expand=True, padx=(0, 10),
+                          pady=8)
 
-        why = ttk.LabelFrame(self, text="为什么这样才生效", padding=8)
-        why.grid(row=3, column=0, sticky="we", pady=(8, 0))
-        why.columnconfigure(0, weight=1)
-        ttk.Label(why, foreground="#666666", justify="left", wraplength=1100, text=(
-            "core.conf 的 11 个键由学生端各进程在自身启动时读取 → 「结束学生端进程」对它们有效；"
-            "而本机角色与 Limit 只在 MMPC 服务启动时被读一次 → 必须「重新启动」。"
-            "服务停止会带走 MultiClient / DeviceControl 等子进程；创建、启停与删除都需要管理员权限，"
-            "且停止/重启会中断正在进行的课堂。"
-        )).grid(row=0, column=0, sticky="w", pady=(0, 4))
+        why = self._card("为什么这样才生效")
+        body = why.body
+        body.columnconfigure(0, weight=1)
+        tk.Label(body, fg=PAL.MUTED, justify="left", wraplength=1100,
+                 bg=PAL.CARD, font=(f, 8), text=(
+                     "core.conf 的 11 个键由学生端各进程在自身启动时读取 → 「结束学生端进程」对它们有效；"
+                     "而本机角色与 Limit 只在 MMPC 服务启动时被读一次 → 必须「重新启动」。"
+                     "服务停止会带走 MultiClient / DeviceControl 等子进程；创建、启停与删除都需要管理员权限，"
+                     "且停止/重启会中断正在进行的课堂。"
+                 )).grid(row=0, column=0, sticky="w", padx=10, pady=8)
 
     # ---- 刷新 ----------------------------------------------------------
     def refresh(self, info=None):
-        """重读 TeaSide.ini 与 MMPC 服务状态；按状态点亮/置灰控制按钮。"""
         flag, _src = APPLY.read_teaside(self.v_dir.get())
         role = "教师端" if flag == 1 else "学生端"
         self.lbl_role.config(text="当前标记：%s（Flag=%d）" % (role, flag))
@@ -116,24 +148,24 @@ class ServicePage(ttk.Frame):
         state = info.get("state", "unknown")
         self._state = state
         if state == "running":
-            text, color = "运行中", "#1e8e46"
+            text, color = "运行中", PAL.ONLINE
         elif state == "stopped":
-            text, color = "已停止", "#b7791f"
+            text, color = "已停止", PAL.WARN
         elif state == "absent":
-            text, color = "不存在（未创建）", "#666666"
+            text, color = "不存在（未创建）", PAL.MUTED
         elif state == "unsupported":
-            text, color = "仅支持 Windows", "#666666"
+            text, color = "仅支持 Windows", PAL.MUTED
         elif state in ("start_pending", "stop_pending"):
-            text, color = (info.get("text") or state), "#2562a8"
+            text, color = (info.get("text") or state), PAL.PRIMARY
         else:
             text = "检测失败（%s）" % (info.get("text") or "未知")
-            color = "#b00020"
-        self.lbl_svc.config(text=text, foreground=color)
+            color = PAL.DANGER
+        self.lbl_svc.config(text=text, fg=color)
         exe = mmpc_svc.find_mmpc_exe(self.v_dir.get())
         if exe:
-            self.lbl_exe.config(text="MMPC.exe：已在安装目录内找到", foreground="#1e8e46")
+            self.lbl_exe.config(text="MMPC.exe：已在安装目录内找到", fg=PAL.ONLINE)
         else:
-            self.lbl_exe.config(text="MMPC.exe：安装目录内未找到", foreground="#b7791f")
+            self.lbl_exe.config(text="MMPC.exe：安装目录内未找到", fg=PAL.WARN)
         hints = {
             "running": "服务正在运行：可停止、重新启动，或停止并删除。",
             "stopped": "服务已停止：可启动或重新启动；如不再使用可停止并删除。",
@@ -172,12 +204,12 @@ class ServicePage(ttk.Frame):
                 return False
         self._busy = True
         self._set_buttons({})
-        self.lbl_msg.config(text="%s：正在执行…" % title, foreground="#2562a8")
+        self.lbl_msg.config(text="%s：正在执行…" % title, fg=PAL.PRIMARY)
 
         def worker():
             try:
                 ok, msg = func()
-            except Exception as exc:                 # noqa: BLE001 - 后台失败要回界面
+            except Exception as exc:                 # noqa: BLE001
                 ok, msg = False, "%s 异常：%s" % (title, exc)
             self._queue.put((title, bool(ok), str(msg)))
 
@@ -197,7 +229,7 @@ class ServicePage(ttk.Frame):
         self._busy = False
         self.log.log(msg, "done" if ok else "err")
         self.lbl_msg.config(text="%s：%s" % (title, msg),
-                            foreground="#1e8e46" if ok else "#b00020")
+                            fg=PAL.ONLINE if ok else PAL.DANGER)
         self.refresh()
 
     def _start_service(self):
@@ -211,7 +243,6 @@ class ServicePage(ttk.Frame):
             "需要管理员权限。继续？")
 
     def _restart_service(self):
-        """sc stop MMPC → 等停止 → sc start MMPC。"""
         return self._run_action(
             "重新启动 MMPC 服务", mmpc_svc.restart,
             "将执行 sc stop MMPC → sc start MMPC。\n\n"
@@ -232,7 +263,7 @@ class ServicePage(ttk.Frame):
             msg = "安装目录内未找到 MMPC.exe：%s" % (
                 str(self.v_dir.get() or "").strip() or "（未填写）")
             self.log.log(msg, "err")
-            self.lbl_msg.config(text=msg, foreground="#b00020")
+            self.lbl_msg.config(text=msg, fg=PAL.DANGER)
             return False
         confirm = ("将在本机创建 MMPC 服务：\n\n"
                    "binpath= %s\nstart= auto\n\n"

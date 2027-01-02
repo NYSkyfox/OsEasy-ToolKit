@@ -219,6 +219,12 @@ class ToolKitApp(tk.Tk):
         """已经建出来的页签（退出时只停这些：没建过的没起过任何服务）。"""
         return list(self.__dict__.get("_tab_built") or [])
 
+    @property
+    def oseasy_config(self):
+        """兼容别名：OsEasy 配置页已迁入环境页，返回其自绘子页对象。"""
+        env = self.materialize("environment")
+        return getattr(env, "osconfig", None)
+
     def __getattr__(self, name):
         # 只有「还没建」的页签名才会走到这里：访问即构建，调用方不需要知道是懒的
         if name in (self.__dict__.get("_tab_pending") or {}):

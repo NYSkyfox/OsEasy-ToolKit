@@ -405,6 +405,7 @@ class ThemeTabs(tk.Frame):
                 entry["label"].configure(
                     bg=style["tab_bg"], fg=style["fg"])
                 entry["box"].configure(bg=style["tab_bg"])
+                page.lower()
         except tk.TclError:
             pass
 

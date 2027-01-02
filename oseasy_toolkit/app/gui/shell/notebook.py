@@ -23,7 +23,6 @@ TAB_MODULES = {
     "Liss8045Tab": "oseasy_toolkit.app.gui.pages.liss8045",
     "ArpTab": "oseasy_toolkit.app.gui.pages.arp",
     "PatchTab": "oseasy_toolkit.app.gui.pages.patch",
-    "OsConfigTab": "oseasy_toolkit.app.gui.pages.oseasy_config",
     "VoiTab": "oseasy_toolkit.app.gui.pages.voi",
     "CaptureTab": "oseasy_toolkit.app.gui.pages.capture",
     "AdvancedTab": "oseasy_toolkit.app.gui.pages.advanced",

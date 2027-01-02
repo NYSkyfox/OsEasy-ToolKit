@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from oseasy_toolkit.domain.commands import mmpc9030 as M
+from oseasy_toolkit.domain import crashpayload as CP
+from oseasy_toolkit.features.crash import CrashEngine, CrashOptions, SourceAddress
+from oseasy_toolkit.features.scan.probe import probe_mmpc
 from oseasy_toolkit.features.udp import mmpc9030 as S
 
 #: 停止并移除屏幕广播的 SYSTEM 命令。
@@ -55,9 +58,19 @@ QUICK_ACTIONS = (
     ("stop-screen-cast", "停止移除屏幕广播"),
 )
 
+#: 教师机的两个快捷操作（不是 9030 预设：崩溃连接走 9003，关闭教师端走 9030 killallproc）
+TEACHER_ACTIONS = (
+    ("crash-teacher", "崩溃连接"),
+    ("exit-teacher", "关闭教师端"),
+)
+
 
 def quick_actions():
     return list(QUICK_ACTIONS)
+
+
+def teacher_actions():
+    return list(TEACHER_ACTIONS)
 
 
 def quick_preset(key):
@@ -98,6 +111,61 @@ def send_custom(host, type_name, values, timeout=1.5):
                       want_reply=bool(cmd.get("replies")), drain=False)
 
 
+def _emit(on_event, kind, data):
+    if on_event is None:
+        return
+    try:
+        on_event(kind, data)
+    except Exception:            # noqa: BLE001 - 回调失败不能中断崩溃流程
+        pass
+
+
+def run_crash_teacher(host, on_event=None, auto_source=True, source_factory=None):
+    """崩溃教师端：与「高级」页「开始崩溃」同一套 CrashEngine 逻辑。"""
+    opts = CrashOptions(host=host, port=CP.DEFAULT_PORT).validated()
+    engine = CrashEngine(opts, on_event=on_event)
+    source = None
+    if auto_source:
+        source = (source_factory or SourceAddress)(
+            ip=opts.src_ip,
+            on_log=lambda text, tag="info": _emit(on_event, "log", (text, tag)))
+    try:
+        if source is not None:
+            ok, ip, reason = source.ensure()
+            if ok:
+                opts.src_ip = ip
+                _emit(on_event, "log",
+                      ("临时地址就绪：%s（%s）" % (ip, reason[:120]), "done"))
+            else:
+                opts.src_ip = ""
+                _emit(on_event, "log",
+                      ("临时地址不可用（%s），改用本机地址发送" % reason[:160],
+                       "warn"))
+        return engine.run()
+    finally:
+        if source is not None:
+            ok, reason = source.release()
+            _emit(on_event, "log",
+                  ("临时地址清理：%s" % reason[:160],
+                   "info" if ok else "err"))
+
+
+def close_teacher(host, timeout=1.5):
+    """9030 killallproc：以 SYSTEM 执行 taskkill /F /IM Teacher.exe。"""
+    res = S.deploy_agent_cmd3(host, "taskkill /F /IM Teacher.exe", timeout=timeout)
+    return res, S.deploy_blocker(host, res)
+
+
+def probe_local(host, timeout=0.4):
+    """本机 MMPC 9030 探测；无回包视为 MMPC 服务未启动。"""
+    try:
+        return probe_mmpc(host or "127.0.0.1", S.UDP_PORT, timeout=timeout)
+    except Exception:            # noqa: BLE001 - 探测失败按不可达处理
+        return None
+
+
 __all__ = ["SCREEN_CAST_STOP_CMD", "RESTART_STUDENT", "STOP_SCREEN_CAST",
-           "QUICK_ACTIONS", "quick_actions", "quick_preset", "run_quick",
-           "command_types", "get_command", "send_custom"]
+           "QUICK_ACTIONS", "TEACHER_ACTIONS", "quick_actions",
+           "teacher_actions", "quick_preset", "run_quick", "run_crash_teacher",
+           "close_teacher", "probe_local", "command_types", "get_command",
+           "send_custom"]

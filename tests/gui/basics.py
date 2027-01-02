@@ -37,7 +37,7 @@ def run(app):
     tab = app.teacher
     assert app.nb.tab(1, "text") == "环境", app.nb.tab(1, "text")
     assert app.nb.tab(2, "text") == "伪学生端" and app.nb.tab(3, "text") == "伪教师端"
-    assert app.nb.tab(4, "text") == "OsEasy 配置" and app.nb.tab(5, "text") == "9030 命令"
+    assert app.nb.tab(4, "text") == "9030 命令"
     assert [tab.nb.tab(i, "text") for i in range(6)] == [
         "常用功能", "广播教学", "课堂互动", "辅助教学", "课堂纪律",
         "学生考核"]
@@ -395,14 +395,15 @@ def run(app):
     # OsEasy 配置页有自己的日志；学生端密码不再是补丁页子页签
     assert app.oseasy_config.log is not None
     assert app.patch.password is pw
-    from tkinter import ttk as _ttk
-    from oseasy_toolkit.app.gui.common.log_area import LogArea as _LogArea
-    assert isinstance(app.oseasy_config.nb, _ttk.Notebook)
-    assert isinstance(app.oseasy_config.core.btn_save, _ttk.Button)
-    assert isinstance(app.oseasy_config.log, _LogArea)
+    from oseasy_toolkit.app.gui.theme import controls as _theme_controls
+    from oseasy_toolkit.app.gui.theme import notebook as _theme_notebook
+    from oseasy_toolkit.app.gui.theme import panels as _theme_panels
+    assert isinstance(app.oseasy_config.nb, _theme_notebook.ThemeTabs)
+    assert isinstance(app.oseasy_config.core.btn_save, _theme_controls.ThemeButton)
+    assert isinstance(app.oseasy_config.log, _theme_panels.ThemedLog)
     assert app.oseasy_config.core.log is app.oseasy_config.log
     assert app.oseasy_config.service.log is app.oseasy_config.log
-    assert int(app.oseasy_config.log.grid_info()["column"]) == 1
+    assert int(app.oseasy_config.log_card.grid_info()["column"]) == 1
     # 两个子页：配置 / 服务；MMPC 控制必须在「服务」里（不在配置里）
     assert [app.oseasy_config.nb.tab(i, "text") for i in (0, 1)] == ["配置", "服务"]
     svc_path = str(app.oseasy_config.service.btn_restart)
@@ -433,7 +434,7 @@ def run(app):
     check_oseasy_service_buttons(app, pump)
 
     # 频道框是 ttk.Spinbox（= 输入框 + 上下两个小控件，对应官方 up1/down1）；越界静默夹到 1–30
-    assert isinstance(net.e_channel, _ttk.Spinbox), type(net.e_channel)
+    assert isinstance(net.e_channel, _theme_controls.ThemeSpinbox), type(net.e_channel)
     net.v_channel.set("99")
     net._clamp_channel()
     assert net.v_channel.get() == "30", net.v_channel.get()
