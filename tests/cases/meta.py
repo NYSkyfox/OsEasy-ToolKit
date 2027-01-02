@@ -431,6 +431,10 @@ def test_config_package():
     assert found, "pyproject.toml 里找不到 version"
     assert found.group(1) == app_info.VERSION == version.__version__, (
         found.group(1), app_info.VERSION, version.__version__)
+    # README 的「当前版本」也要同步，避免发版时只改了版本三件套
+    readme = io.open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+    assert "| 当前版本 | %s |" % app_info.VERSION in readme, (
+        "README.md 的「当前版本」未同步为 %s" % app_info.VERSION)
     assert version.BUILD == app_info.APP_NAME
     # 版本日期要是合法日期，且不能写成未来（发版日期写错是常见笔误）
     day = datetime.datetime.strptime(app_info.VERSION_DATE, "%Y-%m-%d").date()
