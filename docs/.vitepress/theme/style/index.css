@@ -36,3 +36,12 @@
 .VPHomeHero .tagline {
   max-width: 480px;
 }
+
+/* 无语言标记的代码块（例如缩进 ASCII 架构图）默认 overflow 为 visible，
+   长行会撑开整个移动端页面。限制在正文宽度内并允许块内横向滚动。 */
+.vp-doc pre {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
