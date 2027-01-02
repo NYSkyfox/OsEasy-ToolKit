@@ -1,0 +1,38 @@
+/* 动态主题色与卡片流光：只使用合成层动画，避免动画 CSS 变量触发整页重算。 */
+
+@keyframes oe-hue {
+  to { filter: hue-rotate(360deg); }
+}
+
+@keyframes oe-glow-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* 主题色流动：只针对少量品牌视觉元素，静态链接和正文颜色保持稳定。 */
+.VPHomeHero .name,
+.VPButton.brand,
+.vp-doc h1,
+.VPNavBarMenuLink.active,
+.VPNavScreenMenuLink.active,
+.VPSidebarItem.is-active .text {
+  animation: oe-hue 8s linear infinite;
+}
+
+/* 首页光晕：旋转合成层，保留柔光色彩变化，不再逐帧修改全页颜色变量。 */
+.VPHomeHero .image-bg {
+  animation: oe-glow-spin 16s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .VPHomeHero .name,
+  .VPButton.brand,
+  .vp-doc h1,
+  .VPNavBarMenuLink.active,
+  .VPNavScreenMenuLink.active,
+  .VPSidebarItem.is-active .text,
+  .VPHomeHero .image-bg {
+    animation: none;
+  }
+}

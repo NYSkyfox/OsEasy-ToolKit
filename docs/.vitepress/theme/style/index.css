@@ -8,6 +8,7 @@
 @import './custom-block.css';
 @import './hidden.css';
 @import './sidebarIcon.css';
+@import './motion.css';
 
 :root {
   color-scheme: light dark;

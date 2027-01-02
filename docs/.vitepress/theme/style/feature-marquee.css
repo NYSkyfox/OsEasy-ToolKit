@@ -1,6 +1,9 @@
-/* .vitepress/theme/style/feature-marquee.css */
-/* 首页 Feature 卡片：品牌色背景 + 跑马灯边框 */
-/* 注意：VPFeature 才是真正的卡片，.item 只是间距容器 */
+/* 首页 Feature 卡片：保留原版跑马灯式流光。
+   原版用两个伪元素 + clip-path 沿四边切换；这里不再动画根节点颜色变量，
+   只对流光本身做 hue-rotate，保留颜色变化。 */
+@keyframes oe-card-hue {
+  to { filter: hue-rotate(360deg); }
+}
 
 .VPFeature {
   overflow: hidden;
@@ -15,7 +18,6 @@
     var(--vp-c-bg-soft) !important;
 }
 
-/* 跑马灯边框 */
 .VPFeature::before,
 .VPFeature::after {
   content: "";
@@ -24,9 +26,16 @@
   inset: 0;
   border-radius: inherit;
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rainbow-prev) 45%, var(--rainbow-next) 45%);
-  animation: clippath 6s infinite linear;
+  animation: clippath 6s infinite linear, oe-card-hue 8s linear infinite;
 }
 
 .VPFeature::after {
-  animation: clippath 6s infinite -3s linear;
+  animation: clippath 6s infinite -3s linear, oe-card-hue 8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .VPFeature::before,
+  .VPFeature::after {
+    animation: none;
+  }
 }
