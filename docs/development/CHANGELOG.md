@@ -8,14 +8,6 @@
 
 功能的协议原理与逆向依据不写入本文件，相关材料见 `docs/oseasy/analysis/`。
 
-## [1.49.24] - 2027-01-02
-
-### 变更
-- 文档站启用新 Logo：导航栏与首页 Hero 改用透明底双版本 SVG，按明暗主题自动切换 `logo-light.svg` / `logo-dark.svg`；旧 `logo.svg` 移除。
-
-### 验证
-- 已通过：`cd docs && npm run docs:build` 构建成功（1072.38s），产物含 `logo-light.svg` / `logo-dark.svg`，首页 HTML 同时引用两套 Logo 且无旧 `logo.svg` 引用。
-
 ## [1.49.23] - 2027-01-02
 
 ### 新增
