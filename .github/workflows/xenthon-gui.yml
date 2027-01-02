@@ -60,6 +60,17 @@ jobs:
       - name: xenthon 前端无头冒烟
         run: python tests/xent_smoke.py
 
+      - name: 放大桌面分辨率（便于截图展示双列）
+        continue-on-error: true
+        run: |
+          try {
+            Set-DisplayResolution -Width 1920 -Height 1080 -ErrorAction Stop
+            Start-Sleep -Seconds 1
+            Write-Host "display set to 1920x1080"
+          } catch {
+            Write-Host "Set-DisplayResolution unavailable: $($_.Exception.Message)"
+          }
+
       - name: 真实 xenthon 窗口截图（15 页）
         run: |
           python tools/dev/xent_shots.py --out xent-shots
