@@ -124,6 +124,16 @@ python tools/dev/xent_shots.py --out xent-shots
 OSEASY_GUI_BACKEND=tk python3 main.py
 ```
 
+xenthon Fluent 界面由 Windows CI（`.github/workflows/xenthon-gui.yml`）真实运行 xenthon 0.4.4 后截图，15 个页面全部覆盖；全部原图与清单在 [`docs/assets/images/xenthon/`](docs/assets/images/xenthon/)。
+
+| 首页 | 环境 |
+| --- | --- |
+| ![xenthon 首页](docs/assets/images/xenthon/xent-00-home.png) | ![xenthon 环境](docs/assets/images/xenthon/xent-01-environment.png) |
+| 伪学生端 | 补丁 |
+| ![xenthon 伪学生端](docs/assets/images/xenthon/xent-02-student.png) | ![xenthon 补丁](docs/assets/images/xenthon/xent-08-patch.png) |
+
+全部 15 页：首页、环境、伪学生端、伪教师端、9030 命令、远程控制、8045 命令、ARP 工具、补丁、VOI 还原、抓包、高级、解锁、挂载、屏幕广播 / 本机 IP。
+
 ### 4.3 命令行
 
 `python3 main.py <子命令>` 与 `python3 -m oseasy_toolkit <子命令>` 等价，完整参数见

@@ -1,0 +1,156 @@
+{
+  "created": "2027-01-02 16:55:16",
+  "title": "OsEasy-ToolKit 1.49.23 — 授权测试专用",
+  "pages": [
+    {
+      "page": 0,
+      "slug": "home",
+      "file": "xent-00-home.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 64295
+    },
+    {
+      "page": 1,
+      "slug": "environment",
+      "file": "xent-01-environment.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 41480
+    },
+    {
+      "page": 2,
+      "slug": "student",
+      "file": "xent-02-student.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 45262
+    },
+    {
+      "page": 3,
+      "slug": "teacher",
+      "file": "xent-03-teacher.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 41086
+    },
+    {
+      "page": 4,
+      "slug": "mmpc9030",
+      "file": "xent-04-mmpc9030.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 57944
+    },
+    {
+      "page": 5,
+      "slug": "remote",
+      "file": "xent-05-remote.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 51513
+    },
+    {
+      "page": 6,
+      "slug": "liss8045",
+      "file": "xent-06-liss8045.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 62488
+    },
+    {
+      "page": 7,
+      "slug": "arp",
+      "file": "xent-07-arp.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 54347
+    },
+    {
+      "page": 8,
+      "slug": "patch",
+      "file": "xent-08-patch.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 69460
+    },
+    {
+      "page": 9,
+      "slug": "voi",
+      "file": "xent-09-voi.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 70613
+    },
+    {
+      "page": 10,
+      "slug": "capture",
+      "file": "xent-10-capture.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 56619
+    },
+    {
+      "page": 11,
+      "slug": "advanced",
+      "file": "xent-11-advanced.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 50885
+    },
+    {
+      "page": 12,
+      "slug": "unlock",
+      "file": "xent-12-unlock.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 63758
+    },
+    {
+      "page": 13,
+      "slug": "mount",
+      "file": "xent-13-mount.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 56168
+    },
+    {
+      "page": 14,
+      "slug": "other",
+      "file": "xent-14-other.png",
+      "size": [
+        1040,
+        736
+      ],
+      "bytes": 47162
+    }
+  ]
+}
