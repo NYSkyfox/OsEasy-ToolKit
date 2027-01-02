@@ -603,3 +603,51 @@ def test_environment_device_groups():
         return []
     assert len(E.scan_groups(["192.168.1.0/24", "10.2.3.0/24"],
                              scanner=one, stop_event=stop)) == 1
+
+    # ---- 环境页快捷操作 / 自定义 9030 报文 ----
+    from oseasy_toolkit.features.environment import actions as A
+
+    assert [label for _key, label in A.QUICK_ACTIONS] == [
+        "退出学生端", "重启学生端", "停止网络管控", "停止移除屏幕广播"]
+    restart = A.quick_preset("restart-student")
+    assert [step["type"] for step in restart["steps"]] == [
+        "quit-daemon", "kill-student", "daemon"]
+    stop_cast = A.quick_preset("stop-screen-cast")
+    assert [step["type"] for step in stop_cast["steps"]] == [
+        "quit-daemon", "killallproc"]
+    cmd3 = stop_cast["steps"][1]["cmd3"]
+    for token in ("for /L %%i", "taskkill /F /IM MultiClient.exe",
+                  "move /Y MultiClient.exe MultiClient.exe.bak",
+                  "if not exist MultiClient.exe exit /B 0",
+                  "taskkill /F /IM ScreenRender.exe"):
+        assert token in cmd3, token
+    assert A.quick_preset("exit-student")["steps"][0]["type"] == "quit-daemon"
+    assert A.quick_preset("stop-net-control")["steps"][-1]["type"] == "killallproc"
+    assert len(A.command_types()) == 19 and "killallproc" in A.command_types()
+    assert [f["name"] for f in A.get_command("killallproc")["fields"]] == [
+        "cmd3", "cmd1"]
+
+    seen = {}
+    orig_run = A.S.run_preset
+    A.S.run_preset = lambda preset, host, **kw: seen.update(
+        preset=preset, host=host) or []
+    try:
+        assert A.run_quick("192.168.1.200", "restart-student") == []
+    finally:
+        A.S.run_preset = orig_run
+    assert seen["host"] == "192.168.1.200"
+    assert seen["preset"]["key"] == "restart-student"
+
+    seen = {}
+    orig_send = A.S.send_one
+    def fake_send(host, port, obj, **kw):
+        seen.update(host=host, port=port, obj=obj, want_reply=kw.get("want_reply"))
+        return {"error": "", "replies": []}
+    A.S.send_one = fake_send
+    try:
+        A.send_custom("192.168.1.200", "killallproc", {"cmd3": "echo test"})
+    finally:
+        A.S.send_one = orig_send
+    assert seen["host"] == "192.168.1.200" and seen["port"] == 9030
+    assert seen["obj"]["type"] == "killallproc"
+    assert seen["obj"]["cmd3"] == "echo test"

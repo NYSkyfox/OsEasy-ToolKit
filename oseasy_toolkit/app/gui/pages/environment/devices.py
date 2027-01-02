@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""环境 → 设备列表：按本机网段分组扫描设备，支持卡片/列表和右侧详情栏。"""
+"""环境 → 设备列表：按本机网段分组扫描设备，支持卡片/列表、快捷操作和详情栏。"""
 from __future__ import annotations
 
 import threading
@@ -7,11 +7,14 @@ import time
 import tkinter as tk
 
 from oseasy_toolkit.app.gui.common.widgets import font_family
+from oseasy_toolkit.app.gui.pages.shared import auth_var as shared_auth
 from oseasy_toolkit.app.gui.theme import palette as PAL
 from oseasy_toolkit.app.gui.theme.controls import (
-    SegmentedControl, ThemeButton, ThemeMultiSelect)
+    SegmentedControl, ThemeButton, ThemeCheckbox, ThemeEntry,
+    ThemeMultiSelect, ThemeSelect)
 from oseasy_toolkit.app.gui.theme.panels import ScrollFrame, SectionCard
 from oseasy_toolkit.features.discovery import arp as ARP
+from oseasy_toolkit.features.environment import actions as ACT
 from oseasy_toolkit.features.environment import devices as ENV
 from oseasy_toolkit.features.home import status as HOME
 
@@ -19,10 +22,12 @@ from oseasy_toolkit.features.home import status as HOME
 _COLUMNS = (("ip", "IP", 210), ("mac", "MAC", 280))
 #: 卡片模式每行几台设备
 _CARD_COLUMNS = 4
+_SIDEBAR_W = 360
+_REMOTE_POLL_MS = 500
 
 
 class DeviceListPage(tk.Frame):
-    """设备列表：默认卡片视图；点击设备后右侧显示详情与 MMPC 状态。"""
+    """设备列表：默认卡片视图；点击设备后右侧显示详情、快捷操作和远程连接。"""
 
     def __init__(self, parent, host, app):
         tk.Frame.__init__(self, parent, bg=PAL.SURFACE)
@@ -31,6 +36,8 @@ class DeviceListPage(tk.Frame):
         self._family = font_family(self) or "TkDefaultFont"
         self.v_subnets = tk.StringVar(master=self, value="")
         self.v_view = tk.StringVar(master=self, value="card")
+        self.v_cmd = tk.StringVar(master=self, value="")
+        self.v_auth = shared_auth(app)
         self._subnets = []
         self._order = []
         self._groups = {}
@@ -41,18 +48,38 @@ class DeviceListPage(tk.Frame):
         self._selected_cidr = ""
         self._selected_rec = None
         self._local_info_cache = None
+        self._action_busy = False
+        self._action_stop = None
+        self._action_text = ""
+        self._action_color = PAL.MUTED
+        self._lbl_action = None
+        self._field_vars = {}
+        self._cmd_job = None
+        self._remote_job = None
+        self._remote_sig = None
         self._build()
         self.v_subnets.trace_add("write", lambda *_a: self._update_actions())
         self.reload_subnets()
         self.reload_teachers()
         self._render_groups()
         self._render_sidebar()
+        self._schedule_remote_poll()
 
     # ================================================================ 构建
     def _build(self):
         f = self._family
-        card = SectionCard(self, "扫描范围", family=f)
-        card.pack(fill="x", padx=4, pady=(4, 6))
+        self.content = tk.Frame(self, bg=PAL.SURFACE)
+        self.content.pack(fill="both", expand=True, padx=4, pady=4)
+        self.content.rowconfigure(0, weight=1)
+        self.content.columnconfigure(0, weight=1)
+        self.content.columnconfigure(1, weight=0, minsize=_SIDEBAR_W)
+        left = tk.Frame(self.content, bg=PAL.SURFACE)
+        left.grid(row=0, column=0, sticky="nsew")
+        left.rowconfigure(1, weight=1)
+        left.columnconfigure(0, weight=1)
+
+        card = SectionCard(left, "扫描范围", family=f)
+        card.grid(row=0, column=0, sticky="we", pady=(0, 6))
         body = card.body
         body.columnconfigure(1, weight=1)
         tk.Label(body, text="网段", bg=PAL.CARD, fg=PAL.TEXT,
@@ -96,18 +123,16 @@ class DeviceListPage(tk.Frame):
             anchor="w", justify="left")
         self.lbl_state.grid(row=3, column=0, columnspan=3, sticky="we",
                             padx=10, pady=(0, 8))
-        self.content = tk.Frame(self, bg=PAL.SURFACE)
-        self.content.pack(fill="both", expand=True)
-        self.content.rowconfigure(0, weight=1)
-        self.content.columnconfigure(0, weight=1)
-        self.content.columnconfigure(1, weight=0, minsize=330)
-        self.scroll = ScrollFrame(self.content, bg=PAL.SURFACE)
-        self.scroll.grid(row=0, column=0, sticky="nsew")
-        side = tk.Frame(self.content, bg=PAL.SURFACE, width=330)
+
+        self.scroll = ScrollFrame(left, bg=PAL.SURFACE)
+        self.scroll.grid(row=1, column=0, sticky="nsew")
+        side = tk.Frame(self.content, bg=PAL.SURFACE, width=_SIDEBAR_W)
         side.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
         side.grid_propagate(False)
         self.side_card = SectionCard(side, "本机信息", family=f)
         self.side_card.pack(fill="both", expand=True)
+        self.side_scroll = ScrollFrame(self.side_card.body, bg=PAL.CARD)
+        self.side_scroll.pack(fill="both", expand=True)
 
     # ================================================================ 数据
     def reload_subnets(self, *_args):
@@ -221,7 +246,7 @@ class DeviceListPage(tk.Frame):
         self._render_groups()
 
     def _scan_done(self, _result=None):
-        if not self.winfo_exists():
+        if not self._alive():
             return
         was_stopped = bool(self._stop_evt and self._stop_evt.is_set())
         self._scanning = False
@@ -242,7 +267,7 @@ class DeviceListPage(tk.Frame):
         self._update_actions()
 
     def _scan_failed(self, exc):
-        if not self.winfo_exists():
+        if not self._alive():
             return
         self._scanning = False
         self._stop_evt = None
@@ -383,6 +408,12 @@ class DeviceListPage(tk.Frame):
                 self._bind_select(widget, cidr, rec)
 
     # ================================================================ 侧边栏
+    def _alive(self):
+        try:
+            return bool(self.winfo_exists())
+        except tk.TclError:
+            return False
+
     def _local_info(self):
         if self._local_info_cache is not None:
             return self._local_info_cache
@@ -406,20 +437,223 @@ class DeviceListPage(tk.Frame):
                 row=row, column=0, sticky="nw", padx=(12, 8), pady=4)
             tk.Label(body, text=value, bg=PAL.CARD, fg=fg,
                      font=(f, 9, "bold"), anchor="w", justify="left",
-                     wraplength=190).grid(row=row, column=1, sticky="w",
+                     wraplength=220).grid(row=row, column=1, sticky="w",
                                           padx=(0, 8), pady=4)
+        return start + len(rows)
 
-    def _sidebar_note(self, body, text, start=0):
-        tk.Label(body, text=text, bg=PAL.CARD, fg=PAL.MUTED,
+    def _sidebar_note(self, body, text, start=0, color=PAL.MUTED):
+        tk.Label(body, text=text, bg=PAL.CARD, fg=color,
                  font=(self._family, 8), anchor="w", justify="left",
-                 wraplength=280).grid(row=start, column=0, columnspan=2,
-                                       sticky="we", padx=12, pady=(8, 10))
+                 wraplength=320).grid(row=start, column=0, columnspan=2,
+                                       sticky="we", padx=12, pady=(6, 6))
+        return start + 1
+
+    def _sidebar_separator(self, body, row):
+        tk.Frame(body, bg=PAL.BORDER, height=1).grid(
+            row=row, column=0, columnspan=2, sticky="we", padx=12,
+            pady=(8, 4))
+        return row + 1
+
+    def _sidebar_title(self, body, row, text):
+        tk.Label(body, text=text, bg=PAL.CARD, fg=PAL.HEADER_DARK,
+                 font=(self._family, 9, "bold"), anchor="w").grid(
+            row=row, column=0, columnspan=2, sticky="we", padx=12,
+            pady=(2, 2))
+        return row + 1
+
+    def _sidebar_quick(self, body, row, _ip):
+        row = self._sidebar_separator(body, row)
+        row = self._sidebar_title(body, row, "快捷操作")
+        self.chk_auth = ThemeCheckbox(
+            body, "已获授权", variable=self.v_auth, bg=PAL.CARD,
+            fg=PAL.TEXT, box_bg=PAL.CARD, border=PAL.BORDER_STRONG,
+            accent=PAL.ACCENT, family=self._family, hint_key="已获授权")
+        self.chk_auth.grid(row=row, column=0, columnspan=2, sticky="w",
+                           padx=(12, 8), pady=(2, 4))
+        row += 1
+        box = tk.Frame(body, bg=PAL.CARD)
+        box.grid(row=row, column=0, columnspan=2, sticky="we", padx=12,
+                 pady=(2, 4))
+        box.columnconfigure(0, weight=1)
+        box.columnconfigure(1, weight=1)
+        for idx, (key, label) in enumerate(ACT.quick_actions()):
+            btn = ThemeButton(
+                box, label, command=lambda k=key: self._run_quick(k),
+                variant="secondary", family=self._family, padx=8, pady=4,
+                state="disabled" if self._action_busy else "normal",
+                hint_key=label)
+            btn.grid(row=idx // 2, column=idx % 2, sticky="we",
+                     padx=(0, 4) if idx % 2 == 0 else (4, 0), pady=2)
+        row += 1
+        row = self._sidebar_note(
+            body, "快捷操作均为 9030 报文；高危操作需勾选「已获授权」并确认。",
+            row)
+        return row
+
+    def _ensure_field_vars(self, cmd):
+        out = {}
+        for field in cmd.get("fields") or []:
+            key = (cmd["type"], field["name"])
+            var = self._field_vars.get(key)
+            if var is None:
+                if (field.get("type") or "str") == "bool":
+                    var = tk.BooleanVar(master=self, value=bool(field.get("default")))
+                else:
+                    default = field.get("default")
+                    value = "" if default is None else str(default)
+                    var = tk.StringVar(master=self, value=value)
+                self._field_vars[key] = var
+            out[field["name"]] = var
+        return out
+
+    def _on_cmd_changed(self, _event=None):
+        if self._cmd_job is not None:
+            try:
+                self.after_cancel(self._cmd_job)
+            except tk.TclError:
+                pass
+        self._cmd_job = self.after_idle(self._cmd_changed_idle)
+
+    def _cmd_changed_idle(self):
+        self._cmd_job = None
+        if self._alive():
+            self._render_sidebar()
+
+    def _sidebar_custom(self, body, row, _ip):
+        f = self._family
+        row = self._sidebar_separator(body, row)
+        row = self._sidebar_title(body, row, "自定义 9030 报文")
+        types = ACT.command_types()
+        if self.v_cmd.get() not in types:
+            self.v_cmd.set(types[0])
+        tk.Label(body, text="命令", bg=PAL.CARD, fg=PAL.MUTED,
+                 font=(f, 8), anchor="w").grid(
+            row=row, column=0, sticky="w", padx=(12, 8), pady=3)
+        self.cmd_select = ThemeSelect(
+            body, textvariable=self.v_cmd, values=types, width=22,
+            family=f, bg=PAL.CARD, hint_key="自定义命令")
+        self.cmd_select.grid(row=row, column=1, sticky="we", padx=(0, 10),
+                            pady=3)
+        self.cmd_select.bind("<<ComboboxSelected>>", self._on_cmd_changed)
+        row += 1
+        cmd = ACT.get_command(self.v_cmd.get())
+        if cmd is None:
+            return row
+        desc = cmd.get("desc") or ""
+        if desc:
+            row = self._sidebar_note(body, desc, row)
+        fields = cmd.get("fields") or []
+        vars_ = self._ensure_field_vars(cmd)
+        for field in fields:
+            name = field["name"]
+            kind = field.get("type") or "str"
+            label = name + ("*" if field.get("required") else "")
+            tk.Label(body, text=label, bg=PAL.CARD, fg=PAL.MUTED,
+                     font=(f, 8), anchor="w").grid(
+                row=row, column=0, sticky="w", padx=(12, 8), pady=2)
+            var = vars_[name]
+            if kind == "bool":
+                widget = ThemeCheckbox(
+                    body, "", variable=var, bg=PAL.CARD, fg=PAL.TEXT,
+                    box_bg=PAL.CARD, border=PAL.BORDER_STRONG,
+                    accent=PAL.ACCENT, family=f, hint_key=name)
+            elif kind == "choice":
+                widget = ThemeSelect(
+                    body, textvariable=var, values=list(field.get("choices") or []),
+                    width=10, family=f, bg=PAL.CARD, hint_key=name)
+            else:
+                widget = ThemeEntry(
+                    body, textvariable=var, width=24, family=f,
+                    hint_key=name)
+            widget.grid(row=row, column=1, sticky="we", padx=(0, 10),
+                        pady=2)
+            row += 1
+        if not fields:
+            row = self._sidebar_note(body, "该命令无参数，直接发送。", row)
+        self.btn_custom = ThemeButton(
+            body, "发送自定义报文", self._send_custom, variant="primary",
+            bold=True, family=f, padx=10, pady=4,
+            state="disabled" if self._action_busy else "normal",
+            hint_key="发送自定义报文")
+        self.btn_custom.grid(row=row, column=0, columnspan=2, sticky="we",
+                             padx=12, pady=(4, 4))
+        return row + 1
+
+    def _remote_view_for(self, ip):
+        remote = self.app.built_page("remote")
+        if remote is None:
+            return None
+        panel = getattr(remote, "agent_panel", None)
+        if panel is None:
+            return None
+        target = str(ip or "").strip()
+        for view in getattr(panel, "_targets", None) or []:
+            if str(getattr(view, "host", "") or "").strip() == target:
+                return view
+        return None
+
+    def _remote_state(self, view):
+        if view is None:
+            return ("未连接", PAL.MUTED)
+        return (str(getattr(view, "state_text", "") or "未连接"),
+                str(getattr(view, "state_colour", "") or PAL.TEXT))
+
+    def _remote_signature(self):
+        if not self._selected_rec:
+            return ("local",)
+        view = self._remote_view_for(self._selected_ip)
+        if view is None:
+            return ("none", None)
+        return (str(getattr(view, "host", "") or ""),
+                str(getattr(view, "state", "") or ""),
+                bool(getattr(view, "online", False)),
+                bool(getattr(view, "busy", False)),
+                str(getattr(view, "state_text", "") or ""))
+
+    def _schedule_remote_poll(self):
+        if self._remote_job is None:
+            try:
+                self._remote_job = self.after(_REMOTE_POLL_MS, self._poll_remote)
+            except tk.TclError:
+                self._remote_job = None
+
+    def _poll_remote(self):
+        self._remote_job = None
+        if not self._alive():
+            return
+        try:
+            if self.winfo_ismapped() and self._remote_signature() != self._remote_sig:
+                self._render_sidebar()
+        except tk.TclError:
+            pass
+        self._schedule_remote_poll()
+
+    def _sidebar_remote(self, body, row, ip):
+        row = self._sidebar_separator(body, row)
+        row = self._sidebar_title(body, row, "远程连接")
+        view = self._remote_view_for(ip)
+        status, color = self._remote_state(view)
+        row = self._sidebar_rows(body, [("状态", status, color)], row)
+        label = "查看远程控制" if (view is not None and
+                                    (getattr(view, "online", False) or
+                                     getattr(view, "busy", False))) else "远程连接"
+        btn = ThemeButton(
+            body, label, self._remote_connect, variant="secondary",
+            family=self._family, padx=10, pady=4, hint_key="远程连接")
+        btn.grid(row=row, column=0, columnspan=2, sticky="we", padx=12,
+                 pady=(2, 2))
+        row += 1
+        row = self._sidebar_note(
+            body, "与远程控制页共用目标与连接状态；投放 Agent 需勾选「已获授权」。",
+            row)
+        return row
 
     def _render_sidebar(self):
-        body = self.side_card.body
+        body = self.side_scroll.inner
         for child in list(body.winfo_children()):
             child.destroy()
         body.columnconfigure(1, weight=1)
+        row = 0
         if self._selected_rec:
             self.side_card.title_label.config(text="设备详情")
             rec = self._selected_rec
@@ -433,10 +667,8 @@ class DeviceListPage(tk.Frame):
                 role = "终端设备"
             rows = [("IP", ip), ("MAC", rec.get("mac") or "-"),
                     ("所属网段", self._selected_cidr or "-"), ("角色", role)]
-            self._sidebar_rows(body, rows)
-            tk.Frame(body, bg=PAL.BORDER, height=1).grid(
-                row=len(rows), column=0, columnspan=2, sticky="we",
-                padx=12, pady=(8, 4))
+            row = self._sidebar_rows(body, rows, row)
+            row = self._sidebar_separator(body, row)
             mmpc = rec.get("mmpc")
             reachable = mmpc is not None
             status_rows = [
@@ -445,12 +677,20 @@ class DeviceListPage(tk.Frame):
                 ("MMPC 服务", "运行中" if reachable else "未启动",
                  PAL.ONLINE if reachable else PAL.DANGER),
             ]
-            self._sidebar_rows(body, status_rows, start=len(rows) + 1)
+            row = self._sidebar_rows(body, status_rows, row)
             if reachable:
                 note = "9030 端口有应答：%s" % (mmpc or "（空响应）")
             else:
                 note = "9030 端口未监听，判定 MMPC 服务未启动。"
-            self._sidebar_note(body, note, start=len(rows) + 1 + len(status_rows))
+            row = self._sidebar_note(body, note, row)
+            if reachable:
+                row = self._sidebar_quick(body, row, ip)
+                row = self._sidebar_custom(body, row, ip)
+                row = self._sidebar_remote(body, row, ip)
+            else:
+                row = self._sidebar_note(
+                    body, "MMPC 服务未启动：快捷操作与远程连接不可用。",
+                    row, PAL.WARN)
         else:
             self.side_card.title_label.config(text="本机信息")
             info = self._local_info()
@@ -462,17 +702,193 @@ class DeviceListPage(tk.Frame):
                 ("网卡 MAC", info.get("mac") or "-"),
                 ("权限", info.get("priv") or "-"),
             ]
-            self._sidebar_rows(body, rows)
-            self._sidebar_note(
+            row = self._sidebar_rows(body, rows, row)
+            row = self._sidebar_note(
                 body, "未选中设备：显示本机信息。点击左侧设备可查看该设备详情。",
-                start=len(rows))
+                row)
+        self._lbl_action = tk.Label(
+            body, text=self._action_text, bg=PAL.CARD, fg=self._action_color,
+            font=(self._family, 8), anchor="w", justify="left",
+            wraplength=320)
+        self._lbl_action.grid(row=row, column=0, columnspan=2, sticky="we",
+                              padx=12, pady=(6, 10))
+        self._remote_sig = self._remote_signature()
+
+    # ================================================================ 快捷动作
+    def _guard_action(self, risk):
+        if risk in ("高", "极高") and not self.v_auth.get():
+            self._set_action_status("高危操作需先勾选「已获授权」", PAL.DANGER)
+            return False
+        return True
+
+    def _set_action_status(self, text, color=PAL.MUTED):
+        self._action_text = text or ""
+        self._action_color = color
+        lbl = self._lbl_action
+        if lbl is not None:
+            try:
+                lbl.config(text=self._action_text, fg=self._action_color)
+            except tk.TclError:
+                pass
+
+    def _run_quick(self, key):
+        if self._action_busy or not self._selected_rec:
+            return
+        preset = ACT.quick_preset(key)
+        if preset is None:
+            return
+        if not self._guard_action(preset.get("risk")):
+            return
+        if preset.get("confirm") and not self.app.confirm(preset["confirm"]):
+            return
+        ip = self._selected_ip
+        if not ip:
+            return
+        self._action_busy = True
+        self._action_stop = threading.Event()
+        self._set_action_status("正在执行：%s…" % preset["name"], PAL.WARN)
+        self._render_sidebar()
+
+        def on_step(idx, step, res):
+            self.app.bg.post(lambda i=idx, s=dict(step), r=dict(res):
+                             self._quick_step(preset, i, s, r))
+
+        self.app.bg.submit(
+            lambda: ACT.run_quick(ip, key, stop_event=self._action_stop,
+                                  on_step=on_step),
+            on_done=lambda out: self._quick_done(preset, out),
+            on_error=lambda exc: self.app.bg.post(
+                lambda: self._quick_error(exc)))
+
+    def _quick_step(self, preset, idx, step, res):
+        if not self._alive():
+            return
+        total = len(preset.get("steps") or [])
+        text = "执行中：%s [%d/%d] %s" % (
+            preset["name"], idx + 1, total, step.get("type", "?"))
+        if res.get("error"):
+            text += " 失败"
+        self._set_action_status(text, PAL.WARN)
+
+    def _quick_done(self, preset, out):
+        if not self._alive():
+            return
+        self._action_busy = False
+        self._action_stop = None
+        errors = [res.get("error") for _step, res in out or []
+                  if res.get("error")]
+        if errors:
+            self._set_action_status("失败：%s" % errors[0], PAL.DANGER)
+        else:
+            self._set_action_status("完成：%s（%d 条报文）"
+                                    % (preset["name"], len(out or [])), PAL.ONLINE)
+        self._render_sidebar()
+
+    def _quick_error(self, exc):
+        if not self._alive():
+            return
+        self._action_busy = False
+        self._action_stop = None
+        self._set_action_status("快捷操作失败：%s" % exc, PAL.DANGER)
+        self._render_sidebar()
+
+    def _send_custom(self):
+        if self._action_busy or not self._selected_rec:
+            return
+        cmd = ACT.get_command(self.v_cmd.get())
+        if cmd is None:
+            self._set_action_status("请先选择 9030 报文", PAL.DANGER)
+            return
+        if not self._guard_action(cmd.get("risk")):
+            return
+        vars_ = self._ensure_field_vars(cmd)
+        values = dict((field["name"], vars_[field["name"]].get())
+                      for field in cmd.get("fields") or [])
+        ip = self._selected_ip
+        if not ip:
+            return
+        self._action_busy = True
+        self._action_stop = threading.Event()
+        self._set_action_status("正在发送：%s…" % cmd["type"], PAL.WARN)
+        self._render_sidebar()
+        label = cmd["type"]
+
+        def done(res):
+            if not self._alive():
+                return
+            self._action_busy = False
+            self._action_stop = None
+            if res.get("error"):
+                self._set_action_status("失败：%s" % res["error"], PAL.DANGER)
+            else:
+                replies = res.get("replies") or []
+                if replies:
+                    text = "%s 回复：%s" % (label, replies[0].get("text") or "")
+                else:
+                    text = "已发送：%s" % label
+                self._set_action_status(text, PAL.ONLINE)
+            self._render_sidebar()
+
+        self.app.bg.submit(lambda: ACT.send_custom(ip, label, values),
+                           on_done=done,
+                           on_error=lambda exc: self.app.bg.post(
+                               lambda: self._custom_error(exc)))
+
+    def _custom_error(self, exc):
+        if not self._alive():
+            return
+        self._action_busy = False
+        self._action_stop = None
+        self._set_action_status("发送失败：%s" % exc, PAL.DANGER)
+        self._render_sidebar()
+
+    # ================================================================ 远程连接
+    def _remote_connect(self):
+        if not self._selected_rec:
+            return
+        ip = self._selected_ip
+        try:
+            remote = self.app.materialize("remote")
+        except Exception as exc:            # noqa: BLE001 - 建页失败不应卡住环境页
+            self._set_action_status("打开远程控制失败：%s" % exc, PAL.DANGER)
+            return
+        panel = getattr(remote, "agent_panel", None)
+        if panel is None:
+            return
+        view = self._remote_view_for(ip)
+        if view is not None and (getattr(view, "online", False) or
+                                 getattr(view, "busy", False)):
+            iid = getattr(view, "iid", "")
+            if iid and hasattr(panel, "_select_target"):
+                panel._select_target(iid)
+            self.app.nb.select(remote)
+            return
+        panel.v_ahost.set(ip)
+        if not panel.v_auth.get():
+            self._set_action_status("远程连接需先勾选「已获授权」", PAL.DANGER)
+            self.app.nb.select(remote)
+            return
+        panel.deploy()
+        self.app.nb.select(remote)
 
     # ================================================================ 退出
     def shutdown(self):
         if self._stop_evt is not None:
             self._stop_evt.set()
+        if self._action_stop is not None:
+            self._action_stop.set()
+        for attr in ("_remote_job", "_cmd_job"):
+            job = getattr(self, attr, None)
+            if job is not None:
+                try:
+                    self.after_cancel(job)
+                except tk.TclError:
+                    pass
+                setattr(self, attr, None)
         self._scanning = False
         self._stop_evt = None
+        self._action_busy = False
+        self._action_stop = None
 
 
 __all__ = ["DeviceListPage"]
