@@ -193,19 +193,25 @@ def handle(state, msg, rt, auth=False):
 
 def view(state):
     xt = get_xt()
-    top = xt.row(
-        xt.button("刷新状态", on_invoke=("unlock", "refresh")),
-        xt.button("执行选中", style="accent", on_invoke=("unlock", "run_selected")),
-        xt.button("一键解锁", on_invoke=("unlock", "run_all")),
-        xt.text("循环周期(ms)", fontsize=12),
-        xt.textbox("400", w=90, text=state.interval,
-                   on_change=lambda t: ("unlock", "interval", t)),
-        xt.button("开始循环", enabled=not state.running,
-                  on_invoke=("unlock", "start_loop")),
-        xt.button("停止循环", enabled=state.running,
-                  on_invoke=("unlock", "stop_loop")),
-        xt.progressring(w=18, h=18) if state.busy or state.running else None,
-        gap=8, items="center", wrap="wrap", fill=True,
+    top = xt.card(
+        xt.row(
+            xt.button("刷新状态", on_invoke=("unlock", "refresh")),
+            xt.button("执行选中", style="accent", on_invoke=("unlock", "run_selected")),
+            xt.button("一键解锁", on_invoke=("unlock", "run_all")),
+            gap=8, items="center", wrap="wrap",
+        ),
+        xt.row(
+            xt.text("循环周期(ms)", fontsize=12),
+            xt.textbox("400", w=90, text=state.interval,
+                       on_change=lambda t: ("unlock", "interval", t)),
+            xt.button("开始循环", enabled=not state.running,
+                      on_invoke=("unlock", "start_loop")),
+            xt.button("停止循环", enabled=state.running,
+                      on_invoke=("unlock", "stop_loop")),
+            xt.progressring(w=18, h=18) if state.busy or state.running else None,
+            gap=8, items="center", wrap="wrap",
+        ),
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     cards = []
     for title, group_actions in unlock_plan.by_group():
@@ -226,30 +232,21 @@ def view(state):
         cards.append(xt.card(
             xt.text(title, fontsize=15, fontweight="semi_bold"),
             xt.column(*rows, gap=8, items="stretch"),
-            gap=8, items="stretch",
+            w=C.CARD_WIDTH, gap=8, items="stretch",
         ))
-    left = xt.column(*cards, gap=10, items="stretch", grow=1)
-    status = xt.column(
+    status_card = xt.card(
+        xt.text("状态", fontsize=15, fontweight="semi_bold"),
         xt.text(state.status or "点击「刷新状态」检测设备与服务", fontsize=12,
                 textwrap=True),
         xt.text(state.loop_text, fontsize=12, textwrap=True),
-        gap=4, items="stretch",
+        w=C.CARD_WIDTH, gap=4, items="stretch",
     )
-    right = xt.column(
-        status,
-        log_view(state.log, height=300, key="unlock-log"),
-        gap=8, items="stretch", w=440,
+    return C.page(
+        "解锁", "解除学生端的键盘锁、桌面锁定、网络/USB 管控与守护。",
+        [top, C.wrap_row(*cards),
+         C.wrap_row(status_card, C.log_card(state.log, height=240,
+                                            key="unlock-log"))],
     )
-    content = xt.column(
-        xt.text("解锁", fontsize=24, fontweight="semi_bold"),
-        xt.text("解除学生端的键盘锁、桌面锁定、网络/USB 管控与守护。", fontsize=12),
-        top,
-        xt.row(left, right, gap=12, items="stretch", grow=1, fill=True),
-        gap=10, items="stretch", grow=1, p=20,
-    )
-    return xt.scroll(content, grow=1, fill=True, items="stretch",
-                     vbar="auto", hbar="auto")
-
 
 def shutdown():
     global _LOOP

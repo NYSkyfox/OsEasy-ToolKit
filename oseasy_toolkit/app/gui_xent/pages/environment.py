@@ -246,7 +246,7 @@ def _subnet_card(state):
         xt.text("扫描范围", fontsize=15, fontweight="semi_bold"),
         xt.row(*boxes, gap=10, items="center", wrap="wrap"),
         buttons,
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
 
 
@@ -255,7 +255,8 @@ def _detail_card(state, auth, cache):
     rec, cidr = _find_selected(state)
     if rec is None:
         return card("设备详情", [xt.text("在左侧设备列表中选择一台设备查看详情与快捷操作。",
-                                         fontsize=12, textwrap=True)], width=430)
+                                         fontsize=12, textwrap=True)],
+                    width=C.CARD_WIDTH)
     ip = str(rec.get("ip") or "-")
     teacher = bool(ENV.teacher_for_ip(ip, cache))
     role = "教师机" if teacher else "终端设备"
@@ -292,7 +293,7 @@ def _detail_card(state, auth, cache):
     else:
         note = "快捷操作均为 9030 报文；高危操作需勾选「已获授权」并确认。"
     children.append(xt.text(note, fontsize=11, textwrap=True))
-    return card("设备详情", children, width=430)
+    return card("设备详情", children, width=C.CARD_WIDTH)
 
 
 def _devices_view(state, auth):
@@ -322,22 +323,23 @@ def _devices_view(state, auth):
             lines.append(xt.button(text,
                                    style="accent" if ip == state.selected_ip else "subtle",
                                    on_invoke=("env", "select", ip)))
-        group_blocks.append(xt.card(*lines, gap=6, items="stretch"))
+        group_blocks.append(xt.card(*lines, w=C.CARD_WIDTH, gap=6, items="stretch"))
     if not group_blocks:
         group_blocks = [xt.card(xt.text(
-            "尚未扫描：勾选网段后点击「开始扫描」。", fontsize=12, textwrap=True))]
+            "尚未扫描：勾选网段后点击「开始扫描」。", fontsize=12, textwrap=True),
+            w=C.CARD_WIDTH)]
     left = xt.column(
         _subnet_card(state),
         xt.scroll(xt.column(*group_blocks, gap=8, items="stretch"),
                   grow=1, fill=True, items="stretch", vbar="auto", hbar="auto"),
-        gap=8, items="stretch", grow=1,
+        gap=8, items="stretch", w=C.CARD_WIDTH,
     )
     right = xt.column(
         _detail_card(state, auth, cache),
         log_view(state.log, height=170, key="env-log"),
-        gap=8, items="stretch", w=440,
+        gap=8, items="stretch", w=C.CARD_WIDTH,
     )
-    return xt.row(left, right, gap=12, items="stretch", grow=1, fill=True)
+    return xt.row(left, right, gap=12, items="start", wrap="wrap", fill=True)
 
 
 def view(state, os_state, auth=False):
@@ -361,14 +363,21 @@ def view(state, os_state, auth=False):
     else:
         content = _devices_view(state, auth)
     body = [header, tab_row, content]
+    scrolled = xt.scroll(xt.column(*body, gap=8, items="stretch", p=16),
+                         grow=1, fill=True, items="stretch",
+                         vbar="auto", hbar="auto")
     if state.pending:
-        body.append(xt.dialog(
-            "确认操作",
-            xt.text(_confirm_text(state, state.pending), fontsize=13, textwrap=True),
-            open=True, primary="确定", close="取消", default_button="close",
-            on_close=lambda r: ("env", "confirm", r),
-        ))
-    return xt.column(*body, gap=8, items="stretch", grow=1, p=16)
+        return xt.column(
+            scrolled,
+            xt.dialog(
+                "确认操作",
+                xt.text(_confirm_text(state, state.pending), fontsize=13, textwrap=True),
+                open=True, primary="确定", close="取消", default_button="close",
+                on_close=lambda r: ("env", "confirm", r),
+            ),
+            gap=8, items="stretch", grow=1,
+        )
+    return scrolled
 
 
 __all__ = ["EnvState", "init_state", "handle", "view"]

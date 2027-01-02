@@ -62,4 +62,40 @@ def card(title, children, width=460):
     )
 
 
-__all__ = ["LOG_LIMIT", "append_log", "kv_row", "log_view", "card"]
+#: 卡片默认宽度：1040 宽的窗口里单卡可读，1485 宽时可两列并排
+CARD_WIDTH = 470
+
+
+def wrap_row(*items, **kwargs):
+    """把固定宽度卡片排成一行；窗口不够宽时自动换行。"""
+    xt = get_xt()
+    gap = kwargs.get("gap", 12)
+    children = [item for item in items if item is not None]
+    return xt.row(*children, gap=gap, items="start", wrap="wrap", fill=True)
+
+
+def log_card(log, height=180, key=None, width=CARD_WIDTH):
+    """独立日志卡片（固定宽度，避免在换行布局里被压窄）。"""
+    xt = get_xt()
+    return xt.card(
+        log_view(log, height=height, key=key),
+        w=width, gap=8, items="stretch",
+    )
+
+
+def page(title, subtitle, blocks, gap=12, p=20):
+    """页面外壳：标题 + 副标题 + 可纵向滚动的卡片区。"""
+    xt = get_xt()
+    parts = [xt.text(str(title), fontsize=24, fontweight="semi_bold")]
+    if subtitle:
+        parts.append(xt.text(str(subtitle), fontsize=12, textwrap=True))
+    for block in blocks:
+        if block is not None:
+            parts.append(block)
+    content = xt.column(*parts, gap=gap, items="stretch", p=p)
+    return xt.scroll(content, grow=1, fill=True, items="stretch",
+                     vbar="auto", hbar="auto")
+
+
+__all__ = ["LOG_LIMIT", "CARD_WIDTH", "append_log", "kv_row", "log_view",
+           "card", "wrap_row", "log_card", "page"]

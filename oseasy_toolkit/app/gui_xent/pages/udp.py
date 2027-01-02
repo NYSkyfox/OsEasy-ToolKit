@@ -497,21 +497,24 @@ def view(cfg, state, auth=False):
     xt = get_xt()
     left = _left_view(cfg, state, auth)
     middle = _middle_view(cfg, state, auth)
-    right = xt.column(
+    columns = []
+    for item in (left, middle):
+        if item is not None:
+            columns.append(xt.column(item, gap=8, items="stretch", w=C.CARD_WIDTH))
+    columns.append(xt.column(
         _preset_card(cfg, state),
-        log_view(state.log, height=260, key=cfg.prefix + "-log"),
-        gap=8, items="stretch", w=420,
-    )
-    columns = [item for item in (left, middle, right) if item is not None]
+        log_view(state.log, height=280, key=cfg.prefix + "-log"),
+        gap=8, items="stretch", w=C.CARD_WIDTH,
+    ))
     header = xt.column(
         xt.text(cfg.title, fontsize=24, fontweight="semi_bold"),
         xt.text(cfg.subtitle, fontsize=12, textwrap=True),
         gap=2, items="start",
     )
-    content = [
-        header,
-        xt.row(*columns, gap=12, items="stretch", grow=1, fill=True),
-    ]
+    blocks = [header, xt.row(*columns, gap=12, items="start", wrap="wrap", fill=True)]
+    content = xt.column(*blocks, gap=10, items="stretch", p=20)
+    scrolled = xt.scroll(content, grow=1, fill=True, items="stretch",
+                         vbar="auto", hbar="auto")
     if state.pending:
         preset = None
         try:
@@ -519,13 +522,16 @@ def view(cfg, state, auth=False):
         except Exception:          # noqa: BLE001
             preset = None
         text = (preset or {}).get("confirm") or "确定执行预设「%s」？" % state.pending
-        content.append(xt.dialog(
-            "确认操作",
-            xt.text(text, fontsize=13, textwrap=True),
-            open=True, primary="执行", close="取消", default_button="close",
-            on_close=lambda r: (cfg.prefix, "confirm", r),
-        ))
-    return xt.column(*content, gap=10, items="stretch", grow=1, p=20)
-
+        return xt.column(
+            scrolled,
+            xt.dialog(
+                "确认操作",
+                xt.text(text, fontsize=13, textwrap=True),
+                open=True, primary="执行", close="取消", default_button="close",
+                on_close=lambda r: (cfg.prefix, "confirm", r),
+            ),
+            gap=8, items="stretch", grow=1,
+        )
+    return scrolled
 
 __all__ = ["UdpConfig", "UdpState", "MMPC", "LISS", "init_state", "handle", "view"]

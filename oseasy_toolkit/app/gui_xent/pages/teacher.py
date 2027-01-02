@@ -8,6 +8,7 @@ from oseasy_toolkit.features.proto9003 import teacher as T
 
 from .. import xent
 from ..xent import get as get_xt
+from . import common as C
 from .common import append_log, card, log_view
 
 _SERVER = None
@@ -117,7 +118,7 @@ def handle(state, msg, rt, auth=False):
 
 
 def _field_row(xt, label, key, value, width=0):
-    box = xt.textbox(text=str(value), w=width or None,
+    box = xt.textbox(text=str(value), w=width or None, grow=1,
                      on_change=lambda t, k=key: ("teacher", k, t))
     return xt.row(xt.text(label, fontsize=12, w=110), box,
                   gap=8, items="center", fill=True)
@@ -144,14 +145,11 @@ def view(state):
             xt.text(state.status, fontsize=12),
             gap=8, items="center", wrap="wrap",
         ),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
-    return xt.column(
-        xt.text("伪教师端", fontsize=24, fontweight="semi_bold"),
-        xt.text("9003 教师端（xenthon Fluent 版）。", fontsize=12),
-        xt.row(form, log_view(state.log, height=360, key="teacher-log"),
-               gap=12, items="stretch", grow=1, fill=True),
-        gap=10, items="stretch", grow=1, p=20,
+    return C.page(
+        "伪教师端", "9003 教师端（xenthon Fluent 版）。",
+        [C.wrap_row(form, C.log_card(state.log, height=200, key="teacher-log"))],
     )
 
 

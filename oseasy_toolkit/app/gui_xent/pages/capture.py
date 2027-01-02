@@ -11,6 +11,7 @@ from oseasy_toolkit.features.capture import live as CAP
 
 from .. import bridge, xent
 from ..xent import get as get_xt
+from . import common as C
 from .common import append_log, log_view
 
 MODE_LABELS = (("自动（推荐）", "auto"), ("raw（需管理员）", "raw"),
@@ -229,20 +230,23 @@ def view(state):
         row("模式", xt.combo(items=choices, sel=state.mode, w=180,
                            on_select=lambda i: ("capture", "mode", i))),
         row("端口过滤", xt.textbox("空=端口表默认，如 7777,8040-8045",
-                                 text=state.ports,
+                                 text=state.ports, grow=1,
                                  on_change=lambda t: ("capture", "ports", t))),
         row("IP 过滤", xt.textbox("空=全部 IP，如 10.13.0.0/24",
-                                text=state.hosts,
+                                text=state.hosts, grow=1,
                                 on_change=lambda t: ("capture", "hosts", t))),
         row("组播组", xt.textbox("listen 用，空=自动", text=state.groups,
+                               grow=1,
                                on_change=lambda t: ("capture", "groups", t))),
         xt.checkbox("不过滤端口（严格全抓，需 raw）", checked=state.all_ports,
                     on_change=lambda v: ("capture", "all_ports", v)),
         row("输出文件", xt.textbox("capture.pcap", text=state.out_path, grow=1,
                                  on_change=lambda t: ("capture", "out_path", t))),
         row("上传地址", xt.textbox("留空=只存本地", text=state.upload_url,
+                                 grow=1,
                                  on_change=lambda t: ("capture", "upload_url", t))),
         row("会话名", xt.textbox("空=自动命名", text=state.upload_name,
+                              grow=1,
                               on_change=lambda t: ("capture", "upload_name", t))),
         row("上传间隔", xt.textbox("秒", w=70, text=state.upload_interval,
                                 on_change=lambda t: ("capture", "upload_interval", t))),
@@ -256,7 +260,7 @@ def view(state):
             gap=8, items="center", wrap="wrap",
         ),
         xt.text(state.status, fontsize=12),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     stats = xt.card(
         xt.text("实时统计", fontsize=15, fontweight="semi_bold"),
@@ -266,7 +270,7 @@ def view(state):
             xt.text("过滤掉 %d 包" % state.filtered, fontsize=12),
             gap=12, items="center", wrap="wrap",
         ),
-        gap=4, items="stretch",
+        w=C.CARD_WIDTH, gap=4, items="stretch",
     )
     packet_lines = list(state.packets[-80:]) or ["（暂无数据包）"]
     packet_box = xt.card(
@@ -278,20 +282,13 @@ def view(state):
                       gap=1, items="stretch"),
             h=150, grow=1, fill=True, items="stretch", hbar="auto",
         ),
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
-    return xt.column(
-        xt.text("抓包", fontsize=24, fontweight="semi_bold"),
-        xt.text("Windows raw 抓包 / 跨平台 UDP 监听，实时统计并生成 pcap 或文本日志。",
-                fontsize=12),
-        xt.row(
-            xt.column(form, gap=10, items="stretch", w=520),
-            xt.column(stats, packet_box,
-                      log_view(state.log, height=180, key="capture-log"),
-                      gap=10, items="stretch", grow=1, fill=True),
-            gap=12, items="stretch", grow=1, fill=True,
-        ),
-        gap=10, items="stretch", grow=1, p=20,
+    return C.page(
+        "抓包",
+        "Windows raw 抓包 / 跨平台 UDP 监听，实时统计并生成 pcap 或文本日志。",
+        [C.wrap_row(form, stats),
+         C.wrap_row(packet_box, C.log_card(state.log, height=180, key="capture-log"))],
     )
 
 

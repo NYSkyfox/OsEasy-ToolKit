@@ -186,19 +186,19 @@ def view(state):
     labels = ["%d. %s" % (i + 1, m["label"]) for i, m in enumerate(netdrive.METHODS)]
     form = xt.card(
         xt.text("挂载设置", fontsize=15, fontweight="semi_bold"),
-        row("方案", xt.combo(items=labels, sel=state.method, w=280,
+        row("方案", xt.combo(items=labels, sel=state.method, w=280, grow=1,
                             on_select=lambda i: ("mount", "method", i))),
-        row("目标机", xt.textbox("目标 IP / 主机名", text=state.target,
+        row("目标机", xt.textbox("目标 IP / 主机名", text=state.target, grow=1,
                                on_change=lambda t: ("mount", "target", t))),
         row("目标盘", xt.textbox("C:", w=70, text=state.target_drive,
                                on_change=lambda t: ("mount", "target_drive", t))),
         row("本机盘符", xt.textbox("Z:", w=70, text=state.drive,
                                  on_change=lambda t: ("mount", "drive", t))),
-        row("账号", xt.textbox("用户名", text=state.user,
+        row("账号", xt.textbox("用户名", text=state.user, grow=1,
                               on_change=lambda t: ("mount", "user", t))),
-        row("口令", xt.password("口令", text=state.password,
+        row("口令", xt.password("口令", text=state.password, grow=1,
                               on_change=lambda t: ("mount", "password", t))),
-        row("共享目录", xt.textbox("如 C:\\ 或子目录", text=state.share_path,
+        row("共享目录", xt.textbox("如 C:\\ 或子目录", text=state.share_path, grow=1,
                                 on_change=lambda t: ("mount", "share_path", t))),
         xt.row(
             xt.checkbox("只读（WebDAV 拒绝写入）", checked=state.read_only,
@@ -222,24 +222,18 @@ def view(state):
             gap=8, items="center", wrap="wrap",
         ),
         xt.text(state.status, fontsize=12),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     desc = xt.card(
         xt.text(one["label"], fontsize=15, fontweight="semi_bold"),
         xt.text(one["desc"], fontsize=12, textwrap=True),
         xt.text("需要：" + "、".join(one["needs"]), fontsize=12),
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
-    return xt.column(
-        xt.text("挂载", fontsize=24, fontweight="semi_bold"),
-        xt.text("把目标机目录挂成本机网络驱动器（xenthon Fluent 版）。", fontsize=12),
-        xt.row(
-            form,
-            xt.column(desc, log_view(state.log, height=320, key="mount-log"),
-                      gap=10, items="stretch", grow=1, fill=True),
-            gap=12, items="stretch", grow=1, fill=True,
-        ),
-        gap=10, items="stretch", grow=1, p=20,
+    return C.page(
+        "挂载", "把目标机目录挂成本机网络驱动器（xenthon Fluent 版）。",
+        [C.wrap_row(form, desc),
+         C.log_card(state.log, height=200, key="mount-log")],
     )
 
 

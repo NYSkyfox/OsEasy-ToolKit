@@ -11,6 +11,7 @@ from oseasy_toolkit.features.discovery import arp as ARP
 
 from .. import xent
 from ..xent import get as get_xt
+from . import common as C
 from .common import append_log, log_view
 
 _DIRS = ()
@@ -339,9 +340,9 @@ def view(state):
     one = _scenario(state)
     iface_card = xt.card(
         xt.text("网卡与场景", fontsize=15, fontweight="semi_bold"),
-        row("网卡", xt.combo(items=iface_labels, sel=state.iface_index, w=380,
+        row("网卡", xt.combo(items=iface_labels, sel=state.iface_index, w=380, grow=1,
                            on_select=lambda i: ("arp", "iface", i))),
-        row("场景", xt.combo(items=scenario_labels, sel=state.scenario, w=380,
+        row("场景", xt.combo(items=scenario_labels, sel=state.scenario, w=380, grow=1,
                            on_select=lambda i: ("arp", "scenario", i))),
         xt.text(one.one_line + " · 危险度：" + PLAN.DANGER_TEXT.get(one.danger, "?"),
                 fontsize=12, textwrap=True),
@@ -353,23 +354,23 @@ def view(state):
                       on_invoke=("arp", "scan")),
             gap=8, items="center", wrap="wrap",
         ),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     target_card = xt.card(
         xt.text("目标与真实 MAC", fontsize=15, fontweight="semi_bold"),
-        row("网关 IP", xt.textbox("如 192.168.1.1", text=state.gateway_ip,
+        row("网关 IP", xt.textbox("如 192.168.1.1", text=state.gateway_ip, grow=1,
                                 on_change=lambda t: ("arp", "gateway_ip", t))),
-        row("网关 MAC", xt.textbox("留空自动解析", text=state.gateway_mac,
+        row("网关 MAC", xt.textbox("留空自动解析", text=state.gateway_mac, grow=1,
                                  on_change=lambda t: ("arp", "gateway_mac", t))),
-        row("教师机 IP", xt.textbox("场景需要时填写", text=state.teacher_ip,
+        row("教师机 IP", xt.textbox("场景需要时填写", text=state.teacher_ip, grow=1,
                                   on_change=lambda t: ("arp", "teacher_ip", t))),
-        row("教师机 MAC", xt.textbox("留空自动解析", text=state.teacher_mac,
+        row("教师机 MAC", xt.textbox("留空自动解析", text=state.teacher_mac, grow=1,
                                    on_change=lambda t: ("arp", "teacher_mac", t))),
-        row("自定 IP", xt.textbox("冒充任意 IP 时填写", text=state.custom_ip,
+        row("自定 IP", xt.textbox("冒充任意 IP 时填写", text=state.custom_ip, grow=1,
                                 on_change=lambda t: ("arp", "custom_ip", t))),
-        row("自定 MAC", xt.textbox("留空自动解析", text=state.custom_mac,
+        row("自定 MAC", xt.textbox("留空自动解析", text=state.custom_mac, grow=1,
                                  on_change=lambda t: ("arp", "custom_mac", t))),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     rows = list(state.scan_rows[:60])
     if rows:
@@ -385,7 +386,7 @@ def view(state):
         xt.text("受害机（已选 %d）" % len(state.selected), fontsize=15,
                 fontweight="semi_bold"),
         victim_body,
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
     action_card = xt.card(
         xt.row(
@@ -401,7 +402,7 @@ def view(state):
             xt.text(state.status, fontsize=12),
             gap=8, items="center", wrap="wrap",
         ),
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
     preview_lines = list(state.preview) or ["（尚未生成计划）"]
     preview_card = xt.card(
@@ -412,19 +413,14 @@ def view(state):
                       gap=2, items="stretch"),
             h=150, grow=1, fill=True, items="stretch", hbar="auto",
         ),
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
-    return xt.column(
-        xt.text("ARP 工具", fontsize=24, fontweight="semi_bold"),
-        xt.text("同网段 ARP 计划、投毒与恢复（xenthon Fluent 版）。", fontsize=12),
-        xt.row(
-            xt.column(iface_card, target_card, victim_card, gap=10, items="stretch", w=520),
-            xt.column(action_card, preview_card,
-                      log_view(state.log, height=200, key="arp-log"),
-                      gap=10, items="stretch", grow=1, fill=True),
-            gap=12, items="stretch", grow=1, fill=True,
-        ),
-        gap=10, items="stretch", grow=1, p=20,
+    return C.page(
+        "ARP 工具", "同网段 ARP 计划、投毒与恢复（xenthon Fluent 版）。",
+        [C.wrap_row(iface_card, target_card),
+         C.wrap_row(victim_card, action_card),
+         C.wrap_row(preview_card,
+                    C.log_card(state.log, height=200, key="arp-log"))],
     )
 
 

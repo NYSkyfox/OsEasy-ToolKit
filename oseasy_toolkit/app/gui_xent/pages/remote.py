@@ -10,6 +10,7 @@ from oseasy_toolkit.features.udp import mmpc9030 as M
 
 from .. import session, xent
 from ..xent import get as get_xt
+from . import common as C
 from .common import append_log, log_view
 
 _HUB = None
@@ -235,14 +236,14 @@ def view(state):
                       gap=8, items="center", fill=True)
     form = xt.card(
         xt.text("投放设置", fontsize=15, fontweight="semi_bold"),
-        row("目标机", xt.textbox("目标 IP / 主机名", text=state.host,
+        row("目标机", xt.textbox("目标 IP / 主机名", text=state.host, grow=1,
                                on_change=lambda t: ("remote", "host", t))),
-        row("Agent 模式", xt.combo(items=list(MODE_LABELS), sel=state.mode, w=150,
+        row("Agent 模式", xt.combo(items=list(MODE_LABELS), sel=state.mode, w=150, grow=1,
                                  on_select=lambda i: ("remote", "mode", i))),
         row("Python 解释器", xt.combo(items=list(INTERP_LABELS), sel=state.interp,
-                                    w=150,
+                                    w=150, grow=1,
                                     on_select=lambda i: ("remote", "interp", i))),
-        row("Python 路径", xt.textbox("留空=按解释器自动查找", text=state.py_exe,
+        row("Python 路径", xt.textbox("留空=按解释器自动查找", text=state.py_exe, grow=1,
                                     on_change=lambda t: ("remote", "py_exe", t))),
         xt.checkbox("Python 版失败时回退 PowerShell", checked=state.ps_fallback,
                     on_change=lambda v: ("remote", "ps_fallback", v)),
@@ -261,7 +262,7 @@ def view(state):
             xt.text(state.status, fontsize=12),
             gap=8, items="center", wrap="wrap",
         ),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     link = xt.card(
         xt.text("连接状态", fontsize=15, fontweight="semi_bold"),
@@ -275,7 +276,7 @@ def view(state):
             xt.text(state.agent_greeting or "", fontsize=11, textwrap=True, grow=1),
             gap=10, items="center", wrap="wrap",
         ),
-        gap=4, items="stretch",
+        w=C.CARD_WIDTH, gap=4, items="stretch",
     )
     cmd = xt.card(
         xt.text("远端命令", fontsize=15, fontweight="semi_bold"),
@@ -288,7 +289,7 @@ def view(state):
             xt.text("当前 Agent：%s" % (state.agent_host or "无"), fontsize=12),
             gap=10, items="center",
         ),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     out_lines = list(state.output[-80:]) or ["（暂无输出）"]
     output = xt.card(
@@ -300,19 +301,12 @@ def view(state):
                       gap=1, items="stretch"),
             h=150, grow=1, fill=True, items="stretch", hbar="auto",
         ),
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
-    return xt.column(
-        xt.text("远程控制", fontsize=24, fontweight="semi_bold"),
-        xt.text("共享投放通道、Agent 回连与远端命令（xenthon Fluent 版）。", fontsize=12),
-        xt.row(
-            xt.column(form, link, gap=10, items="stretch", w=480),
-            xt.column(cmd, output,
-                      log_view(state.log, height=170, key="remote-log"),
-                      gap=10, items="stretch", grow=1, fill=True),
-            gap=12, items="stretch", grow=1, fill=True,
-        ),
-        gap=10, items="stretch", grow=1, p=20,
+    return C.page(
+        "远程控制", "共享投放通道、Agent 回连与远端命令（xenthon Fluent 版）。",
+        [C.wrap_row(form, link), C.wrap_row(cmd, output),
+         C.log_card(state.log, height=180, key="remote-log")],
     )
 
 

@@ -259,12 +259,15 @@ def handle(state, msg, rt, auth=False):
 
 
 def _param_row(xt, state, key, label, hint):
-    return xt.row(
-        xt.text(label, fontsize=12, w=130),
-        xt.textbox(text=str(getattr(state, key)), w=90,
-                   on_change=lambda text, key=key: ("advanced", key, text)),
+    return xt.column(
+        xt.row(
+            xt.text(label, fontsize=12, w=120),
+            xt.textbox(text=str(getattr(state, key)), w=90, grow=1,
+                       on_change=lambda text, key=key: ("advanced", key, text)),
+            gap=8, items="center", fill=True,
+        ),
         xt.text(hint, fontsize=11, textwrap=True),
-        gap=8, items="center", fill=True,
+        gap=2, items="stretch",
     )
 
 
@@ -287,14 +290,14 @@ def view(state):
         ),
         xt.row(
             xt.text("发送自", fontsize=12, w=90),
-            xt.textbox("留空 = 本机地址", text=state.src_ip, w=180,
+            xt.textbox("留空 = 本机地址", text=state.src_ip, grow=1,
                        on_change=lambda text: ("advanced", "src_ip", text)),
             xt.button("挑空闲 IP", on_invoke=("advanced", "pick_source")),
-            gap=8, items="center", wrap="wrap",
+            gap=8, items="center", wrap="wrap", fill=True,
         ),
         xt.checkbox("临时 IP：开始前加、结束后删（需管理员）", checked=state.auto_ip,
                     on_change=lambda v: ("advanced", "auto_ip", v)),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     params = [xt.text("参数", fontsize=15, fontweight="semi_bold")]
     params += [_param_row(xt, state, key, label, hint)
@@ -302,7 +305,7 @@ def view(state):
     params.append(xt.checkbox("发送第二包（188 字节十六进制伪 JPEG 文本）",
                               checked=state.second,
                               on_change=lambda v: ("advanced", "second", v)))
-    params_card = xt.card(*params, gap=8, items="stretch")
+    params_card = xt.card(*params, w=C.CARD_WIDTH, gap=8, items="stretch")
     actions = xt.card(
         xt.text("操作", fontsize=15, fontweight="semi_bold"),
         xt.row(
@@ -314,40 +317,27 @@ def view(state):
             xt.progressring(w=18, h=18) if state.running else None,
             gap=8, items="center", wrap="wrap",
         ),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     status_card = xt.card(
         xt.text("状态", fontsize=15, fontweight="semi_bold"),
-        xt.text(state.round_text, fontsize=12),
+        xt.text(state.round_text, fontsize=12, textwrap=True),
         xt.text(state.recv_text, fontsize=12, textwrap=True),
         xt.text(state.verdict_text, fontsize=12, textwrap=True),
         xt.text(state.total_text, fontsize=12, textwrap=True),
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
-    content = xt.column(
-        xt.text("高级", fontsize=24, fontweight="semi_bold"),
-        xt.text("9003 崩溃载荷与退出教师端。", fontsize=12),
-        xt.row(xt.column(target, params_card, actions, gap=10, items="stretch", grow=1),
-               xt.column(status_card, log_view(state.log, height=240, key="adv-log"),
-                         gap=10, items="stretch", w=460),
-               gap=12, items="stretch", fill=True),
-        gap=12, items="stretch", grow=1, p=20,
-    )
+    blocks = [C.wrap_row(target, status_card),
+              C.wrap_row(params_card, actions),
+              C.log_card(state.log, height=200, key="adv-log")]
     if state.pending:
-        content = xt.column(
-            content,
-            xt.dialog(
-                "确认操作",
-                xt.text(_confirm_text(state, state.pending), fontsize=13,
-                        textwrap=True),
-                open=True, primary="确定", close="取消", default_button="close",
-                on_close=lambda r: ("advanced", "confirm", r),
-            ),
-            grow=1, items="stretch",
-        )
-    return xt.scroll(content, grow=1, fill=True, items="stretch",
-                     vbar="auto", hbar="auto")
-
+        blocks.append(xt.dialog(
+            "确认操作",
+            xt.text(_confirm_text(state, state.pending), fontsize=13, textwrap=True),
+            open=True, primary="确定", close="取消", default_button="close",
+            on_close=lambda r: ("advanced", "confirm", r),
+        ))
+    return C.page("高级", "9003 崩溃载荷与退出教师端。", blocks)
 
 def shutdown():
     global _ENGINE

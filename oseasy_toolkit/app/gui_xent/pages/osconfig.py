@@ -264,16 +264,16 @@ def _field_row(xt, state, item):
         values = [str(value) for value, _text in choices]
         current = str(state.values.get(item.key, item.default))
         sel = values.index(current) if current in values else 0
-        control = xt.combo(items=labels, sel=sel, w=220, tip=tip,
+        control = xt.combo(items=labels, sel=sel, w=220, grow=1, tip=tip,
                            on_select=lambda i, key=item.key:
                            ("osconfig", "choice", key, i))
     else:
-        control = xt.textbox(text=str(state.values.get(item.key, "")), w=220,
+        control = xt.textbox(text=str(state.values.get(item.key, "")), w=220, grow=1,
                              tip=tip,
                              on_change=lambda text, key=item.key:
                              ("osconfig", "field", key, text))
     return xt.row(
-        xt.text(item.label, fontsize=12, w=170),
+        xt.text(item.label, fontsize=12, w=140),
         control,
         gap=8, items="center", fill=True,
     )
@@ -293,7 +293,7 @@ def _service_card(xt, state):
         xt.text("当前状态：%s" % (info.get("text") or "未查询"), fontsize=12,
                 textwrap=True),
         xt.row(*buttons, gap=6, items="center", wrap="wrap"),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
 
 
@@ -301,13 +301,13 @@ def _password_card(xt, state):
     return xt.card(
         xt.text("学生端密码", fontsize=15, fontweight="semi_bold"),
         xt.row(
-            xt.text("当前密码", fontsize=12, w=100),
-            xt.textbox(text=state.password or "", readonly=True, w=260),
+            xt.text("当前密码", fontsize=12, w=90),
+            xt.textbox(text=state.password or "", readonly=True, grow=1),
             gap=8, items="center",
         ),
         xt.row(
-            xt.text("新密码", fontsize=12, w=100),
-            xt.password("输入新密码", text=state.new_password, w=260,
+            xt.text("新密码", fontsize=12, w=90),
+            xt.password("输入新密码", text=state.new_password, grow=1,
                         on_change=lambda text: ("osconfig", "new_password", text)),
             xt.button("确认修改", style="accent",
                       on_invoke=("osconfig", "password_apply")),
@@ -316,22 +316,28 @@ def _password_card(xt, state):
         xt.text("写入后自动重算 /MD5/ 并保留 core.conf.bak；"
                 "密码在学生端退出、卸载、修改受保护设置时要求输入。",
                 fontsize=11, textwrap=True),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
 
 
 def view(state, auth=False):
     xt = get_xt()
-    top = xt.row(
-        xt.text("安装目录", fontsize=12),
-        xt.textbox(text=state.dir, grow=1,
-                   on_change=lambda text: ("osconfig", "dir", text)),
-        xt.button("读取", on_invoke=("osconfig", "reload")),
-        xt.button("保存（重算 /MD5/）", style="accent",
-                  on_invoke=("osconfig", "save")),
-        xt.checkbox("写 TeaSide.ini", checked=state.tea_side,
-                    on_change=lambda v: ("osconfig", "toggle_teaside", v)),
-        gap=8, items="center", wrap="wrap", fill=True,
+    top = xt.card(
+        xt.row(
+            xt.text("安装目录", fontsize=12, w=80),
+            xt.textbox(text=state.dir, grow=1,
+                       on_change=lambda text: ("osconfig", "dir", text)),
+            gap=8, items="center", fill=True,
+        ),
+        xt.row(
+            xt.button("读取", on_invoke=("osconfig", "reload")),
+            xt.button("保存（重算 /MD5/）", style="accent",
+                      on_invoke=("osconfig", "save")),
+            xt.checkbox("写 TeaSide.ini", checked=state.tea_side,
+                        on_change=lambda v: ("osconfig", "toggle_teaside", v)),
+            gap=8, items="center", wrap="wrap",
+        ),
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     cards = []
     for name, fields in _groups():
@@ -343,7 +349,7 @@ def view(state, auth=False):
         cards.append(xt.card(
             xt.text(name, fontsize=15, fontweight="semi_bold"),
             xt.column(*rows, gap=6, items="stretch"),
-            gap=8, items="stretch",
+            w=C.CARD_WIDTH, gap=8, items="stretch",
         ))
     if state.summary:
         cards.append(xt.text(state.summary, fontsize=11, textwrap=True))
@@ -351,11 +357,9 @@ def view(state, auth=False):
     cards.append(_password_card(xt, state))
     content = xt.column(
         top,
-        xt.scroll(xt.column(*cards, gap=10, items="stretch", p=4),
-                  grow=1, fill=True, items="stretch",
-                  vbar="auto", hbar="auto"),
-        log_view(state.log, height=140, key="osconfig-log"),
-        gap=8, items="stretch", grow=1, p=12,
+        C.wrap_row(*cards),
+        C.log_card(state.log, height=150, key="osconfig-log"),
+        gap=10, items="stretch",
     )
     if state.pending:
         content = xt.column(

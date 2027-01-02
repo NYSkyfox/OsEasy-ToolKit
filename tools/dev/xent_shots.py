@@ -231,7 +231,7 @@ def _driver(xt, out_dir, pages):
     print("window: %r hwnd=%s" % (record["title"], hwnd), flush=True)
     user32.ShowWindow(hwnd, 3)          # SW_MAXIMIZE
     user32.SetForegroundWindow(hwnd)
-    time.sleep(2.0)
+    time.sleep(8.0)          # 等首页状态采集完成
     results = []
     for page, slug in pages:
         print("page %02d %s ..." % (page, slug), flush=True)

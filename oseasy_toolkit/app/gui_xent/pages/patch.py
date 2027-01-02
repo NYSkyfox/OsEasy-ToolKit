@@ -10,6 +10,7 @@ from oseasy_toolkit.features.patch import engine, memory, tables, verify
 
 from .. import bridge, xent
 from ..xent import get as get_xt
+from . import common as C
 from .common import append_log, log_view
 
 _REPORT = {}
@@ -256,24 +257,21 @@ def view(state):
                       gap=8, items="center", fill=True)
     top = xt.card(
         xt.text("安装目录", fontsize=15, fontweight="semi_bold"),
+        xt.textbox("Os-Easy 安装目录（含 Student.exe / Teacher.exe）",
+                   text=state.dirpath, grow=1,
+                   on_change=lambda t: ("patch", "dir", t)),
         xt.row(
-            xt.textbox("Os-Easy 安装目录（含 Student.exe / Teacher.exe）",
-                       text=state.dirpath, grow=1,
-                       on_change=lambda t: ("patch", "dir", t)),
             xt.button("体检", style="accent", enabled=not state.busy,
                       on_invoke=("patch", "refresh")),
             xt.button("打开", on_invoke=("patch", "open_dir")),
-            gap=8, items="center", fill=True,
-        ),
-        xt.row(
             xt.text(state.status, fontsize=12),
             xt.progressring(w=18, h=18) if state.busy else None,
-            xt.text(" ".join("%s %d" % (label, n) for label, n in zip(
-                ("总", "可应用", "已修改", "缺失", "异常"), state.summary)).strip(),
-                fontsize=12) if state.summary else None,
             gap=12, items="center", wrap="wrap",
         ),
-        gap=8, items="stretch",
+        xt.text(" ".join("%s %d" % (label, n) for label, n in zip(
+            ("总", "可应用", "已修改", "缺失", "异常"), state.summary)).strip(),
+            fontsize=12, textwrap=True) if state.summary else None,
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     sol_rows = list(rep.get("solutions") or [])
     if sol_rows:
@@ -298,7 +296,7 @@ def view(state):
                       on_invoke=("patch", "restore_solutions")),
             gap=8, items="center",
         ),
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
     extra_rows = list(rep.get("extra") or [])
     if extra_rows:
@@ -322,7 +320,7 @@ def view(state):
                       on_invoke=("patch", "restore_extra")),
             gap=8, items="center",
         ),
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
     mem_rows = list(rep.get("mem") or [])
     if mem_rows:
@@ -340,7 +338,7 @@ def view(state):
     mem_card = xt.card(
         xt.text("内存补丁（勾选即启用 / 取消即还原）", fontsize=15, fontweight="semi_bold"),
         mem_body,
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
     mmpc = rep.get("mmpc") or {}
     mmpc_card = xt.card(
@@ -355,20 +353,13 @@ def view(state):
                       on_invoke=("patch", "mmpc_restore")),
             gap=8, items="center", wrap="wrap",
         ),
-        gap=6, items="stretch",
+        w=C.CARD_WIDTH, gap=6, items="stretch",
     )
-    return xt.column(
-        xt.text("补丁", fontsize=24, fontweight="semi_bold"),
-        xt.text("Os-Easy 文件补丁、额外目标与运行时内存补丁（xenthon Fluent 版）。", fontsize=12),
-        top,
-        xt.row(
-            xt.column(sol_card, extra_card, gap=10, items="stretch", w=660),
-            xt.column(mem_card, mmpc_card,
-                      log_view(state.log, height=170, key="patch-log"),
-                      gap=10, items="stretch", grow=1, fill=True),
-            gap=12, items="stretch", grow=1, fill=True,
-        ),
-        gap=10, items="stretch", grow=1, p=20,
+    return C.page(
+        "补丁",
+        "Os-Easy 文件补丁、额外目标与运行时内存补丁（xenthon Fluent 版）。",
+        [top, C.wrap_row(sol_card, extra_card), C.wrap_row(mem_card, mmpc_card),
+         C.log_card(state.log, height=180, key="patch-log")],
     )
 
 

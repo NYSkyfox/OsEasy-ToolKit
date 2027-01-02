@@ -14,6 +14,7 @@ from oseasy_toolkit.platform.win import voi_ctl
 
 from .. import bridge, xent
 from ..xent import get as get_xt
+from . import common as C
 from .common import append_log, log_view
 
 _SNAP = {}
@@ -314,14 +315,14 @@ def _overview(xt):
             "运行中" if running else ("已安装未运行" if exists else "未安装"),
             ("（%s）" % msg) if msg else ""))
     log_lines = ["%s  (%d B)" % (name, size) for name, _path, size in logs[:12]]
-    return xt.column(
+    return [
         xt.card(
             xt.text("VOI 概览", fontsize=15, fontweight="semi_bold"),
             xt.text(summary, fontsize=13, textwrap=True),
             xt.text("权限：%s" % (snap.get("privilege") or "未知"), fontsize=12),
             xt.text("设备：%s %s" % ("OK" if device.get("ok") else "不可用",
                                     device.get("msg") or ""), fontsize=12, textwrap=True),
-            gap=6, items="stretch",
+            w=C.CARD_WIDTH, gap=6, items="stretch",
         ),
         xt.card(
             xt.text("策略与组件", fontsize=15, fontweight="semi_bold"),
@@ -332,10 +333,9 @@ def _overview(xt):
                     fontsize=12, textwrap=True),
             xt.text("服务：" + ("；".join(service_lines) or "无"), fontsize=12, textwrap=True),
             xt.text("日志：" + ("；".join(log_lines) or "无"), fontsize=11, textwrap=True),
-            gap=6, items="stretch",
+            w=C.CARD_WIDTH, gap=6, items="stretch",
         ),
-        gap=10, items="stretch",
-    )
+    ]
 
 
 def _mode_tab(xt, state):
@@ -360,18 +360,19 @@ def _mode_tab(xt, state):
         ))
     bak_body = xt.column(*bak_rows, gap=2, items="stretch") if bak_rows \
         else xt.text("（暂无备份）", fontsize=12)
-    return xt.column(
+    return [
         xt.card(
             xt.text("还原方式", fontsize=15, fontweight="semi_bold"),
             xt.row(
-                xt.combo(items=mode_labels, sel=mode_index, w=240,
+                xt.combo(items=mode_labels, sel=mode_index, w=240, grow=1,
                          on_select=lambda i: ("voi", "mode", MODE_VALUES[i])),
                 xt.text("日期", fontsize=12, w=40),
                 xt.textbox("0-31", text=state.date, w=70,
                            on_change=lambda t: ("voi", "date", t)),
-                xt.text("完全开放/每次 用 0；每周 1-7 / 每月 1-31", fontsize=11),
-                gap=8, items="center", wrap="wrap",
+                gap=8, items="center", fill=True,
             ),
+            xt.text("完全开放/每次 用 0；每周 1-7 / 每月 1-31", fontsize=11,
+                    textwrap=True),
             disk_body,
             xt.row(
                 xt.button("预览改动", style="accent", enabled=not state.busy,
@@ -383,7 +384,7 @@ def _mode_tab(xt, state):
                 xt.button("打开备份目录", on_invoke=("voi", "open_backups")),
                 gap=8, items="center", wrap="wrap",
             ),
-            gap=6, items="stretch",
+            w=C.CARD_WIDTH, gap=6, items="stretch",
         ),
         xt.card(
             xt.text("预览结果", fontsize=15, fontweight="semi_bold"),
@@ -392,15 +393,14 @@ def _mode_tab(xt, state):
                              for line in plan_lines], gap=2, items="stretch"),
                 h=120, grow=1, fill=True, items="stretch", hbar="auto",
             ),
-            gap=6, items="stretch",
+            w=C.CARD_WIDTH, gap=6, items="stretch",
         ),
         xt.card(
             xt.text("备份与回滚", fontsize=15, fontweight="semi_bold"),
             xt.scroll(bak_body, h=120, grow=1, fill=True, items="stretch", vbar="auto"),
-            gap=6, items="stretch",
+            w=C.CARD_WIDTH, gap=6, items="stretch",
         ),
-        gap=10, items="stretch",
-    )
+    ]
 
 
 def view(state):
@@ -412,12 +412,12 @@ def view(state):
     if state.busy:
         tabs.append(xt.progressring(w=18, h=18))
     if state.subtab == 0:
-        body = _overview(xt)
+        cards = _overview(xt)
     elif state.subtab == 1:
-        body = _mode_tab(xt, state)
+        cards = _mode_tab(xt, state)
     elif state.subtab == 2:
         patch_info = snap.get("patch") or {}
-        body = xt.card(
+        cards = [xt.card(
             xt.text("ImageManageHelper.dll 策略补丁", fontsize=15, fontweight="semi_bold"),
             xt.text("路径：%s" % (patch_info.get("path") or "（未定位）"), fontsize=12,
                     selectable=True, textwrap=True),
@@ -430,10 +430,10 @@ def view(state):
                 xt.button("还原补丁", enabled=not state.busy,
                           on_invoke=("voi", "patch_revert")),
                 xt.progressring(w=18, h=18) if state.busy else None,
-                gap=8, items="center",
+                gap=8, items="center", wrap="wrap",
             ),
-            gap=8, items="stretch",
-        )
+            w=C.CARD_WIDTH, gap=8, items="stretch",
+        )]
     else:
         logs = snap.get("logs") or []
         log_buttons = []
@@ -444,7 +444,7 @@ def view(state):
         services = snap.get("services") or []
         svc_text = "；".join(str(row[0]) + ("：运行中" if row[2] else "：未运行")
                              for row in services) or "无"
-        body = xt.card(
+        cards = [xt.card(
             xt.text("组件与日志", fontsize=15, fontweight="semi_bold"),
             xt.text("服务：" + svc_text, fontsize=12, textwrap=True),
             xt.row(*log_buttons, gap=6, items="center", wrap="wrap") if log_buttons
@@ -456,27 +456,25 @@ def view(state):
                              for line in tail_lines], gap=1, items="stretch"),
                 h=170, grow=1, fill=True, items="stretch", hbar="auto",
             ),
-            gap=6, items="stretch",
-        )
-    return xt.column(
-        xt.text("VOI 还原", fontsize=24, fontweight="semi_bold"),
-        xt.text("VOI 客户端还原方式、策略补丁与日志（xenthon Fluent 版）。", fontsize=12),
-        xt.card(
-            xt.row(
-                xt.text("客户端目录", fontsize=12, w=84),
-                xt.textbox("VOI 客户端目录", text=state.base, grow=1,
-                           on_change=lambda t: ("voi", "base", t)),
-                xt.button("刷新", style="accent", enabled=not state.busy,
-                          on_invoke=("voi", "refresh")),
-                gap=8, items="center", fill=True,
-            ),
-            xt.row(*tabs, gap=6, items="center", wrap="wrap"),
-            xt.text(state.status, fontsize=12, textwrap=True),
-            gap=8, items="stretch",
+            w=C.CARD_WIDTH, gap=6, items="stretch",
+        )]
+    tab_card = xt.card(
+        xt.row(
+            xt.text("客户端目录", fontsize=12, w=84),
+            xt.textbox("VOI 客户端目录", text=state.base, grow=1,
+                       on_change=lambda t: ("voi", "base", t)),
+            xt.button("刷新", style="accent", enabled=not state.busy,
+                      on_invoke=("voi", "refresh")),
+            gap=8, items="center", fill=True,
         ),
-        xt.scroll(body, h=360, grow=1, fill=True, items="stretch", vbar="auto"),
-        log_view(state.log, height=140, key="voi-log"),
-        gap=10, items="stretch", grow=1, p=20,
+        xt.row(*tabs, gap=6, items="center", wrap="wrap"),
+        xt.text(state.status, fontsize=12, textwrap=True),
+        w=C.CARD_WIDTH, gap=8, items="stretch",
+    )
+    return C.page(
+        "VOI 还原", "VOI 客户端还原方式、策略补丁与日志（xenthon Fluent 版）。",
+        [tab_card, C.wrap_row(*cards),
+         C.log_card(state.log, height=160, key="voi-log")],
     )
 
 

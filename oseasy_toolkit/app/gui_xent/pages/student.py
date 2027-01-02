@@ -9,6 +9,7 @@ from oseasy_toolkit.features.proto9003 import student as S
 
 from .. import xent
 from ..xent import get as get_xt
+from . import common as C
 from .common import append_log, card, log_view, kv_row
 
 _CLIENT = None
@@ -133,17 +134,17 @@ def handle(state, msg, rt, auth=False):
 def view(state):
     xt = get_xt()
     def row(label, widget):
-        return xt.row(xt.text(label, fontsize=12, w=100), widget,
+        return xt.row(xt.text(label, fontsize=12, w=90), widget,
                       gap=8, items="center", fill=True)
     form = xt.card(
         xt.text("连接设置", fontsize=15, fontweight="semi_bold"),
-        row("教师机地址", xt.textbox("127.0.0.1:9003", text=state.server,
+        row("教师机地址", xt.textbox("127.0.0.1:9003", text=state.server, grow=1,
                                    on_change=lambda t: ("student", "server", t))),
         row("座位号", xt.textbox("10", w=80, text=state.seat,
                                on_change=lambda t: ("student", "seat", t))),
-        row("用户名", xt.textbox("留空使用本机用户", text=state.user,
+        row("用户名", xt.textbox("留空使用本机用户", text=state.user, grow=1,
                                on_change=lambda t: ("student", "user", t))),
-        row("主机名", xt.textbox("留空使用本机主机名", text=state.pc,
+        row("主机名", xt.textbox("留空使用本机主机名", text=state.pc, grow=1,
                                on_change=lambda t: ("student", "pc", t))),
         xt.checkbox("允许教师端执行远程命令", checked=state.allow_exec,
                     on_change=lambda v: ("student", "allow_exec", v)),
@@ -156,24 +157,20 @@ def view(state):
             xt.text(state.status, fontsize=12),
             gap=8, items="center", wrap="wrap",
         ),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
     chat = xt.card(
         xt.text("向教师发送消息", fontsize=15, fontweight="semi_bold"),
-        xt.textbox("输入消息内容", text=state.message,
+        xt.textbox("输入消息内容", text=state.message, grow=1,
                    on_change=lambda t: ("student", "message", t)),
         xt.button("发送", style="accent", enabled=state.connected,
                   on_invoke=("student", "send")),
-        gap=8, items="stretch",
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
-    return xt.column(
-        xt.text("伪学生端", fontsize=24, fontweight="semi_bold"),
-        xt.text("9003 学生端（xenthon Fluent 版）。", fontsize=12),
-        xt.row(xt.column(form, chat, gap=10, items="stretch", grow=1),
-               xt.column(log_view(state.log, height=320, key="student-log"),
-                         gap=8, items="stretch", w=460),
-               gap=12, items="stretch", grow=1, fill=True),
-        gap=10, items="stretch", grow=1, p=20,
+    return C.page(
+        "伪学生端", "9003 学生端（xenthon Fluent 版）。",
+        [C.wrap_row(form, chat),
+         C.log_card(state.log, height=200, key="student-log")],
     )
 
 

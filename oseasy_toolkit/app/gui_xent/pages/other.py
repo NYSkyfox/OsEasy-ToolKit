@@ -10,6 +10,7 @@ from oseasy_toolkit.platform.win import netcfg
 
 from .. import bridge, xent
 from ..xent import get as get_xt
+from . import common as C
 from .common import append_log, log_view
 
 TABS = ("屏幕广播", "本机 IP")
@@ -335,28 +336,34 @@ def _cast_tab(xt, state):
         xt.text("广播接收", fontsize=15, fontweight="semi_bold"),
         xt.row(
             xt.text("教师机 IP", fontsize=12, w=80),
-            xt.textbox("如 192.168.1.1", text=state.teacher_ip,
+            xt.textbox("如 192.168.1.1", text=state.teacher_ip, grow=1,
                        on_change=lambda t: ("other", "teacher_ip", t)),
-            xt.text("组播组（可空）", fontsize=12, w=110),
-            xt.textbox("229.1.x.x", text=state.group,
+            gap=8, items="center", fill=True,
+        ),
+        xt.row(
+            xt.text("组播组", fontsize=12, w=80),
+            xt.textbox("可空，如 229.1.x.x", text=state.group, grow=1,
                        on_change=lambda t: ("other", "group", t)),
-            gap=8, items="center", wrap="wrap", fill=True,
+            gap=8, items="center", fill=True,
         ),
         xt.row(
             xt.text("UDP 端口", fontsize=12, w=80),
-            xt.textbox("7778", w=80, text=state.udp_port,
+            xt.textbox("7778", w=90, text=state.udp_port,
                        on_change=lambda t: ("other", "udp_port", t)),
             xt.text("HTTP 端口", fontsize=12, w=76),
-            xt.textbox("17778", w=80, text=state.http_port,
+            xt.textbox("17778", w=110, text=state.http_port,
                        on_change=lambda t: ("other", "http_port", t)),
-            xt.text("本机地址", fontsize=12, w=70),
-            xt.textbox("0.0.0.0", w=120, text=state.local_ip,
+            gap=8, items="center", fill=True,
+        ),
+        xt.row(
+            xt.text("本机地址", fontsize=12, w=80),
+            xt.textbox("0.0.0.0", text=state.local_ip, grow=1,
                        on_change=lambda t: ("other", "local_ip", t)),
-            gap=8, items="center", wrap="wrap", fill=True,
+            gap=8, items="center", fill=True,
         ),
         xt.row(
             xt.combo(items=["TS + HTTP（LiveCast）", "直连帧（DirectCast）"],
-                     sel=state.cast_kind, w=190,
+                     sel=state.cast_kind, w=190, grow=1,
                      on_select=lambda i: ("other", "cast_kind", i)),
             xt.checkbox("加入组播", checked=state.join_group,
                         on_change=lambda v: ("other", "join_group", v)),
@@ -369,13 +376,13 @@ def _cast_tab(xt, state):
                       on_invoke=("other", "cast_stop")),
             xt.button("复制 URL", enabled=bool(state.cast_url),
                       on_invoke=("other", "cast_copy")),
-            xt.text(state.cast_status, fontsize=12),
             gap=8, items="center", wrap="wrap",
         ),
+        xt.text(state.cast_status, fontsize=12, textwrap=True),
         xt.text(state.cast_url or "（LiveCast 启动后显示 http://127.0.0.1:.../live.ts）",
                 fontsize=12, selectable=True, textwrap=True),
-        xt.text(stat_text, fontsize=12),
-        gap=8, items="stretch",
+        xt.text(stat_text, fontsize=12, textwrap=True),
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
 
 
@@ -384,80 +391,84 @@ def _net_tab(xt, state):
                       for name, connected in state.adapters] or ["（Windows 上刷新网卡）"]
     plan_lines = list(state.plan_text) or ["（尚未生成配置预览）"]
     cmd_lines = list(state.cmd_text) or ["（选择网卡并生成可用配置后显示命令）"]
-    return xt.column(
-        xt.card(
-            xt.text("本机 IP 配置", fontsize=15, fontweight="semi_bold"),
-            xt.row(
-                xt.text("网卡", fontsize=12, w=64),
-                xt.combo(items=adapter_labels, sel=state.adapter_index, w=300,
-                         on_select=lambda i: ("other", "adapter", i)),
-                xt.button("刷新网卡", enabled=not state.busy,
-                          on_invoke=("other", "adapters_refresh")),
-                gap=8, items="center", wrap="wrap", fill=True,
-            ),
-            xt.row(
-                xt.text("座位号", fontsize=12, w=64),
-                xt.textbox("1", w=60, text=state.seat,
-                           on_change=lambda t: ("other", "seat", t)),
-                xt.text("网段前缀", fontsize=12, w=70),
-                xt.textbox("192.168.1", w=140, text=state.base,
-                           on_change=lambda t: ("other", "base", t)),
-                xt.button("按座位号生成 IP", on_invoke=("other", "from_seat")),
-                gap=8, items="center", wrap="wrap", fill=True,
-            ),
-            xt.row(
-                xt.text("IP 地址", fontsize=12, w=64),
-                xt.textbox("如 192.168.1.1", text=state.ip, w=150,
-                           on_change=lambda t: ("other", "ip", t)),
-                xt.text("掩码", fontsize=12, w=44),
-                xt.textbox("255.255.255.0", text=state.mask, w=120,
-                           on_change=lambda t: ("other", "mask", t)),
-                gap=8, items="center", wrap="wrap", fill=True,
-            ),
-            xt.row(
-                xt.text("默认网关", fontsize=12, w=64),
-                xt.textbox("如 192.168.1.254", text=state.gateway, w=150,
-                           on_change=lambda t: ("other", "gateway", t)),
-                xt.text("DNS", fontsize=12, w=44),
-                xt.textbox("逗号分隔", text=state.dns, w=200,
-                           on_change=lambda t: ("other", "dns", t)),
-                gap=8, items="center", wrap="wrap", fill=True,
-            ),
-            xt.row(
-                xt.checkbox("恢复自动获取（DHCP）", checked=state.use_dhcp,
-                            on_change=lambda v: ("other", "use_dhcp", v)),
-                xt.button("生成配置", style="accent", enabled=not state.busy,
-                          on_invoke=("other", "net_plan")),
-                xt.button("应用配置", style="accent",
-                          enabled=not state.busy and not state.use_dhcp,
-                          on_invoke=("other", "net_apply")),
-                xt.progressring(w=18, h=18) if state.busy else None,
-                xt.text(state.net_status, fontsize=12),
-                gap=8, items="center", wrap="wrap",
-            ),
-            gap=8, items="stretch",
+    config_card = xt.card(
+        xt.text("本机 IP 配置", fontsize=15, fontweight="semi_bold"),
+        xt.row(
+            xt.text("网卡", fontsize=12, w=64),
+            xt.combo(items=adapter_labels, sel=state.adapter_index, grow=1,
+                     on_select=lambda i: ("other", "adapter", i)),
+            xt.button("刷新", enabled=not state.busy,
+                      on_invoke=("other", "adapters_refresh")),
+            gap=8, items="center", fill=True,
         ),
-        xt.card(
-            xt.text("配置说明", fontsize=15, fontweight="semi_bold"),
-            xt.scroll(
-                xt.column(*[xt.text(line, fontsize=11, selectable=True, textwrap=True)
-                             for line in plan_lines], gap=2, items="stretch"),
-                h=120, grow=1, fill=True, items="stretch", hbar="auto",
-            ),
-            gap=6, items="stretch",
+        xt.row(
+            xt.text("座位号", fontsize=12, w=64),
+            xt.textbox("1", w=70, text=state.seat,
+                       on_change=lambda t: ("other", "seat", t)),
+            xt.text("网段前缀", fontsize=12, w=70),
+            xt.textbox("192.168.1", w=150, text=state.base,
+                       on_change=lambda t: ("other", "base", t)),
+            gap=8, items="center", fill=True,
         ),
-        xt.card(
-            xt.text("命令预览", fontsize=15, fontweight="semi_bold"),
-            xt.scroll(
-                xt.column(*[xt.text(line, fontsize=11, fontfamily="Consolas",
-                                   selectable=True, textwrap=True)
-                             for line in cmd_lines], gap=1, items="stretch"),
-                h=110, grow=1, fill=True, items="stretch", hbar="auto",
-            ),
-            gap=6, items="stretch",
+        xt.button("按座位号生成 IP", on_invoke=("other", "from_seat")),
+        xt.row(
+            xt.text("IP 地址", fontsize=12, w=64),
+            xt.textbox("如 192.168.1.1", text=state.ip, grow=1,
+                       on_change=lambda t: ("other", "ip", t)),
+            gap=8, items="center", fill=True,
         ),
-        gap=10, items="stretch",
+        xt.row(
+            xt.text("子网掩码", fontsize=12, w=64),
+            xt.textbox("255.255.255.0", text=state.mask, grow=1,
+                       on_change=lambda t: ("other", "mask", t)),
+            gap=8, items="center", fill=True,
+        ),
+        xt.row(
+            xt.text("默认网关", fontsize=12, w=64),
+            xt.textbox("如 192.168.1.254", text=state.gateway, grow=1,
+                       on_change=lambda t: ("other", "gateway", t)),
+            gap=8, items="center", fill=True,
+        ),
+        xt.row(
+            xt.text("DNS", fontsize=12, w=64),
+            xt.textbox("逗号分隔", text=state.dns, grow=1,
+                       on_change=lambda t: ("other", "dns", t)),
+            gap=8, items="center", fill=True,
+        ),
+        xt.row(
+            xt.checkbox("恢复自动获取（DHCP）", checked=state.use_dhcp,
+                        on_change=lambda v: ("other", "use_dhcp", v)),
+            xt.button("生成配置", style="accent", enabled=not state.busy,
+                      on_invoke=("other", "net_plan")),
+            xt.button("应用配置", style="accent",
+                      enabled=not state.busy and not state.use_dhcp,
+                      on_invoke=("other", "net_apply")),
+            xt.progressring(w=18, h=18) if state.busy else None,
+            gap=8, items="center", wrap="wrap",
+        ),
+        xt.text(state.net_status, fontsize=12, textwrap=True),
+        w=C.CARD_WIDTH, gap=8, items="stretch",
     )
+    plan_card = xt.card(
+        xt.text("配置说明", fontsize=15, fontweight="semi_bold"),
+        xt.scroll(
+            xt.column(*[xt.text(line, fontsize=11, selectable=True, textwrap=True)
+                         for line in plan_lines], gap=2, items="stretch"),
+            h=140, grow=1, fill=True, items="stretch", hbar="auto",
+        ),
+        w=C.CARD_WIDTH, gap=6, items="stretch",
+    )
+    cmd_card = xt.card(
+        xt.text("命令预览", fontsize=15, fontweight="semi_bold"),
+        xt.scroll(
+            xt.column(*[xt.text(line, fontsize=11, fontfamily="Consolas",
+                               selectable=True, textwrap=True)
+                         for line in cmd_lines], gap=1, items="stretch"),
+            h=120, grow=1, fill=True, items="stretch", hbar="auto",
+        ),
+        w=C.CARD_WIDTH, gap=6, items="stretch",
+    )
+    return [config_card, plan_card, cmd_card]
 
 
 def view(state):
@@ -465,15 +476,13 @@ def view(state):
     tabs = [xt.button(name, style="accent" if i == state.subtab else "subtle",
                       on_invoke=("other", "subtab", i))
             for i, name in enumerate(TABS)]
-    body = _cast_tab(xt, state) if state.subtab == 0 else _net_tab(xt, state)
-    return xt.column(
-        xt.text("其他", fontsize=24, fontweight="semi_bold"),
-        xt.text("屏幕广播接收与本机 IP 配置（xenthon Fluent 版）。", fontsize=12),
-        xt.card(xt.row(*tabs, gap=6, items="center", wrap="wrap"),
-                gap=6, items="stretch"),
-        xt.scroll(body, h=340, grow=1, fill=True, items="stretch", vbar="auto"),
-        log_view(state.log, height=150, key="other-log"),
-        gap=10, items="stretch", grow=1, p=20,
+    cards = [_cast_tab(xt, state)] if state.subtab == 0 else _net_tab(xt, state)
+    tab_card = xt.card(xt.row(*tabs, gap=6, items="center", wrap="wrap"),
+                       w=C.CARD_WIDTH, gap=6, items="stretch")
+    return C.page(
+        "其他", "屏幕广播接收与本机 IP 配置（xenthon Fluent 版）。",
+        [tab_card, C.wrap_row(*cards),
+         C.log_card(state.log, height=160, key="other-log")],
     )
 
 
