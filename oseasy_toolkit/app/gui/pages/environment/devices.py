@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""环境 → 设备列表：按本机网段分组扫描设备，并复用首页教师机缓存。"""
+"""环境 → 设备列表：按本机网段分组扫描设备，支持卡片/列表和右侧详情栏。"""
 from __future__ import annotations
 
 import threading
@@ -8,18 +8,21 @@ import tkinter as tk
 
 from oseasy_toolkit.app.gui.common.widgets import font_family
 from oseasy_toolkit.app.gui.theme import palette as PAL
-from oseasy_toolkit.app.gui.theme.controls import ThemeButton, ThemeMultiSelect
+from oseasy_toolkit.app.gui.theme.controls import (
+    SegmentedControl, ThemeButton, ThemeMultiSelect)
 from oseasy_toolkit.app.gui.theme.panels import ScrollFrame, SectionCard
+from oseasy_toolkit.features.discovery import arp as ARP
 from oseasy_toolkit.features.environment import devices as ENV
+from oseasy_toolkit.features.home import status as HOME
 
-#: (字段, 列标题, 最小宽度)；最后一列自动吃满剩余宽度
-_COLUMNS = (("label", "类型", 150), ("ip", "IP", 130),
-            ("mac", "MAC", 170), ("rtt", "延迟", 80),
-            ("detail", "说明", 420))
+#: 列表模式只保留 IP 与 MAC 两列
+_COLUMNS = (("ip", "IP", 210), ("mac", "MAC", 280))
+#: 卡片模式每行几台设备
+_CARD_COLUMNS = 4
 
 
 class DeviceListPage(tk.Frame):
-    """设备列表：默认扫描全部本机网段；教师机信息只读首页缓存。"""
+    """设备列表：默认卡片视图；点击设备后右侧显示详情与 MMPC 状态。"""
 
     def __init__(self, parent, host, app):
         tk.Frame.__init__(self, parent, bg=PAL.SURFACE)
@@ -27,17 +30,23 @@ class DeviceListPage(tk.Frame):
         self.app = app
         self._family = font_family(self) or "TkDefaultFont"
         self.v_subnets = tk.StringVar(master=self, value="")
+        self.v_view = tk.StringVar(master=self, value="card")
         self._subnets = []
         self._order = []
         self._groups = {}
         self._cache = None
         self._scanning = False
         self._stop_evt = None
+        self._selected_ip = ""
+        self._selected_cidr = ""
+        self._selected_rec = None
+        self._local_info_cache = None
         self._build()
         self.v_subnets.trace_add("write", lambda *_a: self._update_actions())
         self.reload_subnets()
         self.reload_teachers()
         self._render_groups()
+        self._render_sidebar()
 
     # ================================================================ 构建
     def _build(self):
@@ -67,18 +76,38 @@ class DeviceListPage(tk.Frame):
             btns, "刷新网段", self.reload_subnets, variant="secondary",
             family=f, padx=10, pady=4, hint_key="刷新网段")
         self.btn_reload.pack(side="left", padx=(6, 0))
+        tk.Label(body, text="展示方式", bg=PAL.CARD, fg=PAL.TEXT,
+                 font=(f, 9)).grid(row=1, column=0, sticky="w",
+                                   padx=(10, 6), pady=(2, 6))
+        self.view_seg = SegmentedControl(
+            body, self.v_view, [("card", "卡片"), ("list", "列表")],
+            command=self._on_view_changed, bg=PAL.CARD, active_bg=PAL.CARD,
+            active_fg=PAL.PRIMARY, fg=PAL.MUTED, border=PAL.BORDER,
+            family=f)
+        self.view_seg.hint_key = "展示方式"
+        self.view_seg.grid(row=1, column=1, sticky="w", pady=(0, 4))
         self.lbl_teacher = tk.Label(
             body, text="", bg=PAL.CARD, fg=PAL.HEADER_DARK, font=(f, 9),
             anchor="w", justify="left")
-        self.lbl_teacher.grid(row=1, column=0, columnspan=3, sticky="we",
+        self.lbl_teacher.grid(row=2, column=0, columnspan=3, sticky="we",
                               padx=10, pady=(4, 2))
         self.lbl_state = tk.Label(
             body, text="", bg=PAL.CARD, fg=PAL.MUTED, font=(f, 8),
             anchor="w", justify="left")
-        self.lbl_state.grid(row=2, column=0, columnspan=3, sticky="we",
+        self.lbl_state.grid(row=3, column=0, columnspan=3, sticky="we",
                             padx=10, pady=(0, 8))
-        self.scroll = ScrollFrame(self, bg=PAL.SURFACE)
-        self.scroll.pack(fill="both", expand=True, padx=0, pady=0)
+        self.content = tk.Frame(self, bg=PAL.SURFACE)
+        self.content.pack(fill="both", expand=True)
+        self.content.rowconfigure(0, weight=1)
+        self.content.columnconfigure(0, weight=1)
+        self.content.columnconfigure(1, weight=0, minsize=330)
+        self.scroll = ScrollFrame(self.content, bg=PAL.SURFACE)
+        self.scroll.grid(row=0, column=0, sticky="nsew")
+        side = tk.Frame(self.content, bg=PAL.SURFACE, width=330)
+        side.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        side.grid_propagate(False)
+        self.side_card = SectionCard(side, "本机信息", family=f)
+        self.side_card.pack(fill="both", expand=True)
 
     # ================================================================ 数据
     def reload_subnets(self, *_args):
@@ -102,6 +131,7 @@ class DeviceListPage(tk.Frame):
         self._cache = ENV.cached_teachers(value)
         self.lbl_teacher.config(text=self._teacher_cache_text())
         self._render_groups()
+        self._render_sidebar()
 
     def _teacher_cache_text(self):
         if self._cache is None:
@@ -135,6 +165,9 @@ class DeviceListPage(tk.Frame):
         except tk.TclError:
             pass
 
+    def _on_view_changed(self):
+        self._render_groups()
+
     # ================================================================ 扫描
     def start_scan(self):
         if self._scanning:
@@ -150,8 +183,12 @@ class DeviceListPage(tk.Frame):
         self._groups = {cidr: {"cidr": cidr, "devices": [], "error": "",
                               "pending": True, "scanned": False, "stopped": False}
                         for cidr in cidrs}
+        self._selected_ip = ""
+        self._selected_cidr = ""
+        self._selected_rec = None
         self._set_state("正在扫描 %d 个网段…" % len(cidrs), PAL.WARN)
         self._render_groups()
+        self._render_sidebar()
         self._update_actions()
 
         def on_group(group):
@@ -201,6 +238,7 @@ class DeviceListPage(tk.Frame):
             self._set_state("扫描完成：%d 个网段，共 %d 台设备"
                             % (len(self._order), total), PAL.ONLINE)
         self._render_groups()
+        self._render_sidebar()
         self._update_actions()
 
     def _scan_failed(self, exc):
@@ -214,6 +252,18 @@ class DeviceListPage(tk.Frame):
         self._set_state("扫描失败：%s" % exc, PAL.DANGER)
         self._render_groups()
         self._update_actions()
+
+    # ================================================================ 设备选择
+    def _bind_select(self, widget, cidr, rec):
+        widget.bind("<Button-1>",
+                    lambda _e, c=cidr, r=dict(rec): self._select_device(c, r))
+
+    def _select_device(self, cidr, rec):
+        self._selected_cidr = cidr
+        self._selected_ip = str(rec.get("ip") or "")
+        self._selected_rec = dict(rec)
+        self._render_groups()
+        self._render_sidebar()
 
     # ================================================================ 渲染
     def _render_groups(self):
@@ -229,7 +279,11 @@ class DeviceListPage(tk.Frame):
             self._empty_card()
             return
         for cidr in self._order:
-            self._group_card(self._groups.get(cidr) or {"cidr": cidr})
+            group = self._groups.get(cidr) or {"cidr": cidr}
+            group = dict(group)
+            group["devices"] = ENV.sort_devices(
+                cidr, group.get("devices") or [], self._cache)
+            self._group_card(group)
 
     def _empty_card(self):
         card = SectionCard(self.scroll.inner, "设备列表", family=self._family)
@@ -239,7 +293,7 @@ class DeviceListPage(tk.Frame):
                  bg=PAL.CARD, fg=PAL.MUTED, font=(self._family, 9),
                  anchor="w", justify="left").pack(fill="x", padx=10, pady=10)
 
-    def _group_card(self, group, _note=""):
+    def _group_card(self, group):
         f = self._family
         cidr = group.get("cidr") or ""
         devices = list(group.get("devices") or [])
@@ -269,9 +323,12 @@ class DeviceListPage(tk.Frame):
                      font=(f, 8), anchor="w").pack(fill="x", padx=10,
                                                    pady=(2, 8))
             return
-        self._device_table(body, devices)
+        if self.v_view.get() == "list":
+            self._device_list(body, cidr, devices)
+        else:
+            self._device_cards(body, cidr, devices)
 
-    def _device_table(self, parent, devices):
+    def _device_list(self, parent, cidr, devices):
         f = self._family
         table = tk.Frame(parent, bg=PAL.CARD)
         table.pack(fill="x", padx=10, pady=(2, 10))
@@ -286,37 +343,129 @@ class DeviceListPage(tk.Frame):
         tk.Frame(table, bg=PAL.BORDER, height=1).grid(
             row=1, column=0, columnspan=len(_COLUMNS), sticky="we")
         for row_idx, rec in enumerate(devices, start=2):
-            bg = PAL.CARD if row_idx % 2 == 0 else "#fbfdff"
-            values = self._device_values(rec)
+            selected = str(rec.get("ip") or "") == self._selected_ip
+            bg = PAL.SELECT_BG if selected else (
+                PAL.CARD if row_idx % 2 == 0 else "#fbfdff")
+            fg = PAL.PRIMARY_PRESS if selected else PAL.TEXT
             for col_idx, (key, _title, _width) in enumerate(_COLUMNS):
-                opts = {}
-                if key == "detail":
-                    opts["wraplength"] = 460
-                tk.Label(table, text=values.get(key, "-"), bg=bg,
-                         fg=PAL.MUTED if key == "detail" else PAL.TEXT,
-                         anchor="w", justify="left", padx=8, pady=3,
-                         font=(f, 8), **opts).grid(
-                    row=row_idx, column=col_idx, sticky="we")
+                label = tk.Label(
+                    table, text=rec.get(key) or "-", bg=bg,
+                    fg=fg if key == "ip" else PAL.MUTED,
+                    anchor="w", justify="left", padx=8, pady=4,
+                    font=(f, 9, "bold" if selected and key == "ip" else "normal"))
+                label.grid(row=row_idx, column=col_idx, sticky="we")
+                self._bind_select(label, cidr, rec)
 
-    @staticmethod
-    def _device_values(rec):
-        rtt = rec.get("rtt_ms")
-        if rtt is None:
-            rtt_text = "-"
-        elif float(rtt) <= 0:
-            rtt_text = "<1 ms"
+    def _device_cards(self, parent, cidr, devices):
+        f = self._family
+        grid = tk.Frame(parent, bg=PAL.CARD)
+        grid.pack(fill="x", padx=10, pady=(2, 10))
+        for idx in range(_CARD_COLUMNS):
+            grid.columnconfigure(idx, weight=1, uniform="device-card")
+        for idx, rec in enumerate(devices):
+            selected = str(rec.get("ip") or "") == self._selected_ip
+            bg = PAL.SELECT_BG if selected else PAL.CARD
+            border = PAL.PRIMARY if selected else PAL.BORDER
+            box = tk.Frame(grid, bg=bg, highlightthickness=1,
+                           highlightbackground=border, bd=0)
+            box.grid(row=idx // _CARD_COLUMNS, column=idx % _CARD_COLUMNS,
+                     sticky="we", padx=(0, 6), pady=(0, 6))
+            ip_label = tk.Label(
+                box, text=rec.get("ip") or "-", bg=bg,
+                fg=PAL.PRIMARY_PRESS if selected else PAL.TEXT,
+                font=(f, 10, "bold"), anchor="w")
+            ip_label.pack(fill="x", padx=10, pady=(7, 0))
+            mac_label = tk.Label(
+                box, text=rec.get("mac") or "-", bg=bg, fg=PAL.MUTED,
+                font=(f, 8), anchor="w")
+            mac_label.pack(fill="x", padx=10, pady=(0, 7))
+            for widget in (box, ip_label, mac_label):
+                self._bind_select(widget, cidr, rec)
+
+    # ================================================================ 侧边栏
+    def _local_info(self):
+        if self._local_info_cache is not None:
+            return self._local_info_cache
+        info = HOME.cache_get("device", HOME.TTL_DISPLAY)
+        if not info:
+            try:
+                info = HOME.device_of(ifaces=ARP.ifaces)
+            except Exception:            # noqa: BLE001 - 读不到本机信息也要能显示占位
+                info = {}
+        self._local_info_cache = info or {}
+        return self._local_info_cache
+
+    def _sidebar_rows(self, body, rows, start=0):
+        f = self._family
+        for offset, item in enumerate(rows):
+            label, value = item[0], item[1]
+            fg = item[2] if len(item) > 2 else PAL.TEXT
+            row = start + offset
+            tk.Label(body, text=label, bg=PAL.CARD, fg=PAL.MUTED,
+                     font=(f, 8), anchor="nw").grid(
+                row=row, column=0, sticky="nw", padx=(12, 8), pady=4)
+            tk.Label(body, text=value, bg=PAL.CARD, fg=fg,
+                     font=(f, 9, "bold"), anchor="w", justify="left",
+                     wraplength=190).grid(row=row, column=1, sticky="w",
+                                          padx=(0, 8), pady=4)
+
+    def _sidebar_note(self, body, text, start=0):
+        tk.Label(body, text=text, bg=PAL.CARD, fg=PAL.MUTED,
+                 font=(self._family, 8), anchor="w", justify="left",
+                 wraplength=280).grid(row=start, column=0, columnspan=2,
+                                       sticky="we", padx=12, pady=(8, 10))
+
+    def _render_sidebar(self):
+        body = self.side_card.body
+        for child in list(body.winfo_children()):
+            child.destroy()
+        body.columnconfigure(1, weight=1)
+        if self._selected_rec:
+            self.side_card.title_label.config(text="设备详情")
+            rec = self._selected_rec
+            ip = str(rec.get("ip") or "-")
+            teacher = ENV.teacher_for_ip(ip, self._cache)
+            if teacher:
+                chans = teacher.get("channels") or []
+                role = "教师机" + ("（频道 %s）" % "、".join(
+                    str(one) for one in chans) if chans else "")
+            else:
+                role = "终端设备"
+            rows = [("IP", ip), ("MAC", rec.get("mac") or "-"),
+                    ("所属网段", self._selected_cidr or "-"), ("角色", role)]
+            self._sidebar_rows(body, rows)
+            tk.Frame(body, bg=PAL.BORDER, height=1).grid(
+                row=len(rows), column=0, columnspan=2, sticky="we",
+                padx=12, pady=(8, 4))
+            mmpc = rec.get("mmpc")
+            reachable = mmpc is not None
+            status_rows = [
+                ("9030 端口", "可达" if reachable else "不可达",
+                 PAL.ONLINE if reachable else PAL.DANGER),
+                ("MMPC 服务", "运行中" if reachable else "未启动",
+                 PAL.ONLINE if reachable else PAL.DANGER),
+            ]
+            self._sidebar_rows(body, status_rows, start=len(rows) + 1)
+            if reachable:
+                note = "9030 端口有应答：%s" % (mmpc or "（空响应）")
+            else:
+                note = "9030 端口未监听，判定 MMPC 服务未启动。"
+            self._sidebar_note(body, note, start=len(rows) + 1 + len(status_rows))
         else:
-            rtt_text = "%.1f ms" % float(rtt)
-        detail = rec.get("detail") or ""
-        if not detail:
-            detail = "；".join(rec.get("evidence") or []) or "-"
-        return {
-            "label": rec.get("label") or rec.get("kind") or "未知",
-            "ip": rec.get("ip") or "-",
-            "mac": rec.get("mac") or "-",
-            "rtt": rtt_text,
-            "detail": detail,
-        }
+            self.side_card.title_label.config(text="本机信息")
+            info = self._local_info()
+            rows = [
+                ("计算机名", info.get("host") or "-"),
+                ("当前用户", info.get("user") or "-"),
+                ("系统", info.get("system") or "-"),
+                ("本机 IP", info.get("ip") or "-"),
+                ("网卡 MAC", info.get("mac") or "-"),
+                ("权限", info.get("priv") or "-"),
+            ]
+            self._sidebar_rows(body, rows)
+            self._sidebar_note(
+                body, "未选中设备：显示本机信息。点击左侧设备可查看该设备详情。",
+                start=len(rows))
 
     # ================================================================ 退出
     def shutdown(self):

@@ -59,7 +59,8 @@ def main():
                      "detail": "9030 应答 non-vdi；9003 端口开放"},
                     {"ip": "192.168.1.200", "mac": "02:00:4C:4F:4F:C8",
                      "rtt_ms": 0.0, "label": "Os-Easy 终端",
-                     "detail": "9030 应答 non-vdi；8045 应答 success"},
+                     "detail": "9030 应答 non-vdi；8045 应答 success",
+                     "mmpc": "non-vdi"},
                 ],
             },
             "192.168.2.0/24": {
@@ -77,7 +78,8 @@ def main():
                      "detail": "icmp 应答"},
                     {"ip": "192.168.2.200", "mac": "02:00:4C:4F:50:C8",
                      "rtt_ms": 0.0, "label": "Os-Easy 终端",
-                     "detail": "9030 应答 non-vdi；8045 应答 success"},
+                     "detail": "9030 应答 non-vdi；8045 应答 success",
+                     "mmpc": "non-vdi"},
                 ],
             },
         }
@@ -90,6 +92,17 @@ def main():
                            "screenshot-environment.png")
         grab(app, out)
         print("saved", out)
+        # 第二张：列表模式 + 选中教师机，右侧显示设备详情与 MMPC 状态
+        page.v_view.set("list")
+        page._on_view_changed()
+        rec = next(one for one in page._groups["192.168.1.0/24"]["devices"]
+                   if one.get("ip") == "192.168.1.200")
+        page._select_device("192.168.1.0/24", rec)
+        pump(app, 0.3)
+        out2 = os.path.join(ROOT, "docs", "assets", "images",
+                            "screenshot-environment-device.png")
+        grab(app, out2)
+        print("saved", out2)
     finally:
         app.destroy()
     return 0

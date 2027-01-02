@@ -573,6 +573,13 @@ def test_environment_device_groups():
     cache2 = E.normalize_teachers({"ips": ["192.168.1.201"],
                                    "channels": [5], "masks": [32]})
     assert E.teachers_in("192.168.1.0/24", cache2)[0]["channels"] == [5]
+    assert E.teacher_for_ip("192.168.1.200", cache)["channels"] == [2]
+    assert E.teacher_for_ip("192.168.1.99", cache) is None
+    ordered = E.sort_devices("192.168.1.0/24", [
+        {"ip": "192.168.1.21"}, {"ip": "192.168.1.200"},
+        {"ip": "192.168.1.5"}], cache)
+    assert [row["ip"] for row in ordered] == [
+        "192.168.1.200", "192.168.1.5", "192.168.1.21"]
 
     seen, events = [], []
 

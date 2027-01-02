@@ -122,6 +122,31 @@ def describe_teachers(cidr, cache):
     return "教师机：" + "；".join(parts)
 
 
+def teacher_for_ip(ip, cache):
+    """按 IP 找缓存里的教师机条目；没匹配返回 None。"""
+    target = str(ip or "").strip()
+    if not target or not cache:
+        return None
+    for item in cache.get("items") or []:
+        if str(item.get("ip") or "").strip() == target:
+            return item
+    return None
+
+
+def _ip_key(ip):
+    try:
+        return (0, tuple(int(part) for part in str(ip or "").split(".")))
+    except (TypeError, ValueError):
+        return (1, str(ip or ""))
+
+
+def sort_devices(cidr, devices, cache):
+    """组内排序：缓存里的教师机置顶，其余按 IP 升序。"""
+    teacher_ips = {item.get("ip") for item in teachers_in(cidr, cache)}
+    return sorted(devices or (), key=lambda rec: (
+        0 if rec.get("ip") in teacher_ips else 1, _ip_key(rec.get("ip"))))
+
+
 def scan_subnet(cidr, stop_event=None, on_progress=None, mode=None, timeout=None,
                 workers=None):
     """扫描一个网段的在线设备（复用 features.scan 的综合模式）。"""
@@ -155,4 +180,5 @@ def scan_groups(cidrs, scanner=None, stop_event=None, on_group=None,
 
 __all__ = ["SCAN_MODE", "SCAN_TIMEOUT", "SCAN_WORKERS", "detect_subnets",
            "normalize_teachers", "cached_teachers", "teachers_in",
-           "describe_teachers", "scan_subnet", "scan_groups"]
+           "describe_teachers", "teacher_for_ip", "sort_devices",
+           "scan_subnet", "scan_groups"]

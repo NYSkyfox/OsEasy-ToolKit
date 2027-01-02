@@ -44,6 +44,8 @@ SHOTS = (
     ("home", "shot_home.py", "screenshot-home.png"),
     # ---- 环境（设备列表）----
     ("environment", "shot_environment.py", "screenshot-environment.png"),
+    ("environment-device", "shot_environment.py",
+     "screenshot-environment-device.png"),
     # ---- 9003 教师（外层 7 个页签 + 高级设置 3 个内页签 + 列表视图）----
     ("teacher", "shot_teacher.py", "screenshot-teacher.png"),
     ("teacher-broadcast", "shot_teacher.py", "screenshot-teacher-broadcast.png"),
