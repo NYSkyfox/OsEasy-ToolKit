@@ -13,11 +13,20 @@ from oseasy_toolkit.config import ui
 
 from . import xent
 from .pages import advanced as ADVANCED
+from .pages import arp as ARP
+from .pages import capture as CAPTURE
 from .pages import environment as ENV
 from .pages import home as HOME
+from .pages import mount as MOUNT
 from .pages import osconfig as OSCONFIG
+from .pages import other as OTHER
+from .pages import patch as PATCH
+from .pages import remote as REMOTE
+from .pages import student as STUDENT
+from .pages import teacher as TEACHER
 from .pages import udp as UDP
 from .pages import unlock as UNLOCK
+from .pages import voi as VOI
 from .runtime import AppRuntime
 
 #: 导航图标（Segoe Fluent Icons 名称；与 TAB_SPECS 一一对应）
@@ -25,9 +34,8 @@ NAV_ICONS = ("Home", "Globe", "Contact", "People", "CommandPrompt", "Setting",
              "Ethernet", "Network", "Repair", "Sync", "Camera", "Warning",
              "Unlock", "HardDrive", "Video")
 
-#: 已迁移到 xenthon 的页面（TAB_SPECS 下标）
-MIGRATED_PAGES = {0: "首页", 1: "环境", 4: "9030 命令", 6: "8045 命令",
-                  11: "高级", 12: "解锁"}
+#: 已迁移到 xenthon 的页面（TAB_SPECS 下标；全部页面均已迁移）
+MIGRATED_PAGES = {index: spec[2] for index, spec in enumerate(TAB_SPECS)}
 
 _runtime = None
 
@@ -43,6 +51,15 @@ class AppState:
     liss: UDP.UdpState = field(default_factory=lambda: UDP.init_state(UDP.LISS))
     advanced: ADVANCED.AdvancedState = field(default_factory=ADVANCED.init_state)
     unlock: UNLOCK.UnlockState = field(default_factory=UNLOCK.init_state)
+    student: STUDENT.StudentState = field(default_factory=STUDENT.init_state)
+    teacher: TEACHER.TeacherState = field(default_factory=TEACHER.init_state)
+    remote: REMOTE.RemoteState = field(default_factory=REMOTE.init_state)
+    arp: ARP.ArpState = field(default_factory=ARP.init_state)
+    patch: PATCH.PatchState = field(default_factory=PATCH.init_state)
+    voi: VOI.VoiState = field(default_factory=VOI.init_state)
+    capture: CAPTURE.CaptureState = field(default_factory=CAPTURE.init_state)
+    mount: MOUNT.MountState = field(default_factory=MOUNT.init_state)
+    other: OTHER.OtherState = field(default_factory=OTHER.init_state)
     notice: str = ""
 
 
@@ -56,11 +73,9 @@ def _placeholder(title):
     xt = xent.get()
     return xt.column(
         xt.text(title, fontsize=24, fontweight="semi_bold"),
-        xt.infobar("迁移中",
-                   message="该页面将在后续批次迁移到 xenthon（Fluent 原生主题）。",
+        xt.infobar("未接入",
+                   message="该页面没有对应的 xenthon 视图。",
                    severity="informational", open=True, closable=False),
-        xt.text("当前已迁移：首页、环境（设备列表 / OsEasy 配置）、9030 命令、8045 命令、高级、解锁。",
-                fontsize=12, textwrap=True),
         gap=16, items="start", grow=1, p=24,
     )
 
@@ -71,14 +86,32 @@ def _page_view(state):
         return HOME.view(state.home)
     if index == 1:
         return ENV.view(state.env, state.osconfig, state.auth)
+    if index == 2:
+        return STUDENT.view(state.student)
+    if index == 3:
+        return TEACHER.view(state.teacher)
     if index == 4:
         return UDP.view(UDP.MMPC, state.mmpc, state.auth)
+    if index == 5:
+        return REMOTE.view(state.remote)
     if index == 6:
         return UDP.view(UDP.LISS, state.liss, state.auth)
+    if index == 7:
+        return ARP.view(state.arp)
+    if index == 8:
+        return PATCH.view(state.patch)
+    if index == 9:
+        return VOI.view(state.voi)
+    if index == 10:
+        return CAPTURE.view(state.capture)
     if index == 11:
         return ADVANCED.view(state.advanced)
     if index == 12:
         return UNLOCK.view(state.unlock)
+    if index == 13:
+        return MOUNT.view(state.mount)
+    if index == 14:
+        return OTHER.view(state.other)
     title = TAB_SPECS[index][2] if 0 <= index < len(TAB_SPECS) else "页面"
     return _placeholder(title)
 
@@ -150,6 +183,31 @@ def _update(state, msg):
     if key == "unlock":
         return replace(state, unlock=UNLOCK.handle(state.unlock, msg, _runtime,
                                                    state.auth))
+    if key == "student":
+        return replace(state, student=STUDENT.handle(state.student, msg, _runtime,
+                                                     state.auth))
+    if key == "teacher":
+        return replace(state, teacher=TEACHER.handle(state.teacher, msg, _runtime,
+                                                     state.auth))
+    if key == "remote":
+        return replace(state, remote=REMOTE.handle(state.remote, msg, _runtime,
+                                                   state.auth))
+    if key == "arp":
+        return replace(state, arp=ARP.handle(state.arp, msg, _runtime, state.auth))
+    if key == "patch":
+        return replace(state, patch=PATCH.handle(state.patch, msg, _runtime,
+                                                 state.auth))
+    if key == "voi":
+        return replace(state, voi=VOI.handle(state.voi, msg, _runtime, state.auth))
+    if key == "capture":
+        return replace(state, capture=CAPTURE.handle(state.capture, msg, _runtime,
+                                                     state.auth))
+    if key == "mount":
+        return replace(state, mount=MOUNT.handle(state.mount, msg, _runtime,
+                                                 state.auth))
+    if key == "other":
+        return replace(state, other=OTHER.handle(state.other, msg, _runtime,
+                                                 state.auth))
     return state
 
 
@@ -205,8 +263,12 @@ def main(argv=None):
                       theme=xt.Theme.SYSTEM, backdrop=xt.Backdrop.MICA, hot=hot)
     finally:
         try:
-            ADVANCED.shutdown()
-            UNLOCK.shutdown()
+            for module in (ADVANCED, UNLOCK, STUDENT, TEACHER, REMOTE, ARP,
+                           PATCH, VOI, CAPTURE, MOUNT, OTHER):
+                try:
+                    module.shutdown()
+                except Exception:          # noqa: BLE001
+                    pass
         except Exception:          # noqa: BLE001
             pass
         _runtime.stop()

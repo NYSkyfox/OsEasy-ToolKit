@@ -1,0 +1,86 @@
+name: xenthon-gui
+
+# Windows 上安装真实 xenthon，启动 Fluent GUI 并逐页截图。
+# 截图来自 xenthon 原生窗口，不是旧 Tk 自绘界面。
+on:
+  push:
+    branches: [xenthon]
+    paths:
+      - ".github/workflows/xenthon-gui.yml"
+      - "main.py"
+      - "tests/xent_smoke.py"
+      - "tools/dev/xent_shots.py"
+      - "oseasy_toolkit/app/gui_xent/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xenthon-gui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    name: win / xenthon Fluent screenshots
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      OSESAMPLE: ${{ github.workspace }}/sample-src/samples/os-easy
+      OSEASY_VOI_SAMPLE: ${{ github.workspace }}/sample-src/samples/VOI/Platform/client
+    steps:
+      - name: 取 xenthon 分支代码
+        uses: actions/checkout@v4
+
+      - name: 取 sample 分支（补丁/VOI 截图用真实样本）
+        uses: actions/checkout@v4
+        with:
+          ref: sample
+          path: sample-src
+
+      - name: 准备 Python 3.12（xenthon 0.4.4 需要 3.12+）
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装 xenthon 与 Pillow
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "xenthon==0.4.4" pillow
+
+      - name: 检查 xenthon 可导入
+        run: |
+          python -c "import sys, xenthon; print('python', sys.version); print('xenthon', getattr(xenthon, '__version__', 'unknown'))"
+
+      - name: xenthon 前端无头冒烟
+        run: python tests/xent_smoke.py
+
+      - name: 真实 xenthon 窗口截图（15 页）
+        run: |
+          python tools/dev/xent_shots.py --out xent-shots
+          if (-not (Test-Path xent-shots/manifest.json)) { throw "没有生成 xent-shots/manifest.json" }
+
+      - name: 写入 Job Summary
+        if: always()
+        run: |
+          if (Test-Path xent-shots/manifest.json) {
+            $m = Get-Content xent-shots/manifest.json -Raw -Encoding utf8 | ConvertFrom-Json
+            "## xenthon Fluent screenshots" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+            "- 窗口: $($m.title)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+            "- 截图数: $($m.pages.Count)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+            $m.pages | ForEach-Object { "- page $($_.page) ($($_.slug)): $($_.size[0])x$($_.size[1])" } | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          }
+
+      - name: 上传 xenthon 截图与清单
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xenthon-screenshots-${{ github.run_id }}
+          path: xent-shots/
+          if-no-files-found: error
+          retention-days: 30

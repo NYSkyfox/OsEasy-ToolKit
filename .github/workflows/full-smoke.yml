@@ -43,6 +43,9 @@ jobs:
           python3 --version
           xvfb-run -a -s '-screen 0 1500x950x24' python3 -c "import tkinter; from PIL import ImageGrab; r=tkinter.Tk(); r.update(); print('tk/pil/xvfb ok', ImageGrab.grab(bbox=(0,0,8,8)).size); r.destroy()"
 
+      - name: xenthon 前端无头冒烟
+        run: python3 tests/xent_smoke.py
+
       - name: 完整冒烟测试
         run: |
           set -o pipefail

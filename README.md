@@ -81,9 +81,9 @@ Os-Easy 教学系统由教师端、学生端与若干常驻服务组成，通信
 
 | 项目 | 要求 |
 | --- | --- |
-| Python | 3.8 及以上（CI 覆盖 3.8 与 3.11） |
-| 图形界面 | `tkinter`（Windows 自带；Linux 需发行版提供的 `python3-tk`） |
-| 操作系统 | Windows 7 及以上（主要目标）；Linux 可运行协议、抓包与扫描功能 |
+| Python | 3.8 及以上（核心/CLI；CI 覆盖 3.8 与 3.11）。xenthon 0.4.4 需要 Python 3.12+ |
+| 图形界面 | 默认 xenthon Fluent（Windows 10/11，`python -m pip install xenthon==0.4.4`）；旧 Tk 自绘界面保留，设置 `OSEASY_GUI_BACKEND=tk` 可启动 |
+| 操作系统 | Windows 10/11（xenthon Fluent 与旧 Tk 界面）；Linux 可运行协议、抓包、扫描与旧 Tk 界面 |
 | 权限 | 一般功能无需管理员；raw 抓包、二层帧发送、补丁写入、SYSTEM 代理需管理员；非管理员启动时会提示是否用 FodHelper 自动提权 |
 | 内置依赖 | psutil 5.9.8（BSD-3-Clause），随包分发，位于 `oseasy_toolkit/vendor/psutil`；进程表、镜像路径、结束进程、服务状态与路径、内存总量优先用它，Windows 64 位生效，其它场合自动回落到内置 ctypes 实现 |
 | 可选依赖 | ffmpeg/Pillow（伪学生端内置抓屏失败时的后备，以及非 Windows 环境）、`root` 权限（二层帧、netns 实验）、Npcap（Windows 发送二层帧） |
@@ -102,10 +102,26 @@ Os-Easy 教学系统由教师端、学生端与若干常驻服务组成，通信
 ### 4.2 图形界面
 
 ```
-python3 main.py            # 无参数即启动图形界面
-python3 main.py gui        # 显式指定
+python3 main.py            # 无参数即启动 xenthon Fluent 图形界面
+python3 main.py gui        # 显式指定（默认同样走 xenthon）
+python3 main.py xgui       # 强制 xenthon
 python3 main.py --version  # 打印版本
 python3 main.py --selftest # 无显示环境下的结构自检
+```
+
+默认界面基于 [xenthon](https://github.com/Project-Xent/xenthon) 的 Fluent 原生窗口（`oseasy_toolkit/app/gui_xent`，15 个页面全部接入）。Windows 上未安装 xenthon 时会明确报错；非 Windows 因 Fluent 后端不可用，会回退旧 Tk 界面并提示。
+
+```powershell
+python -m pip install xenthon==0.4.4
+python main.py
+# 真实 xenthon 窗口逐页截图（15 页）
+python tools/dev/xent_shots.py --out xent-shots
+```
+
+旧 Tk 界面仍完整保留：
+
+```bash
+OSEASY_GUI_BACKEND=tk python3 main.py
 ```
 
 ### 4.3 命令行

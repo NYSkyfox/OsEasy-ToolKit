@@ -4,8 +4,8 @@ r"""OsEasy-ToolKit 统一入口。
 
 用法::
 
-    python3 main.py                       # 无参数 -> 启动 GUI
-    python3 main.py gui                   # 显式启动 GUI
+    python3 main.py                       # 无参数 -> 启动 xenthon Fluent GUI
+    python3 main.py gui                   # 同上；OSEASY_GUI_BACKEND=tk 可回到旧 Tk GUI
     python3 main.py mmpc --preset probe --host 10.0.0.5
     python3 main.py patch --dir D:\Os-Easy --list
     python3 main.py --version
@@ -69,7 +69,15 @@ def _gui(argv):
                 input("启动失败：按回车关闭这个窗口…")
             except Exception:            # noqa: BLE001
                 pass
-        return 1
+    return 1
+
+
+def _wants_xent():
+    """默认走 xenthon Fluent；显式设置 OSEASY_GUI_BACKEND=tk 时保留旧 Tk 界面。"""
+    backend = os.environ.get("OSEASY_GUI_BACKEND", "").strip().lower()
+    if backend in ("tk", "tkinter", "legacy", "classic", "old"):
+        return False
+    return True
 
 
 def _prepare_console():
@@ -150,10 +158,14 @@ def main(argv=None):
         return xgui_main(argv[1:])
 
     if not argv or argv[0] == "gui":
-        backend = os.environ.get("OSEASY_GUI_BACKEND", "").strip().lower()
-        if backend in ("xent", "xenthon", "fluent"):
-            from oseasy_toolkit.app.gui_xent.app import main as xgui_main
-            return xgui_main(argv[1:] if argv else [])
+        if _wants_xent():
+            from oseasy_toolkit.app.gui_xent import xent as _xent_mod
+            if _xent_mod.xt is not None or os.name == "nt":
+                from oseasy_toolkit.app.gui_xent.app import main as xgui_main
+                return xgui_main(argv[1:] if argv else [])
+            if sys.stderr is not None:
+                sys.stderr.write(
+                    "xenthon 未安装（Fluent GUI 仅支持 Windows）；当前平台回退到旧 Tk GUI。\n")
         return _gui(argv[1:] if argv else [])
 
     from oseasy_toolkit.app.cli import main as cli_main
