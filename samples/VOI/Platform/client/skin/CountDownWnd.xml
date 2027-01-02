@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="460,420" caption="0,0,0,100" roundcorner="0,0" bktrans="true">
+	<Font name="Microsoft YaHei" size="14" bold="false" />
+	<Font name="Microsoft YaHei" size="20" bold="true" />
+	<Font name="Microsoft YaHei" size="14" bold="true" />
+	<Font name="Microsoft YaHei" size="20" bold="false" />
+	<VerticalLayout name="global_panel" inset="0,0,0,0" bkcolor="0xFFe8e9ea" bordersize="0,0,0,0" bordercolor="0xFF142c50">
+		<VerticalLayout name="title_panel" bordersize="0" height="18" bkcolor="0xFFe8e9ea">
+		</VerticalLayout>
+		<VerticalLayout name="user_panel" bordersize="0" height="32" bkcolor="0xFFe8e9ea">
+		</VerticalLayout>
+	</VerticalLayout>
+</Window>

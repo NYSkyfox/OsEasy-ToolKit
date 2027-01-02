@@ -1,0 +1,119 @@
+[24-06-29 12:05:41][main.cpp,main,0048]Start service.
+[24-06-29 12:05:41][main.cpp,main,0055]Action:[]
+[24-06-29 12:05:41][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-06-29 12:05:41][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-06-29 12:14:30][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-06-29 12:14:51][main.cpp,main,0048]Start service.
+[24-06-29 12:14:51][main.cpp,main,0055]Action:[]
+[24-06-29 12:14:51][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-06-29 12:14:51][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-06-29 12:24:07][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-06-30 12:39:54][main.cpp,main,0048]Start service.
+[24-06-30 12:39:54][main.cpp,main,0055]Action:[]
+[24-06-30 12:39:54][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-06-30 12:39:54][client.cpp,IsDisklessBoot,0468]Product type[1]
+[24-06-30 12:44:54][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-06-30 12:45:32][main.cpp,main,0048]Start service.
+[24-06-30 12:45:32][main.cpp,main,0055]Action:[]
+[24-06-30 12:45:32][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-06-30 12:45:32][client.cpp,IsDisklessBoot,0468]Product type[1]
+[24-06-30 12:46:35][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-07-01 15:47:04][main.cpp,main,0048]Start service.
+[24-07-01 15:47:04][main.cpp,main,0055]Action:[]
+[24-07-01 15:47:04][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-07-01 15:47:04][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-07-01 16:01:01][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-07-01 17:17:44][main.cpp,main,0048]Start service.
+[24-07-01 17:17:44][main.cpp,main,0055]Action:[]
+[24-07-01 17:17:44][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-07-01 17:17:44][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-07-01 17:20:39][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-07-01 17:20:53][main.cpp,main,0048]Start service.
+[24-07-01 17:20:53][main.cpp,main,0055]Action:[]
+[24-07-01 17:20:53][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-07-01 17:20:53][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-07-02 15:27:06][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-10-09 12:49:43][main.cpp,main,0048]Start service.
+[24-10-09 12:49:43][main.cpp,main,0055]Action:[]
+[24-10-09 12:49:43][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-10-09 12:49:43][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-10-09 12:52:13][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-10-09 12:52:27][main.cpp,main,0048]Start service.
+[24-10-09 12:52:28][main.cpp,main,0055]Action:[]
+[24-10-09 12:52:28][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-10-09 12:52:28][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-10-09 12:56:20][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-10-09 12:56:33][main.cpp,main,0048]Start service.
+[24-10-09 12:56:33][main.cpp,main,0055]Action:[]
+[24-10-09 12:56:33][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-10-09 12:56:33][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-10-09 12:57:31][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-10-09 12:58:45][main.cpp,main,0048]Start service.
+[24-10-09 12:58:45][main.cpp,main,0055]Action:[]
+[24-10-09 12:58:45][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-10-09 12:58:45][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-10-09 13:00:47][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-10-09 13:18:31][main.cpp,main,0048]Start service.
+[24-10-09 13:18:31][main.cpp,main,0055]Action:[]
+[24-10-09 13:18:32][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-10-09 13:18:32][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-10-09 14:07:21][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-10-09 19:35:36][main.cpp,main,0048]Start service.
+[24-10-09 19:35:36][main.cpp,main,0055]Action:[]
+[24-10-09 19:35:36][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-10-09 19:35:36][client.cpp,IsDisklessBoot,0468]Product type[1]
+[24-10-09 19:36:10][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-10-09 19:36:48][main.cpp,main,0048]Start service.
+[24-10-09 19:36:48][main.cpp,main,0055]Action:[]
+[24-10-09 19:36:48][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-10-09 19:36:48][client.cpp,IsDisklessBoot,0468]Product type[1]
+[24-10-09 19:23:41][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-12-09 17:38:43][main.cpp,main,0048]Start service.
+[24-12-09 17:38:43][main.cpp,main,0055]Action:[]
+[24-12-09 17:38:43][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-12-09 17:38:43][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-12-09 17:52:41][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-12-11 12:07:13][main.cpp,main,0048]Start service.
+[24-12-11 12:07:13][main.cpp,main,0055]Action:[]
+[24-12-11 12:07:13][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-12-11 12:07:13][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-12-11 12:08:15][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-12-27 14:32:28][main.cpp,main,0048]Start service.
+[24-12-27 14:32:28][main.cpp,main,0055]Action:[]
+[24-12-27 14:32:28][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-12-27 14:32:28][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-12-27 14:37:56][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-12-27 14:38:08][main.cpp,main,0048]Start service.
+[24-12-27 14:38:08][main.cpp,main,0055]Action:[]
+[24-12-27 14:38:08][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-12-27 14:38:08][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-12-27 15:42:35][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[24-12-27 15:42:48][main.cpp,main,0048]Start service.
+[24-12-27 15:42:48][main.cpp,main,0055]Action:[]
+[24-12-27 15:42:48][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[24-12-27 15:42:48][client.cpp,IsDisklessBoot,0468]Product type[3]
+[24-12-27 17:47:35][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[25-02-13 15:33:09][main.cpp,main,0048]Start service.
+[25-02-13 15:33:09][main.cpp,main,0055]Action:[]
+[25-02-13 15:33:10][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[25-02-13 15:33:10][client.cpp,IsDisklessBoot,0468]Product type[3]
+[25-02-13 15:36:31][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[26-01-04 09:09:20][main.cpp,main,0048]Start service.
+[26-01-04 09:09:20][main.cpp,main,0055]Action:[]
+[26-01-04 09:09:20][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[26-01-04 09:09:20][client.cpp,IsDisklessBoot,0468]Product type[3]
+[26-01-04 09:17:02][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[26-01-04 09:51:02][main.cpp,main,0048]Start service.
+[26-01-04 09:51:02][main.cpp,main,0055]Action:[]
+[26-01-04 09:51:02][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[26-01-04 09:51:02][client.cpp,IsDisklessBoot,0468]Product type[3]
+[26-01-04 10:56:04][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[26-01-16 14:46:03][main.cpp,main,0048]Start service.
+[26-01-16 14:46:03][main.cpp,main,0055]Action:[]
+[26-01-16 14:46:03][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[26-01-16 14:46:03][client.cpp,IsDisklessBoot,0468]Product type[3]
+[26-01-16 14:51:07][main.cpp,HandlerRoutineService,0024]Service:[shutdown]
+[26-12-08 16:02:31][main.cpp,main,0048]Start service.
+[26-12-08 16:02:31][main.cpp,main,0055]Action:[]
+[26-12-08 16:02:31][main.cpp,ServiceEntrypoint,0036]Service entrypoint.
+[26-12-08 16:02:31][client.cpp,IsDisklessBoot,0468]Product type[1]

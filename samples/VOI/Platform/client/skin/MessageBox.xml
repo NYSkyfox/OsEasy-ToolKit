@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="350,230" caption="0,0,0,30" roundcorner="2,2" >
+	<Font name="Microsoft YaHei" size="14" bold="false" />
+	<Font name="Microsoft YaHei" size="14" bold="true" />
+	
+	<VerticalLayout width="350" height="230" inset="2,2,2,2" bkcolor="0xFFe8e9ea" bordersize="2,2,2,2" bordercolor="0xFF142c50">
+		<VerticalLayout bordersize="0" width="346" height="30" bkcolor="0xFF0d63e1">
+			<Label name="title" font="0" float="true" pos="10,5,0,0" width="330" height="20" font="1" textcolor="0xFFFFFFFF"/>
+		</VerticalLayout>
+		<VerticalLayout bordersize="0" width="346" height="196" bkcolor="0xFFe8e9ea">
+			<Label name="msg_image" float="true" pos="15,30,0,0" width="30" height="30" bkimage="msg.png"/>
+			<LabelEx name="show_msg" float="true" pos="55,5,0,0" width="280" height="150" font="0" textcolor="0xFF434343"/>
+			<Button name="btn_ok" float="true" pos="155,160,0,0" font="0" width="60" height="25" normalimage="btn_nor.png" hotimage="btn_hot.png" textcolor="0xFFFFFFFF" />
+			<Button name="btn_cancel" float="true" pos="225,160,0,0" font="0" width="60" height="25" normalimage="btn_nor.png" hotimage="btn_hot.png" textcolor="0xFFFFFFFF" />
+		</VerticalLayout>
+	</VerticalLayout>
+</Window>

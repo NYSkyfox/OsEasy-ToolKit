@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="582,416" caption="0,0,0,30" roundcorner="2,2" >
+<Font name="Microsoft YaHei" size="14" bold="false" />
+<Font name="Microsoft YaHei" size="20" bold="true" />
+	<VerticalLayout width="582" height="416" inset="2,2,2,2" bkcolor="0xFFe8e9ea" bordersize="2,2,2,2" bordercolor="0xFF142c50">
+		<VerticalLayout bordersize="0" width="578" height="70" bkcolor="0xFF0d63e1">
+			<Label name="title" font="0" float="true" pos="20,20,0,0" width="510" height="30" font="1" valign="center" textcolor="0xFFFFFFFF"/>
+			<Button name="btn_close" float="true" pos="540,25,0,0" width="16" height="16" normalimage="close_normal.png" hotimage="close_hover.png" pushedimage="close_down.png" disabledimage="close_dis.png" />
+		</VerticalLayout>
+		<VerticalLayout bordersize="0" width="578" height="342" bkcolor="0xFFe8e9ea">
+			<VerticalLayout bordersize="0" width="582" height="171" bkcolor="0xFFe8e9ea">
+				<Label name="upload_state" float="true" pos="30,40,0,0" width="261" height="20" font="0" valign="center" textcolor="0xFF333333"/>
+				<Label name="upload_data" float="true" pos="291,40,0,0" width="261" height="20" font="0" align="right" valign="center" textcolor="0xFF333333"/>
+				<Progress name="upload_progress" float="true" pos="30,80,0,0" width="522" height="25" bkimage="progress_bk.png" foreimage="progress_fore.png" bkcolor="0xFFfcfdfe" bordercolor="0xFF7f8081"/>
+				<Label name="upload_rate" float="true" pos="30,115,0,0" width="522" height="20" font="0" align="center" valign="center" textcolor="0xFF747474"/>
+			</VerticalLayout>
+			<VerticalLayout bordersize="0" width="578" height="171" bkcolor="0xFFe8e9ea">
+				<Label name="download_state" float="true" pos="30,10,0,0" width="261" height="20" font="0" valign="center" textcolor="0xFF333333"/>
+				<Label name="download_data" float="true" pos="291,10,0,0" width="261" height="20" font="0" align="right" valign="center" textcolor="0xFF333333"/>
+				<Progress name="download_progress" float="true" pos="30,50,0,0" width="522" height="25" bkimage="progress_bk.png" foreimage="progress_fore.png" bkcolor="0xFFfcfdfe" bordercolor="0xFF7f8081"/>
+				<Label name="download_rate" float="true" pos="30,85,0,0" width="522" height="20" font="0" align="center" valign="center" textcolor="0xFF747474"/>
+			</VerticalLayout>
+		</VerticalLayout>
+	</VerticalLayout>
+</Window>

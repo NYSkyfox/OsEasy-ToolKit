@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="460,420" caption="0,0,0,70" roundcorner="2,2" >
+	<Font name="Microsoft YaHei" size="14" bold="false" />
+	<Font name="Microsoft YaHei" size="20" bold="true" />
+	<Font name="Microsoft YaHei" size="14" bold="true" />
+	<Font name="Microsoft YaHei" size="20" bold="false" />
+	<Font name="Microsoft YaHei" size="16" bold="false" />
+	<Include source="scrollbar.xml" />
+	<VerticalLayout name="global_panel" inset="2,2,2,2" bkcolor="0xFFe8e9ea" bordersize="2,2,2,2" bordercolor="0xFF142c50">
+		<VerticalLayout name="title_panel" bordersize="0" height="70" bkcolor="0xFF0d63e1" defaultfontcolor="#FFFFFBF0">
+		</VerticalLayout>
+		<VerticalLayout name="user_panel">
+		<LabelEx name="show_msg" float="true" pos="50,5,0,0" width="420" height="150" font="4" textcolor="0xFF434343"/>
+		</VerticalLayout>
+	</VerticalLayout>
+</Window>

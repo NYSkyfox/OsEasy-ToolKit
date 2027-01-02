@@ -1,0 +1,298 @@
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_GetDiskCount,0744]Index  
+
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_GetDiskCount,0744]0      
+
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_GetDiskCount,0744]1      
+
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_GetDiskCount,0744]2      
+
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_GetDiskCount,0744]3      
+
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_GetDiskCount,0744]
+
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_GetDiskCount,0754]Load PC select 4 disk.
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[0]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[3], ulDiskId[0]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[0]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[W:\], pszDrives[W]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 0 ********************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [10]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[1]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[C:\], pszDrives[C]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[3], ulDiskId[1]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[1], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[1]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[1], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 1 ********************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [3]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[0].VpImgExtensionInfo.ucImgType = [0] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [0] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,1065]DM_CheckAllDisks(): SYS_DISK szDriveName[C]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[2]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[3], ulDiskId[2]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[2]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 2 ********************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [2]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[3]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[3], ulDiskId[3]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[F:\], pszDrives[F]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[3]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[1], ucDrivesSize[26]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 3 ********************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [1]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[0].VpImgExtensionInfo.ucImgType = [0] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [0] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[1].VpImgExtensionInfo.ucImgType = [5] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [1] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[2].VpImgExtensionInfo.ucImgType = [3] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [2] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_CheckAllDisks,1012]DM_CheckAllDisks(): TERMINAL_DISK szDriveName[F]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_DriveSort,0851]Disk String : CF
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_HideLayeredDisk,0196]MLD_DM_HideLayeredDisk GetVolumeNameForVolumeMountPoint Success : [\\?\Volume{6680cc3c-0000-0000-007e-000000000000}\]
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_HideLayeredDisk,0209]MLD_DM_HideLayeredDisk DefineDosDevice(DDD_RAW_TARGET_PATH, D:, \\?\Volume{6680cc3c-0000-0000-007e-000000000000}\) Success
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_HideLayeredDisk,0222]MLD_DM_HideLayeredDisk DefineDosDevice(DDD_RAW_TARGET_PATH | DDD_REMOVE_DEFINITION | DDD_EXACT_MATCH_ON_REMOVE, D:, \\?\Volume{6680cc3c-0000-0000-007e-000000000000}\) Success
+[24-06-30 12:40:03][DiskManagementHelper.cpp,DM_DriveSort,0869]DM_HideLayeredDisk : F:\ --> D:\ Success
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_GetDiskCount,0744]Index  
+
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_GetDiskCount,0744]3      
+
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_GetDiskCount,0744]0      
+
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_GetDiskCount,0744]1      
+
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_GetDiskCount,0744]2      
+
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_GetDiskCount,0744]
+
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_GetDiskCount,0754]Load PC select 4 disk.
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[0]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[3], ulDiskId[0]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[0]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[W:\], pszDrives[W]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 0 ********************************************
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [10]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[1]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[C:\], pszDrives[C]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[3], ulDiskId[1]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[1], ucDrivesSize[26]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[1]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[1], ucDrivesSize[26]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 1 ********************************************
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [3]
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[0].VpImgExtensionInfo.ucImgType = [0] 
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [0] 
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-06-30 12:45:41][DiskManagementHelper.cpp,DM_CheckAllDisks,1065]DM_CheckAllDisks(): SYS_DISK szDriveName[C]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[2]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[3], ulDiskId[2]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[2]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 2 ********************************************
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [2]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[3]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[3], ulDiskId[3]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[D:\], pszDrives[D]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[3]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[1], ucDrivesSize[26]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 3 ********************************************
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [1]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[0].VpImgExtensionInfo.ucImgType = [0] 
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [0] 
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[1].VpImgExtensionInfo.ucImgType = [5] 
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [1] 
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[2].VpImgExtensionInfo.ucImgType = [3] 
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [2] 
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,1012]DM_CheckAllDisks(): TERMINAL_DISK szDriveName[D]
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_DriveSort,0851]Disk String : CD
+[24-06-30 12:45:42][DiskManagementHelper.cpp,DM_CheckAllDisks,1079]Drive sort failed!
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_GetDiskCount,0744]Index  
+
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_GetDiskCount,0744]0      
+
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_GetDiskCount,0744]1      
+
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_GetDiskCount,0744]2      
+
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_GetDiskCount,0744]
+
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_GetDiskCount,0754]Load PC select 3 disk.
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[0]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[0]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[W:\], pszDrives[W]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 0 ********************************************
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [10]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[1]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[C:\], pszDrives[C]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[1]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[1], ucDrivesSize[26]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 1 ********************************************
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [3]
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[0].VpImgExtensionInfo.ucImgType = [0] 
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [0] 
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-10-09 19:35:45][DiskManagementHelper.cpp,DM_CheckAllDisks,1065]DM_CheckAllDisks(): SYS_DISK szDriveName[C]
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[2]
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[2]
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 2 ********************************************
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [2]
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_DriveSort,0851]Disk String : C
+[24-10-09 19:35:47][DiskManagementHelper.cpp,DM_CheckAllDisks,1079]Drive sort failed!
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_GetDiskCount,0744]Index  
+
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_GetDiskCount,0744]0      
+
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_GetDiskCount,0744]1      
+
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_GetDiskCount,0744]2      
+
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_GetDiskCount,0744]
+
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_GetDiskCount,0754]Load PC select 3 disk.
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[0]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[0]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[W:\], pszDrives[W]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 0 ********************************************
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [10]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[1]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[C:\], pszDrives[C]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[1]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[1], ucDrivesSize[26]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 1 ********************************************
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [3]
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[0].VpImgExtensionInfo.ucImgType = [0] 
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [0] 
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[24-10-09 19:36:59][DiskManagementHelper.cpp,DM_CheckAllDisks,1065]DM_CheckAllDisks(): SYS_DISK szDriveName[C]
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[2]
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[2]
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 2 ********************************************
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [2]
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_DriveSort,0851]Disk String : C
+[24-10-09 19:37:00][DiskManagementHelper.cpp,DM_CheckAllDisks,1079]Drive sort failed!
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_GetDiskCount,0744]Index  
+
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_GetDiskCount,0744]0      
+
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_GetDiskCount,0744]1      
+
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_GetDiskCount,0744]2      
+
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_GetDiskCount,0744]
+
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_GetDiskCount,0754]Load PC select 3 disk.
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[0]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[0]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[W:\], pszDrives[W]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 0 ********************************************
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [10]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[1]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0672]DM_ByDiskIdGetDrives():allDrive[C:\], pszDrives[C]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[1]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[1], ucDrivesSize[26]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 1 ********************************************
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : 33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [3]
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_CheckAllDisks,0973]*********************************************************
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_CheckAllDisks,0974]pVpOsInfo->VpImgInfo[0].VpImgExtensionInfo.ucImgType = [0] 
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_CheckAllDisks,0975]pstGetDiskType->ImgType = [0] 
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_CheckAllDisks,0976]ucDriveCount = [1] 
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_CheckAllDisks,0977]*********************************************************
+[26-12-08 16:02:40][DiskManagementHelper.cpp,DM_CheckAllDisks,1065]DM_CheckAllDisks(): SYS_DISK szDriveName[C]
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0656]DM_ByDiskIdGetDrives():szDriveStrings strlen[3]
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[1], ulDiskId[2]
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0667]DM_ByDiskIdGetDrives():ulDiskNo[0], ulDiskId[2]
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_ByDiskIdGetDrives,0668]DM_ByDiskIdGetDrives():ucIndex[0], ucDrivesSize[26]
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_CheckAllDisks,0958]************************************************** select 2 ********************************************
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0324]pstGetDiskType->wImgUUIDForVDisk : c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_ByDiskIDGetDiskType,0325]pstGetDiskType->ImgType : [2]
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_DriveSort,0851]Disk String : C
+[26-12-08 16:02:43][DiskManagementHelper.cpp,DM_CheckAllDisks,1079]Drive sort failed!

@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window caption="0,0,0,0" roundcorner="4,4" >
+	<VerticalLayout bkimage="lock.bmp" bkcolor="#FFA9B5BD" bordercolor="#FF08494C" >
+		<HorizontalLayout height="600" />
+		<HorizontalLayout>
+			<VerticalLayout width="870" />
+			<VerticalLayout>
+				<HorizontalLayout>
+					<Edit name="edit4" width="200" height="30" tipvalue="" bkcolor="#FFFFFFFF" password="true" passwordchar="●"/>
+					<Button name="button1"  height="30" text="" textcolor="#FF000000" normalimage="file='button_normal.png'" hotimage="file='button_hover.png'" pushedimage="file='button_pushed.png'"  textpadding="6,0,6,0"  width="90" autocalcwidth="true" />
+				</HorizontalLayout>
+			</VerticalLayout>
+		</HorizontalLayout>		
+	</VerticalLayout>
+</Window>

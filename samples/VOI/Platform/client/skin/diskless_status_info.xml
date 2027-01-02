@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="460,416" caption="0,0,0,30" roundcorner="2,2" >
+<Font name="" size="14" bold="false" />
+<Font name="" size="20" bold="true" />
+	<VerticalLayout width="460" height="416" inset="2,2,2,2" bkcolor="0xFFe8e9ea" bordersize="2,2,2,2" bordercolor="0xFF142c50">
+		<VerticalLayout bordersize="0" width="456" height="70" bkcolor="0xFF0d63e1">
+			<Label name="title" font="0" float="true" pos="20,20,0,0" width="390" height="30" font="1" valign="center" textcolor="0xFFFFFFFF"/>
+			<Button name="btn_close" float="true" pos="420,25,0,0" width="16" height="16" normalimage="close_normal.png" hotimage="close_hover.png" pushedimage="close_down.png" disabledimage="close_dis.png" />
+		</VerticalLayout>
+		<VerticalLayout bordersize="0" width="456" height="342" bkcolor="0xFFe8e9ea">
+			<Label name="desktop_name_key" float="true" pos="20,40,0,0" width="140" height="40" font="0" align="right" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" />
+			<Label name="desktop_name_val" float="true" pos="180,40,0,0" width="260" height="40" font="0" align="left" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" endellipsis="true"/>
+			<Label name="computer_name_key" float="true" pos="20,90,0,0" width="140" height="40" font="0" align="right" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" />
+			<Label name="computer_name_val" float="true" pos="180,90,0,0" width="260" height="40" font="0" align="left" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" />
+			<Label name="ip_addr_key" float="true" pos="20,140,0,0" width="140" height="40" font="0" align="right" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" />
+			<Label name="ip_addr_val" float="true" pos="180,140,0,0" width="260" height="40" font="0" align="left" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" />
+			<Label name="mac_addr_key" float="true" pos="20,190,0,0" width="140" height="40" font="0" align="right" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" />
+			<Label name="mac_addr_val" float="true" pos="180,190,0,0" width="260" height="40" font="0" align="left" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" />
+			<Label name="desktop_mode_key" float="true" pos="20,240,0,0" width="140" height="40" font="0" align="right" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" />
+			<Label name="desktop_mode_val" float="true" pos="180,240,0,0" width="260" height="40" font="0" align="left" valign="center" textcolor="0xFF333333" textpadding="2,10,2,10" />
+		</VerticalLayout>
+	</VerticalLayout>
+</Window>

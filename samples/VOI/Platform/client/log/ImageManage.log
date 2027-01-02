@@ -1,0 +1,543 @@
+[24-06-30 12:39:56][ImageManage.cpp,_run,0893]Image manage module is load...
+[24-06-30 12:39:56][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[4]!
+[24-06-30 12:39:57][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:39:58][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:39:59][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:40:00][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:40:01][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:40:01][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:02][ImageManage.cpp,UpdateMyClientInfoThread,0948]Get local mac finish.
+[24-06-30 12:40:02][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:03][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:04][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:05][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:06][ImageManage.cpp,IMM_StartImageManageModel,3520]StartImageManageModel...
+[24-06-30 12:40:06][ImageManage.cpp,IMM_PrepareIpMacAddr,5617]PrepareIp: break.
+[24-06-30 12:40:06][ImageManage.cpp,IMM_StartCheckUpdate,3580]Start broadcast download client success, ip[192.168.1.32] mask[255.255.252.0]
+[24-06-30 12:40:06][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-06-30 12:40:06][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:06][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:07][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:07][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[5T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-06-30 12:40:07][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-06-30 12:40:07][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-06-30 12:40:07][ImageManage.cpp,IMM_UpdateDesktopInfo,2336]Update t-desktop:Local os[5T] DesktopType[1]
+[24-06-30 12:40:07][ImageManage.cpp,IMM_UpdateDesktopInfo,2487]Update t-desktop: os[5T] no change.
+[24-06-30 12:40:07][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-06-30 12:40:07][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-06-30 12:40:08][ImageManage.cpp,IMM_SendAutoResPointCountsToServer,2903]SendAutoResPointCountsToServer.
+[24-06-30 12:40:08][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-06-30 12:40:08][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [4-4]
+[24-06-30 12:40:08][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-06-30 12:40:08][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:09][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-06-30 12:40:09][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [10-10]
+[24-06-30 12:40:09][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-06-30 12:40:09][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:10][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:11][ImageManage.cpp,IMM_UpdateDeskIpInfo,5578]UpdateDeskIpInfo finish!
+[24-06-30 12:40:11][ImageManage.cpp,IMM_UpdateWatermarkInfo,6565]Watermark:opacity[50] font-size[12] color[255,255,255] pos[1] top[0] field[63] content[]
+[24-06-30 12:40:11][ImageManage.cpp,IMM_InitBtTransEnv,10416]Init BT environment, client IP [192.168.1.32]
+[24-06-30 12:40:11][ImageManage.cpp,IMM_StartCheckUpdate,3620]Init transport environment success
+[24-06-30 12:40:11][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:12][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[2648]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_UpdateTerminalStrategy,2673]stMsgConfig.ucEnable[0] stDiskConfig.ucEnableTeaDataImage[1]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[2737]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_RequestTerminalDataImgInfoAndChangeOsExtricationType,6234]Find terminal data image success, uuid[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_UpdateTerminalStrategy,2745]New ClientDataImg RestoreType[0:OPEN] RestoreDate[0]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_UpdateTerminalStrategy,2820]No need update ClientDataImg restore info.
+[24-06-30 12:40:12][ImageManage.cpp,IMM_LoadTerminalDataImgInfoOsInfo,10185]Backfile of client data image: Uuid[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546] Name[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-06-30 12:40:12][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:12][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Student-3309] is normal, continue.
+[24-06-30 12:40:12][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[5T] name[Student-3309] SaveDiskStrategy[1:default]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8409]Os compare result[0] SysModify[0] ModuleModify[0] SceneModify[0] UlosModify[0] ImgUlosModify[0] DriverModify[0]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-06-30 12:40:12][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[24-06-30 12:40:12][ImageManage.cpp,IMM_StartCheckUpdate,3628]post CLIENT_NOFIFY_HANDLE_PERSON_ROAM_CONFIG
+[24-06-30 12:40:13][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:14][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:15][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[6708]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[6721]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_PeriodicallyAutoUpdate,6722]Execute auto download...period[300].
+[24-06-30 12:40:15][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6420]Now SaveDiskStrategy[1:default].
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6422]T-DesktopSendInfo auto start
+[24-06-30 12:40:15][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0461]Desktop: Uuid[5T] OsName[Student-3309] ProductDesktopType[1] SendImageType[0] Is64[1] DriveCount[0]
+[24-06-30 12:40:15][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[0]Type=0 BaseUuid[a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d] BackfileCount[1] TmpFileCount[0]
+[24-06-30 12:40:15][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[0]=[a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d]
+[24-06-30 12:40:15][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[1]Type=3 BaseUuid[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546] BackfileCount[1] TmpFileCount[0]
+[24-06-30 12:40:15][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[1]File[0]=[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546]
+[24-06-30 12:40:15][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[2]Type=5 BaseUuid[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805] BackfileCount[1] TmpFileCount[0]
+[24-06-30 12:40:15][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[2]File[0]=[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6427]T-DesktopSendInfo auto end
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6437]P-DesktopSendInfo auto start
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6442]P-DesktopSendInfo auto end
+[24-06-30 12:40:15][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current t-desktop count[1]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[5T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7494]Enable terminal data image, scene count[1]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7501]Scene uuid[5T]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7514]Terminal data image uuid 58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546
+[24-06-30 12:40:15][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current p-desktop count[0]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6492]T-desktop count[1] p-desktop count[0] os count[1]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-06-30 12:40:15][ImageManage.cpp,IMM_IsDriverCenterAutoUpdate,6889]Query DriverCenterAutoUpdate[1]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Student-3309] is normal, continue.
+[24-06-30 12:40:15][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-06-30 12:40:15][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [21-21]
+[24-06-30 12:40:15][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-06-30 12:40:16][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8233]IMM_AnalyzeAllOsUpdateInfo Code [0] Send [0] LicenseStatus [1]!
+[24-06-30 12:40:16][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[5T] name[Student-3309] SaveDiskStrategy[1:default]
+[24-06-30 12:40:16][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8396]Current os is in edit model protect, break.
+[24-06-30 12:40:16][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-06-30 12:40:16][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[24-06-30 12:40:16][ImageManage.cpp,IMM_CheckUpPkgUpdate,12246]IMM_CheckUpPkgUpdate!
+[24-06-30 12:40:16][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0826]OsUuid [5T]
+[24-06-30 12:40:16][ImageManage.cpp,IMM_CheckImageHierarchies,11375]bDiff [0]
+[24-06-30 12:45:41][ImageManage.cpp,_run,0893]Image manage module is load...
+[24-06-30 12:45:41][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[4]!
+[24-06-30 12:45:42][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:45:43][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:45:44][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:45:45][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:45:46][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-06-30 12:45:46][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:47][ImageManage.cpp,UpdateMyClientInfoThread,0948]Get local mac finish.
+[24-06-30 12:45:47][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:48][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:49][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:50][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:51][ImageManage.cpp,IMM_StartImageManageModel,3520]StartImageManageModel...
+[24-06-30 12:45:51][ImageManage.cpp,IMM_PrepareIpMacAddr,5617]PrepareIp: break.
+[24-06-30 12:45:51][ImageManage.cpp,IMM_StartCheckUpdate,3580]Start broadcast download client success, ip[192.168.1.32] mask[255.255.252.0]
+[24-06-30 12:45:51][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-06-30 12:45:51][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:52][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:53][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:54][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[5T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-06-30 12:45:54][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-06-30 12:45:54][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-06-30 12:45:54][ImageManage.cpp,IMM_UpdateDesktopInfo,2336]Update t-desktop:Local os[5T] DesktopType[1]
+[24-06-30 12:45:54][ImageManage.cpp,IMM_UpdateDesktopInfo,2487]Update t-desktop: os[5T] no change.
+[24-06-30 12:45:54][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-06-30 12:45:54][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-06-30 12:45:54][ImageManage.cpp,IMM_SendAutoResPointCountsToServer,2903]SendAutoResPointCountsToServer.
+[24-06-30 12:45:54][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-06-30 12:45:54][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [4-4]
+[24-06-30 12:45:54][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-06-30 12:45:54][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:55][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-06-30 12:45:55][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [10-10]
+[24-06-30 12:45:55][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-06-30 12:45:55][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:56][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:57][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:57][ImageManage.cpp,IMM_UpdateDeskIpInfo,5578]UpdateDeskIpInfo finish!
+[24-06-30 12:45:57][ImageManage.cpp,IMM_UpdateWatermarkInfo,6565]Watermark:opacity[50] font-size[12] color[255,255,255] pos[1] top[0] field[63] content[]
+[24-06-30 12:45:57][ImageManage.cpp,IMM_InitBtTransEnv,10416]Init BT environment, client IP [192.168.1.32]
+[24-06-30 12:45:57][ImageManage.cpp,IMM_StartCheckUpdate,3620]Init transport environment success
+[24-06-30 12:45:58][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:45:58][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[2648]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_UpdateTerminalStrategy,2673]stMsgConfig.ucEnable[0] stDiskConfig.ucEnableTeaDataImage[1]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[2737]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_RequestTerminalDataImgInfoAndChangeOsExtricationType,6234]Find terminal data image success, uuid[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_UpdateTerminalStrategy,2745]New ClientDataImg RestoreType[0:OPEN] RestoreDate[0]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_UpdateTerminalStrategy,2820]No need update ClientDataImg restore info.
+[24-06-30 12:45:58][ImageManage.cpp,IMM_LoadTerminalDataImgInfoOsInfo,10185]Backfile of client data image: Uuid[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546] Name[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-06-30 12:45:58][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Student-3309] is normal, continue.
+[24-06-30 12:45:58][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[5T] name[Student-3309] SaveDiskStrategy[1:default]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8409]Os compare result[0] SysModify[0] ModuleModify[0] SceneModify[0] UlosModify[0] ImgUlosModify[0] DriverModify[0]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-06-30 12:45:58][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[24-06-30 12:45:58][ImageManage.cpp,IMM_StartCheckUpdate,3628]post CLIENT_NOFIFY_HANDLE_PERSON_ROAM_CONFIG
+[24-06-30 12:45:59][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:46:00][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:46:01][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-06-30 12:46:02][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[6708]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[6721]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_PeriodicallyAutoUpdate,6722]Execute auto download...period[300].
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6420]Now SaveDiskStrategy[1:default].
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6422]T-DesktopSendInfo auto start
+[24-06-30 12:46:02][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0461]Desktop: Uuid[5T] OsName[Student-3309] ProductDesktopType[1] SendImageType[0] Is64[1] DriveCount[0]
+[24-06-30 12:46:02][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[0]Type=0 BaseUuid[a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d] BackfileCount[1] TmpFileCount[0]
+[24-06-30 12:46:02][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[0]=[a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d]
+[24-06-30 12:46:02][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[1]Type=3 BaseUuid[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546] BackfileCount[1] TmpFileCount[0]
+[24-06-30 12:46:02][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[1]File[0]=[58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546]
+[24-06-30 12:46:02][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[2]Type=5 BaseUuid[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805] BackfileCount[1] TmpFileCount[0]
+[24-06-30 12:46:02][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[2]File[0]=[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6427]T-DesktopSendInfo auto end
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6437]P-DesktopSendInfo auto start
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6442]P-DesktopSendInfo auto end
+[24-06-30 12:46:02][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current t-desktop count[1]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[5T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7494]Enable terminal data image, scene count[1]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7501]Scene uuid[5T]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7514]Terminal data image uuid 58c1be53-7d4a-4dff-b193-94291f49cb974a9e538aa1946a27d91a8d53a8dbc546
+[24-06-30 12:46:02][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current p-desktop count[0]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6492]T-desktop count[1] p-desktop count[0] os count[1]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-06-30 12:46:02][ImageManage.cpp,IMM_IsDriverCenterAutoUpdate,6889]Query DriverCenterAutoUpdate[1]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Student-3309] is normal, continue.
+[24-06-30 12:46:02][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-06-30 12:46:02][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [21-21]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-06-30 12:46:02][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0826]OsUuid [5T]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_CheckImageHierarchies,11375]bDiff [0]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8233]IMM_AnalyzeAllOsUpdateInfo Code [0] Send [0] LicenseStatus [1]!
+[24-06-30 12:46:02][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[5T] name[Student-3309] SaveDiskStrategy[1:default]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8396]Current os is in edit model protect, break.
+[24-06-30 12:46:02][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-06-30 12:46:02][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[24-06-30 12:46:02][ImageManage.cpp,IMM_CheckUpPkgUpdate,12246]IMM_CheckUpPkgUpdate!
+[24-10-09 19:35:45][ImageManage.cpp,_run,0893]Image manage module is load...
+[24-10-09 19:35:45][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[4]!
+[24-10-09 19:35:46][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:35:47][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:35:48][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:35:49][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:35:50][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:35:50][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:51][ImageManage.cpp,UpdateMyClientInfoThread,0948]Get local mac finish.
+[24-10-09 19:35:51][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:52][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:53][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:54][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:55][ImageManage.cpp,IMM_StartImageManageModel,3520]StartImageManageModel...
+[24-10-09 19:35:55][ImageManage.cpp,IMM_PrepareIpMacAddr,5617]PrepareIp: break.
+[24-10-09 19:35:55][ImageManage.cpp,IMM_StartCheckUpdate,3580]Start broadcast download client success, ip[192.168.1.64] mask[255.255.252.0]
+[24-10-09 19:35:55][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-10-09 19:35:55][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:56][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:57][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:58][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[9T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-10-09 19:35:58][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-10-09 19:35:58][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:35:58][ImageManage.cpp,IMM_UpdateDesktopInfo,2336]Update t-desktop:Local os[9T] DesktopType[1]
+[24-10-09 19:35:58][ImageManage.cpp,IMM_UpdateDesktopInfo,2487]Update t-desktop: os[9T] no change.
+[24-10-09 19:35:58][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-10-09 19:35:58][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:35:58][ImageManage.cpp,IMM_SendAutoResPointCountsToServer,2903]SendAutoResPointCountsToServer.
+[24-10-09 19:35:58][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:58][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:35:58][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [4-4]
+[24-10-09 19:35:58][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:35:59][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:35:59][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:35:59][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [10-10]
+[24-10-09 19:35:59][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:36:00][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:36:01][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:36:01][ImageManage.cpp,IMM_UpdateDeskIpInfo,5578]UpdateDeskIpInfo finish!
+[24-10-09 19:36:01][ImageManage.cpp,IMM_UpdateWatermarkInfo,6565]Watermark:opacity[50] font-size[12] color[255,255,255] pos[1] top[0] field[63] content[]
+[24-10-09 19:36:01][ImageManage.cpp,IMM_InitBtTransEnv,10416]Init BT environment, client IP [192.168.1.64]
+[24-10-09 19:36:01][ImageManage.cpp,IMM_StartCheckUpdate,3620]Init transport environment success
+[24-10-09 19:36:02][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:36:02][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[2648]
+[24-10-09 19:36:02][ImageManage.cpp,IMM_UpdateTerminalStrategy,2673]stMsgConfig.ucEnable[0] stDiskConfig.ucEnableTeaDataImage[1]
+[24-10-09 19:36:02][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[2737]
+[24-10-09 19:36:02][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:36:02][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:36:02][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[2849]
+[24-10-09 19:36:02][ImageManage.cpp,IMM_StartCheckUpdate,3628]post CLIENT_NOFIFY_HANDLE_PERSON_ROAM_CONFIG
+[24-10-09 19:36:03][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:36:04][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:36:05][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:36:06][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:36:06][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[6708]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[6721]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_PeriodicallyAutoUpdate,6722]Execute auto download...period[300].
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6420]Now SaveDiskStrategy[1:default].
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6422]T-DesktopSendInfo auto start
+[24-10-09 19:36:06][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0461]Desktop: Uuid[9T] OsName[Stu-3309] ProductDesktopType[1] SendImageType[0] Is64[1] DriveCount[0]
+[24-10-09 19:36:06][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[0]Type=0 BaseUuid[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] BackfileCount[2] TmpFileCount[0]
+[24-10-09 19:36:06][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[0]=[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c]
+[24-10-09 19:36:06][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[1]=[8180bd85-c718-44f4-a81f-c355ceddf174d80129f8ae90db690a715d76775a879e]
+[24-10-09 19:36:06][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[1]Type=5 BaseUuid[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805] BackfileCount[1] TmpFileCount[0]
+[24-10-09 19:36:06][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[1]File[0]=[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6427]T-DesktopSendInfo auto end
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6437]P-DesktopSendInfo auto start
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6442]P-DesktopSendInfo auto end
+[24-10-09 19:36:06][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current t-desktop count[1]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[9T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7494]Enable terminal data image, scene count[1]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7501]Scene uuid[5T]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current p-desktop count[0]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6492]T-desktop count[1] p-desktop count[0] os count[1]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-10-09 19:36:06][ImageManage.cpp,IMM_IsDriverCenterAutoUpdate,6889]Query DriverCenterAutoUpdate[1]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Stu-3309] is normal, continue.
+[24-10-09 19:36:06][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:36:06][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [21-21]
+[24-10-09 19:36:06][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:36:07][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8233]IMM_AnalyzeAllOsUpdateInfo Code [0] Send [0] LicenseStatus [1]!
+[24-10-09 19:36:07][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[9T] name[Stu-3309] SaveDiskStrategy[1:default]
+[24-10-09 19:36:07][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8396]Current os is in edit model protect, break.
+[24-10-09 19:36:07][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-10-09 19:36:07][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[24-10-09 19:36:07][ImageManage.cpp,IMM_CheckUpPkgUpdate,12246]IMM_CheckUpPkgUpdate!
+[24-10-09 19:36:07][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0826]OsUuid [9T]
+[24-10-09 19:36:07][ImageManage.cpp,IMM_CheckImageHierarchies,11375]bDiff [0]
+[24-10-09 19:36:57][ImageManage.cpp,_run,0893]Image manage module is load...
+[24-10-09 19:36:57][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[4]!
+[24-10-09 19:36:58][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:36:59][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:37:00][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:37:01][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:37:02][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:37:03][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[24-10-09 19:37:03][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:04][ImageManage.cpp,UpdateMyClientInfoThread,0948]Get local mac finish.
+[24-10-09 19:37:04][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:05][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:06][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:07][ImageManage.cpp,IMM_StartImageManageModel,3520]StartImageManageModel...
+[24-10-09 19:37:07][ImageManage.cpp,IMM_PrepareIpMacAddr,5617]PrepareIp: break.
+[24-10-09 19:37:07][ImageManage.cpp,IMM_StartCheckUpdate,3580]Start broadcast download client success, ip[192.168.1.64] mask[255.255.252.0]
+[24-10-09 19:37:07][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-10-09 19:37:07][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:08][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:09][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:10][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[9T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-10-09 19:37:10][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-10-09 19:37:10][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:37:10][ImageManage.cpp,IMM_UpdateDesktopInfo,2336]Update t-desktop:Local os[9T] DesktopType[1]
+[24-10-09 19:37:10][ImageManage.cpp,IMM_UpdateDesktopInfo,2487]Update t-desktop: os[9T] no change.
+[24-10-09 19:37:10][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-10-09 19:37:10][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:37:10][ImageManage.cpp,IMM_SendAutoResPointCountsToServer,2903]SendAutoResPointCountsToServer.
+[24-10-09 19:37:10][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:11][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:37:11][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [4-4]
+[24-10-09 19:37:11][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:37:10][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:10][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:37:10][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [10-10]
+[24-10-09 19:37:10][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:37:11][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:12][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:13][ImageManage.cpp,IMM_UpdateDeskIpInfo,5578]UpdateDeskIpInfo finish!
+[24-10-09 19:37:13][ImageManage.cpp,IMM_UpdateWatermarkInfo,6565]Watermark:opacity[50] font-size[12] color[255,255,255] pos[1] top[0] field[63] content[]
+[24-10-09 19:37:13][ImageManage.cpp,IMM_InitBtTransEnv,10416]Init BT environment, client IP [192.168.1.64]
+[24-10-09 19:37:13][ImageManage.cpp,IMM_StartCheckUpdate,3620]Init transport environment success
+[24-10-09 19:37:13][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:14][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[2648]
+[24-10-09 19:37:14][ImageManage.cpp,IMM_UpdateTerminalStrategy,2673]stMsgConfig.ucEnable[0] stDiskConfig.ucEnableTeaDataImage[1]
+[24-10-09 19:37:14][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[2737]
+[24-10-09 19:37:14][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:37:14][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:37:14][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[2849]
+[24-10-09 19:37:14][ImageManage.cpp,IMM_StartCheckUpdate,3628]post CLIENT_NOFIFY_HANDLE_PERSON_ROAM_CONFIG
+[24-10-09 19:37:14][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:15][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:16][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0819]Server scene info not update!
+[24-10-09 19:37:17][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[6708]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[6721]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_PeriodicallyAutoUpdate,6722]Execute auto download...period[300].
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6420]Now SaveDiskStrategy[1:default].
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6422]T-DesktopSendInfo auto start
+[24-10-09 19:37:17][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0461]Desktop: Uuid[9T] OsName[Stu-3309] ProductDesktopType[1] SendImageType[0] Is64[1] DriveCount[0]
+[24-10-09 19:37:17][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[0]Type=0 BaseUuid[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] BackfileCount[2] TmpFileCount[0]
+[24-10-09 19:37:17][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[0]=[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c]
+[24-10-09 19:37:17][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[1]=[8180bd85-c718-44f4-a81f-c355ceddf174d80129f8ae90db690a715d76775a879e]
+[24-10-09 19:37:17][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[1]Type=5 BaseUuid[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805] BackfileCount[1] TmpFileCount[0]
+[24-10-09 19:37:17][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[1]File[0]=[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6427]T-DesktopSendInfo auto end
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6437]P-DesktopSendInfo auto start
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6442]P-DesktopSendInfo auto end
+[24-10-09 19:37:17][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current t-desktop count[1]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[9T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7494]Enable terminal data image, scene count[1]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7501]Scene uuid[5T]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current p-desktop count[0]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6492]T-desktop count[1] p-desktop count[0] os count[1]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-10-09 19:37:17][ImageManage.cpp,IMM_IsDriverCenterAutoUpdate,6889]Query DriverCenterAutoUpdate[1]
+[24-10-09 19:37:17][ModelMain.cpp,IM_UiCheckCurrentTemplateHierarchies,0826]OsUuid [9T]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Stu-3309] is normal, continue.
+[24-10-09 19:37:17][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:37:17][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [21-21]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:37:17][ImageManage.cpp,IMM_CheckImageHierarchies,11375]bDiff [0]
+[24-10-09 19:37:17][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8233]IMM_AnalyzeAllOsUpdateInfo Code [0] Send [0] LicenseStatus [1]!
+[24-10-09 19:37:18][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[9T] name[Stu-3309] SaveDiskStrategy[1:default]
+[24-10-09 19:37:18][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8396]Current os is in edit model protect, break.
+[24-10-09 19:37:18][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-10-09 19:37:18][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[24-10-09 19:37:18][ImageManage.cpp,IMM_CheckUpPkgUpdate,12246]IMM_CheckUpPkgUpdate!
+[24-10-09 19:42:22][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[6708]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[6721]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_PeriodicallyAutoUpdate,6722]Execute auto download...period[300].
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6420]Now SaveDiskStrategy[1:default].
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6422]T-DesktopSendInfo auto start
+[24-10-09 19:42:22][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0461]Desktop: Uuid[9T] OsName[Stu-3309] ProductDesktopType[1] SendImageType[0] Is64[1] DriveCount[0]
+[24-10-09 19:42:22][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[0]Type=0 BaseUuid[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] BackfileCount[2] TmpFileCount[0]
+[24-10-09 19:42:22][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[0]=[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c]
+[24-10-09 19:42:22][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[1]=[8180bd85-c718-44f4-a81f-c355ceddf174d80129f8ae90db690a715d76775a879e]
+[24-10-09 19:42:22][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[1]Type=5 BaseUuid[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805] BackfileCount[1] TmpFileCount[0]
+[24-10-09 19:42:22][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[1]File[0]=[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6427]T-DesktopSendInfo auto end
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6437]P-DesktopSendInfo auto start
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6442]P-DesktopSendInfo auto end
+[24-10-09 19:42:22][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current t-desktop count[1]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[9T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7494]Enable terminal data image, scene count[1]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7501]Scene uuid[5T]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current p-desktop count[0]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6492]T-desktop count[1] p-desktop count[0] os count[1]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-10-09 19:42:22][ImageManage.cpp,IMM_IsDriverCenterAutoUpdate,6889]Query DriverCenterAutoUpdate[1]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Stu-3309] is normal, continue.
+[24-10-09 19:42:22][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:42:22][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [21-21]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:42:22][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8233]IMM_AnalyzeAllOsUpdateInfo Code [0] Send [0] LicenseStatus [1]!
+[24-10-09 19:42:22][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[9T] name[Stu-3309] SaveDiskStrategy[1:default]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8396]Current os is in edit model protect, break.
+[24-10-09 19:42:22][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-10-09 19:42:22][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[24-10-09 19:47:27][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[6708]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[6721]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_PeriodicallyAutoUpdate,6722]Execute auto download...period[300].
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6420]Now SaveDiskStrategy[1:default].
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6422]T-DesktopSendInfo auto start
+[24-10-09 19:47:27][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0461]Desktop: Uuid[9T] OsName[Stu-3309] ProductDesktopType[1] SendImageType[0] Is64[1] DriveCount[0]
+[24-10-09 19:47:27][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[0]Type=0 BaseUuid[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] BackfileCount[2] TmpFileCount[0]
+[24-10-09 19:47:27][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[0]=[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c]
+[24-10-09 19:47:27][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[1]=[8180bd85-c718-44f4-a81f-c355ceddf174d80129f8ae90db690a715d76775a879e]
+[24-10-09 19:47:27][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[1]Type=5 BaseUuid[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805] BackfileCount[1] TmpFileCount[0]
+[24-10-09 19:47:27][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[1]File[0]=[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6427]T-DesktopSendInfo auto end
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6437]P-DesktopSendInfo auto start
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6442]P-DesktopSendInfo auto end
+[24-10-09 19:47:27][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current t-desktop count[1]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[9T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7494]Enable terminal data image, scene count[1]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7501]Scene uuid[5T]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current p-desktop count[0]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6492]T-desktop count[1] p-desktop count[0] os count[1]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-10-09 19:47:27][ImageManage.cpp,IMM_IsDriverCenterAutoUpdate,6889]Query DriverCenterAutoUpdate[1]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Stu-3309] is normal, continue.
+[24-10-09 19:47:27][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:47:27][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [21-21]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:47:27][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8233]IMM_AnalyzeAllOsUpdateInfo Code [0] Send [0] LicenseStatus [1]!
+[24-10-09 19:47:27][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[9T] name[Stu-3309] SaveDiskStrategy[1:default]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8396]Current os is in edit model protect, break.
+[24-10-09 19:47:27][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-10-09 19:47:27][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[24-10-09 19:52:32][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[6708]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[6721]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_PeriodicallyAutoUpdate,6722]Execute auto download...period[300].
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6420]Now SaveDiskStrategy[1:default].
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6422]T-DesktopSendInfo auto start
+[24-10-09 19:52:32][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0461]Desktop: Uuid[9T] OsName[Stu-3309] ProductDesktopType[1] SendImageType[0] Is64[1] DriveCount[0]
+[24-10-09 19:52:32][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[0]Type=0 BaseUuid[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] BackfileCount[2] TmpFileCount[0]
+[24-10-09 19:52:32][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[0]=[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c]
+[24-10-09 19:52:32][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[1]=[8180bd85-c718-44f4-a81f-c355ceddf174d80129f8ae90db690a715d76775a879e]
+[24-10-09 19:52:32][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[1]Type=5 BaseUuid[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805] BackfileCount[1] TmpFileCount[0]
+[24-10-09 19:52:32][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[1]File[0]=[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6427]T-DesktopSendInfo auto end
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6437]P-DesktopSendInfo auto start
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6442]P-DesktopSendInfo auto end
+[24-10-09 19:52:32][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current t-desktop count[1]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[9T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7494]Enable terminal data image, scene count[1]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7501]Scene uuid[5T]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current p-desktop count[0]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6492]T-desktop count[1] p-desktop count[0] os count[1]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-10-09 19:52:32][ImageManage.cpp,IMM_IsDriverCenterAutoUpdate,6889]Query DriverCenterAutoUpdate[1]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Stu-3309] is normal, continue.
+[24-10-09 19:52:32][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:52:32][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [21-21]
+[24-10-09 19:52:32][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:52:33][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8233]IMM_AnalyzeAllOsUpdateInfo Code [0] Send [0] LicenseStatus [1]!
+[24-10-09 19:52:33][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[9T] name[Stu-3309] SaveDiskStrategy[1:default]
+[24-10-09 19:52:33][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8396]Current os is in edit model protect, break.
+[24-10-09 19:52:33][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-10-09 19:52:33][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[24-10-09 19:21:53][ImageManage.cpp,IMM_IsUpdating,11139]Get updating flag[0] from line[6708]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[1] from line[6721]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_PeriodicallyAutoUpdate,6722]Execute auto download...period[300].
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request t-desktop info from server success: count[1]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestDesktopStrategy,6068]Request t-desktop strategy from server success, ucCount[1]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6420]Now SaveDiskStrategy[1:default].
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6422]T-DesktopSendInfo auto start
+[24-10-09 19:21:53][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0461]Desktop: Uuid[9T] OsName[Stu-3309] ProductDesktopType[1] SendImageType[0] Is64[1] DriveCount[0]
+[24-10-09 19:21:53][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[0]Type=0 BaseUuid[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] BackfileCount[2] TmpFileCount[0]
+[24-10-09 19:21:53][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[0]=[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c]
+[24-10-09 19:21:53][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[0]File[1]=[8180bd85-c718-44f4-a81f-c355ceddf174d80129f8ae90db690a715d76775a879e]
+[24-10-09 19:21:53][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0467]Img[1]Type=5 BaseUuid[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805] BackfileCount[1] TmpFileCount[0]
+[24-10-09 19:21:53][ComFuncHelper.cpp,CFH_PrintDesktopInfo,0471]Img[1]File[0]=[c8eb7f27-b5a3-4fbd-908b-9230924d0b1b8e6d1ed8b0c1480f367a78730c739805]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6427]T-DesktopSendInfo auto end
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestDesktopInfo,5977]Request p-desktop info from server success: count[0]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestDesktopStrategy,6094]Request p-desktop strategy from server success. ucCount[0]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6437]P-DesktopSendInfo auto start
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6442]P-DesktopSendInfo auto end
+[24-10-09 19:21:53][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current t-desktop count[1]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9537]T-Desktop uuid[9T] AutoEnter[1] dhcp[0] ModifyIpType[1]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_ConvertTDesktopStrategyToOsInfo,9544]System image ucRestore[1]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7494]Enable terminal data image, scene count[1]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7501]Scene uuid[5T]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_LoadOsInfoFromDesktopInfo,7442]Current p-desktop count[0]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_RequestAllTAndPDesktop,6492]T-desktop count[1] p-desktop count[0] os count[1]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_UpdateLicenseStatus,1379]UpdateLicenseStatus newLicenseStatus[1-1] localStatus[1].
+[24-10-09 19:21:53][ImageManage.cpp,IMM_IsDriverCenterAutoUpdate,6889]Query DriverCenterAutoUpdate[1]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_ChangeExtricationTypeIfNeed,7671]Os[Stu-3309] is normal, continue.
+[24-10-09 19:21:53][ImageManage.cpp,IMM_SvrCmd,0985]VoiSvrCmd: start
+[24-10-09 19:21:53][ImageManage.cpp,IMM_SvrCmd,0999]VoiSvrCmd: cmd [21-21]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_SvrCmd,1114]VoiSvrCmd: end.
+[24-10-09 19:21:53][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8233]IMM_AnalyzeAllOsUpdateInfo Code [0] Send [0] LicenseStatus [1]!
+[24-10-09 19:21:53][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8364]Loop server os, uuid[9T] name[Stu-3309] SaveDiskStrategy[1:default]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_AnalyzeAllOsUpdateInfo,8396]Current os is in edit model protect, break.
+[24-10-09 19:21:53][ImageManage.cpp,IMM_SetUpdating,11149]Set updating flag[0] from line[7046]
+[24-10-09 19:21:53][ImageManage.cpp,IMM_CheckUpdateAndStartDownload,7048]No backfile need to download
+[26-12-08 16:02:39][ImageManage.cpp,_run,0893]Image manage module is load...
+[26-12-08 16:02:39][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[4]!
+[26-12-08 16:02:40][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[26-12-08 16:02:41][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[26-12-08 16:02:42][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[26-12-08 16:02:43][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[26-12-08 16:02:44][PluginHelper.cpp,PGH_GetClientBaseInfo,0040]GetClientBaseInfo failed[5]!
+[26-12-08 16:02:45][ImageManage.cpp,UpdateMyClientInfoThread,0948]Get local mac finish.

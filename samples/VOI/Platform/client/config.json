@@ -1,0 +1,18 @@
+{
+	"btserverip":	"192.168.3.241",
+	"btserverport":	"20100",
+	"easydrvpath":	"C:/tools/EasyDrv7",
+	"autoupdateperiod":	"300",
+	"install_mode":	"1",
+	"support_personaldesk":	"1",
+	"support_exportos":	"1",
+	"support_diskless":	"1",
+	"support_netupdateos":	"1",
+	"product_type":	"0",
+	"nologo_type":	"0",
+	"boot_order":	"0",
+	"filter_removable_disk":	"1",
+	"close_tooldisk_time":	"5",
+	"ismodifyingip":	"0",
+	"bbtusername":	""
+}

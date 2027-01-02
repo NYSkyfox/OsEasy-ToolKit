@@ -1,0 +1,30 @@
+[24-06-30 12:40:14][TrayClientMain.cpp,SingleDomainEvent,0576]OpenEvent failed[2]!
+[24-06-30 12:40:14][TrayClientMain.cpp,WinMain,2313]RunNode ...
+[24-06-30 12:40:14][TrayClientNet.cpp,RunNode,0149]RunNode start
+[24-06-30 12:40:14][TrayClientMain.cpp,InitTray,2125]NotifyIcon to normal.
+[24-06-30 12:40:14][TrayClientMain.cpp,InitTray,2150]Desktop type[1], edit mode[1]
+[24-06-30 12:40:14][TrayClientMain.cpp,InitTray,2210]NotifyIcon finish.
+[24-06-30 12:40:14][TrayClientMain.cpp,CheckShowOldComputer,2059]ucIsOldComputer[0]
+[24-06-30 12:45:53][TrayClientMain.cpp,SingleDomainEvent,0576]OpenEvent failed[0]!
+[24-06-30 12:45:53][TrayClientMain.cpp,WinMain,2313]RunNode ...
+[24-06-30 12:45:53][TrayClientNet.cpp,RunNode,0149]RunNode start
+[24-06-30 12:45:53][TrayClientMain.cpp,InitTray,2125]NotifyIcon to normal.
+[24-06-30 12:45:53][TrayClientMain.cpp,InitTray,2150]Desktop type[1], edit mode[1]
+[24-06-30 12:45:53][TrayClientMain.cpp,InitTray,2210]NotifyIcon finish.
+[24-06-30 12:45:53][TrayClientMain.cpp,CheckShowOldComputer,2059]ucIsOldComputer[0]
+[24-06-30 12:46:04][StatusInfoUI.cpp,InitWindow,0104]InitWindow: Get REG_PATH_VOI_WIDNOWS_INFO registry szVer:5.5.3.7240!
+[24-10-09 19:37:11][TrayClientMain.cpp,SingleDomainEvent,0576]OpenEvent failed[0]!
+[24-10-09 19:37:11][TrayClientMain.cpp,WinMain,2313]RunNode ...
+[24-10-09 19:37:11][TrayClientNet.cpp,RunNode,0149]RunNode start
+[24-10-09 19:37:12][TrayClientMain.cpp,InitTray,2125]NotifyIcon to normal.
+[24-10-09 19:37:12][TrayClientMain.cpp,InitTray,2150]Desktop type[1], edit mode[1]
+[24-10-09 19:37:12][TrayClientMain.cpp,InitTray,2210]NotifyIcon finish.
+[24-10-09 19:37:12][TrayClientMain.cpp,CheckShowOldComputer,2059]ucIsOldComputer[0]
+[26-12-08 16:02:56][TrayClientMain.cpp,SingleDomainEvent,0576]OpenEvent failed[0]!
+[26-12-08 16:02:56][TrayClientMain.cpp,WinMain,2313]RunNode ...
+[26-12-08 16:02:56][TrayClientNet.cpp,RunNode,0149]RunNode start
+[26-12-08 16:02:56][TrayClientMain.cpp,InitTray,2125]NotifyIcon to normal.
+[26-12-08 16:02:56][TrayClientMain.cpp,InitTray,2150]Desktop type[1], edit mode[0]
+[26-12-08 16:02:56][TrayClientMain.cpp,InitTray,2210]NotifyIcon finish.
+[26-12-08 16:02:56][TrayClientMain.cpp,CheckShowOldComputer,2059]ucIsOldComputer[0]
+[26-12-08 17:22:51][StatusInfoUI.cpp,InitWindow,0104]InitWindow: Get REG_PATH_VOI_WIDNOWS_INFO registry szVer:5.5.3.7240!

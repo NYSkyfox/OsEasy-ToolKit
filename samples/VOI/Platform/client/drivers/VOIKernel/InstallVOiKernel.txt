@@ -1,0 +1,4 @@
+[2024-06-29 12:01:25][ERROR][.\OperDisk.cpp,1070] GetOsDiskSerial2 AtaGetSerial Success 
+[2024-06-29 12:01:28][ERROR][.\SafeDiskOP.cpp,451] GetOsVersion GetVersionEx WIN10_OS
+[2024-06-29 12:01:28][ERROR][.\SafeDiskOP.cpp,592] GetOsVersion bIsGPT=1 bIsX64=1
+[2024-06-29 12:01:28][ERROR][.\SafeDiskOP.cpp,621] VK_SetOsInstallTag Success

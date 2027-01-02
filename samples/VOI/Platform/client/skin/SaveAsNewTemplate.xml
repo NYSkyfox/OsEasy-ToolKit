@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<Window size="460,416" caption="0,0,0,30" roundcorner="2,2" >
+<Font name="Microsoft YaHei" size="14" bold="false" />
+<Font name="Microsoft YaHei" size="20" bold="true" />
+	<VerticalLayout name="ly_parent" width="460" height="416" inset="2,2,2,2" bkcolor="0xFFe8e9ea" bordersize="2,2,2,2" bordercolor="0xFF142c50">
+		<VerticalLayout bordersize="0" width="456" height="70" bkcolor="0xFF0d63e1">
+			<Label name="title" font="0" float="true" pos="20,20,0,0" width="390" height="30" font="1" valign="center" textcolor="0xFFFFFFFF"/>
+			<Button name="btn_close" float="true" pos="420,25,0,0" width="16" height="16" normalimage="close_normal.png" hotimage="close_hover.png" pushedimage="close_down.png" disabledimage="close_dis.png" />
+		</VerticalLayout>
+		<VerticalLayout bordersize="0" width="456" height="342" bkcolor="0xFFe8e9ea">
+			<VerticalLayout bordersize="0" width="456" height="70" bkcolor="0xFFe8e9ea">
+				<Label name="template_name_key" float="true" pos="0,30,0,0" width="110" height="40" font="0" align="right" textcolor="0xFF333333" textpadding="2,10,2,10" />
+				<Edit name="template_name_val" float="true" pos="120,30,0,0" width="300" height="40" bkcolor="0xFFffffff" bordersize="1" bordercolor="0xFFbfbfbf" focusbordercolor="0xFF3472cd" font="0" align="left" textcolor="0xFF333333" textpadding="2,10,2,10"/>
+			</VerticalLayout>
+			<VerticalLayout bordersize="0" width="456" height="196" bkcolor="0xFFe8e9ea">
+				<Label name="desc_key" float="true" pos="0,10,0,0" width="110" height="30" font="0" align="right" valign="center" textcolor="0xFF333333"/>
+				<RichEdit name="desc_val" float="true" pos="120,10,0,0" width="300" height="180" inset="2,2,2,2" bkcolor="0xFFffffff" bordersize="1" bordercolor="0xFFbfbfbf" focusbordercolor="0xFF3472cd" font="0" align="left" textcolor="0xFF333333" vscrollbar="true" autovscroll="true"/>
+			</VerticalLayout>
+			<VerticalLayout bordersize="0" width="456" height="76" bkcolor="0xFFe8e9ea">
+				<Button name="bt_save" float="true" pos="155,10,0,0" width="100" height="40" bkimage="btn_nor.png" focusedimage="btn_hot.png" hotimage="btn_hot.png" pushedimage="btn_pushed.png" font="0" align="center" textcolor="0xFFFFFFFF"/>
+				<Button name="bt_cancel" float="true" pos="285,10,0,0" width="100" height="40" bkimage="btn_nor.png" focusedimage="btn_hot.png" hotimage="btn_hot.png" pushedimage="btn_pushed.png" font="0" align="center" textcolor="0xFFFFFFFF"/>
+			</VerticalLayout>
+		</VerticalLayout>
+	</VerticalLayout>
+</Window>

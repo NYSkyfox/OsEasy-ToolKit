@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window >
+  <VerticalLayout width="100" height="100" childalign="center">
+    <Button name="tileimage" style="btn_style" width="82" height="62" foreimage="res='disk.png' fade='128'"/>
+	<HorizontalLayout name="content">
+		<CheckBox name="Check" padding="0,20,0,0" autocalcwidth="true" width="18" height="18" normalimage="checkbox_nor.png" selectedimage="checkbox_select.png" disabledimage="close_down.png"/>
+		<Label name="tiletext" padding="0,20,0,0" height="20" width="80" text=" " align="center"/>
+	</HorizontalLayout>
+  </VerticalLayout>
+</Window>

@@ -1,0 +1,16 @@
+[24-06-30 12:40:06][PrinterHelperCore.cpp,QueryBindPrinterList,0210]bind [0]
+[24-06-30 12:40:07][DirUtil.cpp,CloseToolDisk,0037]CloseToolsDisk HandleToolsDisk failed![ret=1]
+[24-06-30 12:40:07][PrinterHelperCore.cpp,HandleRecievedPrintersInfo,0043]HandleRecievedPrintersInfo
+[24-06-30 12:40:07][PrinterHelperCore.cpp,HandleRecievedPrintersInfo,0098]Has no any printer task, close tooldisk.
+[24-06-30 12:45:52][PrinterHelperCore.cpp,QueryBindPrinterList,0210]bind [0]
+[24-06-30 12:45:53][DirUtil.cpp,CloseToolDisk,0037]CloseToolsDisk HandleToolsDisk failed![ret=1]
+[24-06-30 12:45:53][PrinterHelperCore.cpp,HandleRecievedPrintersInfo,0043]HandleRecievedPrintersInfo
+[24-06-30 12:45:53][PrinterHelperCore.cpp,HandleRecievedPrintersInfo,0098]Has no any printer task, close tooldisk.
+[24-10-09 19:35:56][PrinterHelperCore.cpp,QueryBindPrinterList,0210]bind [0]
+[24-10-09 19:35:57][DirUtil.cpp,CloseToolDisk,0037]CloseToolsDisk HandleToolsDisk failed![ret=1]
+[24-10-09 19:35:57][PrinterHelperCore.cpp,HandleRecievedPrintersInfo,0043]HandleRecievedPrintersInfo
+[24-10-09 19:35:57][PrinterHelperCore.cpp,HandleRecievedPrintersInfo,0098]Has no any printer task, close tooldisk.
+[24-10-09 19:37:10][PrinterHelperCore.cpp,QueryBindPrinterList,0210]bind [0]
+[24-10-09 19:37:11][DirUtil.cpp,CloseToolDisk,0037]CloseToolsDisk HandleToolsDisk failed![ret=1]
+[24-10-09 19:37:11][PrinterHelperCore.cpp,HandleRecievedPrintersInfo,0043]HandleRecievedPrintersInfo
+[24-10-09 19:37:11][PrinterHelperCore.cpp,HandleRecievedPrintersInfo,0098]Has no any printer task, close tooldisk.

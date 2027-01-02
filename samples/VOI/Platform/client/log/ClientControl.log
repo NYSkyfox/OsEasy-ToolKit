@@ -1,0 +1,45 @@
+[24-06-30 12:39:56][ClientControl.cpp,_run,2751]Control module is load...
+[24-06-30 12:40:06][ModelMain.cpp,SystemOper,0041]System oper: ucType[5] ucCmd[37]
+[24-06-30 12:40:06][ModelMain.cpp,SystemOper,0390]Update license status.
+[24-06-30 12:40:06][ClientControl.cpp,CSO_UpdateLicense,1974]SetLicenseInfo: Ip no changge.
+[24-06-30 12:40:06][ClientControl.cpp,CSO_LoginFinish,1430]VoiLoginFinish.
+[24-06-30 12:40:06][ClientControl.cpp,CSO_LoginFinish,1452]Notify start check update ok.
+[24-06-30 12:40:07][ClientControl.cpp,CSO_IsTerminalSyncTime,1141]IsTerminalSyncTime: Terminal ucSyncTime[1]
+[24-06-30 12:40:07][ClientControl.cpp,CSO_LocalTimeSync,1189]LocalTimeSync: request time sync from server success, response buffer length[14].
+[24-06-30 12:40:09][ModelMain.cpp,BaseUpdateAllDesktopIP,0583]Base Update All Desktop IP start, len 168
+[24-06-30 12:40:11][ClientControl.cpp,CSO_UpdateAllDesktopIp,1013]UpdateAllDesktopIp: os[5T]
+[24-06-30 12:40:11][ClientControl.cpp,CSO_UpdateAllDesktopIp,1075]UpdateAllDesktopIp: Ip no changge.
+[24-06-30 12:45:41][ClientControl.cpp,_run,2751]Control module is load...
+[24-06-30 12:45:51][ModelMain.cpp,SystemOper,0041]System oper: ucType[5] ucCmd[37]
+[24-06-30 12:45:51][ModelMain.cpp,SystemOper,0390]Update license status.
+[24-06-30 12:45:51][ClientControl.cpp,CSO_UpdateLicense,1974]SetLicenseInfo: Ip no changge.
+[24-06-30 12:45:51][ClientControl.cpp,CSO_LoginFinish,1430]VoiLoginFinish.
+[24-06-30 12:45:51][ClientControl.cpp,CSO_LoginFinish,1452]Notify start check update ok.
+[24-06-30 12:45:52][ClientControl.cpp,CSO_IsTerminalSyncTime,1141]IsTerminalSyncTime: Terminal ucSyncTime[1]
+[24-06-30 12:45:52][ClientControl.cpp,CSO_LocalTimeSync,1189]LocalTimeSync: request time sync from server success, response buffer length[14].
+[24-06-30 12:45:55][ModelMain.cpp,BaseUpdateAllDesktopIP,0583]Base Update All Desktop IP start, len 168
+[24-06-30 12:45:57][ClientControl.cpp,CSO_UpdateAllDesktopIp,1013]UpdateAllDesktopIp: os[5T]
+[24-06-30 12:45:57][ClientControl.cpp,CSO_UpdateAllDesktopIp,1075]UpdateAllDesktopIp: Ip no changge.
+[24-10-09 19:35:45][ClientControl.cpp,_run,2751]Control module is load...
+[24-10-09 19:35:55][ModelMain.cpp,SystemOper,0041]System oper: ucType[5] ucCmd[37]
+[24-10-09 19:35:55][ModelMain.cpp,SystemOper,0390]Update license status.
+[24-10-09 19:35:55][ClientControl.cpp,CSO_UpdateLicense,1974]SetLicenseInfo: Ip no changge.
+[24-10-09 19:35:55][ClientControl.cpp,CSO_LoginFinish,1430]VoiLoginFinish.
+[24-10-09 19:35:55][ClientControl.cpp,CSO_LoginFinish,1452]Notify start check update ok.
+[24-10-09 19:35:56][ClientControl.cpp,CSO_IsTerminalSyncTime,1141]IsTerminalSyncTime: Terminal ucSyncTime[1]
+[24-10-09 19:35:56][ClientControl.cpp,CSO_LocalTimeSync,1189]LocalTimeSync: request time sync from server success, response buffer length[14].
+[24-10-09 19:35:59][ModelMain.cpp,BaseUpdateAllDesktopIP,0583]Base Update All Desktop IP start, len 168
+[24-10-09 19:36:01][ClientControl.cpp,CSO_UpdateAllDesktopIp,1013]UpdateAllDesktopIp: os[9T]
+[24-10-09 19:36:01][ClientControl.cpp,CSO_UpdateAllDesktopIp,1075]UpdateAllDesktopIp: Ip no changge.
+[24-10-09 19:36:57][ClientControl.cpp,_run,2751]Control module is load...
+[24-10-09 19:37:07][ModelMain.cpp,SystemOper,0041]System oper: ucType[5] ucCmd[37]
+[24-10-09 19:37:07][ModelMain.cpp,SystemOper,0390]Update license status.
+[24-10-09 19:37:07][ClientControl.cpp,CSO_UpdateLicense,1974]SetLicenseInfo: Ip no changge.
+[24-10-09 19:37:07][ClientControl.cpp,CSO_LoginFinish,1430]VoiLoginFinish.
+[24-10-09 19:37:07][ClientControl.cpp,CSO_LoginFinish,1452]Notify start check update ok.
+[24-10-09 19:37:11][ClientControl.cpp,CSO_IsTerminalSyncTime,1141]IsTerminalSyncTime: Terminal ucSyncTime[1]
+[24-10-09 19:37:11][ClientControl.cpp,CSO_LocalTimeSync,1189]LocalTimeSync: request time sync from server success, response buffer length[14].
+[24-10-09 19:37:11][ModelMain.cpp,BaseUpdateAllDesktopIP,0583]Base Update All Desktop IP start, len 168
+[24-10-09 19:37:13][ClientControl.cpp,CSO_UpdateAllDesktopIp,1013]UpdateAllDesktopIp: os[9T]
+[24-10-09 19:37:13][ClientControl.cpp,CSO_UpdateAllDesktopIp,1075]UpdateAllDesktopIp: Ip no changge.
+[26-12-08 16:02:39][ClientControl.cpp,_run,2751]Control module is load...

@@ -1,0 +1,535 @@
+[24-06-29 12:05:42][main.cpp,main,0061]action[]
+[24-06-29 12:05:42][main.cpp,main,0096]start server, run client main
+[24-06-29 12:05:42][main.cpp,client_main,0043]==========================
+[24-06-29 12:05:42][client.cpp,RunMaster,1681]Run master.
+[24-06-29 12:05:42][client.cpp,RunMaster,1688]set gtupdate 0
+[24-06-29 12:05:42][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-06-29 12:05:42][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-06-29 12:05:42][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-06-29 12:05:42][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-06-29 12:05:54][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-06-29 12:14:52][main.cpp,main,0061]action[]
+[24-06-29 12:14:52][main.cpp,main,0096]start server, run client main
+[24-06-29 12:14:52][main.cpp,client_main,0043]==========================
+[24-06-29 12:14:52][client.cpp,RunMaster,1681]Run master.
+[24-06-29 12:14:52][client.cpp,RunMaster,1688]set gtupdate 0
+[24-06-29 12:14:52][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-06-29 12:14:52][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-06-29 12:14:52][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-06-29 12:14:52][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-06-29 12:14:56][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-06-30 12:39:54][main.cpp,main,0061]action[]
+[24-06-30 12:39:54][main.cpp,main,0096]start server, run client main
+[24-06-30 12:39:54][main.cpp,client_main,0043]==========================
+[24-06-30 12:39:54][client.cpp,RunMaster,1681]Run master.
+[24-06-30 12:39:54][client.cpp,RunMaster,1688]set gtupdate 0
+[24-06-30 12:39:54][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-06-30 12:39:54][client.cpp,CloseToolDiskFunc,0897]CloseToolDisk: MaxCout[5]
+[24-06-30 12:39:54][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-06-30 12:39:56][client.cpp,CloseToolDiskFunc,0908]CloseToolDisk: ok.
+[24-06-30 12:39:56][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E8:5A] ip[0.0.0.0]
+[24-06-30 12:39:56][client.cpp,InitNetFramework,1895]InitNetFramework ResInterface 01
+[24-06-30 12:39:56][client.cpp,InitNetFramework,1904]InitNetFramework ResInterface 02
+[24-06-30 12:39:56][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 4d1198
+[24-06-30 12:39:56][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[24-06-30 12:39:56][client.cpp,InitPageFileSetFunc,1621]InitPageFileSetFunc start!
+[24-06-30 12:39:56][SetVirtualCache.cpp,InitPageFileSet,0767]****************************************InitPageFileSet start!*********************************************
+[24-06-30 12:39:56][SetVirtualCache.cpp,LocatePageFilePartition,0408]begin find the 0 disk
+[24-06-30 12:39:56][SetVirtualCache.cpp,LocatePageFilePartition,0439]The disk is GPT, has 3 Partition
+[24-06-30 12:39:56][SetVirtualCache.cpp,LocatePageFilePartition,0444]find the PageFileDisk is PhysicalDrive[0]
+[24-06-30 12:39:56][SetVirtualCache.cpp,GetVoiPageFileName,0491]Cur PageFilePartitionName is [D] !
+[24-06-30 12:39:56][SetVirtualCache.cpp,CheckVirtualCacheSet,0161]PageFilePartition Name not set!
+[24-06-30 12:39:56][SetVirtualCache.cpp,GetVoiPageFileName,0491]Cur PageFilePartitionName is [D] !
+[24-06-30 12:39:56][ComFuncHelper.cpp,CFH_PrintOsInfo,0382]Os: Uuid[5T] Name[Student-3309] DesktopType[1:t-desktop] ProductDesktopType[1:VOI] OsType[4] Active[1] AllowHeterogeneous[0] HeterogeneousFlag[0] AutoUpdate[0] DefaultOs[1] Order[1] Version[0] SendType[1:default] ModifyIpType[1:BOOT] ModifyIpStatus[0:IP_NOOK] EnterEditCount[0] EnterEditLeftCount[0] UlosEnabled[0] ExecUlos[0] NeedRestore[0] Is64[1] Extrication[0] SendImgType[1] NeedClearData[0] Roam[0] UseClientIp[1] UseClientName[1] UserType[0] DomainType[0] HgVer[0] ucUsed0[0] Used1[0]
+[24-06-30 12:39:56][ComFuncHelper.cpp,CFH_PrintOsInfo,0384]VolumeName[]
+[24-06-30 12:39:56][ComFuncHelper.cpp,CFH_PrintOsInfo,0391]ManualEnterEditMode[1] EnterModel[1] login_user[]
+[24-06-30 12:39:56][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[0]: uuid[a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d] ImgType[0:SYS_IMG] RestoreType[1] RestoreDate[1]
+[24-06-30 12:39:56][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[0]: FileName[a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d] md5[cca86a6f3f323d6824099cbd7d1f136d] size[23907532800]
+[24-06-30 12:39:56][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[1]: FileName[2172437232028747265] md5[] size[104857600]
+[24-06-30 12:39:56][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[1]: uuid[ToolsImgTag] ImgType[5:DRIVER_IMG] RestoreType[0] RestoreDate[0]
+[24-06-30 12:39:56][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[2]: uuid[TerminaImgTag] ImgType[3:CLIENT_DATA_IMG] RestoreType[0] RestoreDate[0]
+[24-06-30 12:39:56][client.cpp,HandleEasyTools,2221]HandleEasyTools GetCurrentOsEasyToolsCfgInfo 01 failed!
+[24-06-30 12:39:57][SetVirtualCache.cpp,SetPageFileName,0507]will set PageFilePartition to [W]!
+[24-06-30 12:40:01][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E8:5A] ip[192.168.1.32]
+[24-06-30 12:40:01][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 4d1198
+[24-06-30 12:40:01][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[24-06-30 12:40:02][base_api.cpp,WinGetLoginPkt,0242]Get login packge...
+[24-06-30 12:40:02][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:40:02][SetVirtualCache.cpp,GetVoiPageFileName,0491]Cur PageFilePartitionName is [W] !
+[24-06-30 12:40:02][SetVirtualCache.cpp,CheckHidePageFilePartition,0085]RegGetValueA of Path[SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer] Key[NoDrives] failed [b7]!
+[24-06-30 12:40:02][SetVirtualCache.cpp,HidePageFilePartition,0638]HidePageFilePartition start!
+[24-06-30 12:40:02][get_sys_info.cpp,GetLoginInfo,0122]login pkg len[354]
+[24-06-30 12:40:02][base_api.cpp,HandleLoginResult,0476]HandleLoginResult: need send up ver!
+[24-06-30 12:40:02][base_api.cpp,HandleLoginResult,0486]HandleLoginResult: szVer:5.5.3.7240
+[24-06-30 12:40:02][base_api.cpp,HandleLoginResult,0505]NOTIFY_EXECUTE_DEVICE_LIMIT result[4]
+[24-06-30 12:40:02][base_api.cpp,HandleOeIdpVerThread,0283]HandleOeIdpVerThread szPath:C:\Program Files (x86)\SPICE Guest Tools\oeidp\version.ini
+[24-06-30 12:40:02][base_api.cpp,HandleOeIdpVerThread,0360]HandleOeIdpVerThread ver change:5.5.3-6!
+[24-06-30 12:40:03][SetVirtualCache.cpp,CheckHidePageFilePartition,0089]Cur regsiter of hidepartition is [400000]!
+[24-06-30 12:40:03][SetVirtualCache.cpp,CheckHidePageFilePartition,0102]had already hide PageFilePartiton!
+[24-06-30 12:40:03][SetVirtualCache.cpp,HidePageFilePartition,0674]HidePageFilePartition success!
+[24-06-30 12:40:03][SetVirtualCache.cpp,GetVirtualCacheSet,0020]RegGetValueA of Path[SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management] Key[PagingFiles] is[?:\pagefile.sys]!
+[24-06-30 12:40:03][SetVirtualCache.cpp,SetVirtualCacheRegedit,0744]will set W:\pagefile.sys 0 0
+[24-06-30 12:40:03][client.cpp,RunProcessByUser,0200]RunProcessByUser CreateProcessAsUser=C:\Program Files\VOI\Platform\client\RefreshOs.exe success
+[24-06-30 12:40:03][client.cpp,InitPageFileSetFunc,1671]InitPageFileSetFunc end!
+[24-06-30 12:40:12][base_api.cpp,NotifyUpdatePersonRomDataIni,2295]NotifyUpdatePersonRomDataIni start
+[24-06-30 12:40:12][client.cpp,IsSupportPersonRoamConfig,3175]IsSupportPersonRoamConfig ucEnableRoam[0], ucUlosEnabled[0]
+[24-06-30 12:40:12][client.cpp,IsSupportPersonRoamConfig,3182]BitParam=60
+[24-06-30 12:40:12][client.cpp,HandlePersonRoamCofig,2757]DataLen=14 Count=0 OutLen=14 Enable=0
+[24-06-30 12:40:12][client.cpp,UpdatePersonRoamConfig,2789]IsExistDrive 
+[24-06-30 12:40:12][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakC:\OeDr\config.bak.ini
+[24-06-30 12:40:12][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakD:\OeDr\config.bak.ini
+[24-06-30 12:40:12][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakW:\OeDr\config.bak.ini
+[24-06-30 12:40:12][base_api.cpp,NotifyUpdatePersonRomDataIni,2297]NotifyUpdatePersonRomDataIni start end
+[24-06-30 12:40:14][client.cpp,RunClientHeterogeneous,0266]RunClientHeterogeneous ucJoinDomainType[0]
+[24-06-30 12:43:52][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:43:54][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:43:56][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:43:58][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:00][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:02][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:04][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:06][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:08][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:11][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:13][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:15][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:17][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:19][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:21][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:23][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:25][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:27][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:29][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:31][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:33][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:35][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:37][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:39][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:41][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:43][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:45][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:47][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:49][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:51][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:53][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:44:55][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:45:32][main.cpp,main,0061]action[]
+[24-06-30 12:45:32][main.cpp,main,0096]start server, run client main
+[24-06-30 12:45:32][main.cpp,client_main,0043]==========================
+[24-06-30 12:45:32][client.cpp,RunMaster,1681]Run master.
+[24-06-30 12:45:32][client.cpp,RunMaster,1688]set gtupdate 0
+[24-06-30 12:45:32][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-06-30 12:45:32][client.cpp,CloseToolDiskFunc,0897]CloseToolDisk: MaxCout[5]
+[24-06-30 12:45:32][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-06-30 12:45:41][client.cpp,CloseToolDiskFunc,0915]CloseToolDisk: no find.
+[24-06-30 12:45:41][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E8:5A] ip[0.0.0.0]
+[24-06-30 12:45:41][client.cpp,InitNetFramework,1895]InitNetFramework ResInterface 01
+[24-06-30 12:45:41][client.cpp,InitPageFileSetFunc,1621]InitPageFileSetFunc start!
+[24-06-30 12:45:41][SetVirtualCache.cpp,InitPageFileSet,0767]****************************************InitPageFileSet start!*********************************************
+[24-06-30 12:45:41][SetVirtualCache.cpp,LocatePageFilePartition,0408]begin find the 0 disk
+[24-06-30 12:45:41][SetVirtualCache.cpp,LocatePageFilePartition,0439]The disk is GPT, has 3 Partition
+[24-06-30 12:45:41][SetVirtualCache.cpp,LocatePageFilePartition,0444]find the PageFileDisk is PhysicalDrive[0]
+[24-06-30 12:45:41][SetVirtualCache.cpp,GetVoiPageFileName,0491]Cur PageFilePartitionName is [W] !
+[24-06-30 12:45:41][SetVirtualCache.cpp,CheckHidePageFilePartition,0089]Cur regsiter of hidepartition is [400000]!
+[24-06-30 12:45:41][SetVirtualCache.cpp,CheckHidePageFilePartition,0102]had already hide PageFilePartiton!
+[24-06-30 12:45:41][SetVirtualCache.cpp,GetVirtualCacheSet,0020]RegGetValueA of Path[SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management] Key[PagingFiles] is[W:\pagefile.sys 0 0]!
+[24-06-30 12:45:41][SetVirtualCache.cpp,CheckVirtualCacheSet,0199]PartitionInfo Register had allready set
+[24-06-30 12:45:41][SetVirtualCache.cpp,InitPageFileSet,0788]****************************************InitPageFileSet end!*********************************************
+[24-06-30 12:45:41][client.cpp,InitNetFramework,1904]InitNetFramework ResInterface 02
+[24-06-30 12:45:41][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 5a16e8
+[24-06-30 12:45:41][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[24-06-30 12:45:41][client.cpp,RunProcessByUser,0200]RunProcessByUser CreateProcessAsUser=C:\Program Files\VOI\Platform\client\RefreshOs.exe success
+[24-06-30 12:45:41][ComFuncHelper.cpp,CFH_PrintOsInfo,0382]Os: Uuid[5T] Name[Student-3309] DesktopType[1:t-desktop] ProductDesktopType[1:VOI] OsType[4] Active[1] AllowHeterogeneous[0] HeterogeneousFlag[0] AutoUpdate[0] DefaultOs[1] Order[1] Version[0] SendType[1:default] ModifyIpType[1:BOOT] ModifyIpStatus[0:IP_NOOK] EnterEditCount[0] EnterEditLeftCount[0] UlosEnabled[0] ExecUlos[0] NeedRestore[0] Is64[1] Extrication[0] SendImgType[1] NeedClearData[0] Roam[0] UseClientIp[1] UseClientName[1] UserType[0] DomainType[0] HgVer[0] ucUsed0[0] Used1[0]
+[24-06-30 12:45:41][ComFuncHelper.cpp,CFH_PrintOsInfo,0384]VolumeName[]
+[24-06-30 12:45:41][ComFuncHelper.cpp,CFH_PrintOsInfo,0391]ManualEnterEditMode[1] EnterModel[1] login_user[]
+[24-06-30 12:45:41][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[0]: uuid[a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d] ImgType[0:SYS_IMG] RestoreType[1] RestoreDate[1]
+[24-06-30 12:45:41][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[0]: FileName[a494020a-7406-4d2c-83cf-47cd83f6454ccca86a6f3f323d6824099cbd7d1f136d] md5[cca86a6f3f323d6824099cbd7d1f136d] size[23907532800]
+[24-06-30 12:45:41][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[1]: FileName[2172437232028747265] md5[] size[1153433600]
+[24-06-30 12:45:41][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[1]: uuid[ToolsImgTag] ImgType[5:DRIVER_IMG] RestoreType[0] RestoreDate[0]
+[24-06-30 12:45:41][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[2]: uuid[TerminaImgTag] ImgType[3:CLIENT_DATA_IMG] RestoreType[0] RestoreDate[0]
+[24-06-30 12:45:41][client.cpp,HandleEasyTools,2221]HandleEasyTools GetCurrentOsEasyToolsCfgInfo 01 failed!
+[24-06-30 12:45:42][client.cpp,InitPageFileSetFunc,1671]InitPageFileSetFunc end!
+[24-06-30 12:45:46][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E8:5A] ip[192.168.1.32]
+[24-06-30 12:45:46][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 5a16e8
+[24-06-30 12:45:46][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[24-06-30 12:45:47][base_api.cpp,WinGetLoginPkt,0242]Get login packge...
+[24-06-30 12:45:47][get_sys_info.cpp,GetLoginInfo,0122]login pkg len[354]
+[24-06-30 12:45:47][base_api.cpp,HandleLoginResult,0476]HandleLoginResult: need send up ver!
+[24-06-30 12:45:47][base_api.cpp,HandleLoginResult,0486]HandleLoginResult: szVer:5.5.3.7240
+[24-06-30 12:45:47][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:45:47][base_api.cpp,HandleLoginResult,0505]NOTIFY_EXECUTE_DEVICE_LIMIT result[4]
+[24-06-30 12:45:47][base_api.cpp,HandleOeIdpVerThread,0283]HandleOeIdpVerThread szPath:C:\Program Files (x86)\SPICE Guest Tools\oeidp\version.ini
+[24-06-30 12:45:47][base_api.cpp,HandleOeIdpVerThread,0360]HandleOeIdpVerThread ver change:5.5.3-6!
+[24-06-30 12:45:53][client.cpp,RunClientHeterogeneous,0266]RunClientHeterogeneous ucJoinDomainType[0]
+[24-06-30 12:45:58][base_api.cpp,NotifyUpdatePersonRomDataIni,2295]NotifyUpdatePersonRomDataIni start
+[24-06-30 12:45:58][client.cpp,IsSupportPersonRoamConfig,3175]IsSupportPersonRoamConfig ucEnableRoam[0], ucUlosEnabled[0]
+[24-06-30 12:45:58][client.cpp,IsSupportPersonRoamConfig,3182]BitParam=60
+[24-06-30 12:45:58][client.cpp,HandlePersonRoamCofig,2757]DataLen=14 Count=0 OutLen=14 Enable=0
+[24-06-30 12:45:58][client.cpp,UpdatePersonRoamConfig,2789]IsExistDrive 
+[24-06-30 12:45:58][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakC:\OeDr\config.bak.ini
+[24-06-30 12:45:58][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakD:\OeDr\config.bak.ini
+[24-06-30 12:45:58][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakW:\OeDr\config.bak.ini
+[24-06-30 12:45:58][base_api.cpp,NotifyUpdatePersonRomDataIni,2297]NotifyUpdatePersonRomDataIni start end
+[24-06-30 12:46:19][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:46:21][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:46:23][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:46:25][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:46:27][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:46:29][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:46:31][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:46:33][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-06-30 12:46:35][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-07-01 15:47:04][main.cpp,main,0061]action[]
+[24-07-01 15:47:04][main.cpp,main,0096]start server, run client main
+[24-07-01 15:47:04][main.cpp,client_main,0043]==========================
+[24-07-01 15:47:04][client.cpp,RunMaster,1681]Run master.
+[24-07-01 15:47:04][client.cpp,RunMaster,1688]set gtupdate 0
+[24-07-01 15:47:04][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-07-01 15:47:04][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-07-01 15:47:04][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-07-01 15:47:04][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-07-01 15:47:10][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-07-01 17:17:44][main.cpp,main,0061]action[]
+[24-07-01 17:17:44][main.cpp,main,0096]start server, run client main
+[24-07-01 17:17:44][main.cpp,client_main,0043]==========================
+[24-07-01 17:17:44][client.cpp,RunMaster,1681]Run master.
+[24-07-01 17:17:44][client.cpp,RunMaster,1688]set gtupdate 0
+[24-07-01 17:17:44][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-07-01 17:17:44][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-07-01 17:17:45][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-07-01 17:17:45][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-07-01 17:17:48][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-07-01 17:20:53][main.cpp,main,0061]action[]
+[24-07-01 17:20:53][main.cpp,main,0096]start server, run client main
+[24-07-01 17:20:54][main.cpp,client_main,0043]==========================
+[24-07-01 17:20:54][client.cpp,RunMaster,1681]Run master.
+[24-07-01 17:20:54][client.cpp,RunMaster,1688]set gtupdate 0
+[24-07-01 17:20:54][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-07-01 17:20:54][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-07-01 17:20:54][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-07-01 17:20:54][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-07-01 17:20:55][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 12:49:44][main.cpp,main,0061]action[]
+[24-10-09 12:49:44][main.cpp,main,0096]start server, run client main
+[24-10-09 12:49:44][main.cpp,client_main,0043]==========================
+[24-10-09 12:49:44][client.cpp,RunMaster,1681]Run master.
+[24-10-09 12:49:44][client.cpp,RunMaster,1688]set gtupdate 0
+[24-10-09 12:49:44][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-10-09 12:49:44][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-10-09 12:49:44][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 12:49:44][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-10-09 12:49:48][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 12:52:28][main.cpp,main,0061]action[]
+[24-10-09 12:52:28][main.cpp,main,0096]start server, run client main
+[24-10-09 12:52:28][main.cpp,client_main,0043]==========================
+[24-10-09 12:52:28][client.cpp,RunMaster,1681]Run master.
+[24-10-09 12:52:28][client.cpp,RunMaster,1688]set gtupdate 0
+[24-10-09 12:52:28][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-10-09 12:52:28][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-10-09 12:52:29][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 12:52:29][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-10-09 12:52:29][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 12:56:33][main.cpp,main,0061]action[]
+[24-10-09 12:56:33][main.cpp,main,0096]start server, run client main
+[24-10-09 12:56:33][main.cpp,client_main,0043]==========================
+[24-10-09 12:56:33][client.cpp,RunMaster,1681]Run master.
+[24-10-09 12:56:33][client.cpp,RunMaster,1688]set gtupdate 0
+[24-10-09 12:56:33][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-10-09 12:56:33][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-10-09 12:56:34][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 12:56:34][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-10-09 12:56:35][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 12:58:45][main.cpp,main,0061]action[]
+[24-10-09 12:58:45][main.cpp,main,0096]start server, run client main
+[24-10-09 12:58:46][main.cpp,client_main,0043]==========================
+[24-10-09 12:58:46][client.cpp,RunMaster,1681]Run master.
+[24-10-09 12:58:46][client.cpp,RunMaster,1688]set gtupdate 0
+[24-10-09 12:58:46][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-10-09 12:58:46][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-10-09 12:58:46][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 12:58:46][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-10-09 12:58:48][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 13:18:32][main.cpp,main,0061]action[]
+[24-10-09 13:18:32][main.cpp,main,0096]start server, run client main
+[24-10-09 13:18:32][main.cpp,client_main,0043]==========================
+[24-10-09 13:18:32][client.cpp,RunMaster,1681]Run master.
+[24-10-09 13:18:32][client.cpp,RunMaster,1688]set gtupdate 0
+[24-10-09 13:18:32][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-10-09 13:18:32][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-10-09 13:18:32][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 13:18:32][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-10-09 13:18:35][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-10-09 19:35:36][main.cpp,main,0061]action[]
+[24-10-09 19:35:36][main.cpp,main,0096]start server, run client main
+[24-10-09 19:35:36][main.cpp,client_main,0043]==========================
+[24-10-09 19:35:36][client.cpp,RunMaster,1681]Run master.
+[24-10-09 19:35:36][client.cpp,RunMaster,1688]set gtupdate 0
+[24-10-09 19:35:36][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-10-09 19:35:36][client.cpp,CloseToolDiskFunc,0897]CloseToolDisk: MaxCout[5]
+[24-10-09 19:35:37][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-10-09 19:35:45][client.cpp,CloseToolDiskFunc,0915]CloseToolDisk: no find.
+[24-10-09 19:35:45][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E8:C0] ip[0.0.0.0]
+[24-10-09 19:35:45][client.cpp,InitNetFramework,1895]InitNetFramework ResInterface 01
+[24-10-09 19:35:45][client.cpp,InitNetFramework,1904]InitNetFramework ResInterface 02
+[24-10-09 19:35:45][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 480a18
+[24-10-09 19:35:45][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[24-10-09 19:35:45][client.cpp,InitPageFileSetFunc,1621]InitPageFileSetFunc start!
+[24-10-09 19:35:45][SetVirtualCache.cpp,InitPageFileSet,0767]****************************************InitPageFileSet start!*********************************************
+[24-10-09 19:35:45][SetVirtualCache.cpp,LocatePageFilePartition,0408]begin find the 0 disk
+[24-10-09 19:35:45][SetVirtualCache.cpp,LocatePageFilePartition,0439]The disk is GPT, has 3 Partition
+[24-10-09 19:35:45][SetVirtualCache.cpp,LocatePageFilePartition,0444]find the PageFileDisk is PhysicalDrive[0]
+[24-10-09 19:35:45][SetVirtualCache.cpp,GetVoiPageFileName,0491]Cur PageFilePartitionName is [W] !
+[24-10-09 19:35:45][SetVirtualCache.cpp,CheckHidePageFilePartition,0089]Cur regsiter of hidepartition is [400000]!
+[24-10-09 19:35:45][SetVirtualCache.cpp,CheckHidePageFilePartition,0102]had already hide PageFilePartiton!
+[24-10-09 19:35:45][SetVirtualCache.cpp,GetVirtualCacheSet,0020]RegGetValueA of Path[SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management] Key[PagingFiles] is[?:\pagefile.sys]!
+[24-10-09 19:35:45][SetVirtualCache.cpp,CheckVirtualCacheSet,0193]VirtualCache Register not set
+[24-10-09 19:35:45][SetVirtualCache.cpp,GetVoiPageFileName,0491]Cur PageFilePartitionName is [W] !
+[24-10-09 19:35:45][SetVirtualCache.cpp,CheckHidePageFilePartition,0089]Cur regsiter of hidepartition is [400000]!
+[24-10-09 19:35:45][SetVirtualCache.cpp,CheckHidePageFilePartition,0102]had already hide PageFilePartiton!
+[24-10-09 19:35:45][SetVirtualCache.cpp,GetVirtualCacheSet,0020]RegGetValueA of Path[SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management] Key[PagingFiles] is[?:\pagefile.sys]!
+[24-10-09 19:35:45][SetVirtualCache.cpp,SetVirtualCacheRegedit,0744]will set W:\pagefile.sys 0 0
+[24-10-09 19:35:45][client.cpp,RunProcessByUser,0200]RunProcessByUser CreateProcessAsUser=C:\Program Files\VOI\Platform\client\RefreshOs.exe success
+[24-10-09 19:35:45][ComFuncHelper.cpp,CFH_PrintOsInfo,0382]Os: Uuid[9T] Name[Stu-3309] DesktopType[1:t-desktop] ProductDesktopType[1:VOI] OsType[4] Active[1] AllowHeterogeneous[0] HeterogeneousFlag[0] AutoUpdate[1] DefaultOs[1] Order[2] Version[0] SendType[1:default] ModifyIpType[1:BOOT] ModifyIpStatus[0:IP_NOOK] EnterEditCount[0] EnterEditLeftCount[0] UlosEnabled[0] ExecUlos[0] NeedRestore[0] Is64[1] Extrication[0] SendImgType[1] NeedClearData[0] Roam[0] UseClientIp[1] UseClientName[1] UserType[0] DomainType[0] HgVer[0] ucUsed0[0] Used1[0]
+[24-10-09 19:35:45][ComFuncHelper.cpp,CFH_PrintOsInfo,0384]VolumeName[]
+[24-10-09 19:35:45][ComFuncHelper.cpp,CFH_PrintOsInfo,0391]ManualEnterEditMode[1] EnterModel[1] login_user[]
+[24-10-09 19:35:45][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[0]: uuid[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] ImgType[0:SYS_IMG] RestoreType[1] RestoreDate[1]
+[24-10-09 19:35:45][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[0]: FileName[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] md5[a82e0c1827251acf45b118f7db5e1e0c] size[24641536000]
+[24-10-09 19:35:45][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[1]: FileName[8180bd85-c718-44f4-a81f-c355ceddf174d80129f8ae90db690a715d76775a879e] md5[d80129f8ae90db690a715d76775a879e] size[1258291200]
+[24-10-09 19:35:45][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[2]: FileName[654168887052995073] md5[] size[104857600]
+[24-10-09 19:35:45][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[1]: uuid[ToolsImgTag] ImgType[5:DRIVER_IMG] RestoreType[0] RestoreDate[0]
+[24-10-09 19:35:45][client.cpp,HandleEasyTools,2221]HandleEasyTools GetCurrentOsEasyToolsCfgInfo 01 failed!
+[24-10-09 19:35:47][client.cpp,InitPageFileSetFunc,1671]InitPageFileSetFunc end!
+[24-10-09 19:35:50][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E8:C0] ip[192.168.1.64]
+[24-10-09 19:35:50][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 480a18
+[24-10-09 19:35:50][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[24-10-09 19:35:51][base_api.cpp,WinGetLoginPkt,0242]Get login packge...
+[24-10-09 19:35:51][get_sys_info.cpp,GetLoginInfo,0122]login pkg len[354]
+[24-10-09 19:35:51][base_api.cpp,HandleLoginResult,0476]HandleLoginResult: need send up ver!
+[24-10-09 19:35:51][base_api.cpp,HandleLoginResult,0486]HandleLoginResult: szVer:5.5.3.7240
+[24-10-09 19:35:51][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:35:51][base_api.cpp,HandleLoginResult,0505]NOTIFY_EXECUTE_DEVICE_LIMIT result[4]
+[24-10-09 19:35:51][base_api.cpp,HandleOeIdpVerThread,0283]HandleOeIdpVerThread szPath:C:\Program Files (x86)\SPICE Guest Tools\oeidp\version.ini
+[24-10-09 19:35:51][base_api.cpp,HandleOeIdpVerThread,0360]HandleOeIdpVerThread ver change:5.5.3-6!
+[24-10-09 19:35:55][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:35:57][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:35:59][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:36:01][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:36:02][base_api.cpp,NotifyUpdatePersonRomDataIni,2295]NotifyUpdatePersonRomDataIni start
+[24-10-09 19:36:02][client.cpp,IsSupportPersonRoamConfig,3175]IsSupportPersonRoamConfig ucEnableRoam[0], ucUlosEnabled[0]
+[24-10-09 19:36:02][client.cpp,IsSupportPersonRoamConfig,3182]BitParam=60
+[24-10-09 19:36:02][client.cpp,HandlePersonRoamCofig,2757]DataLen=14 Count=0 OutLen=14 Enable=0
+[24-10-09 19:36:02][client.cpp,UpdatePersonRoamConfig,2789]IsExistDrive 
+[24-10-09 19:36:02][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakC:\OeDr\config.bak.ini
+[24-10-09 19:36:02][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakW:\OeDr\config.bak.ini
+[24-10-09 19:36:02][base_api.cpp,NotifyUpdatePersonRomDataIni,2297]NotifyUpdatePersonRomDataIni start end
+[24-10-09 19:36:03][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:36:05][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:36:07][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:36:09][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:36:11][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:36:11][client.cpp,RunClientMsgSync,0344]GetLastError[18], SYS_RunProcessAsUser[5]
+[24-10-09 19:36:13][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:36:49][main.cpp,main,0061]action[]
+[24-10-09 19:36:49][main.cpp,main,0096]start server, run client main
+[24-10-09 19:36:49][main.cpp,client_main,0043]==========================
+[24-10-09 19:36:49][client.cpp,RunMaster,1681]Run master.
+[24-10-09 19:36:49][client.cpp,RunMaster,1688]set gtupdate 0
+[24-10-09 19:36:49][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-10-09 19:36:49][client.cpp,CloseToolDiskFunc,0897]CloseToolDisk: MaxCout[5]
+[24-10-09 19:36:49][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-10-09 19:36:56][client.cpp,CloseToolDiskFunc,0915]CloseToolDisk: no find.
+[24-10-09 19:36:56][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E8:C0] ip[0.0.0.0]
+[24-10-09 19:36:56][client.cpp,InitNetFramework,1895]InitNetFramework ResInterface 01
+[24-10-09 19:36:57][client.cpp,InitNetFramework,1904]InitNetFramework ResInterface 02
+[24-10-09 19:36:57][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 6009e8
+[24-10-09 19:36:57][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[24-10-09 19:36:58][client.cpp,InitPageFileSetFunc,1621]InitPageFileSetFunc start!
+[24-10-09 19:36:58][SetVirtualCache.cpp,InitPageFileSet,0767]****************************************InitPageFileSet start!*********************************************
+[24-10-09 19:36:58][SetVirtualCache.cpp,LocatePageFilePartition,0408]begin find the 0 disk
+[24-10-09 19:36:58][SetVirtualCache.cpp,LocatePageFilePartition,0439]The disk is GPT, has 3 Partition
+[24-10-09 19:36:58][SetVirtualCache.cpp,LocatePageFilePartition,0444]find the PageFileDisk is PhysicalDrive[0]
+[24-10-09 19:36:58][SetVirtualCache.cpp,GetVoiPageFileName,0491]Cur PageFilePartitionName is [W] !
+[24-10-09 19:36:58][SetVirtualCache.cpp,CheckHidePageFilePartition,0089]Cur regsiter of hidepartition is [400000]!
+[24-10-09 19:36:58][SetVirtualCache.cpp,CheckHidePageFilePartition,0102]had already hide PageFilePartiton!
+[24-10-09 19:36:58][SetVirtualCache.cpp,GetVirtualCacheSet,0020]RegGetValueA of Path[SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management] Key[PagingFiles] is[W:\pagefile.sys 0 0]!
+[24-10-09 19:36:58][SetVirtualCache.cpp,CheckVirtualCacheSet,0199]PartitionInfo Register had allready set
+[24-10-09 19:36:58][SetVirtualCache.cpp,InitPageFileSet,0788]****************************************InitPageFileSet end!*********************************************
+[24-10-09 19:36:58][client.cpp,RunProcessByUser,0200]RunProcessByUser CreateProcessAsUser=C:\Program Files\VOI\Platform\client\RefreshOs.exe success
+[24-10-09 19:36:58][ComFuncHelper.cpp,CFH_PrintOsInfo,0382]Os: Uuid[9T] Name[Stu-3309] DesktopType[1:t-desktop] ProductDesktopType[1:VOI] OsType[4] Active[1] AllowHeterogeneous[0] HeterogeneousFlag[0] AutoUpdate[1] DefaultOs[1] Order[2] Version[0] SendType[1:default] ModifyIpType[1:BOOT] ModifyIpStatus[0:IP_NOOK] EnterEditCount[0] EnterEditLeftCount[0] UlosEnabled[0] ExecUlos[0] NeedRestore[0] Is64[1] Extrication[0] SendImgType[1] NeedClearData[0] Roam[0] UseClientIp[1] UseClientName[1] UserType[0] DomainType[0] HgVer[0] ucUsed0[0] Used1[0]
+[24-10-09 19:36:58][ComFuncHelper.cpp,CFH_PrintOsInfo,0384]VolumeName[]
+[24-10-09 19:36:58][ComFuncHelper.cpp,CFH_PrintOsInfo,0391]ManualEnterEditMode[1] EnterModel[1] login_user[]
+[24-10-09 19:36:58][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[0]: uuid[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] ImgType[0:SYS_IMG] RestoreType[1] RestoreDate[1]
+[24-10-09 19:36:58][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[0]: FileName[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] md5[a82e0c1827251acf45b118f7db5e1e0c] size[24641536000]
+[24-10-09 19:36:58][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[1]: FileName[8180bd85-c718-44f4-a81f-c355ceddf174d80129f8ae90db690a715d76775a879e] md5[d80129f8ae90db690a715d76775a879e] size[1258291200]
+[24-10-09 19:36:58][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[2]: FileName[654168887052995073] md5[] size[629145600]
+[24-10-09 19:36:58][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[1]: uuid[ToolsImgTag] ImgType[5:DRIVER_IMG] RestoreType[0] RestoreDate[0]
+[24-10-09 19:36:58][client.cpp,HandleEasyTools,2221]HandleEasyTools GetCurrentOsEasyToolsCfgInfo 01 failed!
+[24-10-09 19:37:00][client.cpp,InitPageFileSetFunc,1671]InitPageFileSetFunc end!
+[24-10-09 19:37:03][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E8:C0] ip[192.168.1.64]
+[24-10-09 19:37:03][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 6009e8
+[24-10-09 19:37:03][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[24-10-09 19:37:05][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:37:06][base_api.cpp,WinGetLoginPkt,0242]Get login packge...
+[24-10-09 19:37:06][get_sys_info.cpp,GetLoginInfo,0122]login pkg len[354]
+[24-10-09 19:37:06][base_api.cpp,HandleLoginResult,0476]HandleLoginResult: need send up ver!
+[24-10-09 19:37:06][base_api.cpp,HandleLoginResult,0486]HandleLoginResult: szVer:5.5.3.7240
+[24-10-09 19:37:06][base_api.cpp,HandleLoginResult,0505]NOTIFY_EXECUTE_DEVICE_LIMIT result[4]
+[24-10-09 19:37:06][base_api.cpp,HandleOeIdpVerThread,0283]HandleOeIdpVerThread szPath:C:\Program Files (x86)\SPICE Guest Tools\oeidp\version.ini
+[24-10-09 19:37:06][base_api.cpp,HandleOeIdpVerThread,0360]HandleOeIdpVerThread ver change:5.5.3-6!
+[24-10-09 19:37:12][client.cpp,RunClientHeterogeneous,0266]RunClientHeterogeneous ucJoinDomainType[0]
+[24-10-09 19:37:14][base_api.cpp,NotifyUpdatePersonRomDataIni,2295]NotifyUpdatePersonRomDataIni start
+[24-10-09 19:37:14][client.cpp,IsSupportPersonRoamConfig,3175]IsSupportPersonRoamConfig ucEnableRoam[0], ucUlosEnabled[0]
+[24-10-09 19:37:14][client.cpp,IsSupportPersonRoamConfig,3182]BitParam=60
+[24-10-09 19:37:14][client.cpp,HandlePersonRoamCofig,2757]DataLen=14 Count=0 OutLen=14 Enable=0
+[24-10-09 19:37:14][client.cpp,UpdatePersonRoamConfig,2789]IsExistDrive 
+[24-10-09 19:37:14][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakC:\OeDr\config.bak.ini
+[24-10-09 19:37:14][client.cpp,IsExistBakPersonRoamIni,2960]IsExistBakPersonRoamIni-bakW:\OeDr\config.bak.ini
+[24-10-09 19:37:14][base_api.cpp,NotifyUpdatePersonRomDataIni,2297]NotifyUpdatePersonRomDataIni start end
+[24-10-09 19:23:18][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:23:27][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:23:29][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:23:31][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:23:33][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:23:35][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:23:37][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:23:39][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:23:41][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-10-09 19:23:43][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[24-12-09 17:38:43][main.cpp,main,0061]action[]
+[24-12-09 17:38:43][main.cpp,main,0096]start server, run client main
+[24-12-09 17:38:43][main.cpp,client_main,0043]==========================
+[24-12-09 17:38:43][client.cpp,RunMaster,1681]Run master.
+[24-12-09 17:38:43][client.cpp,RunMaster,1688]set gtupdate 0
+[24-12-09 17:38:43][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-12-09 17:38:43][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-12-09 17:38:43][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-12-09 17:38:43][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-12-09 17:38:47][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-12-11 12:07:13][main.cpp,main,0061]action[]
+[24-12-11 12:07:13][main.cpp,main,0096]start server, run client main
+[24-12-11 12:07:13][main.cpp,client_main,0043]==========================
+[24-12-11 12:07:13][client.cpp,RunMaster,1681]Run master.
+[24-12-11 12:07:13][client.cpp,RunMaster,1688]set gtupdate 0
+[24-12-11 12:07:13][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-12-11 12:07:13][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-12-11 12:07:13][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-12-11 12:07:13][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-12-11 12:07:15][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-12-27 14:32:29][main.cpp,main,0061]action[]
+[24-12-27 14:32:29][main.cpp,main,0096]start server, run client main
+[24-12-27 14:32:29][main.cpp,client_main,0043]==========================
+[24-12-27 14:32:29][client.cpp,RunMaster,1681]Run master.
+[24-12-27 14:32:29][client.cpp,RunMaster,1688]set gtupdate 0
+[24-12-27 14:32:29][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-12-27 14:32:29][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-12-27 14:32:29][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-12-27 14:32:29][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-12-27 14:32:30][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-12-27 14:38:08][main.cpp,main,0061]action[]
+[24-12-27 14:38:08][main.cpp,main,0096]start server, run client main
+[24-12-27 14:38:08][main.cpp,client_main,0043]==========================
+[24-12-27 14:38:08][client.cpp,RunMaster,1681]Run master.
+[24-12-27 14:38:08][client.cpp,RunMaster,1688]set gtupdate 0
+[24-12-27 14:38:08][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-12-27 14:38:08][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-12-27 14:38:08][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-12-27 14:38:08][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-12-27 14:38:09][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-12-27 15:42:48][main.cpp,main,0061]action[]
+[24-12-27 15:42:48][main.cpp,main,0096]start server, run client main
+[24-12-27 15:42:49][main.cpp,client_main,0043]==========================
+[24-12-27 15:42:49][client.cpp,RunMaster,1681]Run master.
+[24-12-27 15:42:49][client.cpp,RunMaster,1688]set gtupdate 0
+[24-12-27 15:42:49][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[24-12-27 15:42:49][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[24-12-27 15:42:49][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[24-12-27 15:42:49][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[24-12-27 15:42:49][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[25-02-13 15:33:10][main.cpp,main,0061]action[]
+[25-02-13 15:33:10][main.cpp,main,0096]start server, run client main
+[25-02-13 15:33:10][main.cpp,client_main,0043]==========================
+[25-02-13 15:33:10][client.cpp,RunMaster,1681]Run master.
+[25-02-13 15:33:10][client.cpp,RunMaster,1688]set gtupdate 0
+[25-02-13 15:33:10][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[25-02-13 15:33:10][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[25-02-13 15:33:10][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[25-02-13 15:33:10][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[25-02-13 15:33:11][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[26-01-04 09:09:20][main.cpp,main,0061]action[]
+[26-01-04 09:09:20][main.cpp,main,0096]start server, run client main
+[26-01-04 09:09:21][main.cpp,client_main,0043]==========================
+[26-01-04 09:09:21][client.cpp,RunMaster,1681]Run master.
+[26-01-04 09:09:21][client.cpp,RunMaster,1688]set gtupdate 0
+[26-01-04 09:09:21][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[26-01-04 09:09:21][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[26-01-04 09:09:21][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[26-01-04 09:09:21][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[26-01-04 09:09:23][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[26-01-04 09:51:02][main.cpp,main,0061]action[]
+[26-01-04 09:51:02][main.cpp,main,0096]start server, run client main
+[26-01-04 09:51:03][main.cpp,client_main,0043]==========================
+[26-01-04 09:51:03][client.cpp,RunMaster,1681]Run master.
+[26-01-04 09:51:03][client.cpp,RunMaster,1688]set gtupdate 0
+[26-01-04 09:51:03][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[26-01-04 09:51:03][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[26-01-04 09:51:03][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[26-01-04 09:51:03][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[26-01-04 09:51:05][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[26-01-16 14:46:04][main.cpp,main,0061]action[]
+[26-01-16 14:46:04][main.cpp,main,0096]start server, run client main
+[26-01-16 14:46:04][main.cpp,client_main,0043]==========================
+[26-01-16 14:46:04][client.cpp,RunMaster,1681]Run master.
+[26-01-16 14:46:04][client.cpp,RunMaster,1688]set gtupdate 0
+[26-01-16 14:46:04][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[26-01-16 14:46:04][client.cpp,RunMaster,1698]Is not voi boot, client exit.
+[26-01-16 14:46:04][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[26-01-16 14:46:04][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[26-01-16 14:46:05][IPCWorker.cpp,IsCurrentOsSupportAutoLogin,0162]IsCurrentOSSupportAutoLogin GetCurOsInfo failed[1]!
+[26-12-08 16:02:31][main.cpp,main,0061]action[]
+[26-12-08 16:02:31][main.cpp,main,0096]start server, run client main
+[26-12-08 16:02:31][main.cpp,client_main,0043]==========================
+[26-12-08 16:02:31][client.cpp,RunMaster,1681]Run master.
+[26-12-08 16:02:31][client.cpp,RunMaster,1688]set gtupdate 0
+[26-12-08 16:02:31][client.cpp,RunMaster,1690]set gtupdate 0 ok
+[26-12-08 16:02:31][client.cpp,CloseToolDiskFunc,0897]CloseToolDisk: MaxCout[5]
+[26-12-08 16:02:31][IPCWorker.cpp,SendCtrlAltDel,0278]IsCurrentOSSupportAutoLogin false
+[26-12-08 16:02:38][client.cpp,CloseToolDiskFunc,0915]CloseToolDisk: no find.
+[26-12-08 16:02:39][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E9:F2] ip[0.0.0.0]
+[26-12-08 16:02:39][client.cpp,InitNetFramework,1895]InitNetFramework ResInterface 01
+[26-12-08 16:02:39][client.cpp,InitNetFramework,1904]InitNetFramework ResInterface 02
+[26-12-08 16:02:39][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 4bf828
+[26-12-08 16:02:39][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[26-12-08 16:02:39][client.cpp,InitPageFileSetFunc,1621]InitPageFileSetFunc start!
+[26-12-08 16:02:39][SetVirtualCache.cpp,InitPageFileSet,0767]****************************************InitPageFileSet start!*********************************************
+[26-12-08 16:02:39][SetVirtualCache.cpp,LocatePageFilePartition,0408]begin find the 0 disk
+[26-12-08 16:02:39][SetVirtualCache.cpp,LocatePageFilePartition,0439]The disk is GPT, has 3 Partition
+[26-12-08 16:02:39][SetVirtualCache.cpp,LocatePageFilePartition,0444]find the PageFileDisk is PhysicalDrive[0]
+[26-12-08 16:02:39][SetVirtualCache.cpp,GetVoiPageFileName,0491]Cur PageFilePartitionName is [W] !
+[26-12-08 16:02:39][SetVirtualCache.cpp,CheckHidePageFilePartition,0089]Cur regsiter of hidepartition is [400000]!
+[26-12-08 16:02:39][SetVirtualCache.cpp,CheckHidePageFilePartition,0102]had already hide PageFilePartiton!
+[26-12-08 16:02:39][SetVirtualCache.cpp,GetVirtualCacheSet,0020]RegGetValueA of Path[SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management] Key[PagingFiles] is[?:\pagefile.sys]!
+[26-12-08 16:02:39][SetVirtualCache.cpp,CheckVirtualCacheSet,0193]VirtualCache Register not set
+[26-12-08 16:02:39][SetVirtualCache.cpp,GetVoiPageFileName,0491]Cur PageFilePartitionName is [W] !
+[26-12-08 16:02:39][SetVirtualCache.cpp,CheckHidePageFilePartition,0089]Cur regsiter of hidepartition is [400000]!
+[26-12-08 16:02:39][SetVirtualCache.cpp,CheckHidePageFilePartition,0102]had already hide PageFilePartiton!
+[26-12-08 16:02:39][SetVirtualCache.cpp,GetVirtualCacheSet,0020]RegGetValueA of Path[SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management] Key[PagingFiles] is[?:\pagefile.sys]!
+[26-12-08 16:02:39][SetVirtualCache.cpp,SetVirtualCacheRegedit,0744]will set W:\pagefile.sys 0 0
+[26-12-08 16:02:39][client.cpp,RunProcessByUser,0200]RunProcessByUser CreateProcessAsUser=C:\Program Files\VOI\Platform\client\RefreshOs.exe success
+[26-12-08 16:02:39][ComFuncHelper.cpp,CFH_PrintOsInfo,0382]Os: Uuid[32T] Name[S3309] DesktopType[1:t-desktop] ProductDesktopType[1:VOI] OsType[4] Active[1] AllowHeterogeneous[0] HeterogeneousFlag[0] AutoUpdate[0] DefaultOs[1] Order[1] Version[0] SendType[1:default] ModifyIpType[1:BOOT] ModifyIpStatus[0:IP_NOOK] EnterEditCount[0] EnterEditLeftCount[0] UlosEnabled[0] ExecUlos[0] NeedRestore[0] Is64[1] Extrication[0] SendImgType[1] NeedClearData[0] Roam[0] UseClientIp[1] UseClientName[0] UserType[0] DomainType[0] HgVer[0] ucUsed0[0] Used1[0]
+[26-12-08 16:02:39][ComFuncHelper.cpp,CFH_PrintOsInfo,0384]VolumeName[]
+[26-12-08 16:02:39][ComFuncHelper.cpp,CFH_PrintOsInfo,0391]ManualEnterEditMode[0] EnterModel[2] login_user[]
+[26-12-08 16:02:39][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[0]: uuid[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] ImgType[0:SYS_IMG] RestoreType[1] RestoreDate[1]
+[26-12-08 16:02:39][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[0]: FileName[33444d2d-6a14-461f-a424-472c466ff04fa82e0c1827251acf45b118f7db5e1e0c] md5[a82e0c1827251acf45b118f7db5e1e0c] size[24641536000]
+[26-12-08 16:02:39][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[1]: FileName[8180bd85-c718-44f4-a81f-c355ceddf1743923a4db497953e8d2d4ffc234681432] md5[3923a4db497953e8d2d4ffc234681432] size[6291456000]
+[26-12-08 16:02:39][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[2]: FileName[b4911f73-eef4-4482-8fbc-20d8746ba8ce17dba0127501101d6a626844978b4a8e] md5[17dba0127501101d6a626844978b4a8e] size[1782579200]
+[26-12-08 16:02:39][ComFuncHelper.cpp,CFH_PrintOsInfo,0408]Backfile[3]: FileName[579574577955998721] md5[] size[629145600]
+[26-12-08 16:02:39][ComFuncHelper.cpp,CFH_PrintOsInfo,0403]Image[1]: uuid[ToolsImgTag] ImgType[5:DRIVER_IMG] RestoreType[0] RestoreDate[0]
+[26-12-08 16:02:40][client.cpp,HandleEasyTools,2221]HandleEasyTools GetCurrentOsEasyToolsCfgInfo 01 failed!
+[26-12-08 16:02:43][client.cpp,InitPageFileSetFunc,1671]InitPageFileSetFunc end!
+[26-12-08 16:02:45][client.cpp,InitNetFramework,1875]Client mac[EC:D6:8A:F6:E9:F2] ip[192.168.1.57]
+[26-12-08 16:02:45][client.cpp,InitNetFramework,1907]InitNetFramework ResInterface 03 4bf828
+[26-12-08 16:02:45][client.cpp,InitNetFramework,1958]InitNetFramework ResInterface 04
+[26-12-08 16:02:45][base_api.cpp,WinGetLoginPkt,0242]Get login packge...
+[26-12-08 16:02:45][base_api.cpp,SetupPrinterDrivers,0973]SetupPrinterDrivers HeterogeneousFlag[0] ModifyIpStatus[0].
+[26-12-08 16:02:45][get_sys_info.cpp,GetLoginInfo,0122]login pkg len[354]
+[26-12-08 16:02:56][client.cpp,RunClientHeterogeneous,0266]RunClientHeterogeneous ucJoinDomainType[0]

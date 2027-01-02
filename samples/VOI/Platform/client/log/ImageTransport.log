@@ -1,0 +1,12 @@
+[24-06-30 12:40:11][ImageTransportHandle.cpp,ITM_InitBtEnv,0321]Current BT client Ip:[192.168.1.32], BT server Ip:[192.168.3.241]
+[24-06-30 12:40:11][ImageTransportHandle.cpp,ITM_LogHandler,0020]OEBT_InitSession start
+[24-06-30 12:40:11][ImageTransportHandle.cpp,ITM_LogHandler,0020]OEBT_InitSession end
+[24-06-30 12:45:57][ImageTransportHandle.cpp,ITM_InitBtEnv,0321]Current BT client Ip:[192.168.1.32], BT server Ip:[192.168.3.241]
+[24-06-30 12:45:57][ImageTransportHandle.cpp,ITM_LogHandler,0020]OEBT_InitSession start
+[24-06-30 12:45:57][ImageTransportHandle.cpp,ITM_LogHandler,0020]OEBT_InitSession end
+[24-10-09 19:36:01][ImageTransportHandle.cpp,ITM_InitBtEnv,0321]Current BT client Ip:[192.168.1.64], BT server Ip:[192.168.3.241]
+[24-10-09 19:36:01][ImageTransportHandle.cpp,ITM_LogHandler,0020]OEBT_InitSession start
+[24-10-09 19:36:01][ImageTransportHandle.cpp,ITM_LogHandler,0020]OEBT_InitSession end
+[24-10-09 19:37:13][ImageTransportHandle.cpp,ITM_InitBtEnv,0321]Current BT client Ip:[192.168.1.64], BT server Ip:[192.168.3.241]
+[24-10-09 19:37:13][ImageTransportHandle.cpp,ITM_LogHandler,0020]OEBT_InitSession start
+[24-10-09 19:37:13][ImageTransportHandle.cpp,ITM_LogHandler,0020]OEBT_InitSession end
