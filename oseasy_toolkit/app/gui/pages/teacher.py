@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -27,7 +28,8 @@ from oseasy_toolkit.app.gui.theme import palette as PAL
 from oseasy_toolkit.app.gui.theme.cards import (CARD_H, CARD_W, IMG_H, IMG_W,
                                                 ThumbCard)
 from oseasy_toolkit.app.gui.theme.controls import (
-    SegmentedControl, ThemeButton, ThemeCheckbox, ThemeEntry, ThemeSelect)
+    SegmentedControl, ThemeButton, ThemeCheckbox, ThemeEntry,
+    ThemeMultiSelect, ThemeSelect)
 from oseasy_toolkit.app.gui.theme.header import HeaderBar
 from oseasy_toolkit.app.gui.theme.notebook import ThemeTabs
 from oseasy_toolkit.app.gui.theme.panels import (SectionCard, ThemeText,
@@ -93,14 +95,28 @@ def _num(var, cast, default, name):
 
 
 def _broadcast_mask(var):
-    """「广播频道」填的是频道号（0=关）；7777 报文里是掩码 1<<N。"""
-    channel = _num(var, int, 0, "广播频道")
-    if channel <= 0:
-        return 0
-    try:
-        return CHANNEL.mask_of(channel)
-    except ValueError as exc:
-        raise ValueError("广播频道：%s" % exc)
+    """把界面选中的频道号（1–30，可多选）换算成 7777 报文里的掩码。
+
+    频道默认留空，必须至少选择一个频道才能启动伪教师端；空值按非法处理。
+    多选时按位或：频道 1、2 -> 2|4=6。
+    """
+    raw = str(var.get() if hasattr(var, "get") else var).strip()
+    if not raw:
+        raise ValueError("请至少选择一个频道（1–30）")
+    mask = 0
+    for token in re.split(r"[,，、\s]+", raw):
+        if not token:
+            continue
+        try:
+            channel = int(token)
+        except (TypeError, ValueError):
+            raise ValueError("频道号必须是整数，当前是 %r" % (token,))
+        if channel < CHANNEL.CHANNEL_OFFICIAL_MIN or channel > CHANNEL.CHANNEL_MAX:
+            raise ValueError("频道号必须在 1–30 之间，当前是 %d" % channel)
+        mask |= CHANNEL.mask_of(channel)
+    if not mask:
+        raise ValueError("请至少选择一个频道（1–30）")
+    return mask
 
 
 class TeacherTab(ttk.Frame):
@@ -205,7 +221,7 @@ class TeacherTab(ttk.Frame):
         self.v_hb = tk.StringVar(value=fmt_interval(timing.get("fake9003.heartbeat_s")))
         self.v_dur = tk.StringVar(value="0")
         self.v_gap = tk.StringVar(value=fmt_interval(timing.get("fake9003.handshake_s")))
-        self.v_bch = tk.StringVar(value="0")
+        self.v_bch = tk.StringVar(value="")
         self.v_bint = tk.StringVar(value=fmt_interval(timing.get("fake9003.broadcast_s")))
         self.v_pol = tk.StringVar(value="不发送")
         self.v_once = tk.BooleanVar(value=False)
@@ -247,7 +263,7 @@ class TeacherTab(ttk.Frame):
         self._apply_view()
 
     def _build_header(self):
-        """顶部深蓝标题栏：左侧标题，右侧教师机IP / 端口 / 启动停止。"""
+        """顶部深蓝标题栏：左侧标题，右侧教师机IP / 频道 / 启动停止。"""
         h = HeaderBar(self, "伪教师端", "Os-Easy 9003 教师端 · 课堂控制台",
                       height=44, family=self._family)
         h.grid(row=0, column=0, sticky="we")
@@ -258,20 +274,22 @@ class TeacherTab(ttk.Frame):
         h.add_right(ThemeButton(h, "停止", self.stop, variant="header",
                                 width=5, family=f, pady=4),
                     padx=2, pady=7)
-        h.add_right(ThemeButton(h, "启动", self.start, variant="primary",
-                                width=5, bold=True, family=f, pady=4),
-                    padx=2, pady=7)
+        self.btn_start = ThemeButton(h, "启动", self.start, variant="primary",
+                                     width=5, bold=True, family=f, pady=4)
+        self.btn_start.configure(state="disabled")   # 频道为空时不能启动
+        h.add_right(self.btn_start, padx=2, pady=7)
         h.add_right(ThemeButton(h, "设置", self.open_settings, variant="header",
                                 width=4, family=f, pady=4, hint_key="设置"),
                     padx=2, pady=7)
-        lbl_port = tk.Label(h, text="端口", bg=PAL.HEADER_BG,
-                            fg=PAL.HEADER_LABEL, font=(f, 9))
-        self.e_port = ThemeEntry(h, textvariable=self.v_listen_port, width=6,
-                                 family=f, dark=True, hint_key="端口")
-        self.e_port.configure(disabledbackground="#c8d8ea",
-                              disabledforeground="#5c6f86")
-        h.add_right(self.e_port, padx=(2, 8), pady=9)
-        h.add_right(lbl_port, padx=(8, 2), pady=9)
+        lbl_bch = tk.Label(h, text="频道", bg=PAL.HEADER_BG,
+                           fg=PAL.HEADER_LABEL, font=(f, 9))
+        self.e_bch = ThemeMultiSelect(h, textvariable=self.v_bch,
+                                      values=[str(n) for n in range(
+                                          CHANNEL.CHANNEL_OFFICIAL_MIN,
+                                          CHANNEL.CHANNEL_MAX + 1)],
+                                      width=10, family=f, hint_key="广播频道")
+        h.add_right(self.e_bch, padx=(2, 8), pady=9)
+        h.add_right(lbl_bch, padx=(8, 2), pady=9)
         lbl_ip = tk.Label(h, text="教师机IP", bg=PAL.HEADER_BG,
                           fg=PAL.HEADER_LABEL, font=(f, 9))
         self.e_tip = ThemeEntry(h, textvariable=self.v_tip, width=14, family=f,
@@ -280,18 +298,44 @@ class TeacherTab(ttk.Frame):
                              disabledforeground="#5c6f86")
         h.add_right(self.e_tip, padx=(2, 8), pady=9)
         h.add_right(lbl_ip, padx=(8, 2), pady=9)
+        self.v_bch.trace_add("write", lambda *_a: self._sync_start_enabled())
+        self._sync_start_enabled()
+
+    def _sync_start_enabled(self):
+        """没有选择合法频道（或已在运行）时，把「启动」按钮置灰。"""
+        btn = getattr(self, "btn_start", None)
+        if btn is None:
+            return
+        running = bool(getattr(self, "server", None)
+                       and self.server.running)
+        valid = False
+        try:
+            valid = bool(_broadcast_mask(self.v_bch))
+        except ValueError:
+            valid = False
+        try:
+            btn.configure(state="normal" if (valid and not running) else "disabled")
+        except tk.TclError:
+            pass
 
     def _set_conn_fields_enabled(self, enabled):
-        """教师机IP/端口只在启动前可改；启动后禁用置灰，停止后恢复。"""
+        """教师机IP/频道只在启动前可改；启动后禁用置灰，停止后恢复。
+
+        端口已移到设置弹窗：对话框开着时一起联动，未打开则跳过。
+        """
         state = "normal" if enabled else "disabled"
         for widget in (getattr(self, "e_tip", None),
+                       getattr(self, "e_bch", None),
                        getattr(self, "e_port", None)):
             if widget is None:
                 continue
             try:
+                if not widget.winfo_exists():
+                    continue
                 widget.configure(state=state)
-            except tk.TclError:
+            except (tk.TclError, AttributeError):
                 pass
+        self._sync_start_enabled()
 
     def _build_functions(self):
         """顶部功能区：6 个官方页签 + 图标式功能按钮；配置由二级弹窗承载。"""
@@ -495,9 +539,9 @@ class TeacherTab(ttk.Frame):
         sfield(0, 0, "学生 IP", self.v_sip, 20)
         sfield(0, 2, "学生名", self.v_sname, 20)
         sfield(1, 0, "控制端口", self.v_port, 10)
-        sfield(1, 2, "持续秒（0=不限）", self.v_dur, 10)
-        sfield(2, 0, "握手间隔", self.v_gap, 10)
-        sfield(2, 2, "广播频道（0=关）", self.v_bch, 10)
+        self.e_port = sfield(1, 2, "端口", self.v_listen_port, 10)
+        sfield(2, 0, "持续秒（0=不限）", self.v_dur, 10)
+        sfield(2, 2, "握手间隔", self.v_gap, 10)
         sfield(3, 0, "广播间隔", self.v_bint, 10)
         tk.Label(srvf, text="启动时策略", bg=PAL.CARD, fg=C_TEXT,
                  font=(self._family, 9), anchor="w").grid(
@@ -512,6 +556,8 @@ class TeacherTab(ttk.Frame):
                       border=PAL.BORDER_STRONG, accent=PAL.ACCENT,
                       family=self._family).grid(
             row=4, column=2, columnspan=2, sticky="w", padx=(16, 6), pady=3)
+        if self.server and self.server.running:
+            self.e_port.configure(state="disabled")
 
     def _build_custom_form(self, parent):
         card = SectionCard(parent, "自定义帧", family=self._family)
@@ -1022,6 +1068,7 @@ class TeacherTab(ttk.Frame):
             self.server = None
             return
         self._set_conn_fields_enabled(False)
+        self._sync_start_enabled()
         self.lbl_state.config(text="监听中 %s" % opts.listen, foreground="#9fe6b5")
         self.log.log("教师端已启动 %s" % opts.listen, "done")
         self._cancel_clock()
@@ -1045,6 +1092,7 @@ class TeacherTab(ttk.Frame):
         self._online.clear()
         self._clear_students()
         self._set_conn_fields_enabled(True)
+        self._sync_start_enabled()
         self.lbl_state.config(text="已停止", foreground="#c8d8ef")
         try:
             self.lbl_clock.config(text="已上课时间 : 00:00")

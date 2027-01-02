@@ -423,3 +423,66 @@ def test_9003_chat_messages():
             if cli is not None:
                 cli.stop()
         srv.stop()
+
+
+def test_teacher_broadcast_logs_every_send():
+    """7777 广播：每次发送都写一条日志，多选频道发按位或掩码。"""
+    import json
+    import types
+    from oseasy_toolkit.features.proto9003 import teacher as T
+
+    logs = []
+    sent = []
+
+    class _FakeSock(object):
+        def setsockopt(self, *args):
+            pass
+
+        def sendto(self, data, addr):
+            sent.append(json.loads(data.decode("utf-8")))
+
+        def close(self):
+            pass
+
+    orig = T.socket
+    T.socket = types.SimpleNamespace(
+        socket=lambda *a, **k: _FakeSock(), AF_INET=orig.AF_INET,
+        SOCK_DGRAM=orig.SOCK_DGRAM, SOL_SOCKET=orig.SOL_SOCKET,
+        SO_BROADCAST=orig.SO_BROADCAST)
+    try:
+        opts = T.TeacherOptions(
+            broadcast_channel=(1 << 1) | (1 << 2), broadcast_ip="10.0.0.5",
+            broadcast_interval=0.01)
+        srv = T.TeacherServer(
+            opts, on_log=lambda text, tag="info": logs.append(text))
+        worker = threading.Thread(target=srv._broadcast_loop, daemon=True)
+        worker.start()
+        deadline = time.time() + 2.0
+        while len(logs) < 3 and time.time() < deadline:
+            time.sleep(0.01)
+        srv._bcast_stop.set()
+        worker.join(2.0)
+    finally:
+        T.socket = orig
+    assert len(logs) >= 3, logs
+    assert sent and all(item["channel"] == 6 for item in sent), sent[:3]
+    assert "channel=6（频道 1、2）(#1)" in logs[0], logs[0]
+    assert "channel=6（频道 1、2）(#2)" in logs[1], logs[1]
+    assert "channel=6（频道 1、2）(#3)" in logs[2], logs[2]
+
+    from oseasy_toolkit.app.gui.pages.teacher import _broadcast_mask
+
+    class _Var(object):
+        def __init__(self, value):
+            self.value = value
+
+        def get(self):
+            return self.value
+
+    try:
+        _broadcast_mask(_Var(""))
+        raise AssertionError("空频道应被拒绝")
+    except ValueError:
+        pass
+    assert _broadcast_mask(_Var("1,2")) == 6
+    assert _broadcast_mask(_Var("1、2")) == 6

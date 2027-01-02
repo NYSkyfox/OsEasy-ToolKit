@@ -679,6 +679,9 @@ def test_teacher_ui_simplified():
     with open(path, encoding="utf-8") as fh:
         src = fh.read()
     assert "v_listen_port" in src and '"教师机IP"' in src and '"端口"' in src
+    assert "ThemeMultiSelect" in src and "v_bch" in src
+    assert 'self.v_bch = tk.StringVar(value="")' in src, "频道默认应为空"
+    assert "btn_start" in src and "频道" in src
     assert "self.v_listen =" not in src, "顶部不应再有监听地址输入框"
     assert "send_thumbnail" not in src and "请求缩略图" not in src
     assert "刷新缩略图" not in src and "缩略图刷新（秒）" not in src

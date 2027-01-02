@@ -534,13 +534,11 @@ class TeacherServer(object):
                 except OSError as exc:
                     self.on_log("broadcast failed: %s" % exc, "err")
                     break
-                # 每 3 秒一条太吵：只在第 1 次与每 100 次输出 info，其余静默
-                if sent == 1 or sent % 100 == 0:
-                    # 报文里发的是掩码，日志补上频道号（对抓包时看括注里的原值）
-                    self.on_log("7777 broadcast channel=%d（%s）(#%d)"
-                                % (self.opts.broadcast_channel,
-                                   CHANNEL.describe(self.opts.broadcast_channel,
-                                                    with_mask=False), sent),
-                                "info")
+                # 每次发送都记一条日志（用户要求），便于核对广播是否真正发出
+                self.on_log("7777 broadcast channel=%d（%s）(#%d)"
+                            % (self.opts.broadcast_channel,
+                               CHANNEL.describe(self.opts.broadcast_channel,
+                                                with_mask=False), sent),
+                            "info")
         finally:
             s.close()

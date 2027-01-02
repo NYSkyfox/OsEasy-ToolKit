@@ -343,6 +343,7 @@ class SettingsDialog(_BaseDialog):
                 tab._settings_dialog = None
                 tab.settings_nb = None
                 tab.cb_policy = None
+                tab.e_port = None
 
 
 __all__ = ["RemoteCommandDialog", "LockScreenDialog", "SessionConfigDialog",

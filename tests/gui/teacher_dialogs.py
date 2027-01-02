@@ -22,10 +22,12 @@ def run(app):
     assert not hasattr(tab, "v_text") and not hasattr(tab, "v_path")
     assert not hasattr(tab, "e_cmd_path") and not hasattr(tab, "e_para")
     tab.v_listen_port.set("19008")
+    tab.v_bch.set("1,2")
     tab.v_hb.set("0")
     tab.v_gap.set("0")
     tab.start()
     assert tab.server and tab.server.running
+    assert tab.server.opts.broadcast_channel == ((1 << 1) | (1 << 2))
     frames = []
     cli = S.StudentClient(
         S.StudentOptions(server="127.0.0.1:19008", ip="127.0.0.1",
@@ -120,6 +122,9 @@ def run(app):
         pump(app, 0.1)
         assert dlg.nb.tab(0, "text") == "服务端参数"
         assert dlg.nb.tab(1, "text") == "自定义帧"
+        assert tab.e_port is not None and tab.v_listen_port.get() == "19008"
+        assert str(tab.e_port.cget("state")) == "disabled", \
+            "运行中端口输入框应禁用"
         dlg.nb.select(1)
         pump(app, 0.1)
         tab.v_ccmd.set("0x18")
@@ -131,6 +136,7 @@ def run(app):
         dlg.destroy()
         pump(app, 0.1)
         assert tab.settings_nb is None
+        assert tab.e_port is None
         # 仍需保留策略常量约束
         assert tab.v_net.get() in POL.NET_MODES
     finally:

@@ -25,6 +25,7 @@ def run(app):
     assert tab.cbo_msg_target.cget("values") == ("所有学生",)
 
     tab.v_listen_port.set("19007")
+    tab.v_bch.set("1")
     tab.v_hb.set("0")
     tab.v_gap.set("0")
     tab.start()

@@ -40,6 +40,7 @@ def run(app):
     tab = app.teacher
     assert not hasattr(tab, "v_text") and hasattr(tab, "v_bcast_mode")
     tab.v_listen_port.set("19009")
+    tab.v_bch.set("1")
     tab.v_hb.set("0")
     tab.v_gap.set("0")
     tab.start()

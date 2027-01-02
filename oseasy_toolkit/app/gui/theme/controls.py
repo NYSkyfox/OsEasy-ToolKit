@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import tkinter as tk
+import re
 
 from oseasy_toolkit.app.gui.common.widgets import font_family
 from oseasy_toolkit.app.gui.theme import palette as PAL
@@ -587,6 +588,237 @@ class ThemeCheckbox(tk.Frame):
 
 
 # ====================================================================== 分段选择
+class ThemeMultiSelect(tk.Frame):
+    """自绘多选下拉：显示已选摘要，点击弹出复选列表（官方频道菜单样式）。"""
+
+    def __init__(self, parent, textvariable=None, values=(), width=12,
+                 family=None, font_size=9, hint_key=None, bg=None,
+                 border=PAL.INPUT_BORDER, **kw):
+        self._family = _resolve_family(parent, family)
+        self._font_size = font_size
+        self._values = tuple(str(v) for v in (values or ()))
+        self._allowed = set(self._values)
+        self._selected = set()
+        self._state = "normal"
+        self._popup = None
+        self._bg = bg if bg is not None else PAL.INPUT_BG
+        self._border = border
+        self.variable = textvariable or tk.StringVar(master=parent)
+        self._display = tk.StringVar(master=parent, value="请选择")
+        self._vars = {n: tk.BooleanVar(master=parent, value=False)
+                      for n in self._values}
+        tk.Frame.__init__(self, parent, bg=self._bg, highlightthickness=1,
+                          highlightbackground=border, bd=0, **kw)
+        self.value_label = tk.Label(
+            self, textvariable=self._display, width=width, anchor="w",
+            bg=self._bg, fg=PAL.TEXT, padx=8, pady=3,
+            font=(self._family, font_size))
+        self.value_label.pack(side="left", fill="both", expand=True)
+        self.arrow_label = tk.Label(
+            self, text="▾", bg=self._bg, fg=PAL.MUTED, padx=6, pady=3,
+            font=(self._family, font_size))
+        self.arrow_label.pack(side="right")
+        if hint_key:
+            self.hint_key = hint_key
+            self.value_label.hint_key = hint_key
+            self.arrow_label.hint_key = hint_key
+        self._apply_state()
+        for widget in (self, self.value_label, self.arrow_label):
+            widget.bind("<Button-1>", self._toggle_popup)
+            widget.bind("<Enter>", self._on_enter)
+            widget.bind("<Leave>", self._on_leave)
+        self._trace = self.variable.trace_add("write", self._on_var)
+        self.bind("<Destroy>", self._on_destroy)
+        self._read_var()
+
+    def _on_destroy(self, event=None):
+        if event is not None and event.widget is not self:
+            return
+        self._close_popup()
+        try:
+            self.variable.trace_remove("write", self._trace)
+        except Exception:
+            pass
+
+    def _on_var(self, *_args):
+        try:
+            if not self.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        self._read_var()
+
+    def _read_var(self):
+        text = str(self.variable.get() or "")
+        found = set()
+        for token in re.split(r"[,，、\s]+", text.strip()):
+            if token.isdigit() and token in self._allowed:
+                found.add(token)
+        if found != self._selected:
+            self._selected = found
+            for key, var in self._vars.items():
+                var.set(key in found)
+        self._refresh_display()
+
+    def _summary(self):
+        picked = sorted(self._selected, key=int)
+        if not picked:
+            return "请选择"
+        head = "、".join(picked[:3])
+        return head if len(picked) <= 3 else "%s 等%d个" % (head, len(picked))
+
+    def _refresh_display(self):
+        try:
+            self._display.set(self._summary())
+        except tk.TclError:
+            pass
+
+    def _apply_state(self):
+        enabled = self._state != "disabled"
+        bg = self._bg if enabled else PAL.INPUT_DISABLED_BG
+        fg = PAL.TEXT if enabled else PAL.TEXT_DISABLED
+        arrow = PAL.MUTED if enabled else PAL.TEXT_DISABLED
+        self.configure(bg=bg, highlightbackground=(
+            self._border if enabled else PAL.BORDER))
+        self.value_label.configure(bg=bg, fg=fg,
+                                   cursor=("hand2" if enabled else ""))
+        self.arrow_label.configure(bg=bg, fg=arrow,
+                                   cursor=("hand2" if enabled else ""))
+
+    def _on_enter(self, _event=None):
+        if self._state == "disabled":
+            return
+        self.configure(highlightbackground=PAL.INPUT_FOCUS)
+
+    def _on_leave(self, _event=None):
+        if self._state == "disabled":
+            return
+        self.configure(highlightbackground=self._border)
+
+    def _toggle_popup(self, _event=None):
+        if self._state == "disabled":
+            return
+        if self._popup is not None and self._popup.winfo_exists():
+            self._close_popup()
+            return
+        popup = tk.Toplevel(self)
+        popup.overrideredirect(True)
+        try:
+            popup.transient(self.winfo_toplevel())
+        except tk.TclError:
+            pass
+        outer = tk.Frame(popup, bg=PAL.BORDER_STRONG)
+        outer.pack(fill="both", expand=True)
+        inner = tk.Frame(outer, bg=PAL.CARD, padx=6, pady=6)
+        inner.pack(fill="both", expand=True, padx=1, pady=1)
+        for idx, key in enumerate(self._values):
+            box = ThemeCheckbox(
+                inner, text="%s频道" % key, variable=self._vars[key],
+                command=lambda k=key: self._toggle(k), bg=PAL.CARD,
+                family=self._family, hint_key="频道")
+            box.grid(row=idx // 2, column=idx % 2, sticky="w",
+                     padx=(0, 10), pady=1)
+        popup.update_idletasks()
+        x = self.winfo_rootx()
+        y = self.winfo_rooty() + self.winfo_height() + 2
+        w, h = popup.winfo_reqwidth(), popup.winfo_reqheight()
+        if x + w > popup.winfo_screenwidth() - 4:
+            x = max(4, popup.winfo_screenwidth() - w - 4)
+        if y + h > popup.winfo_screenheight() - 4:
+            y = max(4, self.winfo_rooty() - h - 2)
+        popup.geometry("+%d+%d" % (x, y))
+        popup.bind("<Button-1>", self._on_popup_click)
+        popup.bind("<Escape>", lambda _e: self._close_popup())
+        self._popup = popup
+        try:
+            popup.grab_set()
+        except tk.TclError:
+            pass
+        popup.lift()
+
+    def _on_popup_click(self, event):
+        popup = self._popup
+        if popup is None or not popup.winfo_exists():
+            return
+        if not (popup.winfo_rootx() <= event.x_root < popup.winfo_rootx() +
+                popup.winfo_width() and popup.winfo_rooty() <= event.y_root <
+                popup.winfo_rooty() + popup.winfo_height()):
+            self._close_popup()
+
+    def _close_popup(self):
+        popup, self._popup = self._popup, None
+        if popup is None:
+            return
+        try:
+            popup.grab_release()
+        except tk.TclError:
+            pass
+        try:
+            popup.destroy()
+        except tk.TclError:
+            pass
+
+    def _toggle(self, key):
+        if self._state == "disabled":
+            return
+        if self._vars[key].get():
+            self._selected.add(key)
+        else:
+            self._selected.discard(key)
+        self._write_var()
+
+    def _write_var(self):
+        text = ",".join(sorted(self._selected, key=int))
+        self.variable.set(text)
+        self._refresh_display()
+
+    def set_selected(self, channels):
+        picked = set()
+        for value in channels or ():
+            key = str(value)
+            if key in self._allowed:
+                picked.add(key)
+        self._selected = picked
+        for key, var in self._vars.items():
+            var.set(key in picked)
+        self._write_var()
+
+    def get_selected(self):
+        return sorted(self._selected, key=int)
+
+    def set_state(self, state):
+        self._state = state
+        if state == "disabled":
+            self._close_popup()
+        self._apply_state()
+
+    def configure(self, cnf=None, **kw):
+        if isinstance(cnf, dict):
+            kw = dict(cnf, **kw)
+            cnf = None
+        if "values" in kw:
+            values = tuple(str(v) for v in (kw.pop("values") or ()))
+            self._values = values
+            self._allowed = set(values)
+        if "state" in kw:
+            self.set_state(kw.pop("state"))
+        if cnf is None and not kw:
+            return None
+        return tk.Frame.configure(self, cnf, **kw)
+
+    config = configure
+
+    def cget(self, key):
+        if key == "values":
+            return self._values
+        if key == "state":
+            return self._state
+        return tk.Frame.cget(self, key)
+
+    def state(self):
+        return (str(self._state),)
+
+
 class SegmentedControl(tk.Frame):
     """分段选择控件：一个边框内并排多个选项，选中项白底强调。"""
 
@@ -648,5 +880,6 @@ class SegmentedControl(tk.Frame):
                       "bold" if active else "normal"))
 
 
-__all__ = ["ThemeButton", "ThemeEntry", "ThemeSpinbox", "ThemeSelect", "ThemeCheckbox",
+__all__ = ["ThemeButton", "ThemeEntry", "ThemeSpinbox", "ThemeSelect",
+           "ThemeMultiSelect", "ThemeCheckbox",
            "SegmentedControl"]

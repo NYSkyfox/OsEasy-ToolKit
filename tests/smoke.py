@@ -8,8 +8,6 @@
 main() 的注册表里挂一行。
 """
 from __future__ import annotations
-
-from __future__ import annotations
 import ast
 import os
 import socket
@@ -58,6 +56,7 @@ def main():
     check("9003 教师/学生回环", test_9003_loopback)
     check("9003 伪教师端多学生连接", test_9003_multi_student)
     check("9003 教师业务映射(策略/命令)", test_teacher_policy_and_commands)
+    check("7777 广播每次发送写日志/多选频道掩码", test_teacher_broadcast_logs_every_send)
     check("9003 教师缩略图心跳(首拍3秒/周期5秒)", test_teacher_heartbeat_cadence)
     check("9003 收发消息(0x10 文本/定向)", test_9003_chat_messages)
     check("教师端课堂功能报文/启动器", test_classroom_protocol)
