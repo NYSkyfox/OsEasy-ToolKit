@@ -8,6 +8,10 @@
 @import './custom-block.css';
 @import './hidden.css';
 @import './sidebarIcon.css';
+
+:root {
+  color-scheme: light dark;
+}
 /* 链接下划线去除 */
 .vp-doc a {
   text-decoration: none;

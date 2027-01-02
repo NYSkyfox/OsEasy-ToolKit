@@ -119,6 +119,10 @@ export default {
   title: "OsEasy-ToolKit",
   description: "Os-Easy 教学系统协议分析与本机资产自检工具集文档",
   lang: "zh-CN",
+  head: [
+    ["meta", { name: "color-scheme", content: "light dark" }],
+    ["meta", { name: "supported-color-schemes", content: "light dark" }],
+  ],
   cleanUrls: true,
   lastUpdated: true,
   rewrites: {
