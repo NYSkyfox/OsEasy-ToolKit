@@ -35,10 +35,9 @@ def run(app):
         "缺少安装目录时应返回 None 以回退汉字字牌"
     _ospaths.remember_install_dir(SAMPLE, "测试样本")
     tab = app.teacher
-    assert app.nb.tab(1, "text") == "伪学生端", app.nb.tab(1, "text")
-    assert app.nb.tab(2, "text") == "伪教师端", app.nb.tab(2, "text")
-    assert app.nb.tab(3, "text") == "OsEasy 配置", app.nb.tab(3, "text")
-    assert app.nb.tab(4, "text") == "9030 命令", app.nb.tab(4, "text")
+    assert app.nb.tab(1, "text") == "环境", app.nb.tab(1, "text")
+    assert app.nb.tab(2, "text") == "伪学生端" and app.nb.tab(3, "text") == "伪教师端"
+    assert app.nb.tab(4, "text") == "OsEasy 配置" and app.nb.tab(5, "text") == "9030 命令"
     assert [tab.nb.tab(i, "text") for i in range(6)] == [
         "常用功能", "广播教学", "课堂互动", "辅助教学", "课堂纪律",
         "学生考核"]

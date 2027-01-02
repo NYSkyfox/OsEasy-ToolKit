@@ -593,7 +593,7 @@ class ThemeMultiSelect(tk.Frame):
 
     def __init__(self, parent, textvariable=None, values=(), width=12,
                  family=None, font_size=9, hint_key=None, bg=None,
-                 border=PAL.INPUT_BORDER, **kw):
+                 border=PAL.INPUT_BORDER, item_format="%s", **kw):
         self._family = _resolve_family(parent, family)
         self._font_size = font_size
         self._values = tuple(str(v) for v in (values or ()))
@@ -603,6 +603,8 @@ class ThemeMultiSelect(tk.Frame):
         self._popup = None
         self._bg = bg if bg is not None else PAL.INPUT_BG
         self._border = border
+        self._item_format = item_format
+        self._hint_key = hint_key
         self.variable = textvariable or tk.StringVar(master=parent)
         self._display = tk.StringVar(master=parent, value="请选择")
         self._vars = {n: tk.BooleanVar(master=parent, value=False)
@@ -652,7 +654,7 @@ class ThemeMultiSelect(tk.Frame):
         text = str(self.variable.get() or "")
         found = set()
         for token in re.split(r"[,，、\s]+", text.strip()):
-            if token.isdigit() and token in self._allowed:
+            if token in self._allowed:
                 found.add(token)
         if found != self._selected:
             self._selected = found
@@ -661,11 +663,18 @@ class ThemeMultiSelect(tk.Frame):
         self._refresh_display()
 
     def _summary(self):
-        picked = sorted(self._selected, key=int)
+        picked = sorted(self._selected, key=self._sort_key)
         if not picked:
             return "请选择"
         head = "、".join(picked[:3])
         return head if len(picked) <= 3 else "%s 等%d个" % (head, len(picked))
+
+    @staticmethod
+    def _sort_key(value):
+        try:
+            return (0, int(value))
+        except (TypeError, ValueError):
+            return (1, str(value))
 
     def _refresh_display(self):
         try:
@@ -713,9 +722,9 @@ class ThemeMultiSelect(tk.Frame):
         inner.pack(fill="both", expand=True, padx=1, pady=1)
         for idx, key in enumerate(self._values):
             box = ThemeCheckbox(
-                inner, text="%s频道" % key, variable=self._vars[key],
+                inner, text=self._item_format % key, variable=self._vars[key],
                 command=lambda k=key: self._toggle(k), bg=PAL.CARD,
-                family=self._family, hint_key="频道")
+                family=self._family, hint_key=self._hint_key or None)
             box.grid(row=idx // 2, column=idx % 2, sticky="w",
                      padx=(0, 10), pady=1)
         popup.update_idletasks()
@@ -768,8 +777,22 @@ class ThemeMultiSelect(tk.Frame):
         self._write_var()
 
     def _write_var(self):
-        text = ",".join(sorted(self._selected, key=int))
+        text = ",".join(sorted(self._selected, key=self._sort_key))
         self.variable.set(text)
+        self._refresh_display()
+
+    def set_values(self, values):
+        self._values = tuple(str(v) for v in (values or ()))
+        self._allowed = set(self._values)
+        for key in self._values:
+            if key not in self._vars:
+                self._vars[key] = tk.BooleanVar(master=self, value=False)
+        for key in list(self._vars):
+            if key not in self._allowed:
+                self._vars.pop(key, None)
+        self._selected &= self._allowed
+        for key, var in self._vars.items():
+            var.set(key in self._selected)
         self._refresh_display()
 
     def set_selected(self, channels):
@@ -784,7 +807,7 @@ class ThemeMultiSelect(tk.Frame):
         self._write_var()
 
     def get_selected(self):
-        return sorted(self._selected, key=int)
+        return sorted(self._selected, key=self._sort_key)
 
     def set_state(self, state):
         self._state = state
@@ -797,9 +820,7 @@ class ThemeMultiSelect(tk.Frame):
             kw = dict(cnf, **kw)
             cnf = None
         if "values" in kw:
-            values = tuple(str(v) for v in (kw.pop("values") or ()))
-            self._values = values
-            self._allowed = set(values)
+            self.set_values(kw.pop("values"))
         if "state" in kw:
             self.set_state(kw.pop("state"))
         if cnf is None and not kw:

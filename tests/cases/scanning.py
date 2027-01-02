@@ -541,3 +541,58 @@ def test_capture_multicast_join():
         assert info2["joined_groups"] == [], info2
     finally:
         cap2.stop()
+
+
+def test_environment_device_groups():
+    """环境页设备扫描：本机多网段、过大网段收窄、教师机缓存复用与分组。"""
+    from oseasy_toolkit.features.environment import devices as E
+
+    rows = [
+        {"ip": "192.168.1.23", "prefix": 24, "cidr": "192.168.1.0/24"},
+        {"ip": "10.2.3.4", "prefix": 16, "cidr": "10.2.0.0/16"},
+        {"ip": "192.168.1.50", "prefix": 24, "cidr": "192.168.1.0/24"},
+    ]
+    assert E.detect_subnets(lambda: rows) == ["192.168.1.0/24", "10.2.3.0/24"]
+
+    # 只读首页缓存：不能触发 teachers_of / refresh_teachers 重新探测
+    called = []
+    orig = E.HOME.teachers_cached
+    E.HOME.teachers_cached = lambda ttl=None: called.append(ttl) or {
+        "items": [{"ip": "192.168.1.200", "channels": [2], "masks": [4]}],
+        "count": 1, "at": 1.0, "text": "1 台教师机"}
+    try:
+        cache = E.cached_teachers()
+    finally:
+        E.HOME.teachers_cached = orig
+    assert called == [E.HOME.TTL_DISPLAY]
+    assert cache["count"] == 1
+    assert "192.168.1.200（频道 2）" in E.describe_teachers("192.168.1.0/24", cache)
+    assert "未发现" in E.describe_teachers("192.168.9.0/24", cache)
+    assert "缓存未取得" in E.describe_teachers("192.168.1.0/24", None)
+    # 旧缓存只有 ips/channels 时也能回填频道
+    cache2 = E.normalize_teachers({"ips": ["192.168.1.201"],
+                                   "channels": [5], "masks": [32]})
+    assert E.teachers_in("192.168.1.0/24", cache2)[0]["channels"] == [5]
+
+    seen, events = [], []
+
+    def fake(cidr, **kw):
+        seen.append(cidr)
+        if cidr.startswith("10."):
+            raise RuntimeError("网段不可达")
+        return [{"ip": "192.168.1.200", "label": "Os-Easy 终端"}]
+
+    groups = E.scan_groups(["192.168.1.0/24", "10.2.3.0/24"], scanner=fake,
+                           on_group=lambda g: events.append(g["cidr"]))
+    assert seen == ["192.168.1.0/24", "10.2.3.0/24"]
+    assert [g["cidr"] for g in groups] == seen
+    assert groups[0]["devices"][0]["ip"] == "192.168.1.200" and not groups[0]["error"]
+    assert groups[1]["devices"] == [] and groups[1]["error"] == "网段不可达"
+    assert events == seen
+
+    stop = threading.Event()
+    def one(cidr, **kw):
+        stop.set()
+        return []
+    assert len(E.scan_groups(["192.168.1.0/24", "10.2.3.0/24"],
+                             scanner=one, stop_event=stop)) == 1

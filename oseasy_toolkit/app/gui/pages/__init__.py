@@ -16,6 +16,7 @@ from __future__ import annotations
 #: 导出名 -> 所在子模块
 _MODULES = {
     "TeacherTab": "teacher",
+    "EnvironmentTab": "environment",
     "StudentTab": "student",
     "Mmpc9030Tab": "mmpc9030",
     "Liss8045Tab": "liss8045",
@@ -44,6 +45,6 @@ def __dir__():
     return sorted(_MODULES)
 
 
-__all__ = ["TeacherTab", "StudentTab", "Mmpc9030Tab", "Liss8045Tab", "ArpTab",
+__all__ = ["EnvironmentTab", "TeacherTab", "StudentTab", "Mmpc9030Tab", "Liss8045Tab", "ArpTab",
            "PatchTab", "OsConfigTab", "VoiTab", "CaptureTab", "AdvancedTab",
            "UnlockTab", "MountTab", "OtherTab"]

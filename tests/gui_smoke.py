@@ -22,7 +22,7 @@ os.environ.setdefault("OSEASY_CACHE_DIR", tempfile.mkdtemp(prefix="oseasy_gui_ca
 from oseasy_toolkit.app.gui.app import ToolKitApp  # noqa: E402
 
 from gui import (advanced, agent_batch, agent_connect, agent_files, agent_remote, arp,  # noqa: E402
-                 basics, chat, teacher_dialogs, classroom,
+                 basics, chat, teacher_dialogs, classroom, environment,
                  capture, dpi, home, menu, mount, other, startup, tooltips, unlock,
                  voi, theme, student_features)
 from gui._util import SAMPLE, pump, pump_until  # noqa: E402,F401
@@ -31,6 +31,7 @@ from gui._util import SAMPLE, pump, pump_until  # noqa: E402,F401
 SCENES = (
     startup.run,         # 页签按需构建（只建第一页）
     home.run,            # 首页：第一页签 / 后台回填 / 扫描教师机
+    environment.run,     # 环境页：第二页签 / 设备列表 / 多网段与教师机缓存
     basics.run,          # 教师/学生、补丁树、9030 预览、内存 patch
     chat.run,            # 伪教师端右侧收发消息栏
     teacher_dialogs.run, # 伪教师端二级弹窗（远程命令/黑屏/行为管控/设置）

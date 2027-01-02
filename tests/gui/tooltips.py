@@ -58,7 +58,7 @@ def run(app):
                         _hints._text_of(child) or _hints.row_label(child) or "?"))
             _sweep(child)
 
-    for _name in ("teacher", "student", "mmpc", "liss", "arp", "patch",
+    for _name in ("environment", "teacher", "student", "mmpc", "liss", "arp", "patch",
                   "oseasy_config", "capture", "advanced", "unlock", "other"):
         _sweep(getattr(app, _name))
     assert not _missing, "有控件没有悬停说明: %s" % _missing[:8]

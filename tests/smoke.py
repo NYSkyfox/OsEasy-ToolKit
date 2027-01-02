@@ -72,6 +72,7 @@ def main():
     check("局域网发现与勾选数据", test_discovery)
     check("扫描结果缓存", test_scan_cache)
     check("扫描模式(9030/8045 单探测)", test_scan_modes)
+    check("环境设备扫描(多网段/教师机缓存/分组)", test_environment_device_groups)
     check("批量并发发送保序", test_batch_concurrency)
     check("回包早退（不再空等超时）", test_reply_early_break)
     check("预设并发执行", test_preset_concurrency)

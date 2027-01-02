@@ -42,6 +42,8 @@ MANIFEST_VERSION = 3
 SHOTS = (
     # ---- 首页 ----
     ("home", "shot_home.py", "screenshot-home.png"),
+    # ---- 环境（设备列表）----
+    ("environment", "shot_environment.py", "screenshot-environment.png"),
     # ---- 9003 教师（外层 7 个页签 + 高级设置 3 个内页签 + 列表视图）----
     ("teacher", "shot_teacher.py", "screenshot-teacher.png"),
     ("teacher-broadcast", "shot_teacher.py", "screenshot-teacher-broadcast.png"),
@@ -159,6 +161,7 @@ COMMANDS_PREFIX = "oseasy_toolkit/domain/commands"
 #: 脚本 → 它负责的页面（相对 pages/）：可以写目录名，也可以写单文件（xxx.py）
 GROUP_PAGES = {
     "shot_home.py": ("home",),
+    "shot_environment.py": ("environment",),
     "shot_pages.py": ("mmpc9030", "liss8045.py"),
     "shot_teacher.py": ("teacher.py",),
     "shot_student.py": ("student.py",),

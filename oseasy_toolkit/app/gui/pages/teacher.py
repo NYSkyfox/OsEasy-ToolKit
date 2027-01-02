@@ -287,7 +287,8 @@ class TeacherTab(ttk.Frame):
                                       values=[str(n) for n in range(
                                           CHANNEL.CHANNEL_OFFICIAL_MIN,
                                           CHANNEL.CHANNEL_MAX + 1)],
-                                      width=10, family=f, hint_key="广播频道")
+                                      width=10, family=f, hint_key="广播频道",
+                                      item_format="%s频道")
         h.add_right(self.e_bch, padx=(2, 8), pady=9)
         h.add_right(lbl_bch, padx=(8, 2), pady=9)
         lbl_ip = tk.Label(h, text="教师机IP", bg=PAL.HEADER_BG,
