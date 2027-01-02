@@ -122,6 +122,7 @@ export default {
   head: [
     ["meta", { name: "color-scheme", content: "light dark" }],
     ["meta", { name: "supported-color-schemes", content: "light dark" }],
+    ["meta", { name: "darkreader-lock" }],
   ],
   cleanUrls: true,
   lastUpdated: true,
