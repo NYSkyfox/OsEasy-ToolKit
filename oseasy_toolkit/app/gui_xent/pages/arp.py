@@ -378,7 +378,7 @@ def view(state):
                              on_change=lambda v, ip=ip: ("arp", "toggle_victim", ip, v))
                  for ip, mac in rows]
         victim_body = xt.scroll(xt.column(*boxes, gap=2, items="stretch"),
-                                h=130, grow=1, fill=True, items="stretch",
+                                h=130, fill=True, items="stretch",
                                 vbar="auto")
     else:
         victim_body = xt.text("扫描网段后在此勾选受害机。", fontsize=12)
@@ -411,7 +411,7 @@ def view(state):
             xt.column(*[xt.text(line, fontsize=11, selectable=True, textwrap=True)
                          for line in preview_lines],
                       gap=2, items="stretch"),
-            h=150, grow=1, fill=True, items="stretch", hbar="auto",
+            h=150, fill=True, items="stretch", hbar="auto",
         ),
         w=C.CARD_WIDTH, gap=6, items="stretch",
     )

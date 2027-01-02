@@ -39,7 +39,7 @@ def log_view(log, height=160, key=None):
         xt.text("日志", fontsize=14, fontweight="semi_bold"),
         xt.scroll(
             xt.column(*rows, gap=1, items="stretch"),
-            h=height, grow=1, fill=True, items="stretch",
+            h=height, fill=True, items="stretch",
             vbar="auto", hbar="auto",
         ),
         gap=4, items="stretch", key=key,

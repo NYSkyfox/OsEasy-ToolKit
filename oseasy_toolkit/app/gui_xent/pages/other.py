@@ -454,7 +454,7 @@ def _net_tab(xt, state):
         xt.scroll(
             xt.column(*[xt.text(line, fontsize=11, selectable=True, textwrap=True)
                          for line in plan_lines], gap=2, items="stretch"),
-            h=140, grow=1, fill=True, items="stretch", hbar="auto",
+            h=140, fill=True, items="stretch", hbar="auto",
         ),
         w=C.CARD_WIDTH, gap=6, items="stretch",
     )
@@ -464,7 +464,7 @@ def _net_tab(xt, state):
             xt.column(*[xt.text(line, fontsize=11, fontfamily="Consolas",
                                selectable=True, textwrap=True)
                          for line in cmd_lines], gap=1, items="stretch"),
-            h=120, grow=1, fill=True, items="stretch", hbar="auto",
+            h=120, fill=True, items="stretch", hbar="auto",
         ),
         w=C.CARD_WIDTH, gap=6, items="stretch",
     )

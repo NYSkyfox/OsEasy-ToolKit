@@ -427,7 +427,7 @@ def _left_view(cfg, state, auth):
         ),
         auth_box,
         xt.text("命令列表", fontsize=12),
-        xt.listbox(h=300, grow=1, sel=state.selected, itemh=52,
+        xt.listbox(h=300, sel=state.selected, itemh=52,
                    virtual=items,
                    on_select=lambda i: (cfg.prefix, "select", i)),
         gap=8, items="stretch", w=380,
@@ -478,7 +478,7 @@ def _middle_view(cfg, state, auth):
         children.append(xt.button("一键探测回包", on_invoke=(cfg.prefix, "probe")))
     return xt.scroll(
         xt.column(*children, gap=8, items="stretch", p=4),
-        grow=1, fill=True, items="stretch", vbar="auto", hbar="auto",
+        h=520, fill=True, items="stretch", vbar="auto", hbar="auto",
     )
 
 

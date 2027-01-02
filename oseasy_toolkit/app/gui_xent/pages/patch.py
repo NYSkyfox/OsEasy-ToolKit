@@ -283,7 +283,7 @@ def view(state):
                                      checked=key in state.selected_solutions,
                                      on_change=lambda v, k=key: ("patch", "select_solution", k, v)))
         sol_body = xt.scroll(xt.column(*items, gap=2, items="stretch"),
-                             h=210, grow=1, fill=True, items="stretch", vbar="auto")
+                             h=210, fill=True, items="stretch", vbar="auto")
     else:
         sol_body = xt.text("先点「体检」读取解决方案状态。", fontsize=12)
     sol_card = xt.card(
@@ -307,7 +307,7 @@ def view(state):
                                      checked=key in state.selected_extra,
                                      on_change=lambda v, k=key: ("patch", "select_extra", k, v)))
         extra_body = xt.scroll(xt.column(*items, gap=2, items="stretch"),
-                               h=130, grow=1, fill=True, items="stretch", vbar="auto")
+                               h=130, fill=True, items="stretch", vbar="auto")
     else:
         extra_body = xt.text("额外目标需体检后显示。", fontsize=12)
     extra_card = xt.card(
@@ -332,7 +332,7 @@ def view(state):
                                      checked=key in state.mem_active,
                                      on_change=lambda v, k=key: ("patch", "mem", k, v)))
         mem_body = xt.scroll(xt.column(*items, gap=2, items="stretch"),
-                             h=200, grow=1, fill=True, items="stretch", vbar="auto")
+                             h=200, fill=True, items="stretch", vbar="auto")
     else:
         mem_body = xt.text("内存补丁需体检后显示（仅 Windows 可应用）。", fontsize=12)
     mem_card = xt.card(

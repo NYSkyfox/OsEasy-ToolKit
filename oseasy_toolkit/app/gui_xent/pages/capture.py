@@ -280,7 +280,7 @@ def view(state):
                                selectable=True, textwrap=True)
                          for line in packet_lines],
                       gap=1, items="stretch"),
-            h=150, grow=1, fill=True, items="stretch", hbar="auto",
+            h=150, fill=True, items="stretch", hbar="auto",
         ),
         w=C.CARD_WIDTH, gap=6, items="stretch",
     )

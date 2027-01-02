@@ -347,7 +347,7 @@ def _mode_tab(xt, state):
             index, text, disk_type, date), checked=index in state.selected,
             on_change=lambda v, i=index: ("voi", "toggle_disk", i, v)))
     disk_body = xt.scroll(xt.column(*disk_boxes, gap=2, items="stretch"),
-                          h=100, grow=1, fill=True, items="stretch", vbar="auto") \
+                          h=100, fill=True, items="stretch", vbar="auto") \
         if disk_boxes else xt.text("没有读到磁盘记录", fontsize=12)
     plan_lines = list(state.plan_text) or ["（尚未预览改动）"]
     bak_rows = []
@@ -391,13 +391,13 @@ def _mode_tab(xt, state):
             xt.scroll(
                 xt.column(*[xt.text(line, fontsize=11, selectable=True, textwrap=True)
                              for line in plan_lines], gap=2, items="stretch"),
-                h=120, grow=1, fill=True, items="stretch", hbar="auto",
+                h=120, fill=True, items="stretch", hbar="auto",
             ),
             w=C.CARD_WIDTH, gap=6, items="stretch",
         ),
         xt.card(
             xt.text("备份与回滚", fontsize=15, fontweight="semi_bold"),
-            xt.scroll(bak_body, h=120, grow=1, fill=True, items="stretch", vbar="auto"),
+            xt.scroll(bak_body, h=120, fill=True, items="stretch", vbar="auto"),
             w=C.CARD_WIDTH, gap=6, items="stretch",
         ),
     ]
@@ -454,7 +454,7 @@ def view(state):
                 xt.column(*[xt.text(line, fontsize=11, fontfamily="Consolas",
                                    selectable=True, textwrap=True)
                              for line in tail_lines], gap=1, items="stretch"),
-                h=170, grow=1, fill=True, items="stretch", hbar="auto",
+                h=170, fill=True, items="stretch", hbar="auto",
             ),
             w=C.CARD_WIDTH, gap=6, items="stretch",
         )]

@@ -331,7 +331,7 @@ def _devices_view(state, auth):
     left = xt.column(
         _subnet_card(state),
         xt.scroll(xt.column(*group_blocks, gap=8, items="stretch"),
-                  grow=1, fill=True, items="stretch", vbar="auto", hbar="auto"),
+                  h=300, fill=True, items="stretch", vbar="auto", hbar="auto"),
         gap=8, items="stretch", w=C.CARD_WIDTH,
     )
     right = xt.column(

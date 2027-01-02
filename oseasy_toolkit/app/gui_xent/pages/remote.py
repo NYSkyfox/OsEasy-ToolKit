@@ -281,7 +281,7 @@ def view(state):
     cmd = xt.card(
         xt.text("远端命令", fontsize=15, fontweight="semi_bold"),
         xt.textbox("在当前 Agent 上执行的命令（PowerShell）",
-                   text=state.command, multiline=True, h=90, grow=1,
+                   text=state.command, multiline=True, h=90, w=420,
                    on_change=lambda t: ("remote", "command", t)),
         xt.row(
             xt.button("执行", style="accent", enabled=state.agent_alive and not state.busy,
@@ -299,7 +299,7 @@ def view(state):
                                selectable=True, textwrap=True)
                          for line in out_lines],
                       gap=1, items="stretch"),
-            h=150, grow=1, fill=True, items="stretch", hbar="auto",
+            h=150, fill=True, items="stretch", hbar="auto",
         ),
         w=C.CARD_WIDTH, gap=6, items="stretch",
     )
