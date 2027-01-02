@@ -16,12 +16,12 @@
 from __future__ import annotations
 
 COMMANDS = (
-    "PING", "VER", "INFO", "PWD", "STAT", "LS", "GETB", "PUTB", "SHOT",
-    "EXEC", "ELEV", "DONE", "MKDIR", "RM", "REN", "CP", "BYE",
+    "PING", "VER", "INFO", "PWD", "DRIVES", "STAT", "LS", "GETB", "PUTB",
+    "SHOT", "EXEC", "ELEV", "DONE", "MKDIR", "RM", "REN", "CP", "BYE",
 )
 
 REPLIES = (
-    "PONG", "VER", "INFO", "PWD", "STAT", "LSB", "E",
+    "PONG", "VER", "INFO", "PWD", "DRIVES", "STAT", "LSB", "E",
     "GETB", "PUTB", "DB", "XB", "LSE",
     "OK", "ERR", "BYEOK", "READY", "DONE",
 )
@@ -32,11 +32,14 @@ BLOB_TAGS = ("GETB", "PUTB", "DB", "XB")
 
 LINE_TERMINATOR = chr(10)
 
+#: 协议版本 4 起目标端支持 DRIVES（列可用磁盘根）；老脚本按 1 处理
+DRIVES_VERSION = 4
+
 
 def is_command(word):
     """这个词是不是合法指令（大小写敏感：协议全大写）。"""
     return word in COMMANDS
 
 
-__all__ = ["BLOB_TAGS", "COMMANDS", "HANDSHAKES", "LINE_TERMINATOR", "REPLIES",
-           "is_command"]
+__all__ = ["BLOB_TAGS", "COMMANDS", "DRIVES_VERSION", "HANDSHAKES",
+           "LINE_TERMINATOR", "REPLIES", "is_command"]

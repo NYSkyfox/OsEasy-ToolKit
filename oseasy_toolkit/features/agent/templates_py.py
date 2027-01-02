@@ -159,6 +159,21 @@ def _isdir(path):
         return False
 
 
+def _drives():
+    """可用磁盘根（C:\\ 等）；非 Windows 退回文件系统根，便于回环测试。"""
+    if os.name != "nt":
+        return [os.path.abspath(os.sep)]
+    out = []
+    for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        root = letter + ":\\"
+        try:
+            if os.path.isdir(root):
+                out.append(root)
+        except OSError:
+            pass
+    return out
+
+
 def _force_remove_tree(path):
     """递归删除目录，遇到只读文件先清属性再删。
 
@@ -629,6 +644,8 @@ def _serve(sock, reader, user, sid, host):
                 _send(sock, "INFO " + _b64("|".join(info)))
             elif cmd == "PWD":
                 _send(sock, "PWD " + _b64(os.getcwd()))
+            elif cmd == "DRIVES":
+                _send(sock, "DRIVES " + _b64("|".join(_drives())))
             elif cmd == "STAT":
                 path = _unb64(parts[1])
                 if not os.path.exists(path):

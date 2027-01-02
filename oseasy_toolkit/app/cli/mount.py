@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 
+from oseasy_toolkit.domain import netdrive
 from oseasy_toolkit.features.mount.service import MountService
 
 
@@ -29,13 +30,18 @@ def cmd_mount(args):
     if not target:
         print("需要 --target：目标机地址，如 10.13.0.5")
         return 2
+    target_drive = (getattr(args, "target_drive", "")
+                    or netdrive.DEFAULT_TARGET_DRIVE)
     ok, note = service.mount(method, target, getattr(args, "drive", "Z:"),
                              user=getattr(args, "user", ""),
-                             password=getattr(args, "password", ""))
+                             password=getattr(args, "password", ""),
+                             target_drive=target_drive)
     print(note)
     if getattr(args, "json", False):
         print(json.dumps({"ok": bool(ok), "note": note,
-                          "drive": getattr(args, "drive", "")},
+                          "drive": getattr(args, "drive", ""),
+                          "target_drive": netdrive.normal_target_drive(target_drive)
+                                          or target_drive},
                          ensure_ascii=False))
     return 0 if ok else 1
 

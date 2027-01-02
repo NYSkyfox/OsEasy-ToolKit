@@ -86,7 +86,7 @@ def free_letters():
 
 def mount(method_key, target, drive, user="", password="", webdav_port=0,
           webdav_user="", webdav_password="", share="", persistent=False,
-          webdav_path="/"):
+          webdav_path="/", target_drive=netdrive.DEFAULT_TARGET_DRIVE):
     """执行挂载，返回 (ok, 说明)。说明里始终带 net.exe 原文。
 
     失败分两类：
@@ -99,7 +99,7 @@ def mount(method_key, target, drive, user="", password="", webdav_port=0,
         method_key, target, drive, user=user, password=password,
         persistent=persistent, webdav_port=webdav_port,
         webdav_user=webdav_user, webdav_password=webdav_password, share=share,
-        webdav_path=webdav_path)
+        webdav_path=webdav_path, target_drive=target_drive)
     if not argv:
         return False, note
     summary = netdrive.summary(method_key, note, netdrive.normal_drive(drive))
@@ -193,9 +193,11 @@ def open_in_explorer(path):
         return False
 
 
-def create_share(agent, share, path=""):
+def create_share(agent, share, path="", target_drive=netdrive.DEFAULT_TARGET_DRIVE):
     """让 Agent 在目标机建临时共享。返回 (ok, 说明)。"""
-    cmd = netdrive.build_smb_share_create(share, path)
+    cmd = netdrive.build_smb_share_create(share, path, target_drive=target_drive)
+    if not cmd:
+        return False, "目标盘不合法（应为 C: 到 Z:）"
     try:
         out = agent.exec_cmd(cmd) or ""
     except Exception as exc:     # noqa: BLE001 - 连接断/远端报错都归到这里
@@ -245,4 +247,3 @@ __all__ = ["run", "list_mappings", "used_letters", "free_letters", "mount",
            "unmount", "mounted_target", "open_in_explorer", "create_share",
            "delete_share", "sessions_of", "clear_sessions", "probe_session",
            "raw_mappings", "fix_blank_password"]
-

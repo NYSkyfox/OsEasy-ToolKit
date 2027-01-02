@@ -183,7 +183,6 @@ class TargetView(XferMixin, ttk.Frame):
         split.add(self.log_page, weight=1)
         # ttk 的 weight 只在「多余空间」分配时生效，初始位置取决于两个面板的请求
         # 高度。这里显式把分隔条放到 82%，主工作区拿大头；只做一次。
-        self.after_idle(self._place_sash)
 
         # 传输进度按需出现：空闲时整条收起，不占高度
         self.prog = ttk.Progressbar(self, mode="determinate", maximum=100)
@@ -201,6 +200,9 @@ class TargetView(XferMixin, ttk.Frame):
     def _place_sash(self):
         """首次布局后把「会话日志」压到下方约 18%（只做一次，不干扰用户拖动）。"""
         if self._sash_done:
+            return
+        # 批量连接创建的隐藏目标不要排 40 次定时器；选中时由 AgentPanel 重新排。
+        if self.panel._view is not self:
             return
         self._sash_tries += 1
         if self._sash_tries > 40:

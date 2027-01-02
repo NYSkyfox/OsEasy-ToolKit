@@ -15,8 +15,9 @@
 """
 from __future__ import annotations
 
-#: 协议版本：HELLO3 里带着它，客户端据此决定能用哪些命令（老脚本没有，按 1 处理）
-PROTO_VERSION = 3
+#: 协议版本：HELLO3 里带着它，客户端据此决定能用哪些命令（老脚本没有，按 1 处理）。
+#: 4 = 新增 DRIVES（列可用磁盘根，供文件浏览的「此电脑」虚拟根使用）。
+PROTO_VERSION = 4
 
 #: 异常断开后的重连间隔（秒）。放在脚本里而不是命令行：命令行要塞进 9030 单包，
 #: 而且这些值现场几乎不会改。
@@ -300,6 +301,17 @@ while ($true) {
             Send ('INFO ' + (B64S ((whoami) + '|' + $sid + '|' + $hostname + '|' + $os)))
         } elseif ($c -eq 'PWD') {
             Send ('PWD ' + (B64S ((Get-Location).Path)))
+        } elseif ($c -eq 'DRIVES') {
+            # 可用磁盘根（如 C:\、D:\）：只列就绪的盘，空光驱/断开的网络盘不返回
+            try {
+                $roots = @()
+                foreach ($d in [IO.DriveInfo]::GetDrives()) {
+                    if ($d.IsReady) { $roots += $d.Name }
+                }
+                Send ('DRIVES ' + (B64S ($roots -join '|')))
+            } catch {
+                Send 'ERR ' + (B64S ('drives failed: ' + $_.Exception.Message))
+            }
         } elseif ($c -eq 'STAT') {
             $path = B64D($sp[1])
             try {

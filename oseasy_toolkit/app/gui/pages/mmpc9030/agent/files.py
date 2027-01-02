@@ -46,6 +46,26 @@ def norm_remote(path):
     return p
 
 
+#: 文件浏览最上级的虚拟目录名（类似 Windows 资源管理器的「此电脑」）
+THIS_PC = "此电脑"
+
+
+def is_drive_root(path):
+    """是否是盘符根（norm_remote 规范化之后的 C:\\ 这类）。"""
+    p = norm_remote(path)
+    return len(p) == 3 and p[1] == ":" and p[2] == "\\"
+
+
+def _drive_root_of(path):
+    """取路径所在磁盘根；UNC 共享保留共享根，其它退回 C:\\。"""
+    p = norm_remote(path)
+    if len(p) >= 2 and p[1] == ":":
+        return p[:2] + "\\"
+    if p.startswith("\\\\"):
+        return p
+    return "C:\\"
+
+
 class FilesPage(ttk.Frame):
     """远端文件浏览子页。"""
 
@@ -66,8 +86,8 @@ class FilesPage(ttk.Frame):
         self.btn_up = ttk.Button(bar, text="↑ 上一层", width=10,
                                  command=self.up_dir)
         self.btn_up.grid(row=0, column=0)
-        # R34：raw 字符串里写 "\\\\" 实际是两个字面反斜杠，默认路径会畸形
-        self.v_remote_path = tk.StringVar(value=r"C:\Windows")
+        # 最上级是「此电脑」虚拟根（列可用磁盘），不再默认停在 C:\Windows
+        self.v_remote_path = tk.StringVar(value=THIS_PC)
         self.e_path = ttk.Entry(bar, textvariable=self.v_remote_path)
         self.e_path.grid(row=0, column=1, sticky="we", padx=4)
         self.e_path.bind("<Return>", lambda _e: self.refresh())
@@ -134,19 +154,22 @@ class FilesPage(ttk.Frame):
         self.host.echo("[err] %s\n" % text)
 
     def refresh(self, initial=False):
-        """刷新远端目录。initial=True 时以 Agent 当前目录为起点。"""
+        """刷新远端目录。initial=True 时默认进入「此电脑」（列出可用磁盘）。"""
         if not self.host.need():
             return
-        path = self.v_remote_path.get().strip()
+        path = norm_remote(self.v_remote_path.get().strip())
         if initial and not path:
-            path = self.host.agent.pwd()
+            path = THIS_PC
             self.v_remote_path.set(path)
         agent = self.host.agent
 
         def work():
-            if initial or not path:
-                return agent.pwd(), agent.ls(agent.pwd())
-            return path, agent.ls(path)
+            target = path
+            if not target:
+                target = agent.pwd()
+            if target == THIS_PC:
+                return THIS_PC, self._list_drives(agent)
+            return target, agent.ls(target)
 
         self.host.run(work, on_done=self._fill)
 
@@ -165,6 +188,20 @@ class FilesPage(ttk.Frame):
 
     def _fill(self, payload):
         path, entries = payload
+        if path == THIS_PC:
+            self._cur_path = THIS_PC
+            self.v_remote_path.set(THIS_PC)
+            self._entries = {}
+            self.tree.delete(*self.tree.get_children())
+            for idx, entry in enumerate(entries):
+                iid = "f%d" % idx
+                self._entries[iid] = entry
+                self.tree.insert("", "end", iid=iid, text=" " + entry["name"],
+                                 image=self.icons.get(entry) or "",
+                                 values=("磁盘", "-"))
+            self.lbl.config(text="此电脑 · %d 个磁盘（双击进入某个磁盘）"
+                            % len(entries), foreground="#666666")
+            return
         path = norm_remote(path)
         self._cur_path = path
         self.v_remote_path.set(path)
@@ -182,12 +219,40 @@ class FilesPage(ttk.Frame):
         self.lbl.config(text="%s · %d 项（双击进入；Ctrl/Shift 多选；可拖文件进来上传）"
                         % (path, len(entries)), foreground="#666666")
 
+    def _list_drives(self, agent):
+        """目标机可用磁盘条目；老版本 Agent 不支持 DRIVES 时用当前目录所在盘兜底。"""
+        fn = getattr(agent, "drives", None)
+        if callable(fn):
+            try:
+                roots = fn()
+                if roots:
+                    return [self._drive_entry(one) for one in roots]
+            except Exception:          # noqa: BLE001 - 老 Agent 没有 DRIVES，退回当前盘
+                pass
+        try:
+            pwd = agent.pwd()
+        except Exception:              # noqa: BLE001 - 取不到当前目录也不该让整页空掉
+            pwd = "C:\\"
+        return [self._drive_entry(_drive_root_of(pwd))]
+
+    @staticmethod
+    def _drive_entry(root):
+        root = norm_remote(root)
+        return {"name": (root.rstrip("\\") or root), "size": 0, "ticks": 0,
+                "dir": True, "drive": True, "root": root}
+
     def up_dir(self):
         if not self.host.need():
             return
-        # 统一规范化：避免默认值/手工输入里的双反斜杠让 remote_parent 算出畸形路径
-        self.v_remote_path.set(norm_remote(S.remote_parent(
-            self.v_remote_path.get().strip())))
+        cur = norm_remote(self.v_remote_path.get().strip())
+        if cur == THIS_PC:
+            target = THIS_PC          # 已在最上级：保持不动（幂等）
+        elif is_drive_root(cur):
+            target = THIS_PC          # 盘根再往上就是「此电脑」
+        else:
+            # 统一规范化：避免默认值/手工输入里的双反斜杠让 remote_parent 算出畸形路径
+            target = norm_remote(S.remote_parent(cur))
+        self.v_remote_path.set(target)
         self.refresh()
 
     def _selected_entry(self, quiet=True):
@@ -212,6 +277,14 @@ class FilesPage(ttk.Frame):
         if not hasattr(self, 'lbl'):
             return
         picked = len(self._selected_entries())
+        if self._cur_path == THIS_PC:
+            if picked > 1:
+                self.lbl.config(text="此电脑 · 已选 %d 个磁盘" % picked,
+                                foreground="#1f4e79")
+            else:
+                self.lbl.config(text="此电脑 · %d 个磁盘（双击进入某个磁盘）"
+                                % len(self._entries), foreground="#666666")
+            return
         if picked > 1:
             self.lbl.config(text="%s · 已选 %d 项（可批量下载/删除/复制，或拖到资源管理器）"
                             % (self._cur_path, picked), foreground="#1f4e79")
@@ -236,6 +309,9 @@ class FilesPage(ttk.Frame):
                             % (typed, self._cur_path or "（未加载）"))
             self.refresh()
             return None
+        if typed == THIS_PC or self._cur_path == THIS_PC:
+            self.show_error("「此电脑」下不能执行文件操作：请先双击进入某个磁盘（如 C:）")
+            return None
         return self._cur_path
 
     def _selected_remote(self):
@@ -252,7 +328,11 @@ class FilesPage(ttk.Frame):
         if entry is None:
             return
         if entry["dir"]:
-            self.v_remote_path.set(S.remote_join(self._cur_path, entry["name"]))
+            if entry.get("drive"):
+                self.v_remote_path.set(entry.get("root")
+                                       or norm_remote(entry["name"]))
+            else:
+                self.v_remote_path.set(S.remote_join(self._cur_path, entry["name"]))
             self.refresh()
         else:
             self.download()
@@ -448,11 +528,11 @@ class FilesPage(ttk.Frame):
     def mkdir(self):
         if not self.host.need():
             return
-        name = self.host.ask("新建目录", "目录名")
-        if not name:
-            return
         base = self._synced_path()
         if base is None:
+            return
+        name = self.host.ask("新建目录", "目录名")
+        if not name:
             return
         remote = S.remote_join(base, name)
         agent = self.host.agent
@@ -462,6 +542,9 @@ class FilesPage(ttk.Frame):
 
     def rename(self):
         if not self.host.need():
+            return
+        base = self._synced_path()
+        if base is None:
             return
         entries = self._selected_entries()
         if not entries:
@@ -473,9 +556,6 @@ class FilesPage(ttk.Frame):
         entry = entries[0]
         new = self.host.ask("重命名", "新名称", initial=entry["name"])
         if not new or new == entry["name"]:
-            return
-        base = self._synced_path()
-        if base is None:
             return
         src = S.remote_join(base, entry["name"])
         dst = S.remote_join(base, new)
@@ -747,4 +827,4 @@ def _explain(exc):
     return text
 
 
-__all__ = ["FilesPage", "norm_remote", "_explain"]
+__all__ = ["FilesPage", "THIS_PC", "is_drive_root", "norm_remote", "_explain"]

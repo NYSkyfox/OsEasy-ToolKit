@@ -35,18 +35,46 @@ def run(app):
     values = list(mount.cb_drive.cget("values"))
     assert values, "盘符候选为空"
     assert mount.v_drive.get() in values, (mount.v_drive.get(), values[:3])
+    # 目标盘选择：C: 到 Z:（24 个），默认 C:
+    tvalues = list(mount.cb_target_drive.cget("values"))
+    assert tvalues[0] == "C:" and tvalues[-1] == "Z:" and len(tvalues) == 24, tvalues
+    assert mount.v_target_drive.get() == "C:", mount.v_target_drive.get()
+    assert mount.v_share_path.get() == "C:" + chr(92), mount.v_share_path.get()
+    # 切换目标盘：默认远端根跟着换；用户手输的子目录保留
+    mount.v_target_drive.set("D:")
+    pump(app, 0.05)
+    assert mount.v_share_path.get() == "D:" + chr(92), mount.v_share_path.get()
+    mount.v_share_path.set("data")
+    mount.v_target_drive.set("E:")
+    pump(app, 0.05)
+    assert mount.v_share_path.get() == "data", mount.v_share_path.get()
+    mount.v_share_path.set("E:" + chr(92) + "sub")
+    mount.v_target_drive.set("C:")
+    pump(app, 0.05)
+    assert mount.v_share_path.get() == "C:" + chr(92) + "sub", mount.v_share_path.get()
+    mount.v_share_path.set("C:" + chr(92))
+    mount.v_target_drive.set("C:")
+    pump(app, 0.05)
     # 方案 1：不需要 Agent，凭据可填，共享目录/只读禁用
     mount.v_method.set("admin_share")
     mount._method_changed()
     assert str(mount.e_user.cget("state")) == "normal"
     assert str(mount.e_share.cget("state")) == "disabled"
+    assert "不可改" in str(mount.lbl_share.cget("text")), mount.lbl_share.cget("text")
     assert str(mount.chk_ro.cget("state")) == "disabled"
     assert str(mount.btn_prepare.cget("state")) == "disabled"
+    # 方案 2：共享目录可改（目标盘根或子目录），凭据可填
+    mount.v_method.set("smb_share")
+    mount._method_changed()
+    assert str(mount.e_user.cget("state")) == "normal"
+    assert str(mount.e_share.cget("state")) == "normal"
+    assert "子目录" in str(mount.lbl_share.cget("text")), mount.lbl_share.cget("text")
     # 方案 3：凭据禁用、只读与 WebClient 相关控件启用
     mount.v_method.set("webdav")
     mount._method_changed()
     assert str(mount.e_user.cget("state")) == "disabled"
     assert str(mount.e_share.cget("state")) == "normal"   # DAV 根目录要能改
+    assert "DAV 根目录" in str(mount.lbl_share.cget("text")), mount.lbl_share.cget("text")
     assert str(mount.chk_ro.cget("state")) == "normal"
     assert str(mount.btn_prepare.cget("state")) == "normal"
     assert str(mount.btn_agent.cget("state")) == "normal"
@@ -95,6 +123,58 @@ def run(app):
     finally:
         netuse.fix_blank_password = original_fix
         mount.service.mount = original_mount
+
+    # 本机挂载：target_drive 随控件传给 service.mount
+    captured = []
+    original_service_mount = mount.service.mount
+    original_submit = mount.app.bg.submit
+
+    def _fake_submit(work, on_done=None, on_error=None):
+        try:
+            res = work()
+        except Exception as exc:            # noqa: BLE001
+            if on_error:
+                on_error(exc)
+            return
+        if on_done:
+            on_done(res)
+
+    mount.app.bg.submit = _fake_submit
+    mount.service.mount = lambda *a, **k: (
+        captured.append((a, k)), (False, "模拟：挂载失败"))[1]
+    try:
+        mount.v_method.set("admin_share")
+        mount._method_changed()
+        mount.v_target.set("10.13.0.5")
+        mount.v_target_drive.set("D:")
+        pump(app, 0.05)
+        mount.mount()
+        assert captured and captured[-1][1].get("target_drive") == "D:", captured
+        assert captured[-1][1].get("share_path") == "D:" + chr(92), captured[-1]
+    finally:
+        mount.app.bg.submit = original_submit
+        mount.service.mount = original_service_mount
+
+    # 远端 argv：--target-drive 取自目标盘控件
+    asked = []
+    saved_ask = mount.app.remote_ask
+    mount.app.remote_ask = lambda title, argv, on_log=None: asked.append(argv)
+    try:
+        mount.v_method.set("admin_share")
+        mount._method_changed()
+        mount.v_target.set("10.13.0.5")
+        mount.v_target_drive.set("D:")
+        pump(app, 0.05)
+        mount._mount_remote("admin_share", "10.13.0.5")
+        assert asked and asked[0].startswith("mount "), asked
+        parts = asked[0].split()
+        assert "--target-drive" in parts, parts
+        assert parts[parts.index("--target-drive") + 1] == "D:", parts
+    finally:
+        mount.app.remote_ask = saved_ask
+        mount.v_target_drive.set("C:")
+        mount.v_share_path.set("C:" + chr(92))
+        pump(app, 0.05)
 
     # 卸载空会话不报错（退出流程会调它）
     assert mount.service.unmount()[0] is True

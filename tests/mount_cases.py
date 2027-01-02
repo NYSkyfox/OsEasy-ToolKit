@@ -122,6 +122,35 @@ def test_netdrive_domain():
     assert N.normal_drive("Z:" + bs) == "Z:"
     assert N.normal_drive("A:") == ""          # A/B 不在候选里
     assert N.normal_drive("ZZ") == ""
+    # 目标盘：C: 到 Z:，空值默认 C:，非法拒绝
+    assert N.DEFAULT_TARGET_DRIVE == "C:"
+    assert N.TARGET_DRIVE_LETTERS[0] == "C" and N.TARGET_DRIVE_LETTERS[-1] == "Z"
+    assert N.normal_target_drive("") == "C:"
+    assert N.normal_target_drive("d") == "D:"
+    assert N.normal_target_drive("D:" + bs) == "D:"
+    assert N.normal_target_drive("A:") == ""
+    assert N.normal_target_drive("C$") == ""
+    assert N.drive_root("D:") == "D:" + bs
+    assert N.drive_root("") == "C:" + bs
+    assert N.admin_share_name("C:") == "C$"
+    assert N.admin_share_name("d") == "D$"
+    assert N.admin_share_name("A:") == ""
+    # 远端根：默认随目标盘变，用户子目录保留，完整路径原样
+    assert N.remote_root("C:", "") == "C:" + bs
+    assert N.remote_root("D:", "") == "D:" + bs
+    assert N.remote_root("D:", "data") == "D:" + bs + "data"
+    assert N.remote_root("D:", "data" + bs + "sub") == \
+        "D:" + bs + "data" + bs + "sub"
+    assert N.remote_root("D:", "E:" + bs + "data") == "E:" + bs + "data"
+    assert N.remote_root("A:", "data") == ""
+    # 切换目标盘时改写输入框：保留子目录，不替用户改其它盘
+    assert N.retarget_share_path("C:" + bs, "C:", "D:") == "D:" + bs
+    assert N.retarget_share_path("C:" + bs + "data", "C:", "D:") == \
+        "D:" + bs + "data"
+    assert N.retarget_share_path("data", "C:", "D:") == "data"
+    assert N.retarget_share_path("E:" + bs + "data", "C:", "D:") == \
+        "E:" + bs + "data"
+    assert N.retarget_share_path("", "C:", "D:") == "D:" + bs
     # 空闲盘符
     free = N.free_letters(["Z:", "Y:"])
     assert "Z:" not in free and "X:" in free, free[:3]
@@ -138,6 +167,21 @@ def test_netdrive_domain():
     assert argv[:3] == ["use", "Z:", path], argv
     assert "/user:Administrator" in argv and "p&s|s^" in argv
     assert "--persistent" not in " ".join(argv) and "/persistent:no" in argv
+    # 管理员共享按目标盘取 D$，默认仍是 C$（老调用兼容）
+    argv_d, path_d = N.build_net_use("admin_share", "10.13.0.5", "Z:",
+                                     target_drive="D:")
+    assert path_d == bs * 2 + "10.13.0.5" + bs + "D$", path_d
+    assert argv_d[:3] == ["use", "Z:", path_d], argv_d
+    assert path == bs * 2 + "10.13.0.5" + bs + "C$", path
+    assert N.build_net_use("admin_share", "10.13.0.5", "Z:",
+                           target_drive="A:")[0] == []
+    # smb_share 建共享路径随目标盘：D:\ 与 D:\data；默认仍是 C:\
+    assert N.build_smb_share_create("tmp", target_drive="D:") == \
+        "net share tmp=D:" + bs + " /grant:everyone,FULL"
+    assert N.build_smb_share_create("tmp", "data", target_drive="D:") == \
+        "net share tmp=D:" + bs + "data /grant:everyone,FULL"
+    assert N.build_smb_share_create("tmp") == \
+        "net share tmp=C:" + bs + " /grant:everyone,FULL"
     # WebDAV 目标用本地 URL
     argv, note = N.build_net_use("webdav", "", "Z:", webdav_port=18080,
                                  webdav_user="u", webdav_password="p")
@@ -178,6 +222,45 @@ def test_netdrive_domain():
         bs * 2 + "10.13.0.9" + bs + "C$"], N.parse_sessions(real)
     assert N.parse_sessions(real, "10.13.0.5") == [
         bs * 2 + "10.13.0.5" + bs + "IPC$", bs * 2 + "10.13.0.5" + bs + "C$"]
+
+    # CLI：--target-drive 默认 C:，显式 D: 透传到 MountService.mount
+    from oseasy_toolkit.app.cli.parser import build_parser
+    parser = build_parser()
+    default_args = parser.parse_args(["mount", "--target", "10.13.0.5"])
+    assert default_args.target_drive == "C:"
+    d_args = parser.parse_args(["mount", "--target", "10.13.0.5",
+                                "--target-drive", "D:", "--json"])
+    assert d_args.target_drive == "D:"
+    import contextlib
+    import io
+    import oseasy_toolkit.app.cli.mount as CLI_MOUNT
+    calls = []
+
+    class _FakeMountService(object):
+        def __init__(self, *a, **k):
+            pass
+
+        def mount(self, method, target, drive, **kw):
+            calls.append((method, target, drive, kw))
+            return True, "已挂载"
+
+        def unmount(self):
+            return True, "已卸载"
+
+    original_service = CLI_MOUNT.MountService
+    CLI_MOUNT.MountService = _FakeMountService
+    try:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = CLI_MOUNT.cmd_mount(d_args)
+        assert rc == 0 and calls and calls[-1][3].get("target_drive") == "D:", calls
+        assert '"target_drive": "D:"' in buf.getvalue(), buf.getvalue()
+        calls.clear()
+        with contextlib.redirect_stdout(io.StringIO()):
+            rc = CLI_MOUNT.cmd_mount(default_args)
+        assert rc == 0 and calls[-1][3].get("target_drive") == "C:", calls
+    finally:
+        CLI_MOUNT.MountService = original_service
 
 
 def test_webdav_endpoint():
@@ -341,8 +424,56 @@ def test_mount_service_probe():
         assert any("WebClient" in one for one in blocked["problems"]), blocked
     # 未知方案
     assert not service.probe("nope")["ok"]
+    # 目标盘不合法在体检里就报出来；WebDAV 默认根提示随目标盘
+    bad_drive = service.probe("admin_share", "10.13.0.5", "A:")
+    assert not bad_drive["ok"] and any(
+        "目标盘" in one for one in bad_drive["problems"]), bad_drive
+    notes = service.probe("webdav", "10.13.0.5", "D:")["notes"]
+    assert any("D:" + chr(92) in one for one in notes), notes
     # 卸载空会话不报错（退出流程会调）
     assert service.unmount()[0] is True
+
+    # 目标盘贯通：admin_share 用 D$（默认仍 C$），smb_share 默认根随目标盘变
+    from oseasy_toolkit.domain import netdrive as N
+    from oseasy_toolkit.features.mount import service as SERVICE
+    saved = (SERVICE.netuse.mount, SERVICE.netuse.create_share,
+             SERVICE.netuse.delete_share, SERVICE.netuse.used_letters,
+             SERVICE.netuse.unmount)
+    mounts, shares = [], []
+    try:
+        SERVICE.netuse.used_letters = lambda: []
+        SERVICE.netuse.unmount = lambda drive: (True, "已卸载")
+        SERVICE.netuse.mount = lambda *a, **k: (
+            mounts.append((a, k)), (True, "已挂载"))[1]
+        SERVICE.netuse.create_share = lambda agent, share, path, **k: (
+            shares.append((share, path)), (True, "已创建"))[1]
+        SERVICE.netuse.delete_share = lambda agent, share: (True, "已删除")
+        svc = SERVICE.MountService(agent=None, on_log=lambda *a, **k: None)
+        ok, note = svc.mount("admin_share", "10.13.0.5", "Z:", target_drive="D:")
+        assert ok and "D$" in svc.session.uri and "D$" in note, (ok, note)
+        assert mounts[-1][1].get("share") == "D$", mounts[-1]
+        assert mounts[-1][1].get("target_drive") == "D:", mounts[-1]
+        # 老调用不传 target_drive：仍是 C$
+        ok, note = svc.mount("admin_share", "10.13.0.5", "Y:")
+        assert ok and svc.session.uri.endswith(N.BS + "C$"), (ok, note)
+        assert mounts[-1][1].get("share") == "C$", mounts[-1]
+        # 非法目标盘明确拒绝，不产生挂载调用
+        before = len(mounts)
+        ok, note = svc.mount("admin_share", "10.13.0.5", "X:", target_drive="A:")
+        assert not ok and "目标盘" in note and len(mounts) == before, (ok, note)
+        # smb_share：目标盘 D: 默认共享根 D:\；手输子目录保留
+        ok, note = svc.mount("smb_share", "10.13.0.5", "W:", target_drive="D:")
+        assert ok and shares[-1][1] == "D:" + N.BS, (ok, note, shares[-1])
+        ok, note = svc.mount("smb_share", "10.13.0.5", "V:",
+                             target_drive="D:", share_path="data")
+        assert ok and shares[-1][1] == "D:" + N.BS + "data", (ok, shares[-1])
+        ok, note = svc.mount("smb_share", "10.13.0.5", "U:")
+        assert ok and shares[-1][1] == "C:" + N.BS, (ok, shares[-1])
+        svc.unmount(silent=True)
+    finally:
+        (SERVICE.netuse.mount, SERVICE.netuse.create_share,
+         SERVICE.netuse.delete_share, SERVICE.netuse.used_letters,
+         SERVICE.netuse.unmount) = saved
 
 
 
@@ -530,3 +661,38 @@ def test_mount_webdav_prefix_and_proxy():
          SERVICE.webclient.basic_auth_level, SERVICE.webclient.service_state,
          SERVICE.webclient.winhttp_proxy, SERVICE.webclient.start_service) = saved
         SERVICE.webclient.cache_clear() if hasattr(SERVICE.webclient, "cache_clear") else None
+
+    # ⑥ 目标盘 D:：WebDAV 默认根取 D:\，手输子目录保留；老调用默认 C:\
+    droot = "D:" + chr(92) + "data"
+    dagent = _fake_agent({droot + chr(92) + "a.txt": b"hi",
+                          "C:" + chr(92) + "a.txt": b"hi"})
+    saved2 = (SERVICE.netuse.mount, SERVICE.netuse.unmount,
+              SERVICE.webclient.ready, SERVICE.webclient.basic_auth_level,
+              SERVICE.webclient.service_state, SERVICE.webclient.start_service)
+    try:
+        SERVICE.webclient.ready = lambda: (True, "就绪", "")
+        SERVICE.webclient.basic_auth_level = lambda: 2
+        SERVICE.webclient.service_state = lambda: "running"
+        SERVICE.webclient.start_service = lambda: (True, "已在运行")
+        SERVICE.netuse.unmount = lambda drive: (True, "已卸载")
+        SERVICE.netuse.mount = lambda *a, **k: (True, "已挂载")
+        svc = SERVICE.MountService(agent=dagent, on_log=lambda *a, **k: None)
+        ok, note = svc.mount("webdav", "", "Z:", target_drive="D:",
+                             share_path="data")
+        assert ok and svc.session.root == droot, (ok, note, svc.session.root)
+        assert droot in note, note
+        svc.unmount(silent=True)
+        # 不传 share_path：默认根随目标盘 = D:\
+        ok, note = svc.mount("webdav", "", "Y:", target_drive="D:")
+        assert ok and svc.session.root == "D:" + chr(92), \
+            (ok, note, svc.session.root)
+        svc.unmount(silent=True)
+        # 老调用不传 target_drive：仍是 C:\
+        ok, note = svc.mount("webdav", "", "X:")
+        assert ok and svc.session.root == "C:" + chr(92), \
+            (ok, note, svc.session.root)
+        svc.unmount(silent=True)
+    finally:
+        (SERVICE.netuse.mount, SERVICE.netuse.unmount,
+         SERVICE.webclient.ready, SERVICE.webclient.basic_auth_level,
+         SERVICE.webclient.service_state, SERVICE.webclient.start_service) = saved2

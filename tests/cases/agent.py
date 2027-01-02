@@ -63,6 +63,7 @@ def test_agent_channel():
         assert agent.ping(), "PING 失败"
         assert agent.info()[0].startswith("lab"), agent.info()
         assert agent.pwd().startswith("C:"), agent.pwd()
+        assert agent.drives() == ["C:\\"], agent.drives()
 
         st = agent.stat(r"C:\hello.txt")
         assert st["size"] == 70000 and not st["dir"], st

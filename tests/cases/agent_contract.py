@@ -37,6 +37,12 @@ def test_agent_protocol_contract():
         assert quoted_ps in ps, "PowerShell 模板缺少指令 %s" % name
         assert quoted_py in py, "Python 模板缺少指令 %s" % name
 
+    # 1b) DRIVES（协议版本 4）：两版模板都要有应答分支，客户端按版本门控
+    from oseasy_toolkit.features.agent import templates as _TPS
+    assert _TPS.PROTO_VERSION >= P.DRIVES_VERSION, _TPS.PROTO_VERSION
+    assert "DRIVES " in ps and "DRIVES " in py, "模板缺少 DRIVES 应答"
+    assert "DRIVES_VERSION" in cli, "client.py 必须按协议版本门控 DRIVES"
+
     # 2) 母机客户端只许发规格里的指令
     pat = "self[.]_send[(]\\s*[\"]([A-Z][A-Z0-9]*)"
     sent = set(re.findall(pat, cli))

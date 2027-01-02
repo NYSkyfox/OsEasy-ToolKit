@@ -12,16 +12,38 @@ from __future__ import annotations
 
 from oseasy_toolkit.app.gui.pages.mmpc9030.agent.targetview import STATE_CANCELLED
 from oseasy_toolkit.config import agent as agent_cfg
-from oseasy_toolkit.config import limits
 from oseasy_toolkit.features.agent.hub import AgentHub
 from oseasy_toolkit.features.scan import scan as scan_lan
 
-#: 一键连接全部时每多少台让界面刷一次（只影响刷新手感，不影响投递总数）
-DEPLOY_BATCH = 8
+#: 批量投放每创建一个目标后让出主线程的间隔（毫秒）。
+#: 一次只建 1 台，避免几十台连续构造 Tk 工作区把界面冻结。
+BATCH_UI_DELAY_MS = 1
 
 
 class HubMixin(object):
     """共享投放通道：创建、路由回连、恢复确认、一键连接全部。"""
+
+    def _init_batch_state(self):
+        """初始化批量投放状态（AgentPanel 构造时调用，字段不散落在外壳）。"""
+        self._batch_active = False
+        self._batch_queue = []
+        self._batch_plan = {}
+        self._batch_sent = 0
+        self._batch_failed = 0
+        self._batch_last = None
+        self._batch_job = None
+
+    def _cancel_batch(self):
+        """取消尚未跑完的 after 队列；页面关闭/退出时调用。"""
+        if self._batch_job is not None:
+            try:
+                self.after_cancel(self._batch_job)
+            except Exception:          # noqa: BLE001
+                pass
+            self._batch_job = None
+        self._batch_queue = []
+        self._batch_plan = {}
+        self._batch_active = False
 
     def _hub_ports(self):
         """共享通道用哪一对端口。
@@ -199,6 +221,9 @@ class HubMixin(object):
         if not self.v_auth.get():
             self.log.log("批量连接需勾选「已获授权」", "err")
             return
+        if self._batch_active:
+            self.log.log("批量连接仍在进行，请等待当前批次结束", "warn")
+            return
         from oseasy_toolkit.app.gui.dialog.scan import ScanDialog
         ScanDialog(self.winfo_toplevel(), self._connect_selected,
                    title="批量连接：勾选要投放 Agent 的设备",
@@ -246,8 +271,7 @@ class HubMixin(object):
                 self.log.log("没有扫到 9030 在线的设备：确认目标机 MMPC 服务在跑、"
                              "本机与目标同网段", "err")
                 return
-            # 一键连接全部**不受** AGENT_MAX_TARGETS 约束：那个上限只用于「手工一台台
-            # 投」的提示。扫到多少台就投多少台（1.30.2：现场只建出 7 台就是被它截断的）。
+            # 批量连接按扫描/勾选数量全部投递；手工 8 台上限已移除。
             plan = self.form.profile()
             plan["ip"] = self.app.local_ip()
             self.form.remember()
@@ -263,26 +287,71 @@ class HubMixin(object):
         self.app.bg.submit(work, on_done=done, on_error=failed)
 
     def _deploy_batch(self, hosts, plan):
-        """把扫到的目标全部投出去（顺序执行，每 8 台让界面刷一次）。
+        """批量投放：只登记队列并排一个 after，不在调用栈里连续创建目标。
 
-        为什么不用 after() 续跑：定时器一旦因为某台目标构造失败而断链，后面的机器就
-        永远收不到投放指令 —— 现场「点了连接全部只出来七八台」正是这么来的。这里逐台
-        兜异常，保证每台都被尝试一次。
+        旧实现用一个 for 循环一次构造几十个 TargetView，每 8 台才让一次事件循环；
+        实测 30 台会主线程冻结约 1.5 秒。这里每个 UI tick 只建一台，实际网络投放仍
+        由 TargetView.deploy 的 bg.submit 在后台线程执行，主线程不等待网络。
         """
-        sent = 0
-        failed = 0
-        for host in list(hosts):
+        hosts = [str(one).strip() for one in (hosts or []) if str(one).strip()]
+        if not hosts:
+            return
+        if self._batch_active:
+            self.log.log("批量连接仍在进行，请等待当前批次结束", "warn")
+            return
+        self._batch_queue = hosts
+        self._batch_plan = dict(plan)
+        self._batch_sent = 0
+        self._batch_failed = 0
+        self._batch_last = None
+        self._batch_active = True
+        self._refresh_buttons()
+        self._batch_job = self.after(0, self._deploy_batch_step)
+
+    def _deploy_batch_step(self):
+        """批量投放的一帧：只处理一台，然后立即让出事件循环。"""
+        self._batch_job = None
+        if not self._batch_active:
+            return
+        try:
+            if not self.winfo_exists():
+                return
+        except Exception:              # noqa: BLE001 - 窗口已销毁
+            return
+        if not self._batch_queue:
+            self._finish_deploy_batch()
+            return
+        host = self._batch_queue.pop(0)
+        try:
+            view = self._pick_deploy_target(host, select=False)
+            view.deploy(dict(self._batch_plan, host=host))
+            self._batch_sent += 1
+            self._batch_last = view
+        except Exception as exc:      # noqa: BLE001 - 单台失败不拖垮整批
+            self._batch_failed += 1
+            self.log.log("投放 %s 失败：%s" % (host, exc), "err")
+        if self._batch_queue:
+            self._batch_job = self.after(BATCH_UI_DELAY_MS, self._deploy_batch_step)
+        else:
+            self._finish_deploy_batch()
+
+    def _finish_deploy_batch(self):
+        """整批结束：复位按钮，只切到最后一个目标一次。"""
+        self._batch_job = None
+        self._batch_active = False
+        self._batch_queue = []
+        self._batch_plan = {}
+        try:
+            self._refresh_buttons()
+        except Exception:              # noqa: BLE001
+            pass
+        view = self._batch_last
+        self._batch_last = None
+        if view is not None and view in self._targets:
             try:
-                view = self._pick_deploy_target(host)
-                view.deploy(dict(plan, host=host))
-                sent += 1
-            except Exception as exc:          # noqa: BLE001 - 单台失败不拖垮整批
-                failed += 1
-                self.log.log("投放 %s 失败：%s" % (host, exc), "err")
-            if sent and sent % DEPLOY_BATCH == 0:
-                try:
-                    self.update_idletasks()   # 让新建的目标行画出来，避免「假死」观感
-                except Exception:              # noqa: BLE001
-                    pass
+                self._select_target(view.iid, force=True)
+            except Exception:          # noqa: BLE001 - 窗口关闭/目标已移除
+                pass
+        sent, failed = self._batch_sent, self._batch_failed
         self.log.log("投放指令已全部发出：%d 台%s，等待回连…"
                      % (sent, "（%d 台失败）" % failed if failed else ""), "info")

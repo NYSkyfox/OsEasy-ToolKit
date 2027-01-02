@@ -24,7 +24,8 @@ def test_agent_file_ops():
     import tempfile
     import threading
 
-    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import _explain, norm_remote
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import (
+        THIS_PC, _explain, is_drive_root, norm_remote)
     from oseasy_toolkit.features.agent import templates as TPS
     from oseasy_toolkit.features.agent.client import MAX_DEPTH, Agent, AgentError
 
@@ -38,6 +39,10 @@ def test_agent_file_ops():
     assert "Test-Path -LiteralPath" in script
     for word in ("新建目录失败", "删除失败", "改名/移动失败", "复制失败"):
         assert word in script, word
+    # DRIVES：PS 用 DriveInfo、PY 用盘符探测，两版模板都要能列磁盘
+    from oseasy_toolkit.features.agent import templates_py as TPY
+    assert "DRIVES" in script and "DriveInfo" in script
+    assert "DRIVES" in TPY.build_py_script("10.0.0.1", 4444).decode("utf-8")
 
     # ② op()：应答不是 OK 就抛错（以前原样返回，调用方无条件写「已完成」）
     class _Fake(object):
@@ -131,6 +136,40 @@ def test_agent_file_ops():
     assert _explain("SomeWeirdError") == "SomeWeirdError"
     assert _explain("") == "未知原因"
     assert norm_remote("C:/Windows/") == "C:" + chr(92) + "Windows"
+    # 「此电脑」虚拟根与盘根判定：最上级是虚拟目录，盘根再往上是它
+    assert THIS_PC == "此电脑"
+    assert norm_remote(THIS_PC) == THIS_PC
+    assert is_drive_root("C:" + chr(92)) and is_drive_root("c:/")
+    assert not is_drive_root("C:" + chr(92) + "Windows")
+
+    # ⑥ 老版本 Agent（协议 3，没有 DRIVES）：按版本门控直接降级，LS/PWD 仍可用
+    import base64 as _b64
+    if os.path.join(ROOT, "tests") not in sys.path:
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+    from fixtures.fake_agent import FakeAgent
+    from oseasy_toolkit.features.agent import AgentListener
+    listener = AgentListener("127.0.0.1", 0, accept_timeout=5).start()
+    root = tempfile.mkdtemp(prefix="oseasy_old_")
+    old = FakeAgent(root, greeting="HELLO3 " + _b64.b64encode(
+        b"3|u|1|OLD").decode("ascii"), drives=None).connect(
+            "127.0.0.1", listener.port)
+    try:
+        assert listener.wait(5), "老版本假 Agent 未连入"
+        old_agent = listener.agent
+        assert old_agent.version == 3
+        try:
+            old_agent.drives()
+        except AgentError as exc:
+            assert "不支持" in str(exc), str(exc)
+        else:
+            raise AssertionError("老版本 Agent 不应支持 DRIVES")
+        assert old_agent.pwd().startswith("C:")
+        assert isinstance(old_agent.ls("C:" + chr(92)), list)
+        old_agent.bye()
+    finally:
+        listener.stop()
+        old.stop()
+        shutil.rmtree(root, ignore_errors=True)
 
 
 
@@ -169,6 +208,9 @@ def test_agent_python_script_ops():
         assert sess.wait(10), "Python 版 Agent 没有回连"
         agent = sess.agent
         assert agent is not None
+        # DRIVES：Python 模板回传可用磁盘根（非 Windows 回文件系统根）
+        roots = agent.drives()
+        assert isinstance(roots, list) and roots, roots
 
         base = os.path.join(work, "data")
         # ① MKDIR 成功

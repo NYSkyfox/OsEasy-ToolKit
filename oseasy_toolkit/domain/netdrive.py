@@ -7,7 +7,7 @@
 
 三种方案（按「被控机要不要动」排序，越靠前越安静）：
 
-  1. admin_share  直接连 \\host\C$（管理员共享本来就存在，被控机零改动），
+  1. admin_share  直接连 \\host\C$ / D$ …（管理员共享本来就存在，被控机零改动），
                   需要 445 可达 + 有管理员凭据，首选；
   2. smb_share    让 Agent（SYSTEM 权限）在被控机建一个临时共享，用完删掉，
                   被控机多一条共享记录，能静默建但会留痕；
@@ -25,9 +25,9 @@ import re
 METHODS = (
     {
         "key": "admin_share",
-        "label": "管理员共享（C$）",
-        "short": "直接连 \\host\C$",
-        "desc": "用 Windows 自带的管理员共享，被控机零改动。"
+        "label": "管理员共享（C$ / D$ …）",
+        "short": "直接连 \\host\C$（按目标盘）",
+        "desc": "用 Windows 自带的管理员共享（随目标盘用 C$、D$ …），被控机零改动。"
                 "需要 445 端口可达，且本机有被控机的管理员账号口令。",
         "needs": ("445 端口", "管理员口令"),
         "touches_target": False,
@@ -61,6 +61,12 @@ BS = chr(92)
 #: 盘符候选：从后往前，避开 A/B（软驱）
 DRIVE_LETTERS = tuple("ZYXWVUTSRQPONMLKJIHGFED")
 
+#: 目标机盘符候选：C 到 Z（默认 C:）；管理员共享与远端根目录都按它取
+TARGET_DRIVE_LETTERS = tuple("CDEFGHIJKLMNOPQRSTUVWXYZ")
+
+#: 默认目标盘：老调用/老配置不写目标盘时仍按 C: 走
+DEFAULT_TARGET_DRIVE = "C:"
+
 #: 默认共享目录：方案 2 建共享、方案 3 的 DAV 根都从盘根开始
 DEFAULT_SHARE_PATH = "C:" + BS
 
@@ -91,8 +97,9 @@ ERRORS = (
     {"code": "53", "human": "找不到网络路径：445 不通，或被目标机防火墙/安全软件挡住",
      "next": "确认目标机「文件和打印机共享」已开、445 未被拦；本页「诊断」会直接测端口",
      "retry": False},
-    {"code": "67", "human": "共享名不存在：管理员共享 C$ 可能被策略删掉了",
-     "next": "目标机执行 net share 看还有没有 C$；没有就改用方案 2/3", "retry": False},
+    {"code": "67", "human": "共享名不存在：管理员共享（目标盘对应的 C$/D$ …）可能被策略删掉了",
+     "next": "目标机执行 net share 看目标盘的管理员共享还在不在；没有就改用方案 2/3",
+     "retry": False},
     {"code": "55", "human": "指定的共享名或设备名无效（共享可能已被删除）",
      "next": "重新建共享，或改用方案 1/3", "retry": False},
     {"code": "64", "human": "网络名不再可用（连接被目标机断开）",
@@ -103,7 +110,7 @@ ERRORS = (
     {"code": "225", "human": "已存在同名映射",
      "next": "先卸载再挂载（会自动清一次）", "retry": True},
     {"code": "5", "human": "拒绝访问：凭据有效但权限不足",
-     "next": "该账号要属于目标机的管理员组（连 C$ 需要管理员）", "retry": False},
+     "next": "该账号要属于目标机的管理员组（连管理员共享需要管理员）", "retry": False},
     {"code": "1203", "human": "没有网络提供程序接受这个网络路径",
      "next": "目标地址写错了，或本机 Workstation 服务没运行", "retry": False},
     {"code": "2250", "human": "这个网络连接不存在",
@@ -165,6 +172,73 @@ def normal_drive(letter):
     return text + ":"
 
 
+def normal_target_drive(letter):
+    """目标机盘符：把 c / D: / d:\\ 统一成 C: / D:；空值默认 C:；非法返回空串。"""
+    text = (letter or "").strip().upper().rstrip("\\")
+    if not text:
+        return DEFAULT_TARGET_DRIVE
+    if text.endswith(":"):
+        text = text[:1]
+    if len(text) != 1 or text not in TARGET_DRIVE_LETTERS:
+        return ""
+    return text + ":"
+
+
+def drive_root(target_drive=DEFAULT_TARGET_DRIVE):
+    """目标盘根路径：C: -> C:\\，D: -> D:\\；非法返回空串。"""
+    letter = normal_target_drive(target_drive)
+    return (letter + BS) if letter else ""
+
+
+def admin_share_name(target_drive=DEFAULT_TARGET_DRIVE):
+    """管理员共享名：C: -> C$，D: -> D$；非法返回空串。"""
+    letter = normal_target_drive(target_drive)
+    return (letter[:1] + "$") if letter else ""
+
+
+def remote_root(target_drive=DEFAULT_TARGET_DRIVE, share_path=""):
+    """远端根路径：目标盘根 + 可选的用户子目录。
+
+    share_path 为空 -> 目标盘根（D:\\）；写相对子目录（data / data\\sub）->
+    接到目标盘根下（D:\\data）；写完整盘符路径（E:\\data）-> 按用户写的原样用。
+    这样默认根随目标盘变化，同时不会把用户手输的子目录丢掉。
+    """
+    letter = normal_target_drive(target_drive)
+    if not letter:
+        return ""
+    raw = (share_path or "").strip()
+    if not raw:
+        return letter + BS
+    if re.match(r"^[A-Za-z]:", raw):
+        return raw.replace("/", BS)
+    rel = raw.strip(BS + "/")
+    if not rel:
+        return letter + BS
+    return letter + BS + rel.replace("/", BS)
+
+
+def retarget_share_path(share_path, old_drive, new_drive):
+    """切换目标盘时改写「共享目录」输入框，保留用户手输的子目录。
+
+    * 空值 / 旧盘根（C:\\）-> 新盘根（D:\\）；
+    * 相对子目录（data）-> 原样保留，由 remote_root 接到新目标盘下；
+    * 旧盘符开头的完整路径（C:\\data）-> 只换盘符前缀（D:\\data）；
+    * 其它盘符的完整路径（E:\\data）-> 原样保留，不替用户改盘。
+    """
+    raw = (share_path or "").strip()
+    new_norm = normal_target_drive(new_drive)
+    if not new_norm:
+        return raw
+    if not raw:
+        return new_norm + BS
+    old_norm = normal_target_drive(old_drive)
+    if not re.match(r"^[A-Za-z]:", raw):
+        return raw
+    if old_norm and raw[:2].upper() == old_norm:
+        return new_norm + raw[2:]
+    return raw
+
+
 def free_letters(used=()):
     """未被占用的盘符（保持 DRIVE_LETTERS 顺序）。"""
     taken = set((one or "").strip().upper().rstrip("\\")[:1] for one in used)
@@ -190,7 +264,8 @@ def share_name_for(host):
 
 def build_net_use(method_key, target, drive, user="", password="",
                   persistent=False, webdav_port=0, webdav_user="",
-                  webdav_password="", share="", webdav_path="/"):
+                  webdav_password="", share="", webdav_path="/",
+                  target_drive=DEFAULT_TARGET_DRIVE):
     """构造 net use 的 argv（不含 net.exe 本身）。返回 (argv, 说明)。
 
     密码作为独立 argv 元素传入，**不要**拼成一条字符串交给 shell：口令里的
@@ -203,7 +278,11 @@ def build_net_use(method_key, target, drive, user="", password="",
         if not valid_host(target):
             return [], "目标机不是合法 IP / 主机名"
         if method_key == "admin_share":
-            path = unc_path(target, "C$")
+            remote = normal_target_drive(target_drive)
+            if not remote:
+                return [], "目标盘不合法（应为 C: 到 Z:）"
+            share_name = (share or "").strip() or admin_share_name(remote)
+            path = unc_path(target, share_name)
         else:
             if not (share or "").strip():
                 return [], "临时共享名未就绪"
@@ -216,6 +295,8 @@ def build_net_use(method_key, target, drive, user="", password="",
         argv.append("/persistent:yes" if persistent else "/persistent:no")
         return argv, path
     if method_key == "webdav":
+        if not normal_target_drive(target_drive):
+            return [], "目标盘不合法（应为 C: 到 Z:）"
         port = int(webdav_port or 0)
         if port <= 0:
             return [], "WebDAV 端口未就绪"
@@ -234,13 +315,15 @@ def build_net_use(method_key, target, drive, user="", password="",
     return [], "未知方案：%s" % (method_key,)
 
 
-def build_smb_share_create(share, path="C:\\"):
+def build_smb_share_create(share, path="", target_drive=DEFAULT_TARGET_DRIVE):
     """在目标机建临时共享的命令（由 Agent 以 SYSTEM 执行 net.exe）。
 
     用 net.exe 而不是 PowerShell cmdlet：Python 模式下目标机的 PowerShell 可能被
     执行策略挡住，而 net share 在两种模式下都能用。
     """
-    path = path or ("C:" + BS)
+    path = remote_root(target_drive, path)
+    if not path:
+        return ""
     return "net share %s=%s /grant:everyone,FULL" % (share, path)
 
 
@@ -388,9 +471,11 @@ def summary(method_key, target, drive):
 
 __all__ = ["BS", "ERRORS", "METHODS", "METHOD_KEYS", "DRIVE_LETTERS", "NET_ERRORS",
            "WEBDAV_ERRORS", "WEBDAV_OVERRIDE", "method", "valid_host",
-           "normal_drive", "free_letters", "unc_path", "share_name_for",
+           "TARGET_DRIVE_LETTERS", "DEFAULT_TARGET_DRIVE", "DEFAULT_SHARE_PATH",
+           "normal_drive", "normal_target_drive", "drive_root", "admin_share_name",
+           "remote_root", "retarget_share_path", "free_letters", "unc_path",
+           "share_name_for",
            "build_net_use", "build_smb_share_create", "build_smb_share_delete",
            "build_blank_password_policy", "LSA_POLICY_KEY", "BLANK_POLICY_VALUE",
            "build_session_delete", "build_share_probe", "classify", "render",
            "explain_error", "parse_net_use", "parse_sessions", "summary"]
-

@@ -8,7 +8,23 @@
 
 功能的协议原理与逆向依据不写入本文件，相关材料见 `docs/oseasy/analysis/`。
 
-## [未发布]
+## [1.49.20] - 2027-01-02
+
+### 新增
+- 远程控制文件浏览：最上级改为「此电脑」，可列出并进入目标机磁盘；Agent 新增 `DRIVES` 命令（协议版本 4），旧协议 Agent 退回当前盘所在根；在「此电脑」下拒绝文件操作。
+- 挂载页新增「目标盘」选择（C:–Z:）：管理员共享按目标盘映射 `C$`/`D$` 等；临时 SMB 与 WebDAV 的默认远端根跟随目标盘，并保留子目录输入。CLI 新增 `--target-drive`（默认 `C:`），旧调用保持不变。
+
+### 变更
+- 远程控制：批量连接改为分帧创建目标工作区（每帧 1 台），网络投放继续在后台线程执行；批量期间不再逐台切换当前目标，结束时只选最后一个，避免连接几十台时阻塞 UI。
+
+### 修复
+- 远程控制：移除手工投放 Agent 的 8 台数量上限（删除 `AGENT_MAX_TARGETS`）；手工逐台投放与批量连接一样按实际目标数量工作。
+
+### 验证
+- 已通过：`python3 -B tests/smoke.py` ALL PASS；`xvfb-run ... python3 -P tests/gui_smoke.py` 22 个场景通过（含新增 `agent_batch`、原有 `agent_connect`/`agent_files`、`mount`）。
+- 性能基准：30 台批量投放入口约 0.0001s 返回，总耗时约 1.07s，UI 心跳最大间隔约 72.6ms（改造前 30 台同步创建约 1.57s 冻结）。
+- 截图：重拍 `shot_agent`/`shot_mount`；其余 59 张仅因 `config/limits.py` 的公共指纹被判过期，确认界面未变后用 `scripts/shots.py --adopt` 认下。
+- 未验证：Windows 真机上的 Agent PowerShell `DRIVES` 实际列盘、`net use \\host\D$` 与 `net share ...=D:\` 实际挂载；当前 Linux/Xvfb 环境只能验证协议、命令构造与 GUI 交互。
 
 ## [1.49.19] - 2026-12-27
 

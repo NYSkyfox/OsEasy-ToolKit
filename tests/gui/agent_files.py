@@ -309,3 +309,79 @@ def run(app):
     l2.stop()
     fake1.stop()
     fake2.stop()
+
+    # ---- 「此电脑」虚拟根（协议版本 4 的 DRIVES）----
+    # 初始视图是「此电脑」，列出目标机可用磁盘；双击/回车进入盘根；盘根按 ↑ 回此电脑；
+    # 此电脑下文件操作必须拒绝并给出清晰提示（不弹对话框、不动盘根）。
+    import base64 as _b64
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import THIS_PC
+    from oseasy_toolkit.features.agent.templates import PROTO_VERSION
+    l3 = A.AgentListener("127.0.0.1", 0, accept_timeout=5).start()
+    root3 = tempfile.mkdtemp(prefix="oseasy_pc_")
+    os.makedirs(os.path.join(root3, "sub"))
+    with open(os.path.join(root3, "a.txt"), "wb") as fh:
+        fh.write(b"a" * 8)
+    hello = "HELLO3 " + _b64.b64encode(
+        ("%d|lab\\student|1|LAB-PC003" % PROTO_VERSION).encode("utf-8")
+    ).decode("ascii")
+    fake3 = FakeAgent(root3, greeting=hello,
+                      drives=["C:\\", "D:\\"]).connect("127.0.0.1", l3.port)
+    assert l3.wait(5), "第三个假 Agent 未连入"
+    first3 = panel._view
+    panel._agent_ready(l3.agent)
+    pump(app, 0.6)
+    assert first3.online, "第三个目标没有上线"
+    f3 = first3.files_page or first3.ensure_page("files")
+    f3.v_remote_path.set(THIS_PC)
+    first3._loaded_files.discard(f3)
+    first3.page_tabs.select(f3)
+    f3.refresh(initial=True)
+    assert pump_until(app, lambda: f3._cur_path == THIS_PC
+                      and len(f3._entries) == 2, timeout=8.0), (
+                          f3._cur_path, f3._entries)
+    rows = f3.tree.get_children()
+    assert [f3._entries[r]["name"] for r in rows] == ["C:", "D:"], f3._entries
+    assert f3.tree.item(rows[0], "values")[0] == "磁盘"
+    # 双击/回车进入 C 盘根
+    f3.tree.selection_set(rows[0])
+    f3._open_selected()
+    assert pump_until(app, lambda: f3._cur_path == "C:" + chr(92)
+                      and len(f3._entries) == 2, timeout=8.0), (
+                          f3._cur_path, f3._entries)
+    assert sorted(e["name"] for e in f3._entries.values()) == ["a.txt", "sub"]
+    # 盘根按 ↑ 回到「此电脑」
+    f3.up_dir()
+    assert pump_until(app, lambda: f3._cur_path == THIS_PC
+                      and len(f3._entries) == 2, timeout=8.0), (
+                          f3._cur_path, f3._entries)
+    # 此电脑下拒绝文件操作：不弹对话框、不调 Agent 操作，给清晰提示
+    calls = []
+    real_ask, real_confirm = first3.ask, first3.confirm
+    real_save = filedialog.asksaveasfilename
+    real_open = filedialog.askopenfilenames
+    real_dir = filedialog.askdirectory
+    first3.ask = lambda *a, **k: calls.append("ask") or ""
+    first3.confirm = lambda *a, **k: calls.append("confirm") or False
+    filedialog.asksaveasfilename = lambda *a, **k: calls.append("save") or ""
+    filedialog.askopenfilenames = lambda *a, **k: calls.append("open") or ()
+    filedialog.askdirectory = lambda *a, **k: calls.append("dir") or ""
+    try:
+        rows = f3.tree.get_children()
+        f3.tree.selection_set(rows[0])
+        for fn in (f3.download, f3.upload, f3.mkdir, f3.rename,
+                   f3.copy_to, f3.delete):
+            fn()
+            assert not calls, (fn.__name__, calls)
+            assert "此电脑" in f3.lbl.cget("text"), (fn.__name__,
+                                                   f3.lbl.cget("text"))
+    finally:
+        first3.ask, first3.confirm = real_ask, real_confirm
+        filedialog.asksaveasfilename = real_save
+        filedialog.askopenfilenames = real_open
+        filedialog.askdirectory = real_dir
+    atab.disconnect()
+    pump(app, 0.6)
+    assert panel.agent is None, panel.agent
+    l3.stop()
+    fake3.stop()
+    shutil.rmtree(root3, ignore_errors=True)

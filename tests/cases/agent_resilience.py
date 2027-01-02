@@ -110,7 +110,7 @@ class _Panel(object):
         self.confirm_calls += 1
         return True
 
-    def _new_target(self, host):
+    def _new_target(self, host, select=True):
         view = _View(host)
         self._targets.append(view)
         return view
@@ -205,7 +205,7 @@ def test_agent_duplicate_deploy_guard():
             self.new = []
             self.synced = []
 
-        def _new_target(self, host):
+        def _new_target(self, host, select=True):
             row = _Row(host)
             self.new.append(host)
             self._targets.append(row)

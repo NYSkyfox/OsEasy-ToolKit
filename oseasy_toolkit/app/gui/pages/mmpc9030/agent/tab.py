@@ -71,7 +71,7 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         self._view = None           # 当前显示的目标
         #: 共享投放通道（1.29.0）：所有目标共用一个脚本服务与一个反连端口
         self.hub = None
-        self._batch_active = False
+        self._init_batch_state()
         self._build()
 
     # ================================================================ 装配
@@ -142,8 +142,8 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         self._new_target()
 
     # ============================================================ 目标列表
-    def _new_target(self, host=""):
-        """新建一个目标条目并切过去（每次投放都可能有新目标）。"""
+    def _new_target(self, host="", select=True):
+        """新建目标条目；select=False 时只入列表，不切换当前目标。"""
         self._seq += 1
         iid = "t%d" % self._seq
         view = TargetView(self.stack, self, host=host)
@@ -151,7 +151,9 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         view.grid(row=0, column=0, sticky="nsew")
         self._targets.append(view)
         self.target_list.add(iid, view.label(), STATE_TEXT[view.state], "")
-        self._select_target(iid, force=True)
+        if select:
+            self._select_target(iid, force=True)
+        else: view.grid_remove()
         self._notify_bar()
         return view
 
@@ -173,6 +175,8 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
             else:
                 one.grid_remove()
         self.target_list.select(iid)
+        if not view._sash_done:
+            view.after_idle(view._place_sash)
         self._on_view_state(view)
 
     def _on_pick_target(self, iid):
@@ -241,7 +245,7 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         self._notify_bar()
 
     # ============================================================ 投放编排
-    def _pick_deploy_target(self, host):
+    def _pick_deploy_target(self, host, select=True):
         """决定这次投放落到哪个目标：同地址复用已有视图，避免两个视图抢一条连接。
 
         规则：
@@ -265,7 +269,7 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
                 view.host = host
                 self._sync_row(view)
             return view
-        return self._new_target(host)
+        return self._new_target(host, select=select)
 
     def deploy(self):
         if not self.v_auth.get():
@@ -278,11 +282,6 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         ports = self.form.ports()
         if ports is None:
             self.log.log("端口必须是整数", "err")
-            return
-        limit = limits.AGENT_MAX_TARGETS
-        if len([one for one in self._targets if one.busy]) >= limit:
-            self.log.log("同时在线的目标已达上限 %d 个，请先断开一个再投"
-                         % limit, "warn")
             return
         self.form.remember()
         plan = self.form.profile()
@@ -407,6 +406,7 @@ class AgentPanel(HubMixin, ElevMixin, CurrentTargetFacade, ProbeMixin,
         异常退出（任务管理器结束/闪退）根本走不到这里，脚本保活并继续重连，
         下次打开工具箱时由它主动敲门。
         """
+        self._cancel_batch()
         # 并发关闭：串行关 100 台要等 100×2 秒（实现见 shutdownall.py）
         shutdown_targets(self._targets, self.alog, limits.SHUTDOWN_BUDGET_S)
         if self.hub is not None:

@@ -12,6 +12,8 @@ import socket
 import threading
 import time
 
+from oseasy_toolkit.features.agent.templates import PROTO_VERSION
+
 # 1x1 PNG，仅用于验证 SHOT 通道
 TINY_PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
@@ -22,13 +24,21 @@ def _tick_now():
     return int((time.time() + 11644473600) * 10000000)
 
 
+def _hello3(ver, user, sid, host):
+    plain = "%s|%s|%s|%s" % (ver, user, sid, host)
+    return "HELLO3 " + base64.b64encode(plain.encode("utf-8")).decode("ascii")
+
+
 class FakeAgent(object):
     """一个可被 AgentListener accept 的假目标端。"""
 
-    def __init__(self, root, greeting="HELLO lab\\student|1|LAB-PC"):
+    def __init__(self, root, greeting=None, drives=("C:\\",)):
         self.root = os.path.abspath(root)
         os.makedirs(self.root, exist_ok=True)
-        self.greeting = greeting
+        self.greeting = greeting if greeting is not None else _hello3(
+            PROTO_VERSION, "lab\\student", "1", "LAB-PC")
+        #: 可用磁盘根；None 表示模拟老版本 Agent（不认 DRIVES，回 ERR）
+        self.drives = None if drives is None else list(drives)
         self.conn = None
         self.closed = threading.Event()
         self.commands = []
@@ -132,6 +142,13 @@ class FakeAgent(object):
 
     def _cmd_pwd(self, _rest):
         self._writeline("PWD " + self._b64("C:\\"))
+        return True
+
+    def _cmd_drives(self, _rest):
+        if self.drives is None:
+            self._writeline("ERR " + self._b64("unknown command: DRIVES"))
+            return True
+        self._writeline("DRIVES " + self._b64("|".join(self.drives)))
         return True
 
     def _cmd_stat(self, rest):

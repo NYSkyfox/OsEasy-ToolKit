@@ -46,10 +46,11 @@ def _token(size=10):
 class MountSession(object):
     """一次挂载的记录（方案 1/2/3 共用）：盘符、目标、共享名、WebDAV 端点。"""
 
-    def __init__(self, method_key, target, drive):
+    def __init__(self, method_key, target, drive, target_drive=netdrive.DEFAULT_TARGET_DRIVE):
         self.method_key = method_key
         self.target = target
         self.drive = netdrive.normal_drive(drive)
+        self.target_drive = netdrive.normal_target_drive(target_drive)
         self.uri = ""
         self.root = ""
         self.share = ""
@@ -72,13 +73,16 @@ class MountService(object):
         self.session = None
 
     # ---- 体检 ----
-    def probe(self, method_key, target=""):
+    def probe(self, method_key, target="", target_drive=netdrive.DEFAULT_TARGET_DRIVE):
         """返回 {"ok": bool, "problems": [...], "notes": [...], "actions": [...]}。"""
         out = {"ok": True, "problems": [], "notes": [], "actions": []}
         one = netdrive.method(method_key)
         if one is None:
             return {"ok": False, "problems": ["未知方案：%s" % method_key],
                     "notes": [], "actions": []}
+        remote = netdrive.normal_target_drive(target_drive)
+        if not remote:
+            out["problems"].append("目标盘不合法（应为 C: 到 Z:）")
         if method_key in ("admin_share", "smb_share") and not netdrive.valid_host(target):
             out["problems"].append("目标机不是合法 IP / 主机名")
         if method_key in ("smb_share", "webdav") and self.agent is None:
@@ -90,13 +94,17 @@ class MountService(object):
             ok, note, todo = webclient.ready()
             out["notes"].append(note)
             out["notes"].append("DAV 根目录默认 %s（「共享目录」可改）"
-                                % netdrive.DEFAULT_SHARE_PATH)
+                                % (netdrive.drive_root(remote)
+                                   or netdrive.DEFAULT_SHARE_PATH))
             if not ok:
                 # 不是硬错误：界面可以提供「一键准备好」按钮做这两件事
                 out["actions"] = [one for one in todo.split(",") if one]
                 out["problems"].append("本机 WebClient 未就绪（可点「准备 WebClient」）")
         if method_key in ("admin_share", "smb_share"):
             out["notes"].append("需要目标机 445 可达、且有管理员口令")
+            if method_key == "admin_share" and remote:
+                out["notes"].append("管理员共享按目标盘连接 %s"
+                                    % netdrive.admin_share_name(remote))
             out["notes"].append("若报 1327（空口令不许网络登录）：Agent 在线时可一键解除"
                                 "该策略，见挂载失败后的提示")
         out["ok"] = not out["problems"]
@@ -187,9 +195,10 @@ class MountService(object):
             resp = conn.getresponse()
             body = resp.read()
             if resp.status == 404:
+                hint = netdrive.drive_root((root or "")[:2]) or netdrive.DEFAULT_SHARE_PATH
                 return False, ("端点自检失败：根目录 %s 在目标机上读不到（PROPFIND 404）。"
                                "把「共享目录」改成目标机确实存在的路径，例如 %s"
-                               % (root, netdrive.DEFAULT_SHARE_PATH))
+                               % (root, hint))
             if resp.status != 207:
                 return False, ("端点自检失败：PROPFIND 返回 %d（期望 207）：%s"
                                % (resp.status,
@@ -219,10 +228,14 @@ class MountService(object):
 
     # ---- 挂载 ----
     def mount(self, method_key, target, drive, user="", password="",
-              share_path="", read_only=False, persistent=False):
+              share_path="", read_only=False, persistent=False,
+              target_drive=netdrive.DEFAULT_TARGET_DRIVE):
         """执行挂载；返回 (ok, 说明)。成功时 self.session 记录清理所需信息。"""
+        remote = netdrive.normal_target_drive(target_drive)
+        if not remote:
+            return False, "目标盘不合法（应为 C: 到 Z:）"
         self.unmount(silent=True)          # 一次只保留一个挂载
-        sess = MountSession(method_key, target, drive)
+        sess = MountSession(method_key, target, drive, remote)
         if not sess.drive:
             return False, "盘符不合法"
         used = netuse.used_letters()
@@ -230,19 +243,23 @@ class MountService(object):
             return False, "盘符 %s 已被占用，换一个" % sess.drive
 
         if method_key == "admin_share":
+            share = netdrive.admin_share_name(remote)
             ok, note = netuse.mount("admin_share", target, sess.drive,
                                     user=user, password=password,
-                                    persistent=persistent)
+                                    persistent=persistent, share=share,
+                                    target_drive=remote)
             if not ok:
                 return False, note
-            sess.uri = netdrive.unc_path(target, "C$")
+            sess.uri = netdrive.unc_path(target, share)
             sess.mounted = True
             self.session = sess
             return True, "已挂载 %s → %s" % (sess.drive, sess.uri)
 
         if method_key == "smb_share":
             share = netdrive.share_name_for(target)
-            path = share_path.strip() or ("C:" + chr(92))
+            path = netdrive.remote_root(remote, share_path)
+            if not path:
+                return False, "目标盘不合法（应为 C: 到 Z:）"
             ok, note = netuse.create_share(self.agent, share, path)
             self.on_log(note, "done" if ok else "err")
             if not ok:
@@ -265,7 +282,9 @@ class MountService(object):
             # Agent 收到的是裸反斜杠，os.path.exists("\") 在 Windows 上落到「当前
             # 驱动器根」，换个 Agent 的 cwd 就 404，然后被 net use 报成 67（找不到
             # 网络名），用户看到的却是「BasicAuthLevel 太严」——归因全错。
-            sess.root = (share_path or "").strip() or netdrive.DEFAULT_SHARE_PATH
+            sess.root = netdrive.remote_root(remote, share_path)
+            if not sess.root:
+                return False, "目标盘不合法（应为 C: 到 Z:）"
             backend = DavBackend(self.agent, root=sess.root, read_only=read_only,
                                  on_log=self.on_log)
             sess.dav_user = "oseasy" + _token(4)
@@ -356,4 +375,3 @@ class MountService(object):
 
 
 __all__ = ["MountService", "MountSession"]
-

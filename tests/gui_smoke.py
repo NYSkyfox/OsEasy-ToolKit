@@ -21,7 +21,7 @@ os.environ.setdefault("OSEASY_CACHE_DIR", tempfile.mkdtemp(prefix="oseasy_gui_ca
 
 from oseasy_toolkit.app.gui.app import ToolKitApp  # noqa: E402
 
-from gui import (advanced, agent_connect, agent_files, agent_remote, arp,  # noqa: E402
+from gui import (advanced, agent_batch, agent_connect, agent_files, agent_remote, arp,  # noqa: E402
                  basics, chat, teacher_dialogs, classroom,
                  capture, dpi, home, menu, mount, other, startup, tooltips, unlock,
                  voi, theme, student_features)
@@ -50,6 +50,7 @@ SCENES = (
     voi.run,             # VOI 还原（四子页 + 写入/回滚 + 补丁）
     theme.run,           # 自绘/原生界面主题切换
     student_features.run, # 伪学生端：功能按钮/弹窗/协议交互
+    agent_batch.run,     # Agent 批量连接：手工不限 8 台 + 分帧创建
 )
 
 

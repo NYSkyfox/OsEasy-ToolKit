@@ -33,13 +33,16 @@ class MountTab(ttk.Frame):
         self.service = MountService(agent=None, on_log=self.log)
         self.v_method = tk.StringVar(value="admin_share")
         self.v_target = tk.StringVar(value="")
+        self.v_target_drive = tk.StringVar(value=netdrive.DEFAULT_TARGET_DRIVE)
         self.v_drive = tk.StringVar(value="")
         self.v_user = tk.StringVar(value="Administrator")
         self.v_pass = tk.StringVar(value="")
         self.v_share_path = tk.StringVar(value=netdrive.DEFAULT_SHARE_PATH)
+        self._last_target_drive = netdrive.DEFAULT_TARGET_DRIVE
         self._blank_fix_tried = False     # 1327 只自动处理一次，避免死循环
         self.v_readonly = tk.BooleanVar(value=True)
         self._build()
+        self.v_target_drive.trace_add("write", self._target_drive_changed)
         self._refresh_drives()
         self._method_changed()
 
@@ -83,13 +86,23 @@ class MountTab(ttk.Frame):
         ttk.Label(form, text="口令").grid(row=1, column=2, padx=(8, 2), pady=(6, 0))
         self.e_pass = ttk.Entry(form, textvariable=self.v_pass, width=18, show="*")
         self.e_pass.grid(row=1, column=3, sticky="w", pady=(6, 0))
-        ttk.Label(form, text="共享目录").grid(row=1, column=4, padx=(8, 2), pady=(6, 0))
+        self.lbl_share = ttk.Label(form, text="共享目录")
+        self.lbl_share.grid(row=1, column=4, padx=(8, 2), pady=(6, 0))
         self.e_share = ttk.Entry(form, textvariable=self.v_share_path, width=16)
         self.e_share.grid(row=1, column=5, sticky="w", pady=(6, 0))
         self.chk_ro = ttk.Checkbutton(form, text="只读（WebDAV 拒绝写入）",
                                       variable=self.v_readonly)
         self.chk_ro.grid(row=1, column=6, columnspan=2, sticky="w", padx=(12, 0),
                          pady=(6, 0))
+
+        ttk.Label(form, text="目标盘").grid(row=2, column=0, sticky="w", pady=(6, 0))
+        self.cb_target_drive = ttk.Combobox(
+            form, textvariable=self.v_target_drive, width=6, state="readonly",
+            values=[one + ":" for one in netdrive.TARGET_DRIVE_LETTERS])
+        self.cb_target_drive.grid(row=2, column=1, sticky="w", pady=(6, 0))
+        self.lbl_share_hint = ttk.Label(form, text="", foreground="#666666")
+        self.lbl_share_hint.grid(row=2, column=2, columnspan=6, sticky="w",
+                                 padx=(8, 0), pady=(6, 0))
 
         btns = ttk.Frame(self)
         btns.grid(row=2, column=0, sticky="we", pady=(6, 0))
@@ -150,8 +163,16 @@ class MountTab(ttk.Frame):
         one = netdrive.method(key) or {}
         needs = "、".join(one.get("needs") or [])
         tip = "%s（需要：%s）" % (one.get("desc", ""), needs)
-        if key == "webdav":
-            tip += "；DAV 根目录取「共享目录」（默认 %s）" % netdrive.DEFAULT_SHARE_PATH
+        remote = (netdrive.normal_target_drive(self.v_target_drive.get())
+                  or netdrive.DEFAULT_TARGET_DRIVE)
+        root = netdrive.drive_root(remote)
+        if key == "admin_share":
+            tip += "；按目标盘 %s 连管理员共享 %s" % (
+                remote, netdrive.admin_share_name(remote))
+        elif key == "smb_share":
+            tip += "；临时共享指向 %s（「共享目录」可填目标盘下的子目录）" % root
+        elif key == "webdav":
+            tip += "；DAV 根目录取「共享目录」（默认 %s，可填子目录或完整路径）" % root
         self.lbl_desc.config(text=tip)
         uses_agent = key in ("smb_share", "webdav")
         uses_creds = key in ("admin_share", "smb_share")
@@ -160,9 +181,37 @@ class MountTab(ttk.Frame):
         # 方案 3 的「共享目录」是 DAV 根：必须能改，否则只能靠默认盘根
         self.e_share.configure(state="normal" if key in ("smb_share", "webdav")
                               else "disabled")
+        if key == "admin_share":
+            self.lbl_share.config(text="共享目录（管理员共享不可改）")
+        elif key == "smb_share":
+            self.lbl_share.config(text="共享目录（目标盘根或子目录）")
+        else:
+            self.lbl_share.config(text="DAV 根目录（目标盘根或子目录）")
+        self.lbl_share_hint.config(text=self._share_hint_text())
         self.chk_ro.configure(state="normal" if key == "webdav" else "disabled")
         self.btn_prepare.configure(state="normal" if key == "webdav" else "disabled")
         self.btn_agent.configure(state="normal" if uses_agent else "disabled")
+
+    def _share_hint_text(self):
+        remote = (netdrive.normal_target_drive(self.v_target_drive.get())
+                  or netdrive.DEFAULT_TARGET_DRIVE)
+        return ("目标机上的盘符（C:–Z:，默认 C:）：管理员共享连 %s；"
+                "SMB / WebDAV 的远端目录默认 %s，也可填目标盘下的子目录（如 data）"
+                % (netdrive.admin_share_name(remote), netdrive.drive_root(remote)))
+
+    def _target_drive_changed(self, *_args):
+        """目标盘变化：默认远端根跟着换，但保留用户手输的子目录。"""
+        drive = netdrive.normal_target_drive(self.v_target_drive.get())
+        if not drive:
+            drive = netdrive.DEFAULT_TARGET_DRIVE
+            self.v_target_drive.set(drive)
+        old = getattr(self, "_last_target_drive", netdrive.DEFAULT_TARGET_DRIVE)
+        if drive != old:
+            self.v_share_path.set(netdrive.retarget_share_path(
+                self.v_share_path.get(), old, drive))
+            self._last_target_drive = drive
+        if hasattr(self, "lbl_desc"):
+            self._method_changed()
 
     # ---- 动作 ----
     def check_agent(self):
@@ -196,7 +245,8 @@ class MountTab(ttk.Frame):
     def probe(self):
         key = self.v_method.get()
         self.service.agent = self._agent()
-        result = self.service.probe(key, self.v_target.get())
+        result = self.service.probe(key, self.v_target.get(),
+                                    self.v_target_drive.get())
         for note in result["notes"]:
             self.log(note, "info")
         for problem in result["problems"]:
@@ -242,10 +292,13 @@ class MountTab(ttk.Frame):
             self.log("方案「%s」需要 Agent：先到 9030 页投放" % key, "err")
             return
         self.lbl_state.config(text="挂载中…", foreground="#b26a00")
+        target_drive = (netdrive.normal_target_drive(self.v_target_drive.get())
+                        or netdrive.DEFAULT_TARGET_DRIVE)
         args = dict(target=target, drive=self.v_drive.get(),
                     user=self.v_user.get().strip(), password=self.v_pass.get(),
                     share_path=self.v_share_path.get(),
-                    read_only=bool(self.v_readonly.get()))
+                    read_only=bool(self.v_readonly.get()),
+                    target_drive=target_drive)
 
         def work():
             return self.service.mount(key, **args)
@@ -262,8 +315,11 @@ class MountTab(ttk.Frame):
                      "本机流程，远端模式下做不了；这一种请在目标机上直接跑工具箱"
                      % key, "err")
             return
+        target_drive = (netdrive.normal_target_drive(self.v_target_drive.get())
+                        or netdrive.DEFAULT_TARGET_DRIVE)
         argv = ["mount", "--method", key, "--target", target,
-                "--drive", self.v_drive.get()]
+                "--drive", self.v_drive.get(),
+                "--target-drive", target_drive]
         if self.v_user.get().strip():
             argv += ["--user", self.v_user.get().strip()]
         if self.v_pass.get():

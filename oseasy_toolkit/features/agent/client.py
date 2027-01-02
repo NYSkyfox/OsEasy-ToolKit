@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Agent 行协议客户端：HELLO/INFO/PWD/STAT/LS/GETB/PUTB/SHOT/EXEC 等与文件传输。"""
+"""Agent 行协议客户端：HELLO/INFO/PWD/DRIVES/STAT/LS/GETB/PUTB/SHOT/EXEC 等与文件传输。"""
 from __future__ import annotations
 
 import base64
@@ -8,6 +8,7 @@ import threading
 import time
 
 from oseasy_toolkit.features.agent.paths import remote_join, split_path
+from oseasy_toolkit.features.agent.protocol import DRIVES_VERSION
 
 CHUNK = 49152
 UP_CHUNK = 3072
@@ -75,6 +76,8 @@ class Agent(object):
         self.last_io = time.monotonic()
         self.stat_supported = True
         self._stat_probed = False      # STAT 能力是否已探测过（只降级一次）
+        #: DRIVES 是否可用（协议版本 4 起支持；老脚本不发这条命令）
+        self.drives_supported = True
         #: 上一次 download_dir 因权限/占用而跳过的目录 [(远端路径, 原因)]
         self.last_skipped = []
 
@@ -202,6 +205,41 @@ class Agent(object):
         if not line.startswith("PWD "):
             raise AgentError("PWD 失败: %r" % line)
         return base64.b64decode(line[4:]).decode("utf-8", "replace")
+
+    def drives(self):
+        """目标机可用磁盘根（如 ['C:\\', 'D:\\']）。
+
+        DRIVES 是协议版本 4 新增的。老脚本对未知命令不回任何字节（PS 版 if 链
+        没有 else），硬发会阻塞到会话超时，而且 socket.makefile 读超时后整条流
+        不能再读 —— 那会连带弄坏老 Agent 的 LS/PWD。所以这里按握手版本门控：
+        老 Agent 直接抛 AgentError，由调用方退回当前目录所在盘。
+        """
+        if not self.drives_supported or self.version < DRIVES_VERSION:
+            raise AgentError("当前 Agent 版本不支持列出磁盘（需要协议版本 %d）"
+                             % DRIVES_VERSION)
+        with self.lock:
+            self._send("DRIVES")
+            line = self._line()
+        if line.startswith("ERR "):
+            self.drives_supported = False
+            self._err(line)
+        if not line.startswith("DRIVES "):
+            raise AgentError("DRIVES 失败: %r" % line)
+        return self._parse_drives(line)
+
+    @staticmethod
+    def _parse_drives(line):
+        try:
+            text = base64.b64decode(line[7:]).decode("utf-8", "replace")
+        except Exception as exc:
+            raise AgentError("DRIVES 应答异常: %r（%s）" % (line, exc))
+        roots = []
+        for one in text.split("|"):
+            one = one.strip()
+            if one and one not in roots:
+                roots.append(one)
+        roots.sort(key=lambda p: p.upper())
+        return roots
 
     def stat(self, path):
         """远端 stat：{'path','size','ticks','dir'}。

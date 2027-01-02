@@ -70,7 +70,7 @@ def run(app):
     assert panel.lbl_pages.cget("text") == "终端 0 · 文件浏览 0", \
         panel.lbl_pages.cget("text")
 
-    # 文件列表：1.28.3 起文件页按需打开，第一次取控件时才补一次 pwd + ls
+    # 文件列表：1.28.3 起文件页按需打开，第一次取控件时才补一次「此电脑」磁盘列表
     # ⑦ 桌面预览：连上后自动抓一张（假 Agent 回的是 1x1 PNG），控件里必须真的有位图
     ov = panel.overview_page
     assert ov.box_shot.winfo_manager() == "grid", ov.box_shot.winfo_manager()
@@ -118,10 +118,10 @@ def run(app):
     panel.elev_run()
     assert pump_until(app, lambda: "没找到" in _log(), timeout=5.0), _log()[-200:]
     assert "fastprox_eop.exe" in _log(), _log()[-200:]
-    assert pump_until(app, lambda: len(atab.tree_files.get_children()) == 3,
-                      timeout=8.0), [atab.tree_files.item(r, "values")
-                                     for r in atab.tree_files.get_children()]
-    rows = atab.tree_files.get_children()
+    from oseasy_toolkit.app.gui.pages.mmpc9030.agent.files import THIS_PC
+    assert pump_until(app, lambda: atab._cur_path == THIS_PC and [atab._entries[r]["name"] for r in atab.tree_files.get_children()] == ["C:"], timeout=8.0), (atab._cur_path, atab._entries)
+    atab.tree_files.selection_set(atab.tree_files.get_children()[0]); atab._open_selected()
+    assert pump_until(app, lambda: len(atab.tree_files.get_children()) == 3 and atab._cur_path.rstrip("\\").upper() == "C:", timeout=8.0), (atab._cur_path, atab._entries); rows = atab.tree_files.get_children()
 
     # 双击目录进入，再返回上级
     dirs = [r for r in rows if atab._entries[r]["dir"]]

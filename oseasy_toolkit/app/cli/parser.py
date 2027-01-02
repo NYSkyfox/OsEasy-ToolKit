@@ -325,6 +325,8 @@ def build_parser():
                     choices=["admin_share", "smb_share", "webdav"])
     mt.add_argument("--target", default="", help="目标机地址，如 10.13.0.5")
     mt.add_argument("--drive", default="Z:", help="盘符，如 Z:")
+    mt.add_argument("--target-drive", dest="target_drive", default="C:",
+                    help="目标机盘符（C: 到 Z:，默认 C:）；管理员共享按它取 C$/D$…")
     mt.add_argument("--user", default="", help="用户名（可选）")
     mt.add_argument("--password", default="", help="口令（可选）")
     mt.add_argument("--unmount", action="store_true", help="卸载当前挂载")
