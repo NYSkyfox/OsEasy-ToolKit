@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import time
+import os
+import sys
 import tkinter as tk
 
 from oseasy_toolkit.app.gui import style
@@ -15,6 +17,28 @@ from oseasy_toolkit.app.gui.shell import (actions, drag_guard, hints, menu,
                                        notebook, shutdown, statusbar)
 from oseasy_toolkit.app.gui.shell.watchdog import GrabWatchdog
 from oseasy_toolkit.app.startup import get as _startup_log
+
+
+def _is_screenshot_mode():
+    """截图脚本（或 OSEASY_SCREENSHOT=1）启动时把主窗口铺满可用工作区。"""
+    if os.environ.get("OSEASY_SCREENSHOT") == "1":
+        return True
+    try:
+        return os.path.basename(sys.argv[0] or "").startswith("shot_")
+    except Exception:          # noqa: BLE001
+        return False
+
+
+def _fit_screen_geometry(root):
+    """返回 (宽, 高)：优先用 wm_maxsize，拿不到就退回屏幕尺寸。"""
+    try:
+        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+        maxw, maxh = root.wm_maxsize()
+        w = maxw if 0 < maxw <= sw else sw
+        h = maxh if 0 < maxh <= sh else sh
+        return int(w), int(h)
+    except Exception:          # noqa: BLE001
+        return 0, 0
 
 
 class ToolKitApp(tk.Tk):
@@ -66,6 +90,8 @@ class ToolKitApp(tk.Tk):
         self.grab_watch.start()
         log.mark("退出钩子 / 模态看门狗", indent=1)
         log.end()
+        if _is_screenshot_mode():
+            self._maximize_for_screenshot()
 
     # ---- 执行方（本机 / 远端） ------------------------------------------
     @property
@@ -77,6 +103,28 @@ class ToolKitApp(tk.Tk):
             ex = Executor(self)
             self.__dict__["_executor"] = ex
         return ex
+
+    def _maximize_for_screenshot(self):
+        """截图前把工具箱窗口铺满屏幕工作区。
+
+        Windows 用 state("zoomed") 尊重任务栏；X11/Xvfb 没有窗口管理器，
+        state("zoomed") 无效，因此按 wm_maxsize 设置几何尺寸（只截主窗口时
+        不会把屏幕黑边带进去）。
+        """
+        try:
+            if os.name == "nt":
+                try:
+                    self.state("zoomed")
+                    self.update_idletasks()
+                    return
+                except Exception:          # noqa: BLE001
+                    pass
+            width, height = _fit_screen_geometry(self)
+            if width > 0 and height > 0:
+                self.geometry("%dx%d+0+0" % (width, height))
+                self.update_idletasks()
+        except Exception:          # noqa: BLE001 - 截图最大化失败不影响功能
+            pass
 
     def run_remote(self, argv, on_log=None, on_done=None, label=""):
         """页面用的一行分流：执行方是远端时把 argv 发过去并回日志，返回 True。
