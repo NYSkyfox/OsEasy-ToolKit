@@ -70,6 +70,7 @@ jobs:
             docs/assets/images/
             docs/.shots.json
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 30
 
       - name: 上传冒烟与截图日志
