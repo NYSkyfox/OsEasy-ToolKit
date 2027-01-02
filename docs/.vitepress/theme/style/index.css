@@ -37,9 +37,38 @@
   z-index: 9999 !important;
 }
 
-/* 限制 tagline 宽度，避免长文字侵入 logo 区域 */
-.VPHomeHero .tagline {
+/* 首页 Hero 三层标题（name / text / tagline）字号与行高统一调小 */
+.VPHero.VPHomeHero .name,
+.VPHero.VPHomeHero .text {
+  font-size: 30px;
+  line-height: 38px;
+}
+.VPHero.VPHomeHero .tagline {
   max-width: 480px;
+  font-size: 16px;
+  line-height: 26px;
+}
+@media (min-width: 640px) {
+  .VPHero.VPHomeHero .name,
+  .VPHero.VPHomeHero .text {
+    font-size: 40px;
+    line-height: 48px;
+  }
+  .VPHero.VPHomeHero .tagline {
+    font-size: 18px;
+    line-height: 28px;
+  }
+}
+@media (min-width: 960px) {
+  .VPHero.VPHomeHero .name,
+  .VPHero.VPHomeHero .text {
+    font-size: 48px;
+    line-height: 56px;
+  }
+  .VPHero.VPHomeHero .tagline {
+    font-size: 20px;
+    line-height: 30px;
+  }
 }
 
 /* 无语言标记的代码块（例如缩进 ASCII 架构图）默认 overflow 为 visible，
